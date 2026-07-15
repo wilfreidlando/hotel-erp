@@ -8,3 +8,6 @@ export * from "./use-policy-mutations";
 export * from "./use-document-sequence-mutations";
 export * from "./use-payment-method-mutations";
 export * from "./use-subscription-mutations";
+export * from "./use-reservation-mutations";
+export * from "./use-check-in-mutations";
+export * from "./use-folio-mutations";

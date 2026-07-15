@@ -16,3 +16,21 @@ export * from "./queries";
 export * from "./mutations";
 export { useOfflineInit } from "./use-offline-init";
 export { useOfflineStatus, type OfflineStatus } from "./use-offline-status";
+
+/**
+ * Repository pattern (Vol.3 §10.2) — re-exported here for ergonomic
+ * consumption by pages inside `(backoffice)` and `(terminal)` route
+ * groups. The provider lives at `@/lib/repositories/repository-provider`.
+ */
+export {
+  RepositoryProvider,
+  useRepositoryBundle,
+  useRoomsRepository,
+  useEstablishmentsRepository,
+  useReservationsRepository,
+  useCheckInRepository,
+} from "@/lib/repositories/repository-provider";
+export type {
+  RepositoryBundle,
+  RepositoryMode,
+} from "@/lib/repositories/repository-provider";

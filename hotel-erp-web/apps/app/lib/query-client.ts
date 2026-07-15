@@ -101,4 +101,46 @@ export const queryKeys = {
     plans: () => ["subscription", "plans"] as const,
     current: () => ["subscription", "current"] as const,
   },
+  reservations: {
+    all: ["reservations"] as const,
+    list: (params?: Record<string, unknown>) => ["reservations", "list", params ?? {}] as const,
+    detail: (id: string) => ["reservations", "detail", id] as const,
+    byReference: (reference: string) =>
+      ["reservations", "reference", reference] as const,
+    availability: (query: Record<string, unknown>) =>
+      ["reservations", "availability", query] as const,
+    quote: (request: Record<string, unknown>) =>
+      ["reservations", "quote", request] as const,
+    audit: (id: string) => ["reservations", "audit", id] as const,
+  },
+  shifts: {
+    all: ["shifts"] as const,
+    current: ["shifts", "current"] as const,
+    detail: (id: string) => ["shifts", "detail", id] as const,
+  },
+  checkIns: {
+    all: ["check-ins"] as const,
+    list: (params?: Record<string, unknown>) =>
+      ["check-ins", "list", params ?? {}] as const,
+    detail: (id: string) => ["check-ins", "detail", id] as const,
+  },
+  checkOuts: {
+    all: ["check-outs"] as const,
+    list: (params?: Record<string, unknown>) =>
+      ["check-outs", "list", params ?? {}] as const,
+    detail: (id: string) => ["check-outs", "detail", id] as const,
+  },
+  mainCourante: {
+    byShift: (shiftId: string) => ["main-courante", shiftId] as const,
+  },
+  guests: {
+    search: (query: Record<string, unknown>) => ["guests", "search", query] as const,
+    detail: (id: string) => ["guests", "detail", id] as const,
+  },
+  folios: {
+    all: ["folios"] as const,
+    detail: (id: string) => ["folios", "detail", id] as const,
+    byReservation: (reservationId: string) =>
+      ["folios", "reservation", reservationId] as const,
+  },
 } as const;
