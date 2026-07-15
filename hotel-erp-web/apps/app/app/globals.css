@@ -151,3 +151,25 @@
     transform: translateX(0);
   }
 }
+
+/*
+ * Slim indeterminate progress bar used by `(terminal)/loading.tsx`
+ * during route streaming. The bar slides left→right in a loop so the
+ * user sees continuous motion (a static pulse is too easy to mistake
+ * for a frozen screen on field tablets).
+ */
+@keyframes terminal-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(60%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-terminal-progress {
+  animation: terminal-progress 1.4s ease-in-out infinite;
+}

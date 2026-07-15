@@ -35,13 +35,45 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   override componentDidCatch(error: Error, info: React.ErrorInfo): void {
     // eslint-disable-next-line no-console
     console.error("[ErrorBoundary]", error, info.componentStack);
+
+    // Production hook: dispatch a `hotel-erp:error` CustomEvent on
+    // `window` so a top-level listener (mounted by the Sentry
+    // integration, when it lands) can forward the error to Sentry
+    // without coupling this component to the SDK. The detail payload
+    // matches the standard Sentry captureException signature so the
+    // listener does not need to transform it.
+    if (typeof window !== "undefined" && process.env.NODE_ENV === "production") {
+      window.dispatchEvent(
+        new CustomEvent("hotel-erp:error", {
+          detail: { error, info, source: "react-error-boundary" },
+        }),
+      );
+    }
+
     this.props.onError?.(error, info);
   }
 
   override render(): React.ReactNode {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
-      return <ErrorBoundaryFallback error={this.state.error} onRetry={() => this.setState({ hasError: false, error: null })} />;
+      return (
+        <ErrorBoundaryFallback
+          error={this.state.error}
+          onRetry={() => {
+            // Hard reload is the safest recovery for an unknown
+            // render-time failure inside a Client Component tree:
+            // it re-fetches the route bundle, re-runs the providers,
+            // and drops any stale in-memory state that contributed
+            // to the error. Cheaper than `setState({ hasError:
+            // false })`, which would re-enter the same broken tree.
+            if (typeof window !== "undefined") {
+              window.location.reload();
+              return;
+            }
+            this.setState({ hasError: false, error: null });
+          }}
+        />
+      );
     }
     return this.props.children;
   }
