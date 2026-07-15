@@ -1,78 +1,56 @@
 "use client";
 
 /**
- * useOfflineStatus — reactive network + queue status.
+ * useOfflineStatus — reactive browser network status.
  *
- * Returns `{ online, queueSize, lastSyncAt }`. The hook subscribes
- * to:
- *   - the browser `online` / `offline` events, and
- *   - the `end` event emitted by `processQueue` (via `onSync`).
+ * Returns `{ online }`. The hook subscribes to the browser
+ * `online` / `offline` events and re-renders the consumer when the
+ * value flips.
  *
- * The component re-renders whenever any of those values change.
+ * ## Why no queue size anymore
+ *
+ * Pre-2026 the offline write queue lived in a Dexie table owned by
+ * `lib/offline`. We replaced that whole layer with PowerSync
+ * (see `app/providers/PowerSyncProvider.tsx`), which manages its own
+ * upload queue internally and surfaces pending-upload counts through
+ * PowerSync's own status hooks (`@powersync/react`).
+ *
+ * Components that need to know "how many writes are pending" should
+ * use PowerSync's status API directly — not this hook. This hook is
+ * purely about the browser's network state.
  */
 
 import { useEffect, useState } from "react";
-import { getStatus, onSync, queueSize } from "@/lib/offline/sync";
 
-export interface UseOfflineStatusResult {
+export interface OfflineStatus {
   online: boolean;
-  queueSize: number;
-  lastSyncAt: number | null;
 }
 
-function readStatus(): UseOfflineStatusResult {
-  return getStatus();
+function readInitial(): OfflineStatus {
+  // Default to `online` during SSR so we never render a degraded UI
+  // on the server. The effect below corrects this on mount.
+  if (typeof navigator === "undefined") return { online: true };
+  return { online: navigator.onLine };
 }
 
-async function readQueueSize(): Promise<number> {
-  return queueSize();
-}
-
-export function useOfflineStatus(): UseOfflineStatusResult {
-  // `online` defaults to `true` in non-browser environments so SSR
-  // renders a non-degraded state. The effect below re-reads on mount.
-  const [status, setStatus] = useState<UseOfflineStatusResult>(() => readStatus());
+export function useOfflineStatus(): OfflineStatus {
+  const [status, setStatus] = useState<OfflineStatus>(readInitial);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    // Sync once on mount in case the initial render happened before
-    // Dexie had a chance to load.
-    setStatus(readStatus());
-    void readQueueSize().then((size) => {
-      setStatus((prev) => ({ ...prev, queueSize: size }));
-    });
+    const handleOnline = (): void => setStatus({ online: true });
+    const handleOffline = (): void => setStatus({ online: false });
 
-    const handleOnline = (): void => {
-      setStatus((prev) => ({ ...prev, online: true }));
-    };
-    const handleOffline = (): void => {
-      setStatus((prev) => ({ ...prev, online: false }));
-    };
+    // Sync once on mount in case the initial render happened before
+    // the navigator state was observable.
+    setStatus({ online: navigator.onLine });
+
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    const unsubscribeSync = onSync((event) => {
-      if (event.type === "end") {
-        setStatus((prev) => ({
-          online: prev.online,
-          queueSize: Math.max(0, prev.queueSize - event.ok - event.failed),
-          lastSyncAt: Date.now(),
-        }));
-        // Authoritative re-read so we don't drift if the local
-        // counter is out of sync with the queue.
-        void readQueueSize().then((size) => {
-          setStatus((prev) => ({ ...prev, queueSize: size, lastSyncAt: Date.now() }));
-        });
-      } else if (event.type === "start") {
-        setStatus((prev) => ({ ...prev, queueSize: event.queueSize }));
-      }
-    });
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
-      unsubscribeSync();
     };
   }, []);
 

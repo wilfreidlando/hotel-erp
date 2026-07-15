@@ -1,0 +1,258 @@
+/**
+ * Module 9 — Reservations client.
+ *
+ * The reservations client is the **operational pivot** of the PMS. It
+ * orchestrates the dependencies on:
+ *
+ *   - **Configuration** (M6) — for cancellation / guarantee / no-show
+ *     / deposit / modification / children policies.
+ *   - **Tarification** (M8) — for the pricing engine: rate plans,
+ *     daily rates, taxes, LOS discounts, seasonal pricing.
+ *   - **Guest** (M24) — for guest lookup / dedupe (Vol.1 §Module 24).
+ *   - **Folio** (X1) — created automatically at check-in.
+ *   - **Check-in** (M14) — opens the folio when the guest arrives.
+ *
+ * The client itself is a thin transport. The pricing logic lives on
+ * the server (`POST /api/v1/reservations/quote` returns the full
+ * breakdown). The client never tries to compute prices locally — that
+ * would create a second source of truth.
+ */
+
+import type { HttpClient } from "../http-client";
+import type {
+  ApiResponse,
+  AvailabilityQuery,
+  AvailabilityResponse,
+  CancelReservationInput,
+  CheckInReservationInput,
+  CreateReservationInput,
+  Guest,
+  GuestMatch,
+  ListReservationsArgs,
+  PaginatedResult,
+  QuoteRequest,
+  Quote,
+  Reservation,
+  UpdateReservationInput,
+  UUID,
+} from "@hotel-erp/domain-types";
+
+export interface ListReservationAuditArgs {
+  reservation_id: UUID;
+  page?: number;
+  per_page?: number;
+}
+
+export class ReservationsClient {
+  public constructor(private readonly http: HttpClient) {}
+
+  // ---- Quote (Pricing engine — M8 + M6) --------------------------------
+  /**
+   * Server-side pricing engine. Combines rate plans, daily rates,
+   * seasonal periods, LOS discounts, taxes, and cancellation policy
+   * snapshot into a `Quote`. Always call this before creating a
+   * reservation to display the price to the guest.
+   */
+  public async quote(input: QuoteRequest): Promise<ApiResponse<Quote>> {
+    return this.http.fetchJson<ApiResponse<Quote>>(`/reservations/quote`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  // ---- Availability ----------------------------------------------------
+  /**
+   * Best-available-rate lookup — what room categories are sellable
+   * for the requested dates and how many units remain.
+   */
+  public async availability(query: AvailabilityQuery): Promise<ApiResponse<AvailabilityResponse>> {
+    return this.http.fetchJson<ApiResponse<AvailabilityResponse>>(`/reservations/availability`, {
+      method: "GET",
+      query,
+    });
+  }
+
+  // ---- CRUD ------------------------------------------------------------
+  public async list(args?: ListReservationsArgs): Promise<PaginatedResult<Reservation>> {
+    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
+    return this.http.fetchJson<PaginatedResult<Reservation>>(`/reservations${qs}`);
+  }
+
+  public async get(id: string): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}`);
+  }
+
+  public async getByReference(reference: string): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(
+      `/reservations/by-reference/${encodeURIComponent(reference)}`,
+    );
+  }
+
+  public async create(input: CreateReservationInput): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async update(
+    id: string,
+    input: UpdateReservationInput,
+  ): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async cancel(
+    id: string,
+    input: CancelReservationInput,
+  ): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/cancel`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  // ---- Workflow transitions -------------------------------------------
+  /**
+   * Confirm a pending reservation. Triggers the guarantee check
+   * (M6 `GuaranteePolicy`). Emits `ReservationConfirmed`.
+   */
+  public async confirm(id: string): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/confirm`, {
+      method: "POST",
+    });
+  }
+
+  /**
+   * Take a guarantee (X6). Updates the reservation.guarantee.status to
+   * `TAKEN`. Typically called from the booking engine or the reception
+   * when the credit-card pre-authorisation succeeds.
+   */
+  public async takeGuarantee(
+    id: string,
+    input: { amount: string; provider_reference: string },
+  ): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/guarantee`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  /**
+   * Mark no-show (Vol.1 §Module 9 no-show handling).
+   * Releases the room back to inventory and applies the no-show policy
+   * (M6 `NoShowPolicy`) — typically a one-night charge.
+   */
+  public async markNoShow(
+    id: string,
+    input: { reason?: string } = {},
+  ): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/no-show`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  /**
+   * Extend the stay after check-in (CDC §Module 14 — prolongation).
+   * Re-runs the pricing engine for the new nights and updates the folio.
+   */
+  public async extend(
+    id: string,
+    input: { new_check_out_date: string; reason?: string },
+  ): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/extend`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  /**
+   * Transfer the guest to another room (Vol.1 §Module 14 — rehousing).
+   * Used when a maintenance issue, complaint, or overbooking requires
+   * a room change mid-stay.
+   */
+  public async transfer(
+    id: string,
+    input: { to_room_id: string; reason: string },
+  ): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/transfer`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  // ---- Guests (M24) ----------------------------------------------------
+  /**
+   * Search for an existing guest by email / phone / name. Used by the
+   * reservation form to dedupe before creating a new guest (Vol.1
+   * §Module 24 — "Détection et fusion de doublons").
+   */
+  public async searchGuests(query: {
+    email?: string;
+    phone?: string;
+    last_name?: string;
+    establishment_id?: UUID;
+  }): Promise<ApiResponse<GuestMatch[]>> {
+    const qs = `?${new URLSearchParams(query as Record<string, string>)}`;
+    return this.http.fetchJson<ApiResponse<GuestMatch[]>>(`/guests/search${qs}`);
+  }
+
+  public async getGuest(id: UUID): Promise<ApiResponse<Guest>> {
+    return this.http.fetchJson<ApiResponse<Guest>>(`/guests/${id}`);
+  }
+
+  // ---- Audit -----------------------------------------------------------
+  /**
+   * Reservation-level audit trail. Includes all domain events that
+   * touched the reservation (Created, Confirmed, Cancelled, Guaranteed,
+   * Transferred, CheckedIn, CheckedOut, …).
+   */
+  public async getAudit(
+    args: ListReservationAuditArgs,
+  ): Promise<ApiResponse<Array<Record<string, unknown>>>> {
+    const qs = `?${new URLSearchParams(
+      Object.fromEntries(Object.entries(args).filter(([, v]) => v != null)) as Record<string, string>,
+    )}`;
+    return this.http.fetchJson<ApiResponse<Array<Record<string, unknown>>>>(
+      `/reservations/${args.reservation_id}/audit${qs}`,
+    );
+  }
+
+  // ---- Offline sync (PowerSync) ---------------------------------------
+  /**
+   * Bulk upsert reservations from an offline terminal. The server
+   * applies LWW via `lamport_seq` and re-validates availability — if
+   * the room has been sold to another guest in the meantime, the
+   * reservation is rejected with a `RESERVATION_CONFLICT` error and
+   * the client must propose an alternative (rehousing).
+   */
+  public async syncReservations(payload: {
+    reservations: unknown[];
+    terminal_id?: string | null;
+  }): Promise<unknown> {
+    return this.http.fetchJson(`/sync/reservations`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+}
+
+// Re-export input types so consumers don't need a second import path.
+export type {
+  AvailabilityQuery,
+  AvailabilityResponse,
+  CancelReservationInput,
+  CheckInReservationInput,
+  CreateReservationInput,
+  Guest,
+  GuestMatch,
+  ListReservationsArgs,
+  QuoteRequest,
+  Quote,
+  Reservation,
+  UpdateReservationInput,
+};
