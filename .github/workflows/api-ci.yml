@@ -1,0 +1,98 @@
+name: API CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "hotel-erp-api/**"
+      - ".github/workflows/api-ci.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "hotel-erp-api/**"
+
+defaults:
+  run:
+    working-directory: hotel-erp-api
+
+jobs:
+  test:
+    name: Lint + Test + Static Analysis
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: hotel_erp_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 5
+
+    env:
+      APP_ENV: testing
+      APP_KEY: "base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: hotel_erp_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      MAIL_MAILER: array
+      POWERSYNC_JWT_SECRET: ci-test-secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_pgsql, redis
+          coverage: xdebug
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: hotel-erp-api/vendor
+          key: ${{ runner.os }}-composer-${{ hashFiles('hotel-erp-api/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Pint lint check
+        run: vendor/bin/pint --test
+
+      - name: PHPStan static analysis
+        run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress
+
+      - name: Run migrations
+        run: php artisan migrate --force --no-interaction
+
+      - name: Run Pest test suite
+        run: php artisan test --parallel --coverage --min=80
+
+  security:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Composer audit
+        working-directory: hotel-erp-api
+        run: composer audit

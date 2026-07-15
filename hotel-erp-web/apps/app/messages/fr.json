@@ -1,0 +1,638 @@
+{
+  "app": {
+    "name": "Hotel ERP",
+    "tagline": "Plateforme de gestion hôtelière multi-établissements",
+    "copyright": "© {year} Hotel ERP — Conçu pour l'hôtellerie boutique"
+  },
+  "nav": {
+    "dashboard": "Tableau de bord",
+    "establishments": "Établissements",
+    "groups": "Groupes",
+    "brands": "Marques",
+    "departments": "Départements",
+    "terminals": "Terminaux",
+    "rooms": "Chambres",
+    "reservations": "Réservations",
+    "configuration": "Configuration",
+    "subscription": "Abonnement",
+    "settings": "Paramètres",
+    "logout": "Déconnexion"
+  },
+  "common": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "create": "Créer",
+    "search": "Rechercher",
+    "loading": "Chargement…",
+    "noResults": "Aucun résultat",
+    "confirm": "Confirmer",
+    "back": "Retour",
+    "next": "Suivant",
+    "previous": "Précédent",
+    "actions": "Actions",
+    "status": "Statut",
+    "name": "Nom",
+    "code": "Code",
+    "description": "Description",
+    "country": "Pays",
+    "currency": "Devise",
+    "timezone": "Fuseau horaire",
+    "active": "Actif",
+    "inactive": "Inactif",
+    "yes": "Oui",
+    "no": "Non",
+    "all": "Tous",
+    "filter": "Filtrer",
+    "reset": "Réinitialiser",
+    "add": "Ajouter",
+    "new": "Nouveau",
+    "details": "Détails",
+    "open": "Ouvrir",
+    "close": "Fermer",
+    "submit": "Soumettre",
+    "retry": "Réessayer",
+    "error": "Erreur",
+    "success": "Succès",
+    "warning": "Attention",
+    "info": "Info",
+    "required": "Requis",
+    "optional": "Optionnel",
+    "updated": "Mis à jour",
+    "created": "Créé",
+    "deleted": "Supprimé",
+    "page": "Page",
+    "of": "sur",
+    "showing": "Affichage de",
+    "to": "à",
+    "items": "éléments",
+    "and": "et",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu",
+    "mainNav": "Navigation principale",
+    "updatedAt": "Mis �� jour",
+    "createdAt": "CrǸǸ le",
+    "searchPlaceholder": "Rechercher�?",
+    "globalSearch": "Recherche globale",
+    "language": "Langue",
+    "notifications": "Notifications",
+    "theme": {
+      "toggle": "Changer le thème. Thème actuel : {current}",
+      "next": "Passer au thème : {next}",
+      "label": {
+        "light": "clair",
+        "dark": "sombre",
+        "system": "système"
+      }
+    },
+    "validation": {
+      "minChars": "Min. {count} caractères",
+      "selectGroup": "Sélectionnez un groupe",
+      "isoCountry": "Code pays ISO 3166-1 alpha-2 (2 lettres)",
+      "isoCurrency": "Code devise ISO 4217 (3 lettres)",
+      "timezoneRequired": "Fuseau horaire requis",
+      "timeHHMM": "Format HH:MM attendu",
+      "uuid": "Identifiant invalide",
+      "required": "Champ requis"
+    },
+    "collapse": "Replier",
+    "expand": "Déplier",
+    "locale": {
+      "fr": "Français",
+      "en": "English"
+    },
+    "skeleton": {
+      "loading": "Chargement…"
+    },
+    "userMenu": "Menu utilisateur"
+  },
+  "dashboard": {
+    "subtitle": "Vue consolidǸe du groupe et des Ǹtablissements."
+  },
+  "errors": {
+    "generic": "Une erreur est survenue. Veuillez rǸessayer.",
+    "network": "Impossible de joindre le serveur. VǸrifiez votre connexion.",
+    "validation": "Veuillez corriger les erreurs du formulaire.",
+    "notFound": "Ressource introuvable.",
+    "forbidden": "Action non autorisǸe.",
+    "unauthorized": "Session expirǸe. Veuillez vous reconnecter.",
+    "conflict": "Conflit avec l'Ǹtat actuel.",
+    "rateLimited": "Trop de requǦtes. Veuillez patienter.",
+    "boundary": {
+      "title": "Une erreur est survenue",
+      "unknownError": "Erreur inconnue",
+      "retry": "RǸessayer"
+    }
+  },
+  "establishment": {
+    "list": {
+      "title": "Établissements",
+      "subtitle": "Gérez vos hôtels, résidences et resorts.",
+      "new": "Nouvel établissement",
+      "searchPlaceholder": "Rechercher par nom, ville ou pays…",
+      "empty": "Aucun établissement. Créez votre premier établissement pour commencer.",
+      "filters": {
+        "status": "Statut",
+        "group": "Groupe",
+        "brand": "Marque"
+      }
+    },
+    "status": {
+      "draft": "Brouillon",
+      "active": "Actif",
+      "paused": "En pause",
+      "archived": "Archivé"
+    },
+    "form": {
+      "title": {
+        "create": "Nouvel établissement",
+        "edit": "Modifier l'établissement"
+      },
+      "sections": {
+        "identity": "Identité",
+        "location": "Adresse et localisation",
+        "operation": "Paramètres opérationnels",
+        "hierarchy": "Rattachement"
+      },
+      "fields": {
+        "name": "Nom commercial",
+        "legal_name": "Raison sociale",
+        "tax_id": "Numéro fiscal",
+        "group_id": "Groupe",
+        "brand_id": "Marque",
+        "country_code": "Code pays (ISO 3166-1 alpha-2)",
+        "timezone": "Fuseau horaire (IANA)",
+        "currency": "Devise (ISO 4217)",
+        "star_rating": "Classement (étoiles)",
+        "category": "Catégorie",
+        "check_in_time": "Heure de check-in",
+        "check_out_time": "Heure de check-out",
+        "address": {
+          "street": "Rue",
+          "city": "Ville",
+          "postal_code": "Code postal",
+          "country": "Pays",
+          "region": "Région"
+        }
+      },
+      "placeholders": {
+        "name": "Hôtel de la Paix",
+        "legal_name": "Société Hôtelière de la Paix SARL",
+        "tax_id": "FR12345678901",
+        "country_code": "FR",
+        "currency": "EUR",
+        "timezone": "Europe/Paris",
+        "star_rating": "4"
+      },
+      "hints": {
+        "name": "Nom affiché dans l'interface et les documents internes.",
+        "tax_id": "Numéro d'identification fiscale (SIRET, VAT, etc.)"
+      },
+      "actions": {
+        "save": "Enregistrer l'établissement",
+        "create": "Créer l'établissement",
+        "cancel": "Annuler"
+      },
+      "codeAndCreatedAt": "Code : {code} · Créé : {date}"
+    },
+    "detail": {
+      "title": "Fiche établissement",
+      "tabs": {
+        "overview": "Vue d'ensemble",
+        "departments": "Départements",
+        "terminals": "Terminaux",
+        "history": "Historique"
+      },
+      "actions": {
+        "edit": "Modifier",
+        "activate": "Activer",
+        "pause": "Mettre en pause",
+        "archive": "Archiver",
+        "delete": "Supprimer"
+      },
+      "delete": {
+        "title": "Supprimer cet établissement ?",
+        "message": "Cette action est irréversible. Toutes les données liées (chambres, départements, terminaux) seront également supprimées."
+      }
+    },
+    "messages": {
+      "created": "Établissement créé avec succès.",
+      "updated": "Établissement mis à jour.",
+      "deleted": "Établissement supprimé.",
+      "activated": "Établissement activé.",
+      "paused": "Établissement mis en pause.",
+      "archived": "Établissement archivé."
+    }
+  },
+  "group": {
+    "list": {
+      "title": "Groupes hôteliers",
+      "subtitle": "Niveau le plus haut de la hiérarchie multi-tenant.",
+      "new": "Nouveau groupe",
+      "empty": "Aucun groupe. Créez un groupe pour y rattacher vos marques et établissements."
+    },
+    "form": {
+      "name": "Nom du groupe",
+      "legal_name": "Raison sociale",
+      "tax_id": "Identifiant fiscal",
+      "country_code": "Code pays"
+    },
+    "messages": {
+      "created": "Groupe créé avec succès.",
+      "updated": "Groupe mis à jour.",
+      "deleted": "Groupe supprimé."
+    }
+  },
+  "brand": {
+    "list": {
+      "title": "Marques",
+      "subtitle": "Sous-ensembles d'un groupe avec charte et standards propres.",
+      "new": "Nouvelle marque",
+      "empty": "Aucune marque."
+    },
+    "form": {
+      "name": "Nom de la marque",
+      "code": "Code (3-8 caractères)",
+      "description": "Description",
+      "logo_url": "URL du logo",
+      "primary_color": "Couleur principale (hex)"
+    },
+    "messages": {
+      "created": "Marque créée avec succès.",
+      "updated": "Marque mise à jour.",
+      "deleted": "Marque supprimée."
+    }
+  },
+  "department": {
+    "list": {
+      "title": "Départements",
+      "subtitle": "Sous-structures internes d'un établissement.",
+      "new": "Nouveau département",
+      "empty": "Aucun département."
+    },
+    "form": {
+      "name": "Nom du département",
+      "code": "Code",
+      "description": "Description",
+      "parent_id": "Département parent"
+    },
+    "messages": {
+      "created": "Département créé avec succès.",
+      "updated": "Département mis à jour.",
+      "deleted": "Département supprimé."
+    }
+  },
+  "terminal": {
+    "list": {
+      "title": "Terminaux",
+      "subtitle": "Tablettes, postes de caisse, bornes — chaque terminal est tracé individuellement.",
+      "new": "Enregistrer un terminal",
+      "empty": "Aucun terminal enregistré pour cet établissement."
+    },
+    "form": {
+      "name": "Nom du terminal",
+      "type": "Type",
+      "platform": "Plateforme",
+      "app_version": "Version de l'application",
+      "department_id": "DǸpartement",
+      "capabilities": "CapacitǸs (JSON)",
+      "establishment_id": "Ǹtablissement",
+      "establishmentPlaceholder": "UUID de l'Ǹtablissement",
+      "capabilitiesHint": "JSON, ex: {\"printer\":true,\"scanner\":false}"
+    },
+    "type": {
+      "tablet": "Tablette",
+      "pos": "Caisse",
+      "kiosk": "Borne",
+      "backoffice": "Back-office"
+    },
+    "status": {
+      "active": "Actif",
+      "revoked": "Révoqué",
+      "lost": "Perdu",
+      "decommissioned": "Désactivé"
+    },
+    "messages": {
+      "registered": "Terminal enregistré avec succès.",
+      "revoked": "Terminal révoqué.",
+      "decommissioned": "Terminal désactivé."
+    },
+    "actions": {
+      "register": "Enregistrer",
+      "revoke": "RǸvoquer",
+      "decommission": "DǸsactiver",
+      "revokeTitle": "RǸvoquer ce terminal ?",
+      "revokeDescription": "La rǸvocation dǸsactive immǸdiatement la capacitǸ du terminal �� synchroniser.",
+      "revokeConfirm": "RǸvoquer",
+      "reasonLabel": "Motif (obligatoire)",
+      "reasonPlaceholder": "Vol, panne, fin de service�?"
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Connexion",
+      "subtitle": "Connectez-vous à votre espace de gestion hôtelière.",
+      "email": "Adresse e-mail",
+      "password": "Mot de passe",
+      "submit": "Se connecter",
+      "submitting": "Connexion en cours…",
+      "forgotPassword": "Mot de passe oublié ?",
+      "contactAdmin": "Contactez votre administrateur",
+      "genericError": "Impossible de se connecter. Vérifiez vos identifiants.",
+      "mfaTitle": "Vérification en deux étapes",
+      "mfaSubtitle": "Saisissez le code à 6 chiffres de votre application d'authentification pour {email}.",
+      "mfaCode": "Code de vérification",
+      "verify": "Vérifier",
+      "verifying": "Vérification…",
+      "backToCredentials": "Revenir à la saisie du mot de passe"
+    },
+    "errors": {
+      "emailInvalid": "Adresse e-mail invalide.",
+      "passwordMin": "Le mot de passe doit contenir au moins 8 caractères.",
+      "mfaCodeInvalid": "Le code doit comporter exactement 6 chiffres.",
+      "mfaMissingToken": "Jeton MFA manquant dans la réponse serveur."
+    },
+    "logout": {
+      "success": "Vous avez été déconnecté."
+    },
+    "hero": {
+      "headline1": "L'hôtellerie indépendante,",
+      "headline2": "enfin outillée comme les grands.",
+      "subtitle": "PMS, channel manager, facturation et maintenance dans une seule plateforme. Conçue pour les hôteliers qui veulent garder le contrôle.",
+      "footnote": "Hotel ERP — Conçu pour l'hôtellerie indépendante",
+      "tags": {
+        "offline": "Offline-first",
+        "multiTenant": "Multi-établissement",
+        "openApi": "API ouverte"
+      }
+    }
+  },
+  "offline": {
+    "statusBar": {
+      "offline": "Hors ligne — vos modifications sont enregistrées localement",
+      "queued": "{count, plural, =0 {Aucune modification en attente} one {# modification en attente de synchronisation} other {# modifications en attente de synchronisation}}"
+    },
+    "reception": {
+      "statusSectionLabel": "État de la connexion",
+      "statusOnline": "En ligne",
+      "statusOffline": "Hors ligne",
+      "statusQueue": "{count} en attente",
+      "statusCached": "Données locales",
+      "statusLastSync": "Dernière sync : {time}",
+      "forceSync": "Forcer la synchronisation",
+      "establishmentSectionLabel": "Établissement",
+      "establishmentLabel": "Établissement",
+      "roomsSectionLabel": "Chambres",
+      "roomsTitle": "Chambres",
+      "refresh": "Actualiser",
+      "actionSectionLabel": "Action rapide",
+      "pendingBadge": "En attente",
+      "actionCheckin": "Arrivée",
+      "actionCheckout": "Départ",
+      "actionClean": "Nettoyée",
+      "actionMaintenance": "Maintenance",
+      "actionCheckinTitle": "Enregistrement d'un client",
+      "actionCheckoutTitle": "Départ du client",
+      "actionCheckoutDescription": "La chambre passera en statut « {status} » et sera nettoyée par la suite.",
+      "actionCleanTitle": "Marquer comme nettoyée",
+      "actionCleanDescription": "La chambre passera en statut « {status} » et redeviendra disponible à la vente.",
+      "actionMaintenanceTitle": "Bloquer pour maintenance",
+      "actionMaintenanceDescription": "La chambre passera en statut « {status} » et ne sera plus assignable.",
+      "confirm": "Confirmer",
+      "confirmQueued": "En attente de sync",
+      "errors": {
+        "establishmentsLoad": "Impossible de charger la liste des établissements."
+      },
+      "empty": {
+        "establishmentsTitle": "Aucun établissement",
+        "establishmentsDescription": "Demandez à votre administrateur de créer un établissement pour commencer.",
+        "roomsTitle": "Aucune chambre",
+        "roomsDescription": "Scannez un QR code pour ajouter une chambre, ou changez d'établissement.",
+        "scanCta": "Scanner un QR code"
+      }
+    },
+    "checkin": {
+      "roomNumber": "Chambre",
+      "roomPlaceholder": "Sélectionner une chambre",
+      "submitQueued": "En attente de sync",
+      "queuedTitle": "En attente de synchronisation",
+      "queuedDescription": "Votre enregistrement sera envoyé au serveur dès que la connexion sera rétablie.",
+      "confirmedTitle": "Enregistrement confirmé",
+      "confirmedDescription": "Le client a été enregistré avec succès.",
+      "errors": {
+        "roomRequired": "Sélectionnez une chambre.",
+        "nameRequired": "Le nom du client est requis.",
+        "emailInvalid": "Adresse e-mail invalide.",
+        "checkInRequired": "Date d'arrivée requise.",
+        "checkOutRequired": "Date de départ requise.",
+        "checkOutBeforeCheckIn": "La date de départ doit suivre la date d'arrivée."
+      }
+    }
+  },
+  "room": {
+    "list": {
+      "title": "Chambres",
+      "subtitle": "Gestion des chambres physiques de chaque établissement.",
+      "new": "Nouvelle chambre",
+      "empty": "Aucune chambre enregistrée."
+    },
+    "rack": {
+      "title": "Plan des chambres",
+      "subtitle": "Vue d'ensemble de l'occupation par étage.",
+      "date": "Date du plan",
+      "floor": "Étage",
+      "allFloors": "Tous les étages",
+      "refresh": "Actualiser",
+      "empty": "Aucune chambre à afficher pour ce filtre.",
+      "noEstablishment": "Sélectionnez un établissement pour afficher le plan des chambres."
+    },
+    "status": {
+      "vacant_clean": "Vacant propre",
+      "vacant_dirty": "Vacant sale",
+      "occupied_clean": "Occupé propre",
+      "occupied_dirty": "Occupé sale",
+      "out_of_order": "Hors service",
+      "out_of_service": "Non distribuable",
+      "blocked": "Bloqué",
+      "inspected": "Inspecté"
+    },
+    "assign": {
+      "title": "Attribuer la chambre",
+      "guest_name": "Nom du client",
+      "guest_email": "E-mail du client",
+      "check_in_date": "Date d'arrivée",
+      "check_out_date": "Date de départ",
+      "reservation_id": "ID de réservation",
+      "notes": "Notes",
+      "submit": "Confirmer l'attribution",
+      "back": "Retour à la chambre"
+    },
+    "housekeeping": {
+      "title": "�%tage & mǸnage",
+      "markDone": "Marquer comme nettoyǸe",
+      "marked": "Chambre marquǸe comme nettoyǸe."
+    },
+    "card": {
+      "roomNumber": "Chambre {number}",
+      "floor": "Ǹtage {floor}",
+      "pmr": "PMR",
+      "connecting": "Communicante",
+      "notAssignable": "Non distribuable",
+      "inactive": "Inactive"
+    },
+    "messages": {
+      "assigned": "Chambre attribuée avec succès.",
+      "housekeepingDone": "Chambre marquée comme propre.",
+      "statusUpdated": "Statut mis à jour."
+    }
+  },
+  "configuration": {
+    "title": "Configuration",
+    "subtitle": "Personnalisez les politiques, les séquences de documents et les moyens de paiement.",
+    "sections": {
+      "policies": {
+        "title": "Politiques",
+        "subtitle": "Conditions d'annulation, garanties, taxes, frais de service…",
+        "card": "Politiques",
+        "new": "Nouvelle politique",
+        "empty": "Aucune politique pour ce type."
+      },
+      "documentSequences": {
+        "title": "Numérotation des documents",
+        "subtitle": "Compteurs auto-incrémentés pour factures, devis et reçus.",
+        "new": "Nouvelle séquence",
+        "empty": "Aucune séquence de numérotation configurée."
+      },
+      "paymentMethods": {
+        "title": "Moyens de paiement",
+        "subtitle": "Espèces, cartes, virements, chèques…",
+        "new": "Nouveau moyen de paiement",
+        "empty": "Aucun moyen de paiement configuré."
+      }
+    },
+    "policyType": {
+      "cancellation": "Annulation",
+      "guarantee": "Garantie",
+      "deposit": "Acompte",
+      "no_show": "No-show",
+      "child": "Enfants",
+      "extra_bed": "Lit supplémentaire",
+      "smoking": "Tabac",
+      "pet": "Animaux",
+      "tax": "Taxes",
+      "service_fee": "Frais de service",
+      "city_tax": "Taxe de séjour",
+      "vat": "TVA"
+    },
+    "policyForm": {
+      "code": "Code",
+      "name": "Nom",
+      "description": "Description",
+      "priority": "Priorité",
+      "effective_from": "Applicable à partir du",
+      "effective_to": "Applicable jusqu'au",
+      "is_active": "Active",
+      "rules": "Règles (JSON)",
+      "rulesHint": "Objet JSON décrivant les règles métier de la politique."
+    },
+    "documentSequenceForm": {
+      "establishment_id": "Établissement",
+      "document_type": "Type de document",
+      "prefix": "Préfixe",
+      "suffix": "Suffixe",
+      "next_value": "Prochaine valeur",
+      "padding": "Largeur du compteur",
+      "reset_period": "Période de réinitialisation",
+      "is_active": "Active"
+    },
+    "documentType": {
+      "invoice": "Facture",
+      "receipt": "Reçu",
+      "quote": "Devis",
+      "credit_note": "Avoir",
+      "proforma": "Facture pro forma",
+      "reservation": "Réservation"
+    },
+    "resetPeriod": {
+      "never": "Jamais",
+      "yearly": "Annuelle",
+      "monthly": "Mensuelle"
+    },
+    "paymentMethodForm": {
+      "establishment_id": "Établissement",
+      "code": "Code",
+      "name": "Nom",
+      "type": "Type",
+      "provider": "Prestataire",
+      "surcharges": "Surcharges (JSON)",
+      "is_active": "Active"
+    },
+    "paymentType": {
+      "cash": "Espèces",
+      "card": "Carte",
+      "transfer": "Virement",
+      "cheque": "Chèque",
+      "voucher": "Bon",
+      "other": "Autre"
+    },
+    "messages": {
+      "policyCreated": "Politique créée.",
+      "policyUpdated": "Politique mise à jour.",
+      "policyDeleted": "Politique supprimée.",
+      "sequenceCreated": "Séquence créée.",
+      "sequenceUpdated": "Séquence mise à jour.",
+      "sequenceDeleted": "Séquence supprimée.",
+      "paymentMethodCreated": "Moyen de paiement créé.",
+      "paymentMethodUpdated": "Moyen de paiement mis à jour.",
+      "paymentMethodDeleted": "Moyen de paiement supprimé."
+    }
+  },
+  "subscription": {
+    "current": {
+      "title": "Mon abonnement",
+      "subtitle": "Plan, statut et historique de facturation.",
+      "noSubscription": "Vous n'avez pas encore d'abonnement actif.",
+      "subscribeCta": "Voir les plans",
+      "status": "Statut",
+      "currentPlan": "Plan actuel",
+      "renewsOn": "Renouvellement",
+      "trialEndsAt": "Fin de la période d'essai",
+      "canceledAt": "Annulé le",
+      "managePlan": "Changer de plan",
+      "cancel": "Annuler l'abonnement",
+      "confirmCancel": {
+        "title": "Annuler l'abonnement ?",
+        "message": "Vous conserverez l'accès jusqu'à la fin de la période en cours. Vous pouvez réactiver l'abonnement à tout moment avant cette date."
+      }
+    },
+    "status": {
+      "trialing": "Période d'essai",
+      "active": "Actif",
+      "past_due": "Paiement en retard",
+      "paused": "En pause",
+      "canceled": "Annulé",
+      "expired": "Expiré"
+    },
+    "plans": {
+      "title": "Choisissez votre plan",
+      "subtitle": "Des offres adaptées à la taille de votre groupe hôtelier.",
+      "perMonth": "/ mois",
+      "perYear": "/ an",
+      "maxEstablishments": "{count} établissement(s)",
+      "maxRooms": "{count} chambre(s) par établissement",
+      "maxUsers": "{count} utilisateur(s)",
+      "trial": "{days} jours d'essai",
+      "subscribe": "Souscrire",
+      "currentPlan": "Plan actuel",
+      "selectPlan": "Sélectionner",
+      "loading": "Chargement des plans…",
+      "error": "Impossible de charger les plans.",
+      "empty": "Aucun plan disponible pour le moment.",
+      "subscribeSuccess": "Abonnement activé.",
+      "changeSuccess": "Plan modifié.",
+      "cancelSuccess": "Abonnement annulé."
+    },
+    "currentPeriod": "Période en cours"
+  }
+}

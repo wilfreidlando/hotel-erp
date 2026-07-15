@@ -1,0 +1,81 @@
+name: API CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "config/**"
+      - "database/**"
+      - "routes/**"
+      - "tests/**"
+      - "bootstrap/**"
+      - "composer.json"
+      - "phpunit.xml"
+      - "phpstan.neon"
+      - "pint.json"
+      - ".github/workflows/**"
+  pull_request:
+    branches: [main]
+
+env:
+  APP_ENV: testing
+  APP_KEY: base64:kL1m2n3o4p5q6r7s8t9u0v1w2x3y4z5a6b7c8d9e0f=
+  DB_CONNECTION: pgsql
+  DB_HOST: 127.0.0.1
+  DB_PORT: 5432
+  DB_DATABASE: hotel_erp_test
+  DB_USERNAME: postgres
+  DB_PASSWORD: postgres
+  POWERSYNC_JWT_SECRET: dev-only-do-not-use-in-prod
+
+jobs:
+  test:
+    name: Lint, static-analysis, tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: hotel_erp_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_pgsql, intl, zip, bcmath, pcntl, redis
+          coverage: none
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.json') }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Copy .env
+        run: cp .env.example .env
+
+      - name: Lint (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Static analysis (PHPStan level 9)
+        run: vendor/bin/phpstan analyse --memory-limit=512M --no-progress
+
+      - name: Run tests (Pest)
+        run: vendor/bin/pest --compact

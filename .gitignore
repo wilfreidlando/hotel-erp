@@ -1,0 +1,52 @@
+# --- Node / frontend ------------------------------------------------------
+node_modules/
+.next/
+.turbo/
+.pnpm-store/
+*.log
+.DS_Store
+.vscode/
+.idea/
+coverage/
+.tsbuildinfo
+
+# Local env files (never commit secrets)
+.env
+.env.local
+.env.*.local
+
+# --- PHP / Laravel --------------------------------------------------------
+vendor/
+*.swp
+.phpunit.result.cache
+.phpunit.cache/
+.phpstan.cache
+
+# Laravel
+storage/framework/cache/data/
+storage/framework/sessions/
+storage/framework/views/
+storage/logs/
+bootstrap/cache/*.php
+!bootstrap/cache/.gitkeep
+
+# SQLite dev DB
+database/database.sqlite
+database/database.sqlite-journal
+
+# --- Docker --------------------------------------------------------------
+# No compose file patterns here — the docker-compose.yml IS committed.
+
+# --- Build artifacts ------------------------------------------------------
+build/
+dist/
+out/
+*.tsbuildinfo
+
+# --- Editor / OS ---------------------------------------------------------
+Thumbs.db
+
+# --- Local audit / harness scratch --------------------------------------
+.mavis/plans/.lock
+.mavis/plans/*/state.json.bak
+.harness/changelogs/*.local.md

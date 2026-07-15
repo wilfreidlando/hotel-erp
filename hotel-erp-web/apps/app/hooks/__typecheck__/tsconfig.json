@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowSyntheticDefaultImports": true,
+    "jsx": "preserve",
+    "baseUrl": "../..",
+    "paths": {
+      "@/lib/offline": ["./lib/offline/index"],
+      "@/lib/offline/*": ["./lib/offline/*"],
+      "@/lib/api-client": ["./lib/api-client"]
+    }
+  },
+  "include": [
+    "../use-offline-cache.ts",
+    "../use-offline-mutation.ts",
+    "../use-offline-status.ts",
+    "../use-offline-init.ts"
+  ]
+}

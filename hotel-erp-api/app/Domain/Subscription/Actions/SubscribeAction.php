@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Subscription\Actions;
+
+use App\Domain\Subscription\Actions\Inputs\SubscribeInput;
+use App\Domain\Subscription\Events\SubscriptionStarted;
+use App\Domain\Subscription\Exceptions\AlreadySubscribedException;
+use App\Domain\Subscription\Models\Plan;
+use App\Domain\Subscription\Models\Subscription;
+use App\Domain\Support\BaseAction;
+use Illuminate\Support\Carbon;
+
+/**
+ * Subscribes an establishment to a plan.
+ *
+ * Vol.1 §Module 7:
+ *   "Un groupe ou établissement souscrit à une offre, ou démarre
+ *    une période d'essai gratuit à durée limitée."
+ *
+ * Business rules:
+ *   - The plan must be active.
+ *   - The establishment must not already have an active or
+ *     trialing subscription (one sub per establishment).
+ *   - The first period starts NOW; the end depends on
+ *     `plan.billing_period` (monthly / yearly).
+ *   - If `start_trial = true` and the plan offers `trial_days`,
+ *     the subscription starts in TRIALING status and the trial
+ *     ends at `trial_ends_at`.
+ */
+final class SubscribeAction extends BaseAction
+{
+    public function execute(SubscribeInput $input): Subscription
+    {
+        return $this->transaction(function () use ($input): Subscription {
+            $plan = Plan::findOrFail($input->plan_id);
+
+            if (! $plan->isActive()) {
+                throw new \App\Domain\Subscription\Exceptions\PlanNotActiveException(
+                    "Plan {$plan->code} is not available for new subscriptions."
+                );
+            }
+
+            $existing = Subscription::query()
+                ->where('establishment_id', $input->establishment_id)
+                ->whereIn('status', [
+                    Subscription::STATUS_TRIALING,
+                    Subscription::STATUS_ACTIVE,
+                ])
+                ->exists();
+
+            if ($existing) {
+                throw new AlreadySubscribedException(
+                    "Establishment {$input->establishment_id} already has an active subscription."
+                );
+            }
+
+            $now = Carbon::now();
+            $isTrial = $input->start_trial && $plan->trial_days > 0;
+            $status = $isTrial ? Subscription::STATUS_TRIALING : Subscription::STATUS_ACTIVE;
+            $trialEndsAt = $isTrial ? $now->copy()->addDays($plan->trial_days) : null;
+            $periodEndsAt = $this->computePeriodEnd($now, $plan->billing_period, $isTrial, $plan->trial_days);
+
+            $subscription = Subscription::create([
+                'plan_id' => $plan->id,
+                'establishment_id' => $input->establishment_id,
+                'status' => $status,
+                'trial_ends_at' => $trialEndsAt,
+                'current_period_starts_at' => $now,
+                'current_period_ends_at' => $periodEndsAt,
+            ]);
+
+            $this->emit(new SubscriptionStarted(
+                subscription: $subscription,
+                plan: $plan,
+                isTrial: $isTrial,
+                actorId: $input->actor_id,
+            ));
+
+            return $subscription;
+        });
+    }
+
+    private function computePeriodEnd(Carbon $now, string $period, bool $isTrial, int $trialDays): Carbon
+    {
+        if ($isTrial) {
+            return $now->copy()->addDays($trialDays);
+        }
+        return match ($period) {
+            Plan::PERIOD_YEARLY => $now->copy()->addYear(),
+            default => $now->copy()->addMonth(),
+        };
+    }
+}

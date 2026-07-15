@@ -1,0 +1,81 @@
+# =============================================================================
+# Hotel ERP API — .dockerignore
+# =============================================================================
+# Everything that should NEVER end up in a Docker build context for the
+# Laravel API. Smaller build context = faster `docker build`, smaller
+# cache footprint, and fewer accidental leaks of secrets / local state.
+#
+# Rules of thumb:
+#   1. Ignore VCS noise (.git, .github, .gitattributes, …)
+#   2. Ignore IDE / editor state (.idea, .vscode, *.swp, …)
+#   3. Ignore dependency folders — they're rebuilt inside the image
+#   4. Ignore test artefacts and large static assets
+#   5. Ignore local env / log / cache files (secrets & noise)
+# =============================================================================
+
+# ---- Version control & IDE -------------------------------------------------
+.git
+.gitignore
+.gitattributes
+.github
+.idea
+.vscode
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ---- Dependency folders (rebuilt inside the image) -------------------------
+node_modules
+vendor
+.pnp
+.pnp.js
+
+# ---- Tests & documentation (not needed at runtime) -------------------------
+tests
+docs
+.phpunit.cache
+.phpunit.result.cache
+.phpstan.cache
+test-coverage
+coverage
+.nyc_output
+
+# ---- Storage (ephemeral — never bake into an image) ------------------------
+storage/logs
+storage/framework/cache
+storage/framework/sessions
+storage/framework/views
+storage/framework/testing
+storage/debugbar
+bootstrap/cache/*.php
+!bootstrap/cache/.gitkeep
+
+# ---- Local environment & secrets ------------------------------------------
+.env
+.env.*
+!.env.example
+.env.backup
+auth.json
+npm-shrinkwrap.json
+yarn-error.log
+*.local
+
+# ---- Build / CI artefacts ---------------------------------------------------
+docker-compose.override.yml
+Dockerfile.bak
+*.log
+*.pid
+*.seed
+*.pid.lock
+tools
+node_modules/.cache
+.eslintcache
+.parcel-cache
+
+# ---- Large static assets that don't belong in the image -------------------
+public/storage
+public/build
+public/hot
+public/mix-manifest.json
+storage/app/public

@@ -1,0 +1,383 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Api\V1\Configuration\CurrencyController;
+use App\Http\Controllers\Api\V1\Configuration\DocumentTemplateController;
+use App\Http\Controllers\Api\V1\Configuration\EmailTemplateController;
+use App\Http\Controllers\Api\V1\Configuration\RatePeriodController;
+use App\Http\Controllers\Api\V1\Configuration\RoleThresholdController;
+use App\Http\Controllers\Api\V1\Configuration\SmsTemplateController;
+use App\Http\Controllers\Api\V1\Configuration\TaxController;
+use App\Http\Controllers\Api\V1\Configuration\WorkflowController;
+use App\Http\Controllers\Api\V1\Establishment\BrandController;
+use App\Http\Controllers\Api\V1\Establishment\DepartmentController;
+use App\Http\Controllers\Api\V1\Establishment\EstablishmentController;
+use App\Http\Controllers\Api\V1\Establishment\GroupController;
+use App\Http\Controllers\Api\V1\Establishment\TerminalController;
+use App\Http\Controllers\Api\V1\Establishment\UserEstablishmentController;
+use App\Http\Controllers\Api\V1\Identity\AuthController;
+use App\Http\Controllers\Api\V1\Identity\InvitationController;
+use App\Http\Controllers\Api\V1\Identity\RoleController;
+use App\Http\Controllers\Api\V1\Identity\SessionController;
+use App\Http\Controllers\Api\V1\Identity\UserController;
+use App\Http\Controllers\Api\V1\Integration\IntegrationController;
+use App\Http\Controllers\Api\V1\Rate\RatePlanController;
+use App\Http\Controllers\Api\V1\RoomCategoryController;
+use App\Http\Controllers\Api\V1\RoomController;
+use App\Http\Controllers\Api\V1\Sync\SyncRoomsController;
+use App\Http\Controllers\Api\V1\RoomCategoryEquipmentController;
+use App\Http\Controllers\Api\V1\RoomCategoryPhotoController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| API Routes — /api/v1/*
+|--------------------------------------------------------------------------
+|
+| Thin controllers only (max ~30 lines, no business logic). All business
+| rules live in app/Domain/<Context>/Actions/. The FormRequest → DTO →
+| Action → Resource pattern is mandatory.
+|
+| The middleware pipeline (auth, scope, throttle) is configured here, NOT
+| in the controller. Keep controller bodies ≤ 5 lines.
+|
+*/
+
+Route::middleware(['auth:sanctum'])->group(function (): void {
+    // ─── Module 1 — Establishment (multi-tenant hierarchy) ──────────────────
+    // Groups are global (no tenant middleware). Only platform admins can
+    // touch them.
+    Route::prefix('groups')->group(function (): void {
+        Route::get('/', [GroupController::class, 'index']);
+        Route::post('/', [GroupController::class, 'store']);
+        Route::get('{id}', [GroupController::class, 'show']);
+        Route::patch('{id}', [GroupController::class, 'update']);
+        Route::delete('{id}', [GroupController::class, 'destroy']);
+    });
+
+    // Brands are group-scoped. Most actions are platform-admin only.
+    Route::prefix('brands')->group(function (): void {
+        Route::get('/', [BrandController::class, 'index']);
+        Route::post('/', [BrandController::class, 'store']);
+        Route::get('{id}', [BrandController::class, 'show']);
+        Route::patch('{id}', [BrandController::class, 'update']);
+        Route::delete('{id}', [BrandController::class, 'destroy']);
+    });
+
+    // Establishments — the primary tenant unit. CRUD + terminal
+    // enrollment + PowerSync token issuance + terminal revoke.
+    Route::prefix('establishments')->group(function (): void {
+        Route::get('/', [EstablishmentController::class, 'index']);
+        Route::post('/', [EstablishmentController::class, 'store']);
+        Route::get('{id}', [EstablishmentController::class, 'show']);
+        Route::patch('{id}', [EstablishmentController::class, 'update']);
+        Route::delete('{id}', [EstablishmentController::class, 'destroy']);
+
+        // Departments nested under an establishment (alt path)
+        Route::get('{establishmentId}/departments', [DepartmentController::class, 'index']);
+        Route::post('{establishmentId}/departments', [DepartmentController::class, 'store']);
+
+        // User memberships nested under an establishment (alt path)
+        Route::get('{establishmentId}/members', [UserEstablishmentController::class, 'index']);
+        Route::post('{establishmentId}/members', [UserEstablishmentController::class, 'attach']);
+
+        // Terminals nested under an establishment
+        Route::get('{establishmentId}/terminals', [TerminalController::class, 'index']);
+        Route::post('{establishmentId}/terminals', [TerminalController::class, 'register']);
+    });
+
+    // Top-level terminals routes (PowerSync + revoke + decommission)
+    Route::prefix('terminals')->group(function (): void {
+        Route::get('{id}', [TerminalController::class, 'show']);
+        Route::post('{id}/revoke', [TerminalController::class, 'revoke']);
+        Route::post('{id}/decommission', [TerminalController::class, 'decommission']);
+        Route::post('{id}/issue-token', [TerminalController::class, 'issueToken']);
+    });
+
+    // Departments top-level (full CRUD)
+    Route::prefix('departments')->group(function (): void {
+        Route::get('/', [DepartmentController::class, 'index']);
+        Route::post('/', [DepartmentController::class, 'store']);
+        Route::get('{id}', [DepartmentController::class, 'show']);
+        Route::patch('{id}', [DepartmentController::class, 'update']);
+        Route::delete('{id}', [DepartmentController::class, 'destroy']);
+    });
+
+    // User<->Establishment pivot top-level (detach endpoint)
+    Route::prefix('user-establishments')->group(function (): void {
+        Route::get('/', [UserEstablishmentController::class, 'index']);
+        Route::post('/', [UserEstablishmentController::class, 'attach']);
+        Route::delete('{userId}/{establishmentId}', [UserEstablishmentController::class, 'detach']);
+    });
+
+    // Module 6 — Configuration & Paramétrage avancés
+    Route::prefix('configuration')->group(function (): void {
+        // Taxes
+        Route::get('taxes', [TaxController::class, 'index']);
+        Route::post('taxes', [TaxController::class, 'store']);
+        Route::get('taxes/{id}', [TaxController::class, 'show']);
+        Route::patch('taxes/{id}', [TaxController::class, 'update']);
+        Route::delete('taxes/{id}', [TaxController::class, 'destroy']);
+
+        // Currencies
+        Route::get('currencies', [CurrencyController::class, 'index']);
+        Route::post('currencies', [CurrencyController::class, 'store']);
+        Route::get('currencies/{id}', [CurrencyController::class, 'show']);
+        Route::patch('currencies/{id}', [CurrencyController::class, 'update']);
+        Route::delete('currencies/{id}', [CurrencyController::class, 'destroy']);
+
+        // Rate periods (saisons)
+        Route::get('rate-periods', [RatePeriodController::class, 'index']);
+        Route::post('rate-periods', [RatePeriodController::class, 'store']);
+        Route::get('rate-periods/{id}', [RatePeriodController::class, 'show']);
+        Route::patch('rate-periods/{id}', [RatePeriodController::class, 'update']);
+        Route::delete('rate-periods/{id}', [RatePeriodController::class, 'destroy']);
+
+        // Document templates
+        Route::get('document-templates', [DocumentTemplateController::class, 'index']);
+        Route::post('document-templates', [DocumentTemplateController::class, 'store']);
+        Route::get('document-templates/{id}', [DocumentTemplateController::class, 'show']);
+        Route::patch('document-templates/{id}', [DocumentTemplateController::class, 'update']);
+        Route::delete('document-templates/{id}', [DocumentTemplateController::class, 'destroy']);
+
+        // Email templates
+        Route::get('email-templates', [EmailTemplateController::class, 'index']);
+        Route::post('email-templates', [EmailTemplateController::class, 'store']);
+        Route::get('email-templates/{id}', [EmailTemplateController::class, 'show']);
+        Route::patch('email-templates/{id}', [EmailTemplateController::class, 'update']);
+        Route::delete('email-templates/{id}', [EmailTemplateController::class, 'destroy']);
+
+        // SMS templates
+        Route::get('sms-templates', [SmsTemplateController::class, 'index']);
+        Route::get('sms-templates/{id}', [SmsTemplateController::class, 'show']);
+        Route::delete('sms-templates/{id}', [SmsTemplateController::class, 'destroy']);
+
+        // Workflow definitions
+        Route::get('workflows', [WorkflowController::class, 'index']);
+        Route::post('workflows', [WorkflowController::class, 'store']);
+        Route::get('workflows/{id}', [WorkflowController::class, 'show']);
+        Route::patch('workflows/{id}', [WorkflowController::class, 'update']);
+        Route::delete('workflows/{id}', [WorkflowController::class, 'destroy']);
+        Route::post('workflows/{id}/evaluate', [WorkflowController::class, 'evaluate']);
+
+        // Role thresholds
+        Route::get('role-thresholds', [RoleThresholdController::class, 'index']);
+        Route::post('role-thresholds', [RoleThresholdController::class, 'store']);
+        Route::get('role-thresholds/{id}', [RoleThresholdController::class, 'show']);
+        Route::patch('role-thresholds/{id}', [RoleThresholdController::class, 'update']);
+        Route::delete('role-thresholds/{id}', [RoleThresholdController::class, 'destroy']);
+    });
+
+    // Module 5 — Integrations
+    Route::prefix('integrations')->group(function (): void {
+        Route::get('/', [IntegrationController::class, 'index']);
+        Route::post('/', [IntegrationController::class, 'store']);
+        Route::get('{id}', [IntegrationController::class, 'show']);
+        Route::patch('{id}', [IntegrationController::class, 'update']);
+        Route::delete('{id}', [IntegrationController::class, 'destroy']);
+        Route::post('{id}/test', [IntegrationController::class, 'test']);
+        Route::get('{id}/incidents', [IntegrationController::class, 'incidents']);
+        Route::get('{id}/health', [IntegrationController::class, 'health']);
+        Route::put('{id}/credentials/{key_name}', [IntegrationController::class, 'setCredential']);
+        Route::delete('{id}/credentials/{key_name}', [IntegrationController::class, 'deleteCredential']);
+        Route::get('{id}/webhooks', [IntegrationController::class, 'listWebhooks']);
+        Route::post('{id}/webhooks', [IntegrationController::class, 'createWebhook']);
+        Route::delete('{id}/webhooks/{webhook_id}', [IntegrationController::class, 'deleteWebhook']);
+    });
+
+    // Module 3 — Room Categories
+    Route::prefix('room-categories')->group(function (): void {
+        Route::get('/', [RoomCategoryController::class, 'index']);
+        Route::post('/', [RoomCategoryController::class, 'store']);
+        Route::get('{id}', [RoomCategoryController::class, 'show']);
+        Route::patch('{id}', [RoomCategoryController::class, 'update']);
+        Route::delete('{id}', [RoomCategoryController::class, 'destroy']);
+        Route::post('change-room', [RoomCategoryController::class, 'changeRoomCategory']);
+        Route::get('{id}/upgrade-rules', [RoomCategoryController::class, 'listUpgradeRules']);
+        Route::post('{id}/upgrade-rules', [RoomCategoryController::class, 'createUpgradeRule']);
+
+        // Equipment management
+        Route::get('{categoryId}/equipment', [RoomCategoryEquipmentController::class, 'index']);
+        Route::post('{categoryId}/equipment', [RoomCategoryEquipmentController::class, 'sync']);
+
+        // Photo management
+        Route::post('{categoryId}/photos', [RoomCategoryPhotoController::class, 'store']);
+        Route::delete('{categoryId}/photos/{photoId}', [RoomCategoryPhotoController::class, 'destroy']);
+        Route::put('{categoryId}/photos/reorder', [RoomCategoryPhotoController::class, 'reorder']);
+    });
+
+    // Module 2 — Room Management
+    Route::prefix('rooms')->group(function (): void {
+        Route::get('/', [RoomController::class, 'index']);
+        Route::post('/', [RoomController::class, 'store']);
+        Route::get('{id}', [RoomController::class, 'show']);
+        Route::patch('{id}', [RoomController::class, 'update']);
+        Route::delete('{id}', [RoomController::class, 'destroy']);
+
+        // Status management
+        Route::post('{id}/status', [RoomController::class, 'changeStatus']);
+        Route::post('{id}/block', [RoomController::class, 'block']);
+        Route::post('{id}/unblock', [RoomController::class, 'unblock']);
+
+        // History
+        Route::get('{id}/history', [RoomController::class, 'history']);
+
+        // Assignment (Vol.1 §Module 2 rule: Sale/Maintenance cannot be assigned)
+        Route::post('{id}/assign', [RoomController::class, 'assign']);
+
+        // Housekeeping (Vol.1 §Module 15)
+        Route::post('{id}/housekeeping/done', [RoomController::class, 'markHousekeepingDone']);
+    });
+
+    // Room Rack — lightweight board view
+    Route::get('rooms-rack', [RoomController::class, 'rack']);
+    Route::get('rooms-cleaning-board', [RoomController::class, 'cleaningBoard']);
+    Route::get('rooms-cartography', [RoomController::class, 'cartography']);
+
+    // Offline sync (PowerSync / idempotent upsert)
+    Route::prefix('sync')->group(function (): void {
+        // PowerSync JWT issuance — the web app calls this on init
+        // to get a short-lived token scoped to the current tenant.
+        Route::post('token', [\App\Http\Controllers\Api\V1\Sync\IssuePowerSyncTokenController::class, 'issue']);
+
+        // Bulk room sync (existing endpoint — kept for back-compat).
+        Route::post('rooms', [SyncRoomsController::class, 'upsert']);
+    });
+
+    // Module 16 — Maintenance tickets
+    Route::prefix('maintenance-tickets')->group(function (): void {
+        Route::get('/', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'index']);
+        Route::post('/', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'store']);
+        Route::get('{id}', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'show']);
+        Route::post('{id}/close', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'close']);
+    });
+
+    // Module 8 — Tarification (Vol.1 §Module 8)
+    // Rate plans are the commercial pricing strategies an
+    // establishment sells. They are tenant-scoped: a plan
+    // created in establishment A is invisible to establishment
+    // B. The endpoints live under auth:sanctum; the
+    // ScopeToCurrentEstablishment middleware (set on the
+    // maintenance-tickets / identity routes) populates the
+    // TenancyContext used by RatePlan's global scope.
+    Route::prefix('rate-plans')->group(function (): void {
+        Route::get('/', [RatePlanController::class, 'index']);
+        Route::post('/', [RatePlanController::class, 'store']);
+        Route::get('{id}', [RatePlanController::class, 'show']);
+        Route::match(['put', 'patch'], '{id}', [RatePlanController::class, 'update']);
+        Route::delete('{id}', [RatePlanController::class, 'destroy']);
+
+        // Room categories attached to the plan (sync semantics)
+        Route::put('{id}/room-categories', [RatePlanController::class, 'attachRoomCategories']);
+
+        // Daily-rate overrides
+        Route::post('{id}/daily-rates', [RatePlanController::class, 'setDailyRate']);
+
+        // Pricing-engine quote
+        Route::get('{id}/calculate', [RatePlanController::class, 'calculate']);
+    });
+
+    // Module 4 — Administration & Sécurité des accès
+    //   /auth/*          public + authenticated
+    //   /users           admin / self
+    //   /roles           role catalogue (any auth user can read)
+    //   /invitations     admin
+    //   /sessions        self
+    Route::prefix('users')->group(function (): void {
+        Route::get('/', [UserController::class, 'index']);
+        Route::get('me', [UserController::class, 'me']);
+        Route::post('/', [UserController::class, 'store']);
+        Route::get('{id}', [UserController::class, 'show']);
+        Route::patch('{id}', [UserController::class, 'update']);
+        Route::delete('{id}', [UserController::class, 'destroy']);
+        Route::post('{id}/password', [UserController::class, 'changePassword']);
+        Route::post('{userId}/roles', [RoleController::class, 'assignRole']);
+        Route::delete('{userId}/roles/{userRoleId}', [RoleController::class, 'revokeRole']);
+    });
+
+    Route::prefix('roles')->group(function (): void {
+        Route::get('/', [RoleController::class, 'index']);
+        Route::get('{id}', [RoleController::class, 'show']);
+    });
+
+    Route::prefix('invitations')->group(function (): void {
+        Route::get('/', [InvitationController::class, 'index']);
+        Route::post('/', [InvitationController::class, 'store']);
+        Route::get('{id}', [InvitationController::class, 'show']);
+        Route::delete('{id}', [InvitationController::class, 'destroy']);
+    });
+
+    Route::prefix('sessions')->group(function (): void {
+        Route::get('/', [SessionController::class, 'index']);
+        Route::delete('{id}', [SessionController::class, 'destroy']);
+        Route::post('revoke-others', [SessionController::class, 'revokeOthers']);
+    });
+});
+
+// Public auth endpoints — outside the auth:sanctum group.
+Route::prefix('auth')->group(function (): void {
+    Route::post('login', [AuthController::class, 'login']);
+    Route::post('mfa/challenge', [AuthController::class, 'mfaChallenge']);
+    Route::post('password/request-reset', [AuthController::class, 'requestPasswordReset']);
+    Route::post('password/reset', [AuthController::class, 'resetPassword']);
+    Route::post('invitations/accept', [AuthController::class, 'acceptInvitation']);
+});
+
+// Authenticated sub-routes for /auth/* (refresh/me/logout/mfa).
+Route::middleware(['auth:sanctum'])->prefix('auth')->group(function (): void {
+    Route::post('logout', [AuthController::class, 'logout']);
+    Route::post('refresh', [AuthController::class, 'refresh']);
+    Route::get('me', [AuthController::class, 'me']);
+    Route::post('mfa/enable', [AuthController::class, 'enableMfa']);
+    Route::post('mfa/verify-setup', [AuthController::class, 'verifyMfaSetup']);
+    Route::delete('mfa', [AuthController::class, 'disableMfa']);
+});
+
+Route::get('/health', fn () => response()->json([
+    'data' => ['status' => 'ok', 'service' => 'hotel-erp-api'],
+    'meta' => [
+        'request_id' => request()->headers->get('X-Request-Id', (string) \Illuminate\Support\Str::ulid()),
+        'server_time' => now()->toIso8601String(),
+    ],
+]));
+
+// ─── Module 7 — SaaS subscription (Vol.1 §Module 7) ───────────────
+// Plan catalog (super admin only) — public for the listing so the
+// onboarding wizard can show the offers.
+Route::prefix('subscription')->group(function (): void {
+    Route::get('plans', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'index']);
+    Route::get('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'show']);
+    Route::post('plans', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'store']);
+
+    Route::middleware(['auth:sanctum'])->group(function (): void {
+        Route::get('/', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'show']);
+        Route::post('/', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'subscribe']);
+        Route::post('change-plan', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'changePlan']);
+        Route::post('suspend', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'suspend']);
+        Route::post('reactivate', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'reactivate']);
+        Route::post('cancel', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'cancel']);
+    });
+});
+
+// ─── Module 6 — Configuration & Paramétrage (Vol.1 §Module 6) ─────
+// Named, reusable business rules (policies) that other modules
+// consume (Module 8 Tarification, Module 9 Réservations, Module 30
+// Facturation). Plus document numbering, payment methods,
+// languages, public holidays.
+Route::middleware(['auth:sanctum'])->prefix('configuration')->group(function (): void {
+    // Policy CRUD — one URL per business rule type.
+    Route::prefix('policies/{type}')->group(function (): void {
+        Route::get('/', [\App\Http\Controllers\Api\V1\Configuration\PolicyController::class, 'index']);
+        Route::post('/', [\App\Http\Controllers\Api\V1\Configuration\PolicyController::class, 'store']);
+        Route::get('{id}', [\App\Http\Controllers\Api\V1\Configuration\PolicyController::class, 'show']);
+        Route::match(['put', 'patch'], '{id}', [\App\Http\Controllers\Api\V1\Configuration\PolicyController::class, 'update']);
+        Route::delete('{id}', [\App\Http\Controllers\Api\V1\Configuration\PolicyController::class, 'destroy']);
+    });
+
+    // Document numbering.
+    Route::get('document-sequences', [\App\Http\Controllers\Api\V1\Configuration\DocumentSequenceController::class, 'index']);
+    Route::post('document-sequences', [\App\Http\Controllers\Api\V1\Configuration\DocumentSequenceController::class, 'store']);
+    Route::patch('document-sequences/{id}', [\App\Http\Controllers\Api\V1\Configuration\DocumentSequenceController::class, 'update']);
+    Route::post('document-sequences/next', [\App\Http\Controllers\Api\V1\Configuration\DocumentSequenceController::class, 'next']);
+});

@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Identity\Models;
+
+use App\Domain\Establishment\Models\Establishment;
+use App\Domain\Establishment\Models\UserEstablishment;
+use App\Support\Audit\ObservesAuditable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+
+/**
+ * Back-office human user (Module 4).
+ *
+ * Note: this model has NO `establishment_id` column. Users can belong
+ * to one or more establishments via either:
+ *   - `user_establishment` pivot (legacy / free-form role+department)
+ *   - `user_roles` (formal RBAC; Module 4 — preferred path)
+ *
+ * The `ScopeToCurrentEstablishment` middleware binds the active
+ * establishment_id from one of these pivots to the TenancyContext
+ * at request time.
+ *
+ * @property string $id
+ * @property string $email
+ * @property string $name
+ * @property \Illuminate\Support\Carbon|null $email_verified_at
+ * @property string $password
+ * @property string $locale
+ * @property bool $is_platform_admin
+ * @property bool $mfa_enabled
+ * @property string|null $mfa_secret
+ * @property \Illuminate\Support\Carbon|null $last_login_at
+ * @property string|null $last_login_ip
+ */
+class User extends Authenticatable
+{
+    use HasApiTokens;
+    use HasFactory;
+    use HasUuids;
+    use Notifiable;
+    use ObservesAuditable;
+    use SoftDeletes;
+
+    protected $table = 'users';
+
+    protected $fillable = [
+        'email',
+        'name',
+        'password',
+        'locale',
+        'is_platform_admin',
+        'mfa_enabled',
+        'last_login_at',
+        'last_login_ip',
+        'email_verified_at',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+        'mfa_secret',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'password' => 'hashed',
+            'is_platform_admin' => 'boolean',
+            'mfa_enabled' => 'boolean',
+        ];
+    }
+
+    public function establishments(): BelongsToMany
+    {
+        return $this->belongsToMany(Establishment::class, 'user_establishment')
+            ->using(UserEstablishment::class)
+            ->withPivot(['role', 'department_id', 'active', 'joined_at', 'left_at'])
+            ->withTimestamps();
+    }
+
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(UserEstablishment::class);
+    }
+
+    /**
+     * Module 4 — formal RBAC. A user holds 0..N roles, each
+     * scoped to an establishment.
+     */
+    public function userRoles(): HasMany
+    {
+        return $this->hasMany(UserRole::class, 'user_id');
+    }
+
+    /**
+     * Active role assignments (revoked_at is null, not expired).
+     */
+    public function activeUserRoles(?string $establishmentId = null): HasMany
+    {
+        $query = $this->userRoles()
+            ->whereNull('revoked_at')
+            ->where(function ($q): void {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            });
+
+        if ($establishmentId !== null) {
+            $query->where('establishment_id', $establishmentId);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Invitations created by this user.
+     */
+    public function invitationsCreated(): HasMany
+    {
+        return $this->hasMany(UserInvitation::class, 'invited_by');
+    }
+
+    /**
+     * Active sessions for this user.
+     */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(UserSession::class, 'user_id')->whereNull('revoked_at');
+    }
+
+    public function isPlatformAdmin(): bool
+    {
+        return $this->is_platform_admin === true;
+    }
+
+    /**
+     * Check if the user has a given role on a specific establishment
+     * (formal RBAC path — Module 4).
+     */
+    public function hasRoleOnEstablishment(string $roleSlug, string $establishmentId): bool
+    {
+        return $this->userRoles()
+            ->where('establishment_id', $establishmentId)
+            ->whereNull('revoked_at')
+            ->whereHas('role', fn ($q) => $q->where('slug', $roleSlug))
+            ->where(function ($q): void {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->exists();
+    }
+
+    /**
+     * Return all permission slugs the user has on a given
+     * establishment, computed from the active `user_roles` rows.
+     *
+     * @return array<int, string>
+     */
+    public function permissionSlugsOnEstablishment(string $establishmentId): array
+    {
+        return $this->userRoles()
+            ->where('establishment_id', $establishmentId)
+            ->whereNull('revoked_at')
+            ->where(function ($q): void {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->with('role.permissions')
+            ->get()
+            ->flatMap(fn (UserRole $ur) => $ur->role?->permissionSlugs() ?? [])
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Check if the user has a given permission slug on a specific
+     * establishment. Platform admins always return true.
+     */
+    public function hasPermissionOnEstablishment(string $permissionSlug, string $establishmentId): bool
+    {
+        if ($this->isPlatformAdmin()) {
+            return true;
+        }
+
+        return in_array($permissionSlug, $this->permissionSlugsOnEstablishment($establishmentId), true);
+    }
+
+    /**
+     * Legacy permission helper — checks the user_establishment
+     * pivot role for a coarse permission. Retained for backward
+     * compatibility with existing call sites.
+     */
+    public function hasLegacyRoleOnEstablishment(string $role, string $establishmentId): bool
+    {
+        return $this->establishments()
+            ->wherePivot('establishment_id', $establishmentId)
+            ->wherePivot('role', $role)
+            ->wherePivotNull('left_at')
+            ->exists();
+    }
+
+    // Note: We don't override tokens() — Sanctum's HasApiTokens trait already
+    // returns a morphMany() relation that auto-fills tokenable_id + tokenable_type.
+    // An earlier override used hasMany() with a where() clause on tokenable_type,
+    // which silently dropped tokenable_type from INSERTs and broke token creation.
+}

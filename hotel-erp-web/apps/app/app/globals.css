@@ -1,0 +1,153 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* ─── Hospitality design tokens — light (default) ───────── */
+    --color-bg: #fafaf7;
+    --color-surface: #ffffff;
+    --color-surface-2: #f4f1ec;
+    --color-border: #e5e1d8;
+    --color-ink: #1a1a1a;
+    --color-ink-2: #4a4a4a;
+    --color-ink-3: #8a8a8a;
+    --color-accent: #b8915f;
+    --color-accent-hover: #a37f4d;
+    --color-accent-soft: #f5efe5;
+    --color-success: #2f6f4e;
+    --color-warning: #b07a1f;
+    --color-danger: #a33d2c;
+
+    /* shadcn-style tokens kept for back-compat with existing components. */
+    --background: 36 33% 98%;
+    --foreground: 0 0% 10%;
+    --primary: 32 41% 55%;
+    --primary-foreground: 0 0% 100%;
+    --muted: 33 25% 94%;
+    --muted-foreground: 0 0% 29%;
+    --border: 36 24% 87%;
+    --ring: 32 41% 55%;
+    --destructive: 13 56% 41%;
+    --destructive-foreground: 0 0% 100%;
+  }
+
+  /*
+   * Dark theme — same hospitality feel but inverted for low-light
+   * back-office work. The warm accent gold stays the same; the
+   * surfaces drop to a deep brown-black that feels editorial
+   * rather than "tech". Applied via the .dark class on <html>
+   * by `theme-provider.tsx`.
+   */
+  .dark {
+    --color-bg: #14110e;
+    --color-surface: #1d1916;
+    --color-surface-2: #261f1a;
+    --color-border: #3a2f27;
+    --color-ink: #f5efe5;
+    --color-ink-2: #c8bfae;
+    --color-ink-3: #8a7f6e;
+    --color-accent: #d6b481;
+    --color-accent-hover: #e6c594;
+    --color-accent-soft: #2c2419;
+    --color-success: #6cb28a;
+    --color-warning: #d4a25a;
+    --color-danger: #d97a68;
+
+    --background: 25 14% 7%;
+    --foreground: 36 33% 94%;
+    --primary: 33 50% 67%;
+    --primary-foreground: 25 14% 7%;
+    --muted: 25 12% 14%;
+    --muted-foreground: 33 14% 70%;
+    --border: 25 14% 22%;
+    --ring: 33 50% 67%;
+    --destructive: 12 60% 60%;
+    --destructive-foreground: 0 0% 100%;
+  }
+
+  html,
+  body {
+    @apply h-full antialiased;
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans, system-ui, sans-serif);
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  body {
+    @apply text-sm;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-ink);
+    letter-spacing: -0.01em;
+  }
+
+  *:focus-visible {
+    @apply outline-none ring-2 ring-offset-2;
+    --tw-ring-color: var(--color-accent);
+    --tw-ring-offset-color: var(--color-bg);
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8;
+  }
+
+  .label {
+    @apply text-sm font-medium;
+    color: var(--color-ink-2);
+  }
+
+  /* Card surface used by the configuration grid, dashboard widgets, etc. */
+  .surface-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgba(26, 26, 26, 0.04);
+    transition: background-color 200ms ease, border-color 200ms ease;
+  }
+
+  .dark .surface-card {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/*
+ * Shimmer keyframe for <Skeleton /> placeholders. Kept here (not in
+ * tailwind.config.ts) because Tailwind 3 expects `keyframes` to be
+ * declared in the config; this single utility is the only animation
+ * outside the standard Tailwind set.
+ */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/*
+ * Sheet / dropdown entry animation. Slides the panel in 8px from
+ * the matching edge with a small opacity ramp. Keeps the motion
+ * fast (220ms) so the panel feels responsive, not theatrical.
+ */
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

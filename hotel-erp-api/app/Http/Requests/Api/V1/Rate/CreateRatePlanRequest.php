@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests\Api\V1\Rate;
+
+use App\Domain\Rate\Models\RatePlanType;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Validates the payload for creating a rate plan.
+ *
+ * Authorization: any authenticated user can attempt; tenant
+ * isolation is enforced server-side by the BelongsToTenant
+ * scope on the model and the RLS policy on the table.
+ */
+final class CreateRatePlanRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function rules(): array
+    {
+        $types = implode(',', array_column(RatePlanType::cases(), 'value'));
+
+        return [
+            'code' => ['required', 'string', 'min:2', 'max:40'],
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+            'type' => ['required', 'string', 'in:' . $types],
+            'base_rate' => ['required', 'numeric', 'min:0'],
+            'currency' => ['required', 'string', 'size:3'],
+            'valid_from' => ['required', 'date'],
+            'valid_to' => ['nullable', 'date', 'after_or_equal:valid_from'],
+            'min_stay' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'max_stay' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'closed_to_arrival' => ['nullable', 'boolean'],
+            'closed_to_departure' => ['nullable', 'boolean'],
+            'min_advance_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'max_advance_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'room_category_ids' => ['required', 'array', 'min:1'],
+            'room_category_ids.*' => ['required', 'string', 'uuid', 'exists:room_categories,id'],
+        ];
+    }
+}

@@ -1,0 +1,173 @@
+# =============================================================================
+# PowerSync service — local dev configuration.
+# =============================================================================
+# STATUS: ACTIVE (2026-07-15)
+# The `infra-powersync` service is wired in docker-compose.yml. This
+# file is the source of truth for the sync rules and storage backend.
+#
+# The canonical source of truth for sync rules is:
+#   docs/architecture/powersync-sync-rules.yml
+#
+# Changes to sync rules in development should be made in BOTH files.
+# In production, the sync rules are embedded here and deployed with the
+# PowerSync container.
+#
+# Storage backend: MongoDB (see infra-mongo in docker-compose.yml).
+# We deliberately use a separate service for PowerSync bucket storage
+# rather than a dedicated schema in infra-postgres, so that the source
+# DB's RLS policies and migration lifecycle stay simple.
+# =============================================================================
+
+port: 8080
+metrics:
+  enabled: true
+
+# ── Storage backend ──────────────────────────────────────────────────────────
+# MongoDB bucket storage. The `infra-mongo` container (in
+# docker-compose.yml) provisions the `powersync` database on first
+# boot. PowerSync owns the schema in that database; we never read or
+# write it from Laravel.
+storage:
+  type: mongodb
+  mongodb:
+    uri: ${POWERSYNC_MONGO_URL:-mongodb://infra-mongo:27017/powersync}
+
+# JWT validation — must match the Laravel /api/v1/sync/token contract.
+# The `audience` here is what PowerSync will check against the `aud`
+# claim in the JWT issued by `IssuePowerSyncTokenController`.
+auth:
+  jwt:
+    secret: ${POWERSYNC_JWT_SECRET:-dev-only-do-not-use-in-prod}
+    audience: ${POWERSYNC_AUDIENCE:-powersync}
+    issuer: ${POWERSYNC_ISSUER:-http://localhost}
+
+# =============================================================================
+# Sync rules — embedded from docs/architecture/powersync-sync-rules.yml
+# =============================================================================
+# Phase 0 covers: rooms, room_categories, maintenance_tickets, rate_plans.
+# Each bucket is scoped to the terminal's establishment_id (from JWT).
+# =============================================================================
+
+sync:
+  postgres:
+    # Default conflict resolution: server wins (LWW enforced server-side)
+    default_conflict_resolution: server_wins
+
+  buckets:
+    # ── Operational: rooms ────────────────────────────────────────────────
+    - name: operational_rooms
+      sync_rules:
+        - source_tables:
+            - rooms
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+          conflict_resolution: last_write_wins
+
+        - source_tables:
+            - room_status_history
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+          retention_days: 90
+
+    # ── Reference: room categories ─────────────────────────────────────────
+    - name: reference_room_categories
+      sync_rules:
+        - source_tables:
+            - room_categories
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+
+        - source_tables:
+            - room_category_equipment
+          columns: "*"
+
+        - source_tables:
+            - room_category_photos
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+
+        - source_tables:
+            - equipment
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+
+    # ── Operational: maintenance tickets ───────────────────────────────────
+    - name: operational_maintenance
+      sync_rules:
+        - source_tables:
+            - maintenance_tickets
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+          conflict_resolution: last_write_wins
+
+    # ── Reference: rate plans ──────────────────────────────────────────────
+    - name: reference_rates
+      sync_rules:
+        - source_tables:
+            - rate_plans
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+
+        - source_tables:
+            - rate_plan_room_categories
+          columns: "*"
+
+        - source_tables:
+            - daily_rates
+          columns: "*"
+          rows:
+            where: "date >= CURRENT_DATE AND date <= CURRENT_DATE + INTERVAL '90 days'"
+
+    # ── Reference: establishment config ────────────────────────────────────
+    - name: reference_establishment
+      sync_rules:
+        - source_tables:
+            - establishments
+          columns:
+            - id
+            - name
+            - check_in_time
+            - check_out_time
+            - timezone
+            - currency
+            - status
+            - settings
+            - address
+
+        - source_tables:
+            - departments
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+
+    # ── Reference: policies ───────────────────────────────────────────────
+    - name: reference_policies
+      sync_rules:
+        - source_tables:
+            - policies
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL AND is_active = true"
+
+        - source_tables:
+            - rate_periods
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+
+        - source_tables:
+            - taxes
+          columns: "*"
+          rows:
+            where: "deleted_at IS NULL"
+
+        - source_tables:
+            - currencies
+          columns: "*"

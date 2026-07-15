@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Rate\Models;
+
+use App\Domain\RoomCategory\Models\RoomCategory;
+use App\Support\Ids\UuidV7;
+use App\Support\Tenancy\BelongsToTenant;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * Module 8 — Rate plan (Vol.1 §Module 8).
+ *
+ * Commercial pricing strategy an establishment sells. A plan
+ * carries a `base_rate` (per night, per default room category)
+ * and a set of restrictions; the pricing engine looks up an
+ * optional override in {@see DailyRate} for a specific
+ * (date, room_category) pair.
+ *
+ * UUID v7 primary key (ADR-0003), soft deletes, tenant-scoped.
+ * A plan is linked to one or more {@see RoomCategory} through
+ * the `rate_plan_room_categories` pivot and has many
+ * {@see DailyRate} overrides.
+ *
+ * @property string $id
+ * @property string $establishment_id
+ * @property string $code
+ * @property string $name
+ * @property string $type
+ * @property string $base_rate
+ * @property string $currency
+ * @property \Illuminate\Support\Carbon $valid_from
+ * @property \Illuminate\Support\Carbon|null $valid_to
+ * @property int $min_stay
+ * @property int $max_stay
+ * @property bool $closed_to_arrival
+ * @property bool $closed_to_departure
+ * @property int $min_advance_days
+ * @property int $max_advance_days
+ * @property array<string,mixed> $restrictions
+ * @property bool $is_active
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property \Illuminate\Support\Carbon|null $deleted_at
+ */
+class RatePlan extends Model
+{
+    use BelongsToTenant;
+    use HasFactory;
+    use HasUuids;
+    use SoftDeletes;
+
+    protected $table = 'rate_plans';
+
+    public $incrementing = false;
+    protected $keyType = 'string';
+
+    protected $fillable = [
+        'id',
+        'establishment_id',
+        'code',
+        'name',
+        'type',
+        'base_rate',
+        'currency',
+        'valid_from',
+        'valid_to',
+        'min_stay',
+        'max_stay',
+        'closed_to_arrival',
+        'closed_to_departure',
+        'min_advance_days',
+        'max_advance_days',
+        'restrictions',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'base_rate' => 'decimal:2',
+        'valid_from' => 'date',
+        'valid_to' => 'date',
+        'min_stay' => 'integer',
+        'max_stay' => 'integer',
+        'closed_to_arrival' => 'boolean',
+        'closed_to_departure' => 'boolean',
+        'min_advance_days' => 'integer',
+        'max_advance_days' => 'integer',
+        'restrictions' => 'array',
+        'is_active' => 'boolean',
+    ];
+
+    /**
+     * Override: use UUID v7 per ADR-0003.
+     */
+    public function newUniqueId(): string
+    {
+        return UuidV7::fresh();
+    }
+
+    /**
+     * Room categories this plan is sold for.
+     *
+     * @return BelongsToMany<RoomCategory>
+     */
+    public function roomCategories(): BelongsToMany
+    {
+        return $this->belongsToMany(RoomCategory::class, 'rate_plan_room_categories')
+            ->withPivot('id', 'establishment_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * Per-day price overrides for this plan.
+     *
+     * @return HasMany<DailyRate>
+     */
+    public function dailyRates(): HasMany
+    {
+        return $this->hasMany(DailyRate::class);
+    }
+
+    /**
+     * Typed accessor for the {@see $type} string column.
+     */
+    public function typeEnum(): RatePlanType
+    {
+        return RatePlanType::from($this->type);
+    }
+
+    /**
+     * Is the plan currently within its validity window?
+     */
+    public function isValidOn(\DateTimeInterface $date): bool
+    {
+        if ($date < $this->valid_from) {
+            return false;
+        }
+        if ($this->valid_to !== null && $date > $this->valid_to) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Does a stay of `nights` nights fall inside the
+     * length-of-stay restrictions? Vol.1 §Module 8 rule.
+     */
+    public function acceptsLengthOfStay(int $nights): bool
+    {
+        return $nights >= $this->min_stay && $nights <= $this->max_stay;
+    }
+}

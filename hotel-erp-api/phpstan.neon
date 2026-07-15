@@ -1,0 +1,16 @@
+parameters:
+    level: 9
+    paths:
+        - app
+        - bootstrap/app.php
+    excludePaths:
+        - vendor
+        - node_modules (?)
+        - storage
+        - tests
+    treatPhpDocTypesAsCertain: false
+    # checkMissingIterableValueType: false
+    reportUnmatchedIgnoredErrors: false
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-deprecation-rules/rules.neon

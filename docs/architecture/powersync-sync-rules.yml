@@ -1,0 +1,249 @@
+# =============================================================================
+# PowerSync Sync Rules — Hotel ERP
+# =============================================================================
+#
+# ADR-0004 / Volume 3 §8 — Offline-first sync configuration.
+#
+# These rules define what data is streamed to each terminal bucket.
+# Each terminal authenticates with a JWT that contains:
+#   - establishment_id  → primary tenant isolation key
+#   - terminal_id        → device identifier for audit trail
+#
+# PowerSync streams from PostgreSQL WAL via the `powersync_slot` replication
+# slot (defined in docker/postgres/init/02-app-user-and-extensions.sql).
+#
+# The terminal receives a SQLite local db that mirrors the subset of
+# Postgres rows relevant to its establishment. Sync direction is:
+#   - Initial sync:    Postgres → SQLite (full establishment snapshot)
+#   - Ongoing:         Postgres → SQLite (streaming via WAL)
+#   - Uploads:         SQLite → Postgres (idempotent upsert via /api/v1/sync/*)
+#
+# Conflict resolution: Last-Write-Wins (LWW) using per-establishment
+# Lamport sequence numbers (lamport_seq column). See ADR-0004 §Solution.
+#
+# Schema reference: PowerSync v1 sync rules format.
+# https://docs.powersync.com/guide/usage/sync-rules
+#
+# =============================================================================
+
+# PowerSync instance configuration (mirrored in docker/powersync/config.yml)
+instance:
+  # App-level schema name (public is the default)
+  schema: public
+
+# ---------------------------------------------------------------------------
+# Bucket definitions — one bucket per terminal, scoped to establishment
+# ---------------------------------------------------------------------------
+#
+# A "bucket" is the unit of data that a terminal can access. The terminal's
+# JWT claims (`establishment_id`) are injected into the sync rules at runtime.
+# The same binary runs on every terminal; the sync rules enforce isolation.
+#
+# Phase 0 covers: rooms, room_categories, room_status_history,
+#                  maintenance_tickets, rate_plans, daily_rates.
+# Phase 1+ will add: reservations, folio_lines, products, etc.
+# ---------------------------------------------------------------------------
+
+buckets:
+  # ── Operational: rooms & HK ────────────────────────────────────────────────
+  #
+  # Terminals at reception and housekeeping need the full room inventory
+  # (status, HK timestamps, coordinates) plus the cleaning board view.
+  # Writes flow back via POST /api/v1/sync/rooms (idempotent upsert).
+  #
+  - name: "operational_rooms"
+    description: "Room inventory + status for reception and housekeeping terminals"
+    sync_rules:
+      - source_tables:
+          - "rooms"
+        columns: "*"
+        # Exclude soft-deleted rows from offline view
+        rows:
+          where: "deleted_at IS NULL"
+        # Conflict resolution: per-row Lamport LWW
+        # PowerSync can use a vector clock column; the upsert endpoint
+        # (SyncRoomsController) applies LWW server-side on upload.
+        conflict_resolution: "last_write_wins"
+
+      - source_tables:
+          - "room_status_history"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL"
+        # History is append-only; no conflict resolution needed.
+        # Include full history for the last 90 days for HK context.
+        retention:
+          days: 90
+
+  # ── Reference: room categories & equipment ─────────────────────────────────
+  #
+  # Cached read-only on terminals. No writes from terminals.
+  # Room category defines pricing tier, equipment, photos.
+  #
+  - name: "reference_room_categories"
+    description: "Room category catalog (read-only cache on terminals)"
+    sync_rules:
+      - source_tables:
+          - "room_categories"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL"
+
+      - source_tables:
+          - "room_category_equipment"
+        columns: "*"
+        # Equipment rows filtered through the parent category
+
+      - source_tables:
+          - "room_category_photos"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL"
+
+      - source_tables:
+          - "equipment"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL"
+
+  # ── Operational: maintenance tickets ──────────────────────────────────────
+  #
+  # Housekeeping and technical staff create/close maintenance tickets
+  # from their terminal. Full offline write support with LWW.
+  #
+  - name: "operational_maintenance"
+    description: "Maintenance tickets for technical and HK terminals"
+    sync_rules:
+      - source_tables:
+          - "maintenance_tickets"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL"
+
+  # ── Reference: rate plans & daily rates ────────────────────────────────────
+  #
+  # Cached on terminals for pricing display (not written by terminals).
+  # Rate plans are tenant-scoped and change infrequently.
+  #
+  - name: "reference_rates"
+    description: "Rate plans and daily rate overrides (read-only on terminals)"
+    sync_rules:
+      - source_tables:
+          - "rate_plans"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL"
+
+      - source_tables:
+          - "rate_plan_room_categories"
+        columns: "*"
+        # Many-to-many join table
+
+      - source_tables:
+          - "daily_rates"
+        columns: "*"
+        # Large table — only sync rates for the next 90 days.
+        # Past rates are not needed offline.
+        rows:
+          where: "date >= CURRENT_DATE AND date <= CURRENT_DATE + INTERVAL '90 days'"
+
+  # ── Reference: establishment config ────────────────────────────────────────
+  #
+  # Establishment-level settings needed by terminals:
+  # check-in/out times, timezone, currency, active policies.
+  # Read-only on terminals.
+  #
+  - name: "reference_establishment"
+    description: "Establishment configuration for terminals (read-only cache)"
+    sync_rules:
+      - source_tables:
+          - "establishments"
+        columns:
+          - "id"
+          - "name"
+          - "check_in_time"
+          - "check_out_time"
+          - "timezone"
+          - "currency"
+          - "status"
+          - "settings"
+          - "address"
+        rows:
+          # Each terminal only sees its own establishment
+
+      - source_tables:
+          - "departments"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL"
+
+  # ── Reference: policies ──────────────────────────────────────────────────
+  #
+  # Hotel policies that affect front-desk decisions:
+  # cancellation, guarantee, no-show, early/late check-in, etc.
+  # Cached read-only on terminals.
+  #
+  - name: "reference_policies"
+    description: "Active hotel policies for front-desk reference"
+    sync_rules:
+      - source_tables:
+          - "policies"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL AND is_active = true"
+
+      - source_tables:
+          - "rate_periods"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL"
+
+      - source_tables:
+          - "taxes"
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL"
+
+      - source_tables:
+          - "currencies"
+        columns: "*"
+
+# ---------------------------------------------------------------------------
+# Conflict resolution strategy (global default, overridden per table above)
+# ---------------------------------------------------------------------------
+#
+# All offline-writable tables carry a `lamport_seq BIGINT NOT NULL DEFAULT 0`
+# column. On upload, the server applies Last-Write-Wins:
+#
+#   IF incoming.lamport_seq > current.lamport_seq THEN
+#     accept incoming row
+#   ELSE
+#     reject (keep current server state)
+#   END IF
+#
+# This is enforced server-side in the sync controller, NOT by PowerSync.
+# PowerSync's own conflict handling is disabled for these tables.
+#
+default_conflict_resolution: "server_wins"
+
+# ---------------------------------------------------------------------------
+# JWT claim injection
+# ---------------------------------------------------------------------------
+#
+# At sync-request time, the terminal presents a JWT with these claims:
+#   - establishment_id: UUID — the primary tenant key
+#   - terminal_id:       string — the device identifier
+#
+# PowerSync injects these into the WHERE clauses via the `sync_rules.rows.where`
+# substitutions. The placeholder format is specific to PowerSync.
+# In PowerSync v1 (self-hosted), the mechanism uses a `sync_state` table
+# and `current_user` context. The exact injection syntax depends on version.
+#
+# For hotel-erp Phase 0 (self-hosted PowerSync):
+#   - The sync endpoint /api/v1/sync/token issues a signed JWT
+#   - PowerSync validates the JWT and extracts establishment_id
+#   - Sync rules use `establishment_id = jwt.establishment_id` implicitly
+#
+# This file serves as the authoritative specification; the docker/powersync/
+# config.yml references it as the source of truth.
+# ---------------------------------------------------------------------------
