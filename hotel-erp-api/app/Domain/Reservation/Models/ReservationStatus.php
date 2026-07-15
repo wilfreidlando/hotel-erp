@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Reservation\Models;
+
+/**
+ * Module 9 — Reservation status (Vol.1 §Module 9).
+ *
+ * State machine for the reservation lifecycle. Mirrors the CHECK
+ * constraint on `reservations.status` (see the migration); the PHP
+ * enum is the source of truth for transitions.
+ *
+ *   DRAFT         — clerk is composing the booking, not yet sent
+ *   PENDING       — sent to a channel, awaiting confirmation
+ *   CONFIRMED     — confirmed by hotel / channel
+ *   GUARANTEED    — guarantee (card, deposit) captured
+ *   CHECKED_IN    — guest in-house
+ *   CHECKED_OUT   — stay completed
+ *   CANCELLED     — cancelled at any point before CHECKED_OUT
+ *   NO_SHOW       — guest did not arrive; one-night penalty posted
+ *
+ * Terminal states: CHECKED_OUT, CANCELLED.
+ *
+ * The transition graph is enforced via {@see canTransitionTo()}; the
+ * corresponding CHECK constraint at the DB level is a safety net for
+ * direct SQL writes.
+ */
+enum ReservationStatus: string
+{
+    case DRAFT = 'DRAFT';
+    case PENDING = 'PENDING';
+    case CONFIRMED = 'CONFIRMED';
+    case GUARANTEED = 'GUARANTEED';
+    case CHECKED_IN = 'CHECKED_IN';
+    case CHECKED_OUT = 'CHECKED_OUT';
+    case CANCELLED = 'CANCELLED';
+    case NO_SHOW = 'NO_SHOW';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::DRAFT => 'Brouillon',
+            self::PENDING => 'En attente',
+            self::CONFIRMED => 'Confirmée',
+            self::GUARANTEED => 'Garantie',
+            self::CHECKED_IN => 'Arrivée',
+            self::CHECKED_OUT => 'Départ',
+            self::CANCELLED => 'Annulée',
+            self::NO_SHOW => 'No-show',
+        };
+    }
+
+    public function color(): string
+    {
+        return match ($this) {
+            self::DRAFT => '#9CA3AF',          // gray
+            self::PENDING => '#F59E0B',        // amber
+            self::CONFIRMED => '#2563EB',      // blue
+            self::GUARANTEED => '#059669',     // emerald
+            self::CHECKED_IN => '#16A34A',     // green
+            self::CHECKED_OUT => '#1F2937',    // dark gray
+            self::CANCELLED => '#DC2626',      // red
+            self::NO_SHOW => '#BE123C',        // rose
+        };
+    }
+
+    /**
+     * Is this a terminal state? Once reached, no further transition
+     * is possible (terminal states are absorbing in the state graph).
+     */
+    public function isTerminal(): bool
+    {
+        return match ($this) {
+            self::CHECKED_OUT, self::CANCELLED => true,
+            default => false,
+        };
+    }
+
+    /**
+     * Can the reservation move from the current state to `$next`?
+     *
+     * Normal path: DRAFT → PENDING → CONFIRMED → GUARANTEED →
+     *             CHECKED_IN → CHECKED_OUT
+     *
+     * Side branches:
+     *   - Any pre-terminal state → CANCELLED (guest cancels)
+     *   - CONFIRMED, GUARANTEED → NO_SHOW (guest doesn't arrive)
+     */
+    public function canTransitionTo(self $next): bool
+    {
+        if ($this === $next) {
+            return true;
+        }
+        if ($this->isTerminal()) {
+            return false;
+        }
+
+        // Cancellation is possible from any non-terminal state.
+        if ($next === self::CANCELLED) {
+            return true;
+        }
+
+        // No-show is recorded when the guest was expected to arrive
+        // and didn't. We accept it from CONFIRMED / GUARANTEED /
+        // CHECKED_IN (very late no-show, guest already left) — but
+        // not from DRAFT / PENDING (no commitment yet) nor from a
+        // terminal state.
+        if ($next === self::NO_SHOW) {
+            return in_array($this, [self::CONFIRMED, self::GUARANTEED, self::CHECKED_IN], true);
+        }
+
+        return match ($this) {
+            self::DRAFT => in_array($next, [self::PENDING, self::CONFIRMED], true),
+            self::PENDING => in_array($next, [self::CONFIRMED], true),
+            self::CONFIRMED => in_array($next, [self::GUARANTEED, self::CHECKED_IN], true),
+            self::GUARANTEED => in_array($next, [self::CHECKED_IN], true),
+            self::CHECKED_IN => in_array($next, [self::CHECKED_OUT], true),
+            default => false,
+        };
+    }
+
+    /**
+     * Statuses that still occupy a physical room — used by the
+     * availability endpoint to exclude free rooms from the count.
+     */
+    public function holdsRoom(): bool
+    {
+        return match ($this) {
+            self::CONFIRMED, self::GUARANTEED, self::CHECKED_IN => true,
+            default => false,
+        };
+    }
+}

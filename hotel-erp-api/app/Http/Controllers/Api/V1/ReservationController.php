@@ -1,0 +1,281 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Domain\Reservation\Actions\CancelReservationAction;
+use App\Domain\Reservation\Actions\ConfirmReservationAction;
+use App\Domain\Reservation\Actions\CreateReservationAction;
+use App\Domain\Reservation\Actions\ExtendStayAction;
+use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
+use App\Domain\Reservation\Actions\MarkNoShowAction;
+use App\Domain\Reservation\Actions\QuoteReservationAction;
+use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
+use App\Domain\Reservation\Actions\TakeGuaranteeAction;
+use App\Domain\Reservation\Actions\TransferRoomAction;
+use App\Domain\Reservation\Models\Reservation;
+use App\Domain\Reservation\Models\ReservationLine;
+use App\Domain\Room\Models\Room;
+use App\Domain\Room\Models\RoomStatus;
+use App\Domain\RoomCategory\Models\RoomCategory;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Reservation\CreateReservationRequest;
+use App\Http\Requests\Api\V1\Reservation\QuoteReservationRequest;
+use App\Http\Requests\Api\V1\Reservation\UpdateReservationRequest;
+use App\Http\Resources\Reservation\AvailabilityResource;
+use App\Http\Resources\Reservation\QuoteResource;
+use App\Http\Resources\Reservation\ReservationResource;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Reservation controller — thin orchestration only.
+ *
+ * All business rules live in `app/Domain/Reservation/Actions/`. The
+ * controller validates the payload, builds the DTO, dispatches the
+ * action and shapes the response envelope.
+ */
+final class ReservationController extends Controller
+{
+    public function __construct(
+        private readonly CreateReservationAction $createAction,
+        private readonly QuoteReservationAction $quoteAction,
+    ) {}
+
+    // ─── Collection ───────────────────────────────────────────────────────────
+
+    public function index(Request $request): JsonResponse
+    {
+        $perPage = (int) $request->query('per_page', 20);
+        $query = Reservation::query()->with('lines');
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($guestId = $request->query('guest_id')) {
+            $query->where('guest_id', $guestId);
+        }
+        if ($from = $request->query('check_in_from')) {
+            $query->where('check_in_date', '>=', $from);
+        }
+        if ($to = $request->query('check_in_to')) {
+            $query->where('check_in_date', '<=', $to);
+        }
+        if ($search = $request->query('q')) {
+            $query->where(function ($q) use ($search): void {
+                $q->where('reference', 'ILIKE', '%'.$search.'%')
+                    ->orWhere('guest_full_name', 'ILIKE', '%'.$search.'%')
+                    ->orWhere('guest_email', 'ILIKE', '%'.$search.'%');
+            });
+        }
+
+        $paginator = $query->orderByDesc('check_in_date')->paginate($perPage);
+
+        return ReservationResource::collection($paginator)->response();
+    }
+
+    public function store(CreateReservationRequest $request): JsonResponse
+    {
+        $input = CreateReservationInput::fromRequest($request);
+        $reservation = $this->createAction->execute($input);
+
+        return (new ReservationResource($reservation->load('lines')))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    // ─── Show ─────────────────────────────────────────────────────────────────
+
+    public function show(string $id): JsonResponse
+    {
+        $reservation = Reservation::with(['lines', 'ratePlan', 'roomCategory'])->findOrFail($id);
+
+        return (new ReservationResource($reservation))->response();
+    }
+
+    public function showByReference(string $reference): JsonResponse
+    {
+        $reservation = Reservation::query()
+            ->where('reference', $reference)
+            ->with('lines')
+            ->firstOrFail();
+
+        return (new ReservationResource($reservation))->response();
+    }
+
+    public function update(UpdateReservationRequest $request, string $id): JsonResponse
+    {
+        $reservation = Reservation::findOrFail($id);
+        $reservation->update($request->validated());
+
+        return (new ReservationResource($reservation->fresh('lines')))->response();
+    }
+
+    // ─── State transitions ────────────────────────────────────────────────────
+
+    public function confirm(string $id, ConfirmReservationAction $action): JsonResponse
+    {
+        $reservation = Reservation::findOrFail($id);
+        $updated = $action->execute($reservation, (string) request()->user()?->getAuthIdentifier());
+
+        return (new ReservationResource($updated))->response();
+    }
+
+    public function cancel(Request $request, string $id, CancelReservationAction $action): JsonResponse
+    {
+        $reservation = Reservation::findOrFail($id);
+        $reason = $request->input('reason');
+        $updated = $action->execute($reservation, (string) $request->user()?->getAuthIdentifier(), $reason);
+
+        return (new ReservationResource($updated))->response();
+    }
+
+    public function markNoShow(Request $request, string $id, MarkNoShowAction $action): JsonResponse
+    {
+        $reservation = Reservation::findOrFail($id);
+        $reason = $request->input('reason');
+        $updated = $action->execute($reservation, (string) $request->user()?->getAuthIdentifier(), $reason);
+
+        return (new ReservationResource($updated))->response();
+    }
+
+    public function extend(Request $request, string $id, ExtendStayAction $action): JsonResponse
+    {
+        $reservation = Reservation::findOrFail($id);
+        $nights = (int) $request->input('additional_nights', 1);
+        $updated = $action->execute($reservation, $nights, (string) $request->user()?->getAuthIdentifier());
+
+        return (new ReservationResource($updated))->response();
+    }
+
+    public function transfer(Request $request, string $id, TransferRoomAction $action): JsonResponse
+    {
+        $reservation = Reservation::findOrFail($id);
+        $newRoomId = (string) $request->input('new_room_id');
+        $reason = $request->input('reason');
+        $updated = $action->execute($reservation, $newRoomId, (string) $request->user()?->getAuthIdentifier(), $reason);
+
+        return (new ReservationResource($updated->load('lines')))->response();
+    }
+
+    public function takeGuarantee(Request $request, string $id, TakeGuaranteeAction $action): JsonResponse
+    {
+        $reservation = Reservation::findOrFail($id);
+        $type = (string) $request->input('guarantee_type');
+        $reference = $request->input('guarantee_reference');
+        $updated = $action->execute($reservation, $type, $reference, (string) $request->user()?->getAuthIdentifier());
+
+        return (new ReservationResource($updated))->response();
+    }
+
+    // ─── Audit ────────────────────────────────────────────────────────────────
+
+    /**
+     * Read the audit log rows for this reservation. Delegates to the
+     * global audit_logs table (ADR-0007) — append-only, never updated.
+     */
+    public function audit(Request $request, string $id): JsonResponse
+    {
+        $reservation = Reservation::findOrFail($id);
+        $limit = (int) $request->query('limit', 50);
+
+        $rows = DB::table('audit_logs')
+            ->where('auditable_type', Reservation::class)
+            ->where('auditable_id', $reservation->id)
+            ->orderByDesc('created_at')
+            ->limit($limit)
+            ->get();
+
+        return response()->json([
+            'data' => $rows,
+            'meta' => [
+                'count' => $rows->count(),
+            ],
+        ]);
+    }
+
+    // ─── Quote & availability ─────────────────────────────────────────────────
+
+    public function quote(QuoteReservationRequest $request): JsonResponse
+    {
+        $input = new QuoteRequestInput(
+            rate_plan_id: (string) $request->validated('rate_plan_id'),
+            room_category_id: (string) $request->validated('room_category_id'),
+            check_in_date: \Carbon\CarbonImmutable::parse((string) $request->validated('check_in_date')),
+            check_out_date: \Carbon\CarbonImmutable::parse((string) $request->validated('check_out_date')),
+            adults: (int) $request->validated('adults', 1),
+            children: (int) $request->validated('children', 0),
+        );
+
+        $result = $this->quoteAction->execute($input);
+
+        return (new QuoteResource($result))->response();
+    }
+
+    /**
+     * Count free rooms per category for the requested date range.
+     *
+     * "Free" = total physical rooms in category − rooms already
+     * reserved (CONFIRMED/GUARANTEED/CHECKED_IN lines overlapping
+     * the date range) − rooms blocked by maintenance (status in
+     * BLOCKED/OOS/OOO).
+     */
+    public function availability(Request $request): JsonResponse
+    {
+        $request->validate([
+            'check_in_date' => ['required', 'date'],
+            'check_out_date' => ['required', 'date', 'after:check_in_date'],
+            'room_category_id' => ['nullable', 'uuid'],
+        ]);
+
+        $checkIn = \Carbon\CarbonImmutable::parse((string) $request->query('check_in_date'));
+        $checkOut = \Carbon\CarbonImmutable::parse((string) $request->query('check_out_date'));
+        $categoryFilter = $request->query('room_category_id');
+
+        $categories = RoomCategory::query()
+            ->when($categoryFilter, fn ($q) => $q->where('id', $categoryFilter))
+            ->get();
+
+        $result = [];
+        foreach ($categories as $category) {
+            $total = Room::query()
+                ->where('room_category_id', $category->id)
+                ->count();
+
+            $blocked = Room::query()
+                ->where('room_category_id', $category->id)
+                ->where(function ($q): void {
+                    $q->whereIn('status', [
+                        RoomStatus::BLOCKED->value,
+                        RoomStatus::OUT_OF_SERVICE->value,
+                        RoomStatus::OUT_OF_ORDER->value,
+                    ]);
+                })
+                ->count();
+
+            // Sold = lines that overlap the date range and whose
+            // reservation holds the room.
+            $sold = ReservationLine::query()
+                ->where('room_category_id', $category->id)
+                ->where('check_in_date', '<', $checkOut)
+                ->where('check_out_date', '>', $checkIn)
+                ->whereHas('reservation', function ($q): void {
+                    $q->whereIn('status', ['CONFIRMED', 'GUARANTEED', 'CHECKED_IN']);
+                })
+                ->count();
+
+            $result[] = [
+                'room_category_id' => $category->id,
+                'room_category_name' => $category->name,
+                'total_rooms' => $total,
+                'blocked_rooms' => $blocked,
+                'sold' => $sold,
+                'available' => max(0, $total - $blocked - $sold),
+            ];
+        }
+
+        return (new AvailabilityResource($result))->response();
+    }
+}

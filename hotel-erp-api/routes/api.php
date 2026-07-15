@@ -23,11 +23,13 @@ use App\Http\Controllers\Api\V1\Identity\SessionController;
 use App\Http\Controllers\Api\V1\Identity\UserController;
 use App\Http\Controllers\Api\V1\Integration\IntegrationController;
 use App\Http\Controllers\Api\V1\Rate\RatePlanController;
+use App\Http\Controllers\Api\V1\ReservationController;
 use App\Http\Controllers\Api\V1\RoomCategoryController;
 use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\Sync\SyncRoomsController;
 use App\Http\Controllers\Api\V1\RoomCategoryEquipmentController;
 use App\Http\Controllers\Api\V1\RoomCategoryPhotoController;
+use App\Http\Controllers\Api\V1\GuestController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -243,6 +245,32 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
 
         // Bulk room sync (existing endpoint — kept for back-compat).
         Route::post('rooms', [SyncRoomsController::class, 'upsert']);
+
+        // Bulk reservation sync (PowerSync / idempotent upsert).
+        Route::post('reservations', [\App\Http\Controllers\Api\V1\Sync\SyncReservationsController::class, 'upsert']);
+    });
+
+    // Module 9 — Reservations (Vol.1 §Module 9)
+    Route::prefix('reservations')->group(function (): void {
+        Route::get('/', [ReservationController::class, 'index']);
+        Route::post('/', [ReservationController::class, 'store']);
+        Route::get('availability', [ReservationController::class, 'availability']);
+        Route::post('quote', [ReservationController::class, 'quote']);
+        Route::get('by-reference/{reference}', [ReservationController::class, 'showByReference']);
+        Route::get('{id}', [ReservationController::class, 'show']);
+        Route::patch('{id}', [ReservationController::class, 'update']);
+        Route::post('{id}/confirm', [ReservationController::class, 'confirm']);
+        Route::post('{id}/cancel', [ReservationController::class, 'cancel']);
+        Route::post('{id}/no-show', [ReservationController::class, 'markNoShow']);
+        Route::post('{id}/extend', [ReservationController::class, 'extend']);
+        Route::post('{id}/transfer', [ReservationController::class, 'transfer']);
+        Route::post('{id}/guarantee', [ReservationController::class, 'takeGuarantee']);
+        Route::get('{id}/audit', [ReservationController::class, 'audit']);
+    });
+
+    // Module 24 — Guests (dedupe search; full CDP coming in a later phase)
+    Route::prefix('guests')->group(function (): void {
+        Route::get('search', [GuestController::class, 'search']);
     });
 
     // Module 16 — Maintenance tickets
