@@ -3,12 +3,18 @@ node_modules/
 .next/
 .turbo/
 .pnpm-store/
+*.tsbuildinfo
+coverage/
 *.log
 .DS_Store
 .vscode/
 .idea/
-coverage/
-.tsbuildinfo
+
+# Stale tsc --noEmit sandboxes that some tooling creates for fast feedback.
+**/__typecheck__/
+**/__typecheck__/**
+hooks/__typecheck__/package.json
+hooks/__typecheck__/tsconfig.json
 
 # Local env files (never commit secrets)
 .env
@@ -21,32 +27,51 @@ vendor/
 .phpunit.result.cache
 .phpunit.cache/
 .phpstan.cache
+composer-install.log
 
-# Laravel
+# Laravel runtime artefacts
 storage/framework/cache/data/
 storage/framework/sessions/
 storage/framework/views/
 storage/logs/
+storage/app/private/*
+storage/app/public/*
+!storage/app/private/.gitkeep
+!storage/app/public/.gitkeep
 bootstrap/cache/*.php
 !bootstrap/cache/.gitkeep
 
-# SQLite dev DB
+# SQLite dev DB (we use Postgres in prod)
 database/database.sqlite
 database/database.sqlite-journal
-
-# --- Docker --------------------------------------------------------------
-# No compose file patterns here — the docker-compose.yml IS committed.
 
 # --- Build artifacts ------------------------------------------------------
 build/
 dist/
 out/
-*.tsbuildinfo
 
 # --- Editor / OS ---------------------------------------------------------
 Thumbs.db
 
+# --- Root-level noise from the original workspace dump ------------------
+# These were committed in the baseline import; remove them now that the
+# canonical copies live in docs/specs/ (renamed + cleaned).
+/extract_specs.py
+/extract_output_*.txt
+/session-ses_*.md
+/Cahier_des_Charges_*.docx
+/stack-build.log
+/composer-install.log
+/_allcheck.php
+/_classcheck.php
+/_controllercheck.php
+
+# Keep in repo (do NOT ignore — these are the actual launchers):
+#   /up.bat, /up.sh, /Makefile, /docker-compose.yml, /README.md
+
 # --- Local audit / harness scratch --------------------------------------
 .mavis/plans/.lock
 .mavis/plans/*/state.json.bak
+.mavis/plans/*/outputs/**/*.bak
 .harness/changelogs/*.local.md
+.harness/.cache/
