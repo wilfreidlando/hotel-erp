@@ -1,0 +1,94 @@
+# =============================================================================
+# Hotel ERP — FRONTEND stack (Next.js web app only)
+# =============================================================================
+# This compose file brings up ONLY the Next.js web container. The
+# backend (Laravel API + Postgres + Redis + PowerSync + …) is
+# expected to be reachable at `API_URL` — either via:
+#
+#   1. The same Docker network (`hotel-erp-net`) when both stacks
+#      are deployed on the same host. Bring the backend up with
+#      `docker compose -f docker-compose.api.yml up -d` first.
+#   2. A public hostname when the API runs on a different host
+#      (e.g. staging / prod). Set `API_URL` to the public URL
+#      in the `.env` file.
+#
+# Usage:
+#   docker compose -f docker-compose.web.yml --env-file .env up -d
+#   docker compose -f docker-compose.web.yml ps
+#   docker compose -f docker-compose.web.yml logs -f web
+#   docker compose -f docker-compose.web.yml exec web sh
+#   docker compose -f docker-compose.web.yml down
+#
+# Hot reload in dev: bind-mount the apps/ and packages/ source
+# directories so edits are picked up by the Turbopack dev server.
+# We deliberately do NOT mount node_modules — the image provides
+# pnpm + a Linux-built `node_modules` tree that doesn't symlink-
+# mismatch the host's Windows install.
+# =============================================================================
+
+name: hotel-erp-web
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+    labels: "project=hotel-erp,env=dev"
+    tag: "{{.Name}}|{{.ImageName}}"
+
+services:
+  web:
+    build:
+      context: ./hotel-erp-web
+      dockerfile: ./Dockerfile
+    image: hotel-erp/web:dev
+    container_name: hotel-erp-web
+    restart: unless-stopped
+    environment:
+      # Where the Laravel API lives. In the same Docker network
+      # we resolve the service alias `api` (see docker-compose.api.yml).
+      # Override via .env when deploying cross-host.
+      NEXT_PUBLIC_API_BASE_URL: ${API_URL:-http://api:8000/api/v1}
+      # PowerSync service URL (client side). Defaults to the same
+      # network alias as the backend uses.
+      NEXT_PUBLIC_POWERSYNC_URL: ${POWERSYNC_URL:-http://infra-powersync:8080}
+      NODE_ENV: development
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    # No source bind-mounts in dev. The image is fully self-contained
+    # (`pnpm install` runs at build time) and the web container
+    # runs as a long-lived process. Code changes require a rebuild:
+    #
+    #   docker compose -f docker-compose.web.yml build web
+    #   docker compose -f docker-compose.web.yml up -d
+    #
+    # This matches how prod runs and avoids the "Linux node_modules
+    # on Windows host" symlink mismatch that breaks pnpm workspaces.
+    # For instant hot-reload, run `pnpm dev` directly on the host
+    # (apps/app is a self-contained Next.js workspace).
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 5 wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 8s
+      retries: 10
+      start_period: 180s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "2.00"
+        reservations:
+          memory: 768M
+          cpus: "0.50"
+    networks:
+      hotel-erp-net:
+        aliases:
+          - web
+          - frontend
+          - nextjs
+
+networks:
+  hotel-erp-net:
+    name: hotel-erp-net
+    external: true

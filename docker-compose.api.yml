@@ -1,0 +1,316 @@
+# =============================================================================
+# Hotel ERP — BACKEND stack (API + shared infrastructure)
+# =============================================================================
+# This compose file brings up everything the BACKEND needs:
+#
+#   - PostgreSQL 16 (source DB, RLS-enforced)
+#   - Redis 7 (cache, queues, broadcasting, Lamport counters)
+#   - MinIO (S3-compatible object storage)
+#   - MailHog (local SMTP catch-all)
+#   - MongoDB 7 (PowerSync bucket storage)
+#   - PowerSync (offline-first sync service)
+#   - The Laravel 12 API (hotel-erp-api)
+#
+# It is INTENTIONALLY SEPARATE from `docker-compose.web.yml` so the two
+# halves of the platform can be deployed, scaled, and operated
+# independently. The web container (Next.js) talks to the API over
+# the `hotel-erp-net` Docker network OR a public hostname.
+#
+# Usage:
+#   docker compose -f docker-compose.api.yml up -d     # start backend
+#   docker compose -f docker-compose.api.yml ps        # status
+#   docker compose -f docker-compose.api.yml logs -f api
+#   docker compose -f docker-compose.api.yml exec api php artisan test
+#   docker compose -f docker-compose.api.yml down      # stop (keeps volumes)
+#   docker compose -f docker-compose.api.yml down -v   # stop + wipe (nuclear)
+#
+# Service naming convention (so it's obvious what's an infra service vs
+# an app service):
+#   - infra-*: long-running services (db, cache, sync, storage, mail)
+#   - api     : the Laravel application service we own
+#
+# Network: every service joins `hotel-erp-net` with stable aliases
+# (`postgres`, `redis`, `minio`, `api`, …) so the api image can
+# resolve dependencies by name (e.g. `DB_HOST=postgres`).
+# =============================================================================
+
+name: hotel-erp-api
+
+x-app-env: &app-env
+  APP_TIMEZONE: UTC
+  APP_LOCALE: fr
+  LOG_CHANNEL: stderr
+  LOG_JSON: "true"
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+    labels: "project=hotel-erp,env=dev"
+    tag: "{{.Name}}|{{.ImageName}}"
+
+services:
+  # ─── PostgreSQL 16 ───────────────────────────────────────────────
+  infra-postgres:
+    image: postgres:16-alpine
+    container_name: hotel-erp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hotel_erp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --locale=C"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./docker/postgres/conf:/etc/postgresql/conf.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hotel_erp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging: *default-logging
+    networks:
+      hotel-erp-net:
+        aliases:
+          - postgres
+          - db
+
+  # ─── Redis 7 ─────────────────────────────────────────────────────
+  infra-redis:
+    image: redis:7-alpine
+    container_name: hotel-erp-redis
+    restart: unless-stopped
+    command:
+      - "redis-server"
+      - "--appendonly"
+      - "yes"
+      - "--maxmemory"
+      - "256mb"
+      - "--maxmemory-policy"
+      - "allkeys-lru"
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    logging: *default-logging
+    networks:
+      hotel-erp-net:
+        aliases:
+          - redis
+          - cache
+
+  # ─── MongoDB 7 (PowerSync bucket storage) ────────────────────────
+  infra-mongo:
+    image: mongo:7
+    container_name: hotel-erp-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *default-logging
+    networks:
+      hotel-erp-net:
+        aliases:
+          - mongo
+          - powersync-storage
+
+  # ─── PowerSync ──────────────────────────────────────────────────
+  infra-powersync:
+    image: journeyapps/powersync-service:latest
+    container_name: hotel-erp-powersync
+    restart: unless-stopped
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/powersync.yml
+      POWERSYNC_JWT_SECRET: dev-only-do-not-use-in-prod
+      POWERSYNC_MONGO_URL: mongodb://infra-mongo:27017/powersync
+      POWERSYNC_AUDIENCE: powersync
+      POWERSYNC_ISSUER: http://localhost
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./docker/powersync/config.yml:/config/powersync.yml:ro
+    depends_on:
+      infra-mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    logging: *default-logging
+    networks:
+      hotel-erp-net:
+        aliases:
+          - powersync
+          - sync
+
+  # ─── MinIO ───────────────────────────────────────────────────────
+  infra-minio:
+    image: minio/minio:latest
+    container_name: hotel-erp-minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: minio-admin
+      MINIO_ROOT_PASSWORD: minio-admin-password
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *default-logging
+    networks:
+      hotel-erp-net:
+        aliases:
+          - minio
+          - s3
+
+  infra-minio-bootstrap:
+    image: minio/mc:latest
+    container_name: hotel-erp-minio-bootstrap
+    depends_on:
+      infra-minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://infra-minio:9000 minio-admin minio-admin-password &&
+      mc mb --ignore-existing local/hotel-erp-documents &&
+      mc mb --ignore-existing local/hotel-erp-images &&
+      mc anonymous set download local/hotel-erp-documents || true;
+      echo 'MinIO buckets ready.';
+      "
+    logging: *default-logging
+    networks:
+      - hotel-erp-net
+    restart: "no"
+
+  # ─── MailHog ────────────────────────────────────────────────────
+  infra-mailhog:
+    image: mailhog/mailhog:latest
+    container_name: hotel-erp-mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    logging: *default-logging
+    networks:
+      hotel-erp-net:
+        aliases:
+          - mailhog
+          - smtp
+
+  # ─── API (Laravel 12) ───────────────────────────────────────────
+  api:
+    build:
+      context: ./hotel-erp-api
+      dockerfile: ./Dockerfile
+    container_name: hotel-erp-api
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      APP_ENV: local
+      APP_KEY: "base64:kL1m2n3o4p5q6r7s8t9u0v1w2x3y4z5a6b7c8d9e0f="
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: pgsql
+      DB_HOST: infra-postgres
+      DB_PORT: 5432
+      DB_DATABASE: hotel_erp
+      DB_USERNAME: app_user
+      DB_PASSWORD: app_user_password
+      REDIS_HOST: infra-redis
+      REDIS_PORT: 6379
+      CACHE_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      BROADCAST_CONNECTION: reverb
+      BROADCAST_HOST: infra-redis
+      SANCTUM_STATEFUL_DOMAINS: "localhost:3000,localhost:8000"
+      AWS_ENDPOINT: http://infra-minio:9000
+      AWS_ACCESS_KEY_ID: minio-admin
+      AWS_SECRET_ACCESS_KEY: minio-admin-password
+      AWS_BUCKET_DOCUMENTS: hotel-erp-documents
+      AWS_BUCKET_IMAGES: hotel-erp-images
+      POWERSYNC_URL: http://infra-powersync:8080
+      POWERSYNC_JWT_SECRET: dev-only-do-not-use-in-prod
+      POWERSYNC_STORAGE_TYPE: mongodb
+      POWERSYNC_MONGO_URL: mongodb://infra-mongo:27017/powersync
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./hotel-erp-api:/var/www/html
+      - composer-cache:/home/www-data/.composer/cache
+    depends_on:
+      infra-postgres:
+        condition: service_healthy
+      infra-redis:
+        condition: service_healthy
+      infra-powersync:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: "2.00"
+        reservations:
+          memory: 256M
+          cpus: "0.50"
+    networks:
+      hotel-erp-net:
+        aliases:
+          - api
+          - backend
+          - laravel
+
+volumes:
+  postgres-data:
+    driver: local
+  redis-data:
+    driver: local
+  minio-data:
+    driver: local
+  mongo-data:
+    driver: local
+  composer-cache:
+    driver: local
+
+networks:
+  hotel-erp-net:
+    name: hotel-erp-net
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1

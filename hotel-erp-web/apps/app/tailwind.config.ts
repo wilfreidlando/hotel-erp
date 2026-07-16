@@ -11,6 +11,15 @@ import type { Config } from "tailwindcss";
  * Every color is exposed both as a CSS custom property (via
  * `app/globals.css`) and as a Tailwind color (so component code
  * can use `bg-surface-2` or `text-ink-3` interchangeably).
+ *
+ * ## Custom animations
+ *
+ * We deliberately do NOT install `tailwindcss-animate` (the popular
+ * shadcn-ui companion plugin). The components here only need a handful
+ * of bespoke animations, all defined as plain CSS keyframes in
+ * `app/globals.css` (`@keyframes sheet-in`, `@keyframes shimmer`,
+ * `@keyframes terminal-progress`). Adding the plugin would balloon
+ * the CSS bundle for utilities we don't use.
  */
 const config: Config = {
   // Class-based dark mode so we can drive it from
@@ -76,7 +85,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [],
 };
 
 export default config;
