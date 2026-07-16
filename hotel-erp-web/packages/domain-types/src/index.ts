@@ -8,7 +8,7 @@
  *
  * Module layout:
  *   common.ts         — shared envelope types (ApiResponse, ApiError, …)
- *   identity.ts       — Module 4 (User, AuthSession, …)
+ *   identity.ts       — Module 4 (User, LoginResponse, MFA, …)
  *   establishment.ts  — Module 1 (Group, Brand, Establishment, …)
  *   room.ts           — Module 2 (Room, RoomStatus, …)
  *   room-category.ts  — Module 3 (RoomCategory, RoomCategoryPhoto, …)
@@ -41,3 +41,7 @@ export * from "./maintenance";
 export * from "./subscription";
 export * from "./folio";
 export * from "./guest";
+export * from "./billing";
+export * from "./pos";
+export * from "./services";
+export * from "./_compatibility";

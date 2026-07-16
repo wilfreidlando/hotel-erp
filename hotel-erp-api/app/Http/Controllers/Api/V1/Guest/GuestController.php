@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Guest;
+
+use App\Domain\Guest\Actions\BlacklistGuestAction;
+use App\Domain\Guest\Actions\CreateGuestAction;
+use App\Domain\Guest\Actions\Inputs\CreateGuestInput;
+use App\Domain\Guest\Models\Guest;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Guest\CreateGuestRequest;
+use App\Http\Resources\GuestResource;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+final class GuestController extends Controller
+{
+    public function search(Request $request): JsonResponse
+    {
+        $q = Guest::query()
+            ->when($request->query('email'), fn ($qb, $e) => $qb->where('email', 'ILIKE', '%' . $e . '%'))
+            ->when($request->query('phone'), fn ($qb, $p) => $qb->where('phone', 'LIKE', '%' . $p . '%'))
+            ->when($request->query('last_name'), fn ($qb, $l) => $qb->where('last_name', 'ILIKE', $l . '%'))
+            ->orderBy('last_name')
+            ->limit(20);
+        return GuestResource::collection($q->get())->response();
+    }
+
+    public function show(string $id): JsonResponse
+    {
+        return (new GuestResource(Guest::findOrFail($id)))->response();
+    }
+
+    public function create(CreateGuestRequest $request, CreateGuestAction $action): JsonResponse
+    {
+        $guest = $action->execute(CreateGuestInput::fromArray($request->validated()));
+        return (new GuestResource($guest))->response()->setStatusCode(201);
+    }
+
+    public function blacklist(string $id, Request $request, BlacklistGuestAction $action): JsonResponse
+    {
+        $guest = $action->execute(
+            $id,
+            (string) $request->input('reason'),
+            $request->user()->getAuthIdentifier(),
+        );
+        return (new GuestResource($guest))->response();
+    }
+
+    public function liftBlacklist(string $id): JsonResponse
+    {
+        $g = Guest::findOrFail($id);
+        $g->update([
+            'blacklist_status' => Guest::BLACKLIST_LIFTED,
+            'blacklist_reason' => null,
+        ]);
+        return (new GuestResource($g->fresh()))->response();
+    }
+}

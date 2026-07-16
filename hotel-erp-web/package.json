@@ -2,24 +2,25 @@
   "name": "hotel-erp-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Hotel ERP SaaS — multi-tenant, offline-first web client. Next.js 15 monorepo.",
+  "description": "Hotel ERP SaaS — multi-tenant, offline-first web client. Next.js 16 monorepo.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
-    "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
-    "test:e2e": "turbo run test:e2e",
-    "clean": "turbo run clean && rm -rf node_modules"
+    "dev": "npm -w app run dev",
+    "start": "npm -w app run dev",
+    "build": "npm -w app run build",
+    "typecheck": "tsc -p apps/app/tsconfig.json --noEmit",
+    "typecheck:all": "tsc -p apps/app/tsconfig.json --noEmit && for p in packages/*/tsconfig.json; do tsc -p $p --noEmit || exit 1; done",
+    "install:clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules package-lock.json && npm install"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
-    "turbo": "^2.3.0",
     "typescript": "^5.5.0"
   },
   "engines": {
     "node": ">=20",
-    "pnpm": ">=9"
-  },
-  "packageManager": "pnpm@9.12.0"
+    "npm": ">=10"
+  }
 }

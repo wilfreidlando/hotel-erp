@@ -28,20 +28,15 @@ import type {
   CreateReservationInput,
   Guest,
   GuestMatch,
+  ListReservationAuditArgs,
   ListReservationsArgs,
   PaginatedResult,
-  QuoteRequest,
-  Quote,
   Reservation,
+  ReservationQuote,
+  ReservationQuoteRequest,
   UpdateReservationInput,
   UUID,
 } from "@hotel-erp/domain-types";
-
-export interface ListReservationAuditArgs {
-  reservation_id: UUID;
-  page?: number;
-  per_page?: number;
-}
 
 export class ReservationsClient {
   public constructor(private readonly http: HttpClient) {}
@@ -53,8 +48,8 @@ export class ReservationsClient {
    * snapshot into a `Quote`. Always call this before creating a
    * reservation to display the price to the guest.
    */
-  public async quote(input: QuoteRequest): Promise<ApiResponse<Quote>> {
-    return this.http.fetchJson<ApiResponse<Quote>>(`/reservations/quote`, {
+  public async quote(input: ReservationQuoteRequest): Promise<ApiResponse<ReservationQuote>> {
+    return this.http.fetchJson<ApiResponse<ReservationQuote>>(`/reservations/quote`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -66,9 +61,9 @@ export class ReservationsClient {
    * for the requested dates and how many units remain.
    */
   public async availability(query: AvailabilityQuery): Promise<ApiResponse<AvailabilityResponse>> {
-    return this.http.fetchJson<ApiResponse<AvailabilityResponse>>(`/reservations/availability`, {
+    const qs = `?${new URLSearchParams(query as unknown as Record<string, string>)}`;
+    return this.http.fetchJson<ApiResponse<AvailabilityResponse>>(`/reservations/availability${qs}`, {
       method: "GET",
-      query,
     });
   }
 
@@ -250,9 +245,10 @@ export type {
   CreateReservationInput,
   Guest,
   GuestMatch,
+  ListReservationAuditArgs,
   ListReservationsArgs,
-  QuoteRequest,
-  Quote,
   Reservation,
+  ReservationQuote,
+  ReservationQuoteRequest,
   UpdateReservationInput,
 };

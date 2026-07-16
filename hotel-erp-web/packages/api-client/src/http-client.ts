@@ -10,7 +10,7 @@
  * via the constructor. They never call `fetch` directly.
  */
 
-import type { ApiResponse } from "@hotel-erp/domain-types";
+import type { ApiResponse, PaginatedResult } from "@hotel-erp/domain-types";
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -18,10 +18,12 @@ export class ApiError extends Error {
   public readonly code: string | undefined;
   public readonly requestId: string | undefined;
   public readonly field: string | undefined;
+  public readonly errors: ReadonlyArray<{ code?: string; message?: string; field?: string }>;
 
   public constructor(status: number, body: unknown) {
-    const first = (body as { errors?: Array<{ code: string; message: string; field?: string }> } | null)
-      ?.errors?.[0];
+    const errors =
+      (body as { errors?: Array<{ code?: string; message?: string; field?: string }> } | null)?.errors ?? [];
+    const first = errors[0];
     super(first?.message ?? `API error ${status}`);
     this.name = "ApiError";
     this.status = status;
@@ -29,6 +31,13 @@ export class ApiError extends Error {
     this.code = first?.code;
     this.field = first?.field;
     this.requestId = (body as { meta?: { request_id?: string } } | null)?.meta?.request_id;
+    this.errors = errors;
+  }
+
+  /** Pretty-printed error message for toasts / logs. */
+  public override toString(): string {
+    if (this.code) return `[${this.code}] ${this.message}`;
+    return this.message;
   }
 }
 
@@ -45,12 +54,43 @@ export interface HttpClientOptions {
   timeoutMs?: number;
 }
 
+/**
+ * Query string serializer. Drops null/undefined/empty-string values
+ * and URL-encodes safely.
+ */
+export function toQueryString(params: Record<string, unknown> | undefined): string {
+  if (!params) return "";
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null || v === "") continue;
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        if (item === undefined || item === null || item === "") continue;
+        parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(item))}`);
+      }
+    } else if (typeof v === "object") {
+      // Flatten nested objects via dot-notation (e.g. `filter.status`).
+      for (const [subK, subV] of Object.entries(v as Record<string, unknown>)) {
+        if (subV === undefined || subV === null || subV === "") continue;
+        parts.push(
+          `${encodeURIComponent(`${k}.${subK}`)}=${encodeURIComponent(String(subV))}`,
+        );
+      }
+    } else {
+      parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+    }
+  }
+  return parts.length ? `?${parts.join("&")}` : "";
+}
+
 export class HttpClient {
   private readonly baseUrl: string;
   private token: string | null;
   private locale: string;
   private extraHeaders: Record<string, string>;
   private readonly timeoutMs: number;
+  /** Optional refresh hook — called on 401 (token expired). */
+  private onUnauthorized?: () => Promise<string | null>;
 
   public constructor(opts: HttpClientOptions = {}) {
     this.baseUrl = opts.baseUrl ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
@@ -77,17 +117,53 @@ export class HttpClient {
   }
 
   /**
-   * The single `fetch` entry point. Returns the parsed JSON. Throws
-   * `ApiError` on non-2xx responses (including the 202 MFA branch —
-   * callers inspect `ApiError.status === 202`).
+   * Set a refresh hook that resolves a new token or null.
+   * Called automatically on a 401 response before retrying once.
    */
-  public async fetchJson<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const url = path.startsWith("http")
+  public setOnUnauthorized(fn: () => Promise<string | null>): void {
+    this.onUnauthorized = fn;
+  }
+
+  /**
+   * Build the full URL — relative paths are joined to the base URL.
+   */
+  private buildUrl(path: string, params?: Record<string, unknown>): string {
+    const base = path.startsWith("http")
       ? path
       : `${this.baseUrl}${path.startsWith("/") ? path : "/" + path}`;
+    return base + toQueryString(params);
+  }
 
+  /**
+   * The single `fetch` entry point. Returns the parsed JSON envelope.
+   * Throws `ApiError` on non-2xx responses.
+   *
+   * On 401, attempts a single refresh-then-retry via the configured
+   * `onUnauthorized` hook. If refresh fails, the original 401 surfaces.
+   */
+  public async fetchJson<T>(
+    path: string,
+    init: RequestInit = {},
+    opts: { params?: Record<string, unknown>; signal?: AbortSignal } = {},
+  ): Promise<T> {
+    return this.fetchJsonInternal(path, init, opts, /* retry */ true);
+  }
+
+  private async fetchJsonInternal<T>(
+    path: string,
+    init: RequestInit,
+    opts: { params?: Record<string, unknown>; signal?: AbortSignal },
+    allowRetry: boolean,
+  ): Promise<T> {
+    const url = this.buildUrl(path, opts.params);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+
+    // Forward caller-supplied abort.
+    if (opts.signal) {
+      if (opts.signal.aborted) controller.abort();
+      else opts.signal.addEventListener("abort", () => controller.abort(), { once: true });
+    }
 
     try {
       const res = await fetch(url, {
@@ -105,6 +181,16 @@ export class HttpClient {
 
       if (!res.ok) {
         const body = await res.json().catch(() => null);
+
+        // 401 — try a single refresh + retry.
+        if (res.status === 401 && allowRetry && this.onUnauthorized) {
+          const fresh = await this.onUnauthorized();
+          if (fresh) {
+            this.token = fresh;
+            return this.fetchJsonInternal(path, init, opts, /* retry */ false);
+          }
+        }
+
         throw new ApiError(res.status, body);
       }
 
@@ -117,8 +203,23 @@ export class HttpClient {
   }
 
   /** Convenience: GET a path and unwrap the `{ data, meta }` envelope. */
-  public async get<T>(path: string): Promise<T> {
-    const envelope = await this.fetchJson<ApiResponse<T>>(path);
+  public async get<T>(path: string, params?: Record<string, unknown>): Promise<T> {
+    const envelope = await this.fetchJson<ApiResponse<T>>(path, {}, { params });
     return envelope.data;
+  }
+
+  /** GET a paginated path. Returns the data array + the next cursor
+   *  (read from `links.next` or `meta.next_cursor`). */
+  public async getPage<T>(
+    path: string,
+    params?: Record<string, unknown>,
+  ): Promise<{ data: T[]; nextCursor: string | null }> {
+    const envelope = await this.fetchJson<
+      ApiResponse<T[]> & { links?: { next?: string | null }; meta?: { next_cursor?: string | null } }
+    >(path, {}, { params });
+    return {
+      data: envelope.data,
+      nextCursor: envelope.links?.next ?? envelope.meta?.next_cursor ?? null,
+    };
   }
 }

@@ -59,6 +59,8 @@ export interface Room {
   establishment_id: UUID;
   /** FK to `room_categories.id` — null if the room is uncategorised. */
   room_category_id: UUID | null;
+  /** Nested room category (when loaded). */
+  category?: RoomCategorySummary | null;
   number: string;
   floor: number | null;
   building: string | null;
@@ -66,7 +68,13 @@ export interface Room {
   area_sqm: number | null;
   max_occupancy: number;
   bed_type: RoomBedType;
+  bed_type_label?: string;
   status: RoomStatus;
+  status_label?: string;
+  status_color?: string;
+  is_available?: boolean;
+  is_occupied?: boolean;
+  is_blocked?: boolean;
   smoking_policy: SmokingPolicy;
   view_type: ViewType;
   /** Free-text note from housekeeping / reception. May contain PII — sanitise on render. */
@@ -108,6 +116,17 @@ export interface Room {
 
   created_at: ISODateString;
   updated_at: ISODateString;
+}
+
+/** Inline summary for the nested `category` resource on Room. */
+export interface RoomCategorySummary {
+  id: UUID;
+  code: string;
+  name: string;
+  max_occupancy: number;
+  base_price: string;
+  bed_type: string;
+  is_active: boolean;
 }
 
 /** Payload to `POST /api/v1/rooms`. Mirrors `CreateRoomAction` arguments. */

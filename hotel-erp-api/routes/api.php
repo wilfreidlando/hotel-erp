@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Billing\BillingController;
 use App\Http\Controllers\Api\V1\Configuration\CurrencyController;
 use App\Http\Controllers\Api\V1\Configuration\DocumentTemplateController;
 use App\Http\Controllers\Api\V1\Configuration\EmailTemplateController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\Api\V1\Identity\RoleController;
 use App\Http\Controllers\Api\V1\Identity\SessionController;
 use App\Http\Controllers\Api\V1\Identity\UserController;
 use App\Http\Controllers\Api\V1\Integration\IntegrationController;
+use App\Http\Controllers\Api\V1\Pos\PosController;
 use App\Http\Controllers\Api\V1\Rate\RatePlanController;
 use App\Http\Controllers\Api\V1\ReservationController;
 use App\Http\Controllers\Api\V1\RoomCategoryController;
@@ -29,7 +31,9 @@ use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\Sync\SyncRoomsController;
 use App\Http\Controllers\Api\V1\RoomCategoryEquipmentController;
 use App\Http\Controllers\Api\V1\RoomCategoryPhotoController;
-use App\Http\Controllers\Api\V1\GuestController;
+use App\Http\Controllers\Api\V1\Services\MinibarController;
+use App\Http\Controllers\Api\V1\Services\RoomServiceController;
+use App\Http\Controllers\Api\V1\Services\SpaController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -270,7 +274,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
 
     // Module 24 — Guests (dedupe search; full CDP coming in a later phase)
     Route::prefix('guests')->group(function (): void {
-        Route::get('search', [GuestController::class, 'search']);
+        Route::get('search', [\App\Http\Controllers\Api\V1\Guest\GuestController::class, 'search']);
     });
 
     // Module 16 — Maintenance tickets
@@ -362,6 +366,78 @@ Route::middleware(['auth:sanctum'])->prefix('auth')->group(function (): void {
     Route::delete('mfa', [AuthController::class, 'disableMfa']);
 });
 
+
+// ??? Module 19 ? POS (Restaurant / Bar) ? multivente-first ???????????
+Route::middleware(['auth:sanctum'])->prefix('pos')->group(function (): void {
+    Route::get('tables', [PosController::class, 'listTables']);
+    Route::post('tables', [PosController::class, 'createTable']);
+    Route::patch('tables/{id}', [PosController::class, 'updateTable']);
+
+    Route::get('items', [PosController::class, 'listItems']);
+    Route::post('items', [PosController::class, 'createItem']);
+    Route::patch('items/{id}', [PosController::class, 'updateItem']);
+
+    Route::post('sales', [PosController::class, 'openSale']);
+    Route::get('sales/{id}', [PosController::class, 'getSale']);
+    Route::post('sales/{id}/lines', [PosController::class, 'addLine']);
+    Route::post('sales/{id}/lines/{lineId}/send-to-kitchen', [PosController::class, 'sendLineToKitchen']);
+    Route::post('sales/{id}/lines/{lineId}/void', [PosController::class, 'voidLine']);
+    Route::post('sales/{id}/adjustments', [PosController::class, 'applyAdjustment']);
+    Route::post('sales/{id}/settle', [PosController::class, 'settle']);
+    Route::post('sales/{id}/transfer-to-folio', [PosController::class, 'transferToFolio']);
+    Route::post('sales/{id}/cancel', [PosController::class, 'cancel']);
+});
+
+// ??? Module 30 ? Facturation + Module 31 ? Caisse ??????????????????
+Route::middleware(['auth:sanctum'])->prefix('billing')->group(function (): void {
+    Route::get('invoices', [BillingController::class, 'listInvoices']);
+    Route::get('invoices/{id}', [BillingController::class, 'getInvoice']);
+    Route::post('invoices/{id}/issue', [BillingController::class, 'issueInvoice']);
+
+    Route::get('payments', [BillingController::class, 'listPayments']);
+    Route::post('payments', [BillingController::class, 'recordPayment']);
+    Route::post('payments/{id}/refund', [BillingController::class, 'refundPayment']);
+
+    Route::post('invoices/{id}/credit-notes', [BillingController::class, 'createCreditNote']);
+
+    Route::get('receivables', [BillingController::class, 'listReceivables']);
+    Route::post('receivables/{id}/remind', [BillingController::class, 'sendReminder']);
+    Route::post('receivables/{id}/write-off', [BillingController::class, 'writeOff']);
+
+    Route::get('city-ledger', [BillingController::class, 'listCityLedger']);
+    Route::post('city-ledger', [BillingController::class, 'createCityLedger']);
+    Route::patch('city-ledger/{id}', [BillingController::class, 'updateCityLedger']);
+
+    Route::get('cash-sessions/current', [BillingController::class, 'currentCashSession']);
+    Route::post('cash-sessions', [BillingController::class, 'openCashSession']);
+    Route::post('cash-sessions/{id}/close', [BillingController::class, 'closeCashSession']);
+});
+
+// ??? Modules 17/18/20 ? Services (Room Service, Minibar, ?) ???????
+Route::middleware(['auth:sanctum'])->prefix('services')->group(function (): void {
+    Route::get('room-service/items', [RoomServiceController::class, 'listItems']);
+    Route::get('room-service/orders', [RoomServiceController::class, 'listOrders']);
+    Route::post('room-service/orders', [RoomServiceController::class, 'createOrder']);
+
+    Route::get('minibar/inventory', [MinibarController::class, 'listInventory']);
+    Route::get('minibar/consumptions', [MinibarController::class, 'listConsumptions']);
+    Route::post('minibar/consumptions', [MinibarController::class, 'declareConsumption']);
+
+    Route::get('spa/resources', [SpaController::class, 'listResources']);
+    Route::get('spa/practitioners', [SpaController::class, 'listPractitioners']);
+    Route::get('spa/services', [SpaController::class, 'listServices']);
+    Route::get('spa/bookings', [SpaController::class, 'listBookings']);
+    Route::post('spa/bookings', [SpaController::class, 'createBooking']);
+});
+
+// ??? Module 24 ? CRM / CDP (Guests) ?????????????????????????????
+Route::middleware(['auth:sanctum'])->prefix('guests')->group(function (): void {
+    Route::get('search', [\App\Http\Controllers\Api\V1\Guest\GuestController::class, 'search']);
+    Route::get('{id}', [\App\Http\Controllers\Api\V1\Guest\GuestController::class, 'show']);
+    Route::post('/', [\App\Http\Controllers\Api\V1\Guest\GuestController::class, 'create']);
+    Route::post('{id}/blacklist', [\App\Http\Controllers\Api\V1\Guest\GuestController::class, 'blacklist']);
+    Route::post('{id}/lift-blacklist', [\App\Http\Controllers\Api\V1\Guest\GuestController::class, 'liftBlacklist']);
+});
 Route::get('/health', fn () => response()->json([
     'data' => ['status' => 'ok', 'service' => 'hotel-erp-api'],
     'meta' => [
@@ -393,6 +469,9 @@ Route::prefix('subscription')->group(function (): void {
 // consume (Module 8 Tarification, Module 9 Réservations, Module 30
 // Facturation). Plus document numbering, payment methods,
 // languages, public holidays.
+
+use App\Http\Controllers\Api\V1\Rate\PromoCodeController;
+use App\Http\Controllers\Api\V1\Rate\YieldRuleController;
 Route::middleware(['auth:sanctum'])->prefix('configuration')->group(function (): void {
     // Policy CRUD — one URL per business rule type.
     Route::prefix('policies/{type}')->group(function (): void {
@@ -408,4 +487,15 @@ Route::middleware(['auth:sanctum'])->prefix('configuration')->group(function ():
     Route::post('document-sequences', [\App\Http\Controllers\Api\V1\Configuration\DocumentSequenceController::class, 'store']);
     Route::patch('document-sequences/{id}', [\App\Http\Controllers\Api\V1\Configuration\DocumentSequenceController::class, 'update']);
     Route::post('document-sequences/next', [\App\Http\Controllers\Api\V1\Configuration\DocumentSequenceController::class, 'next']);
+
+    // ??? Module 8 ? PromoCodes + YieldRules ?????????????????????????
+    Route::get('promo-codes', [PromoCodeController::class, 'list']);
+    Route::post('promo-codes', [PromoCodeController::class, 'create']);
+    Route::get('promo-codes/{id}', [PromoCodeController::class, 'get']);
+    Route::delete('promo-codes/{id}', [PromoCodeController::class, 'destroy']);
+
+    Route::get('yield-rules', [YieldRuleController::class, 'list']);
+    Route::post('yield-rules', [YieldRuleController::class, 'create']);
+    Route::delete('yield-rules/{id}', [YieldRuleController::class, 'destroy']);
 });
+

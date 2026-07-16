@@ -1,5 +1,7 @@
 /**
  * Module 1 — Establishment hierarchy (groups, brands, establishments, departments, terminals).
+ *
+ * Mirrors `hotel-erp-api/routes/api.php` lines 49-114.
  */
 
 import type { HttpClient } from "../http-client";
@@ -13,11 +15,13 @@ import type {
   CreateTerminalInput,
   Department,
   Establishment,
+  EstablishmentStatus,
   Group,
   PaginatedResult,
   RegisterTerminalInput,
   Terminal,
   UpdateEstablishmentInput,
+  UUID,
 } from "@hotel-erp/domain-types";
 
 export interface ListGroupsArgs {
@@ -27,28 +31,29 @@ export interface ListGroupsArgs {
 }
 
 export interface ListBrandsArgs {
-  group_id?: string;
+  group_id?: UUID;
   page?: number;
   per_page?: number;
 }
 
 export interface ListEstablishmentsArgs {
-  group_id?: string;
-  brand_id?: string;
-  status?: Establishment["status"];
+  group_id?: UUID;
+  brand_id?: UUID;
+  status?: EstablishmentStatus;
   search?: string;
+  country_code?: string;
   page?: number;
   per_page?: number;
 }
 
 export interface ListDepartmentsArgs {
-  establishment_id?: string;
+  establishment_id?: UUID;
   page?: number;
   per_page?: number;
 }
 
 export interface ListTerminalsArgs {
-  establishment_id?: string;
+  establishment_id?: UUID;
   status?: string;
   page?: number;
   per_page?: number;
@@ -59,52 +64,55 @@ export class EstablishmentsClient {
 
   // ---- Groups ------------------------------------------------------------
   public async listGroups(args?: ListGroupsArgs): Promise<PaginatedResult<Group>> {
-    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Group>>(`/groups${qs}`);
+    return this.http.fetchJson<PaginatedResult<Group>>("/groups", {}, { params: args as Record<string, unknown> });
   }
-  public async getGroup(id: string): Promise<ApiResponse<Group>> {
+  public async getGroup(id: UUID): Promise<ApiResponse<Group>> {
     return this.http.fetchJson<ApiResponse<Group>>(`/groups/${id}`);
   }
   public async createGroup(input: CreateGroupInput): Promise<ApiResponse<Group>> {
-    return this.http.fetchJson<ApiResponse<Group>>(`/groups`, { method: "POST", body: JSON.stringify(input) });
+    return this.http.fetchJson<ApiResponse<Group>>(`/groups`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   }
-  public async updateGroup(id: string, input: Partial<CreateGroupInput>): Promise<ApiResponse<Group>> {
+  public async updateGroup(id: UUID, input: Partial<CreateGroupInput>): Promise<ApiResponse<Group>> {
     return this.http.fetchJson<ApiResponse<Group>>(`/groups/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
-  public async deleteGroup(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/groups/${id}`, { method: "DELETE" });
+  public async deleteGroup(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/groups/${id}`, { method: "DELETE" });
   }
 
   // ---- Brands ------------------------------------------------------------
   public async listBrands(args?: ListBrandsArgs): Promise<PaginatedResult<Brand>> {
-    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Brand>>(`/brands${qs}`);
+    return this.http.fetchJson<PaginatedResult<Brand>>("/brands", {}, { params: args as Record<string, unknown> });
   }
-  public async getBrand(id: string): Promise<ApiResponse<Brand>> {
+  public async getBrand(id: UUID): Promise<ApiResponse<Brand>> {
     return this.http.fetchJson<ApiResponse<Brand>>(`/brands/${id}`);
   }
   public async createBrand(input: CreateBrandInput): Promise<ApiResponse<Brand>> {
-    return this.http.fetchJson<ApiResponse<Brand>>(`/brands`, { method: "POST", body: JSON.stringify(input) });
+    return this.http.fetchJson<ApiResponse<Brand>>(`/brands`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   }
-  public async updateBrand(id: string, input: Partial<CreateBrandInput>): Promise<ApiResponse<Brand>> {
+  public async updateBrand(id: UUID, input: Partial<CreateBrandInput>): Promise<ApiResponse<Brand>> {
     return this.http.fetchJson<ApiResponse<Brand>>(`/brands/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
-  public async deleteBrand(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/brands/${id}`, { method: "DELETE" });
+  public async deleteBrand(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/brands/${id}`, { method: "DELETE" });
   }
 
   // ---- Establishments ----------------------------------------------------
   public async listEstablishments(args?: ListEstablishmentsArgs): Promise<PaginatedResult<Establishment>> {
-    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Establishment>>(`/establishments${qs}`);
+    return this.http.fetchJson<PaginatedResult<Establishment>>("/establishments", {}, { params: args as Record<string, unknown> });
   }
-  public async getEstablishment(id: string): Promise<ApiResponse<Establishment>> {
+  public async getEstablishment(id: UUID): Promise<ApiResponse<Establishment>> {
     return this.http.fetchJson<ApiResponse<Establishment>>(`/establishments/${id}`);
   }
   public async createEstablishment(input: CreateEstablishmentInput): Promise<ApiResponse<Establishment>> {
@@ -114,7 +122,7 @@ export class EstablishmentsClient {
     });
   }
   public async updateEstablishment(
-    id: string,
+    id: UUID,
     input: UpdateEstablishmentInput,
   ): Promise<ApiResponse<Establishment>> {
     return this.http.fetchJson<ApiResponse<Establishment>>(`/establishments/${id}`, {
@@ -122,33 +130,36 @@ export class EstablishmentsClient {
       body: JSON.stringify(input),
     });
   }
-  public async deleteEstablishment(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/establishments/${id}`, {
-      method: "DELETE",
-    });
-  }
-  public async activateEstablishment(id: string): Promise<ApiResponse<Establishment>> {
-    return this.http.fetchJson<ApiResponse<Establishment>>(`/establishments/${id}/activate`, {
-      method: "POST",
-    });
-  }
-  public async pauseEstablishment(id: string): Promise<ApiResponse<Establishment>> {
-    return this.http.fetchJson<ApiResponse<Establishment>>(`/establishments/${id}/pause`, {
-      method: "POST",
-    });
-  }
-  public async archiveEstablishment(id: string): Promise<ApiResponse<Establishment>> {
-    return this.http.fetchJson<ApiResponse<Establishment>>(`/establishments/${id}/archive`, {
-      method: "POST",
-    });
+  public async deleteEstablishment(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/establishments/${id}`, { method: "DELETE" });
   }
 
-  // ---- Departments -------------------------------------------------------
-  public async listDepartments(args?: ListDepartmentsArgs): Promise<PaginatedResult<Department>> {
-    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Department>>(`/departments${qs}`);
+  // ---- Departments (nested alt path) -----------------------------------
+  public async listEstablishmentDepartments(
+    establishmentId: UUID,
+    args?: ListDepartmentsArgs,
+  ): Promise<PaginatedResult<Department>> {
+    return this.http.fetchJson<PaginatedResult<Department>>(
+      `/establishments/${establishmentId}/departments`,
+      {},
+      { params: args as Record<string, unknown> },
+    );
   }
-  public async getDepartment(id: string): Promise<ApiResponse<Department>> {
+  public async createEstablishmentDepartment(
+    establishmentId: UUID,
+    input: CreateDepartmentInput,
+  ): Promise<ApiResponse<Department>> {
+    return this.http.fetchJson<ApiResponse<Department>>(
+      `/establishments/${establishmentId}/departments`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  // ---- Departments (top-level) -----------------------------------------
+  public async listDepartments(args?: ListDepartmentsArgs): Promise<PaginatedResult<Department>> {
+    return this.http.fetchJson<PaginatedResult<Department>>("/departments", {}, { params: args as Record<string, unknown> });
+  }
+  public async getDepartment(id: UUID): Promise<ApiResponse<Department>> {
     return this.http.fetchJson<ApiResponse<Department>>(`/departments/${id}`);
   }
   public async createDepartment(input: CreateDepartmentInput): Promise<ApiResponse<Department>> {
@@ -157,53 +168,64 @@ export class EstablishmentsClient {
       body: JSON.stringify(input),
     });
   }
-  public async updateDepartment(
-    id: string,
-    input: Partial<CreateDepartmentInput>,
-  ): Promise<ApiResponse<Department>> {
+  public async updateDepartment(id: UUID, input: Partial<CreateDepartmentInput>): Promise<ApiResponse<Department>> {
     return this.http.fetchJson<ApiResponse<Department>>(`/departments/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
-  public async deleteDepartment(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/departments/${id}`, {
-      method: "DELETE",
-    });
+  public async deleteDepartment(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/departments/${id}`, { method: "DELETE" });
   }
 
-  // ---- Terminals ---------------------------------------------------------
-  public async listTerminals(args?: ListTerminalsArgs): Promise<PaginatedResult<Terminal>> {
-    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Terminal>>(`/terminals${qs}`);
+  // ---- Terminals (nested under an establishment) -----------------------
+  public async listEstablishmentTerminals(
+    establishmentId: UUID,
+    args?: ListTerminalsArgs,
+  ): Promise<PaginatedResult<Terminal>> {
+    return this.http.fetchJson<PaginatedResult<Terminal>>(
+      `/establishments/${establishmentId}/terminals`,
+      {},
+      { params: args as Record<string, unknown> },
+    );
   }
-  public async getTerminal(id: string): Promise<ApiResponse<Terminal>> {
+  public async registerEstablishmentTerminal(
+    establishmentId: UUID,
+    input: RegisterTerminalInput,
+  ): Promise<ApiResponse<Terminal>> {
+    return this.http.fetchJson<ApiResponse<Terminal>>(
+      `/establishments/${establishmentId}/terminals`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  // ---- Terminals (top-level) -------------------------------------------
+  public async getTerminal(id: UUID): Promise<ApiResponse<Terminal>> {
     return this.http.fetchJson<ApiResponse<Terminal>>(`/terminals/${id}`);
   }
-  public async registerTerminal(input: RegisterTerminalInput): Promise<ApiResponse<Terminal>> {
-    return this.http.fetchJson<ApiResponse<Terminal>>(`/terminals`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-  public async revokeTerminal(terminalId: string, reason: string): Promise<ApiResponse<Terminal>> {
-    return this.http.fetchJson<ApiResponse<Terminal>>(`/terminals/${terminalId}/revoke`, {
+  public async revokeTerminal(id: UUID, reason?: string): Promise<ApiResponse<Terminal>> {
+    return this.http.fetchJson<ApiResponse<Terminal>>(`/terminals/${id}/revoke`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
   }
-  public async decommissionTerminal(
-    terminalId: string,
-    reason: string,
-  ): Promise<ApiResponse<Terminal>> {
-    return this.http.fetchJson<ApiResponse<Terminal>>(`/terminals/${terminalId}/decommission`, {
+  public async decommissionTerminal(id: UUID, reason?: string): Promise<ApiResponse<Terminal>> {
+    return this.http.fetchJson<ApiResponse<Terminal>>(`/terminals/${id}/decommission`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
   }
-  public async issuePowerSyncToken(terminalId: string): Promise<ApiResponse<CreateTerminalInput>> {
-    return this.http.fetchJson<ApiResponse<CreateTerminalInput>>(`/terminals/${terminalId}/issue-token`, {
-      method: "POST",
-    });
+  public async issueTerminalPowerSyncToken(id: UUID): Promise<ApiResponse<{
+    token: string;
+    expires_at: string;
+    establishment_id: UUID;
+    audience: string;
+  }>> {
+    return this.http.fetchJson<ApiResponse<{
+      token: string;
+      expires_at: string;
+      establishment_id: UUID;
+      audience: string;
+    }>>(`/terminals/${id}/issue-token`, { method: "POST" });
   }
 }

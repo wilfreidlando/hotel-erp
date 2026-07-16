@@ -1,174 +1,182 @@
 /**
- * Module 2/3 — Rooms and Room Categories.
+ * Module 2 — Rooms (CRUD + lifecycle + aggregates).
+ *
+ * Mirrors `hotel-erp-api/routes/api.php` lines 213-238.
  */
 
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
-  AssignRoomInput,
-  BlockRoomInput,
-  CartographyResponse,
-  CleaningBoardResponse,
-  CreateRoomCategoryInput,
-  CreateRoomInput,
+  BlockReason,
   PaginatedResult,
   Room,
-  RoomCategory,
-  RoomRackResponse,
   RoomStatus,
-  UpdateRoomCategoryInput,
-  UpdateRoomInput,
+  RoomStatusHistoryEntry,
+  UUID,
 } from "@hotel-erp/domain-types";
 
 export interface ListRoomsArgs {
-  establishment_id?: string;
-  status?: RoomStatus;
-  room_category_id?: string;
+  building?: string;
   floor?: number;
-  is_assignable?: boolean;
+  wing?: string;
+  status?: RoomStatus;
+  bed_type?: string;
+  room_category_id?: UUID;
+  available?: boolean;
   search?: string;
   page?: number;
   per_page?: number;
 }
 
 export interface GetRackArgs {
-  establishment_id: string;
+  establishment_id: UUID;
   date?: string;
   floor?: number;
 }
 
+export interface GetCleaningBoardArgs {
+  establishment_id: UUID;
+  date?: string;
+}
+
+export interface GetCartographyArgs {
+  establishment_id: UUID;
+  floor?: number;
+}
+
+export interface ChangeStatusArgs {
+  status: RoomStatus;
+  reason?: string;
+  /** Lamport sequence — server rejects if its row is newer. */
+  lamport_seq?: number | null;
+}
+
+export interface BlockArgs {
+  block_reason: BlockReason;
+  blocked_until?: string | null;
+  reason?: string | null;
+  lamport_seq?: number | null;
+}
+
+export interface AssignArgs {
+  reservation_id?: UUID | null;
+  guest_name: string;
+  guest_email?: string | null;
+  check_in_date: string;
+  check_out_date: string;
+  notes?: string | null;
+}
+
+export interface CreateRoomInput {
+  number: string;
+  floor?: number | null;
+  building?: string | null;
+  wing?: string | null;
+  area_sqm?: number | null;
+  max_occupancy: number;
+  bed_type: string;
+  room_category_id?: UUID | null;
+  notes?: string | null;
+  smoking_policy?: string;
+  view_type?: string;
+}
+
+export interface UpdateRoomInput extends Partial<CreateRoomInput> {}
+
 export class RoomsClient {
   public constructor(private readonly http: HttpClient) {}
 
-  // ---- Rooms -------------------------------------------------------------
+  /** GET /rooms — paginated list. */
   public async listRooms(args?: ListRoomsArgs): Promise<PaginatedResult<Room>> {
-    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Room>>(`/rooms${qs}`);
+    return this.http.fetchJson<PaginatedResult<Room>>("/rooms", {}, { params: args as Record<string, unknown> });
   }
-  public async getRoom(id: string): Promise<ApiResponse<Room>> {
+
+  /** GET /rooms/{id} — single room with category loaded. */
+  public async getRoom(id: UUID): Promise<ApiResponse<Room>> {
     return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}`);
   }
+
+  /** POST /rooms — create a room. */
   public async createRoom(input: CreateRoomInput): Promise<ApiResponse<Room>> {
-    return this.http.fetchJson<ApiResponse<Room>>(`/rooms`, {
+    return this.http.fetchJson<ApiResponse<Room>>("/rooms", {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
-  public async updateRoom(id: string, input: UpdateRoomInput): Promise<ApiResponse<Room>> {
+
+  /** PATCH /rooms/{id} — update. */
+  public async updateRoom(id: UUID, input: UpdateRoomInput): Promise<ApiResponse<Room>> {
     return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
-  public async deleteRoom(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/rooms/${id}`, { method: "DELETE" });
+
+  /** DELETE /rooms/{id} — soft delete. */
+  public async deleteRoom(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/rooms/${id}`, { method: "DELETE" });
   }
 
-  // ---- Lifecycle transitions --------------------------------------------
-  public async setStatus(
-    id: string,
-    status: RoomStatus,
-    reason?: string,
-    lamport_seq?: number | null,
-  ): Promise<ApiResponse<Room>> {
+  /** POST /rooms/{id}/status — change status (with Lamport check). */
+  public async setStatus(id: UUID, args: ChangeStatusArgs): Promise<ApiResponse<Room>> {
     return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/status`, {
       method: "POST",
-      body: JSON.stringify({ status, reason, lamport_seq }),
+      body: JSON.stringify(args),
     });
   }
-  public async block(id: string, input: BlockRoomInput): Promise<ApiResponse<Room>> {
+
+  /** POST /rooms/{id}/block — block a room with reason + optional end date. */
+  public async block(id: UUID, args: BlockArgs): Promise<ApiResponse<Room>> {
     return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/block`, {
       method: "POST",
-      body: JSON.stringify(input),
+      body: JSON.stringify(args),
     });
   }
-  public async unblock(id: string, reason?: string | null): Promise<ApiResponse<Room>> {
+
+  /** POST /rooms/{id}/unblock — clear the block. */
+  public async unblock(id: UUID, reason?: string | null): Promise<ApiResponse<Room>> {
     return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/unblock`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
   }
-  public async assign(id: string, input: AssignRoomInput): Promise<ApiResponse<Room>> {
+
+  /** POST /rooms/{id}/assign — pre-assign a room to a guest. */
+  public async assign(id: UUID, args: AssignArgs): Promise<ApiResponse<Room>> {
     return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/assign`, {
       method: "POST",
-      body: JSON.stringify(input),
+      body: JSON.stringify(args),
     });
   }
-  public async markHousekeepingDone(id: string): Promise<ApiResponse<Room>> {
+
+  /** POST /rooms/{id}/housekeeping/done — mark room as cleaned. */
+  public async markHousekeepingDone(id: UUID): Promise<ApiResponse<Room>> {
     return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/housekeeping/done`, {
       method: "POST",
     });
   }
 
-  // ---- Aggregates (Vol.1 §Module 2 — Plan / Cartographie / Cleaning board)
-  public async rack(args: GetRackArgs): Promise<RoomRackResponse> {
-    const qs = `?${new URLSearchParams(
-      Object.fromEntries(
-        Object.entries(args).map(([k, v]) => [k, v == null ? "" : String(v)]),
-      ) as Record<string, string>,
-    )}`;
-    return this.http.fetchJson<RoomRackResponse>(`/rooms-rack${qs}`);
-  }
-  public async cleaningBoard(args: { establishment_id: string; date?: string }): Promise<CleaningBoardResponse> {
-    const qs = `?${new URLSearchParams(
-      Object.fromEntries(
-        Object.entries(args).map(([k, v]) => [k, v == null ? "" : String(v)]),
-      ) as Record<string, string>,
-    )}`;
-    return this.http.fetchJson<CleaningBoardResponse>(`/rooms-cleaning-board${qs}`);
-  }
-  public async cartography(args: {
-    establishment_id: string;
-    floor?: number;
-  }): Promise<CartographyResponse> {
-    const qs = `?${new URLSearchParams(
-      Object.fromEntries(
-        Object.entries(args).map(([k, v]) => [k, v == null ? "" : String(v)]),
-      ) as Record<string, string>,
-    )}`;
-    return this.http.fetchJson<CartographyResponse>(`/rooms-cartography${qs}`);
+  /** GET /rooms/{id}/history — status change history. */
+  public async getRoomHistory(id: UUID, limit?: number): Promise<ApiResponse<RoomStatusHistoryEntry[]>> {
+    return this.http.fetchJson<ApiResponse<RoomStatusHistoryEntry[]>>(
+      `/rooms/${id}/history`,
+      {},
+      { params: limit ? { limit } : undefined },
+    );
   }
 
-  // ---- History -----------------------------------------------------------
-  public async getRoomHistory(id: string, limit?: number): Promise<ApiResponse<unknown[]>> {
-    const qs = limit ? `?limit=${limit}` : "";
-    return this.http.fetchJson<ApiResponse<unknown[]>>(`/rooms/${id}/history${qs}`);
+  /** GET /rooms-rack — board view (room × date grid). */
+  public async rack(args: GetRackArgs): Promise<unknown> {
+    return this.http.fetchJson<unknown>("/rooms-rack", {}, { params: args as unknown as Record<string, unknown> });
   }
 
-  // ---- Offline sync ------------------------------------------------------
-  public async syncRooms(payload: { rooms: unknown[]; terminal_id?: string | null }): Promise<unknown> {
-    return this.http.fetchJson(`/sync/rooms`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+  /** GET /rooms-cleaning-board — housekeeping board. */
+  public async cleaningBoard(args: GetCleaningBoardArgs): Promise<unknown> {
+    return this.http.fetchJson<unknown>("/rooms-cleaning-board", {}, { params: args as unknown as Record<string, unknown> });
   }
 
-  // ---- Room categories --------------------------------------------------
-  public async listCategories(params: { establishment_id: string }): Promise<PaginatedResult<RoomCategory>> {
-    const qs = `?${new URLSearchParams(params as Record<string, string>)}`;
-    return this.http.fetchJson<PaginatedResult<RoomCategory>>(`/room-categories${qs}`);
-  }
-  public async getCategory(id: string): Promise<ApiResponse<RoomCategory>> {
-    return this.http.fetchJson<ApiResponse<RoomCategory>>(`/room-categories/${id}`);
-  }
-  public async createCategory(input: CreateRoomCategoryInput): Promise<ApiResponse<RoomCategory>> {
-    return this.http.fetchJson<ApiResponse<RoomCategory>>(`/room-categories`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-  public async updateCategory(
-    id: string,
-    input: UpdateRoomCategoryInput,
-  ): Promise<ApiResponse<RoomCategory>> {
-    return this.http.fetchJson<ApiResponse<RoomCategory>>(`/room-categories/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(input),
-    });
-  }
-  public async deleteCategory(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/room-categories/${id}`, {
-      method: "DELETE",
-    });
+  /** GET /rooms-cartography — floor plan coordinates. */
+  public async cartography(args: GetCartographyArgs): Promise<unknown> {
+    return this.http.fetchJson<unknown>("/rooms-cartography", {}, { params: args as unknown as Record<string, unknown> });
   }
 }

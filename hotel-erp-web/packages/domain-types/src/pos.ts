@@ -1,0 +1,243 @@
+/**
+ * Module 19 — Restaurant / Bar (Point of Vente).
+ *
+ * Multivente-first design — every screen must support multiple sales
+ * open in parallel without cross-pollination.
+ */
+
+import type { ISODateString, UUID } from "./common";
+import type { FolioLineSource } from "./folio";
+
+// ---- Floor plan / tables ---------------------------------------------
+
+export type TableStatus = "free" | "occupied" | "reserved" | "dirty";
+
+export interface PosTable {
+  id: UUID;
+  establishment_id: UUID;
+  /** Optional room-section ("Terrasse", "Salle", "Bar"). */
+  section: string | null;
+  number: string;
+  seats: number;
+  status: TableStatus;
+  /** Position on the floor plan (percentages 0-100). */
+  position_x: number | null;
+  position_y: number | null;
+  /** Current sale_id if occupied. */
+  current_sale_id: UUID | null;
+}
+
+export interface CreatePosTableInput {
+  establishment_id: UUID;
+  section?: string | null;
+  number: string;
+  seats: number;
+  position_x?: number | null;
+  position_y?: number | null;
+}
+
+// ---- Sales (multivente) ----------------------------------------------
+
+export type PosSaleStatus = "open" | "transferred_to_folio" | "cancelled" | "paid";
+
+export type PosSaleChannel = "DIRECT" | "ROOM_CHARGE";
+
+export interface PosSale {
+  id: UUID;
+  establishment_id: UUID;
+  /** Sequential human-readable number (e.g. "R-2026-000123"). */
+  number: string;
+  table_id: UUID | null;
+  /** Optional link — when channel = ROOM_CHARGE, this is the receiver. */
+  folio_id: UUID | null;
+  reservation_id: UUID | null;
+  guest_id: UUID | null;
+  /** Number of covers (diners) — drives the auto-cover-count on receipt. */
+  covers: number;
+  channel: PosSaleChannel;
+  status: PosSaleStatus;
+  server_user_id: UUID;
+  subtotal: string;
+  tax_total: string;
+  total: string;
+  /** Sum of payments already applied. */
+  paid_amount: string;
+  /** Total - paid. Zero when fully settled. */
+  balance: string;
+  currency: string;
+  opened_at: ISODateString;
+  closed_at: ISODateString | null;
+  /** Lines in chronological order. */
+  lines: PosSaleLine[];
+  /** Optional note (e.g. "allergies: nuts"). */
+  notes: string | null;
+}
+
+export interface OpenPosSaleInput {
+  establishment_id: UUID;
+  table_id?: UUID | null;
+  folio_id?: UUID | null;
+  reservation_id?: UUID | null;
+  guest_id?: UUID | null;
+  covers?: number;
+  channel?: PosSaleChannel;
+  notes?: string | null;
+}
+
+// ---- Sale lines ----------------------------------------------------
+
+export type PosLineStatus =
+  | "draft"
+  | "sent_to_kitchen"
+  | "in_preparation"
+  | "ready"
+  | "served"
+  | "voided";
+
+export interface PosSaleLine {
+  id: UUID;
+  sale_id: UUID;
+  /** Catalog item id (dish / drink). */
+  item_id: UUID;
+  item_name: string;
+  item_sku: string | null;
+  /** Optional KDS station routing (kitchen, bar, pastry…). */
+  station: string | null;
+  quantity: number;
+  unit_price: string;
+  /** quantity × unit_price. */
+  amount: string;
+  /** Line-level tax breakdown. */
+  tax_rate: string;
+  tax_amount: string;
+  /** Modifiers — "sans gluten", "cuisson saignante", etc. */
+  modifiers: string[];
+  notes: string | null;
+  status: PosLineStatus;
+  sent_at: ISODateString | null;
+  prepared_at: ISODateString | null;
+  served_at: ISODateString | null;
+  voided_at: ISODateString | null;
+  voided_reason: string | null;
+}
+
+export interface AddPosLineInput {
+  sale_id: UUID;
+  item_id: UUID;
+  quantity?: number;
+  modifiers?: string[];
+  notes?: string | null;
+}
+
+export interface UpdatePosLineInput {
+  quantity?: number;
+  modifiers?: string[];
+  notes?: string | null;
+}
+
+// ---- Catalog (dishes/drinks) ----------------------------------------
+
+export type PosItemKind = "DISH" | "DRINK" | "OTHER";
+
+export interface PosItem {
+  id: UUID;
+  establishment_id: UUID;
+  sku: string;
+  name: string;
+  description: string | null;
+  kind: PosItemKind;
+  /** KDS station where this item is prepared. */
+  station: string;
+  /** Default sale price (currency from establishment). */
+  price: string;
+  /** Tax rate applied to this item. */
+  tax_rate: string;
+  /** Allergens — array of codes (gf, dairy, nuts, etc.). */
+  allergens: string[];
+  is_active: boolean;
+  available_from: string | null;
+  available_until: string | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export interface CreatePosItemInput {
+  establishment_id: UUID;
+  sku: string;
+  name: string;
+  description?: string | null;
+  kind: PosItemKind;
+  station: string;
+  price: string;
+  tax_rate: string;
+  allergens?: string[];
+  is_active?: boolean;
+  available_from?: string | null;
+  available_until?: string | null;
+}
+
+// ---- Kitchen Display System (KDS) ----------------------------------
+
+export interface KitchenTicket {
+  id: UUID;
+  sale_id: UUID;
+  sale_number: string;
+  table_number: string | null;
+  station: string;
+  /** Aggregated lines routed to this station. */
+  items: Array<{
+    line_id: UUID;
+    item_name: string;
+    quantity: number;
+    modifiers: string[];
+    notes: string | null;
+    status: PosLineStatus;
+  }>;
+  /** When the ticket fired. */
+  fired_at: ISODateString;
+  /** Overall status — derived from items' statuses. */
+  status: "open" | "in_progress" | "ready" | "served";
+  /** SLA — seconds since fired_at. */
+  age_seconds: number;
+}
+
+// ---- Settle sale (checkout / charge to folio) ---------------------
+
+export interface SettlePosSaleInput {
+  sale_id: UUID;
+  /** When channel = ROOM_CHARGE, just marks the sale settled + transfers to folio.
+   *  When channel = DIRECT, requires payments[] (one or more). */
+  payments: Array<{
+    method: "CASH" | "CARD" | "OTHER";
+    amount: string;
+    provider_reference?: string | null;
+  }>;
+}
+
+// ---- List query types ----------------------------------------------
+
+export interface ListPosTablesArgs {
+  establishment_id?: UUID;
+  section?: string;
+  status?: TableStatus;
+}
+export interface ListPosSalesArgs {
+  establishment_id?: UUID;
+  status?: PosSaleStatus;
+  table_id?: UUID;
+  channel?: PosSaleChannel;
+  page?: number;
+  per_page?: number;
+}
+export interface ListPosItemsArgs {
+  establishment_id?: UUID;
+  kind?: PosItemKind;
+  station?: string;
+  is_active?: boolean;
+  search?: string;
+  page?: number;
+  per_page?: number;
+}
+
+/** Re-export so consumers don't need a second import. */
+export type { FolioLineSource };

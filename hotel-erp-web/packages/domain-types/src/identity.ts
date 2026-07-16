@@ -7,11 +7,23 @@
 
 import type { ISODateString, UUID } from "./common";
 
-export interface UserEstablishmentMembership {
+export interface UserRoleBinding {
+  id: UUID;
+  role_id: UUID;
+  role_slug: string | null;
+  role_name: string | null;
+  establishment_id: UUID | null;
+  department_id: UUID | null;
+  is_active: boolean;
+  granted_at: ISODateString | null;
+  expires_at: ISODateString | null;
+  revoked_at: ISODateString | null;
+}
+
+export interface UserEstablishmentBinding {
   id: UUID;
   name: string;
-  role: string;
-  department_id: UUID | null;
+  role: string | null;
   active: boolean;
 }
 
@@ -22,32 +34,56 @@ export interface User {
   locale: string;
   is_platform_admin: boolean;
   mfa_enabled: boolean;
+  email_verified_at: ISODateString | null;
   last_login_at: ISODateString | null;
-  establishments?: UserEstablishmentMembership[];
+  last_login_ip: string | null;
+  roles?: UserRoleBinding[];
+  establishments?: UserEstablishmentBinding[];
+  created_at: ISODateString | null;
+  updated_at: ISODateString | null;
 }
 
-/** Result of a successful login. */
-export interface AuthSession {
+/** Result of a successful login — the response embeds `meta.token`. */
+export interface LoginSuccess {
   user: User;
-  /** Sanctum personal access token — pass as `Authorization: Bearer …`. */
   token: string;
-  /** ISO-8601 expiration. */
-  expires_at: string;
+  session?: Session;
 }
 
-/** When the server requires MFA — login returns this instead of `AuthSession`. */
+/** When MFA is required, the login endpoint returns a 202 with this body. */
 export interface MfaChallengeRequired {
   mfa_required: true;
   challenge_token: string;
-  user_email: string;
+  expires_in: number;
 }
 
-export type LoginResult = AuthSession | MfaChallengeRequired;
+/** Active session — used by /auth/me and /sessions. */
+export interface Session {
+  id: UUID;
+  user_id: UUID;
+  device_name: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  last_used_at: ISODateString | null;
+  expires_at: ISODateString;
+  created_at: ISODateString;
+}
+
+/** API response shape: `data` wraps the User, `meta` carries the token. */
+export type LoginResponse = {
+  data: User;
+  meta: {
+    token: string;
+    session?: Session;
+    request_id?: string;
+    server_time?: ISODateString;
+  };
+};
 
 export interface MfaSetupResponse {
   secret: string;
   otpauth_url: string;
-  qr_code_url: string;
+  qr_code_url?: string;
 }
 
 export interface MfaRecoveryCodesResponse {

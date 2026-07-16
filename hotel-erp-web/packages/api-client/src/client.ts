@@ -1,18 +1,15 @@
 /**
- * `HotelErpClient` — the single facade that aggregates every module
- * client. Built on top of a shared `HttpClient`.
+ * Hotel ERP client facade.
  *
- * Usage:
+ * One `HotelErpClient` per session, constructed via
+ * `createApiClient({ session })` from `@hotel-erp/auth`.
  *
- *   const client = getApiClient();
- *   await client.rooms.list({ establishment_id: "..." });
- *   await client.maintenance.openTicket({ ... });
- *
- * Module clients can also be constructed and used independently — the
- * facade exists for ergonomics, not as a hard dependency.
+ * Aggregates every module client (`auth`, `rooms`, `establishments`,
+ * `reservations`, `checkIn`, …) so the rest of the app only ever
+ * imports the facade and a typed interface.
  */
 
-import { HttpClient, ApiError, type HttpClientOptions } from "./http-client";
+import { ApiError, HttpClient, type HttpClientOptions } from "./http-client";
 import { AuthClient } from "./modules/auth";
 import { EstablishmentsClient } from "./modules/establishments";
 import { RoomsClient } from "./modules/rooms";
@@ -23,6 +20,10 @@ import { MaintenanceClient } from "./modules/maintenance";
 import { PowerSyncClient } from "./modules/power-sync";
 import { ReservationsClient } from "./modules/reservations";
 import { CheckInClient } from "./modules/check-in";
+import { RatePlansClient } from "./modules/rate-plans";
+import { BillingClient } from "./modules/billing";
+import { PosClient } from "./modules/pos";
+import { ServicesClient } from "./modules/services";
 
 export { ApiError, HttpClient } from "./http-client";
 
@@ -38,8 +39,12 @@ export class HotelErpClient {
   public readonly subscription: SubscriptionClient;
   public readonly maintenance: MaintenanceClient;
   public readonly powerSync: PowerSyncClient;
+  public readonly ratePlans: RatePlansClient;
+  public readonly billing: BillingClient;
+  public readonly pos: PosClient;
+  public readonly services: ServicesClient;
 
-  // Operational pivot — depends on Configuration + Tarification server-side.
+  // Operational pivot
   public readonly reservations: ReservationsClient;
   public readonly checkIn: CheckInClient;
 
@@ -53,6 +58,10 @@ export class HotelErpClient {
     this.subscription = new SubscriptionClient(this.http);
     this.maintenance = new MaintenanceClient(this.http);
     this.powerSync = new PowerSyncClient(this.http);
+    this.ratePlans = new RatePlansClient(this.http);
+    this.billing = new BillingClient(this.http);
+    this.pos = new PosClient(this.http);
+    this.services = new ServicesClient(this.http);
     this.reservations = new ReservationsClient(this.http);
     this.checkIn = new CheckInClient(this.http);
   }
@@ -62,13 +71,21 @@ export class HotelErpClient {
     this.http.setToken(token);
   }
 
-  /** Shortcut: switch active locale (drives `Accept-Language`). */
+  /** Shortcut: switch active locale. */
   public setLocale(locale: string): void {
     this.http.setLocale(locale);
   }
 
-  /** Shortcut: bind to a specific tenant (Vol.3 §RLS — `X-Establishment-Id`). */
+  /** Shortcut: bind to a specific tenant (X-Establishment-Id header). */
   public setEstablishment(establishmentId: string | null): void {
     this.http.setHeader("X-Establishment-Id", establishmentId);
+  }
+
+  /**
+   * Register the 401-refresh hook. Called by the session layer when
+   * a token is about to expire or a 401 just happened.
+   */
+  public setOnUnauthorized(fn: () => Promise<string | null>): void {
+    this.http.setOnUnauthorized(fn);
   }
 }

@@ -1,21 +1,31 @@
 /**
  * Module 4 — Identity (auth, MFA, users, sessions).
+ *
+ * Mirrors `hotel-erp-api/routes/api.php` lines 346-363 + Identity section.
  */
 
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
-  AuthSession,
+  LoginResponse,
+  MfaChallengeRequired,
   MfaRecoveryCodesResponse,
   MfaSetupResponse,
   PaginatedResult,
+  Session,
   User,
 } from "@hotel-erp/domain-types";
 
 export interface LoginArgs {
   email: string;
   password: string;
-  mfa_code?: string;
+  /** Locale override (defaults to "fr"). */
+  locale?: string;
+}
+
+export interface MfaChallengeArgs {
+  challenge_token: string;
+  code: string;
 }
 
 export interface ListUsersArgs {
@@ -29,7 +39,6 @@ export interface CreateUserArgs {
   email: string;
   name: string;
   locale?: string;
-  /** Platform-admin only. Establishments are managed via `user_establishment`. */
   password?: string;
 }
 
@@ -46,60 +55,101 @@ export interface ChangePasswordArgs {
 export class AuthClient {
   public constructor(private readonly http: HttpClient) {}
 
-  public async login(args: LoginArgs): Promise<ApiResponse<AuthSession>> {
-    return this.http.fetchJson<ApiResponse<AuthSession>>("/auth/login", {
+  /**
+   * POST /auth/login.
+   * The backend returns a 200 with `{ data: User, meta: { token, session } }`
+   * on success, or a 202 with `{ data: { mfa_required: true, challenge_token, expires_in } }`
+   * when MFA is required. Callers must inspect `response.status` (via the
+   * `ApiError.status === 202` branch) to detect the MFA challenge.
+   */
+  public async login(args: LoginArgs): Promise<LoginResponse> {
+    return this.http.fetchJson<LoginResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: args.email, password: args.password, locale: args.locale }),
+    });
+  }
+
+  /** POST /auth/mfa/challenge — completes the MFA login flow. */
+  public async mfaChallenge(args: MfaChallengeArgs): Promise<LoginResponse> {
+    return this.http.fetchJson<LoginResponse>("/auth/mfa/challenge", {
       method: "POST",
       body: JSON.stringify(args),
     });
   }
 
-  public async mfaChallenge(challenge_token: string, code: string): Promise<ApiResponse<AuthSession>> {
-    return this.http.fetchJson<ApiResponse<AuthSession>>("/auth/mfa/challenge", {
+  /** POST /auth/refresh — rotates the bearer token. */
+  public async refresh(deviceName?: string): Promise<LoginResponse> {
+    return this.http.fetchJson<LoginResponse>("/auth/refresh", {
       method: "POST",
-      body: JSON.stringify({ challenge_token, code }),
+      body: JSON.stringify({ device_name: deviceName }),
     });
   }
 
-  public async mfaEnable(): Promise<ApiResponse<MfaSetupResponse>> {
-    return this.http.fetchJson<ApiResponse<MfaSetupResponse>>("/auth/mfa/enable", {
+  /** POST /auth/logout — revokes the current access token. */
+  public async logout(): Promise<ApiResponse<{ revoked: boolean }>> {
+    return this.http.fetchJson<ApiResponse<{ revoked: boolean }>>("/auth/logout", {
       method: "POST",
     });
   }
 
-  public async mfaVerifySetup(secret: string, code: string): Promise<ApiResponse<MfaRecoveryCodesResponse>> {
-    return this.http.fetchJson<ApiResponse<MfaRecoveryCodesResponse>>("/auth/mfa/verify-setup", {
-      method: "POST",
-      body: JSON.stringify({ secret, code }),
-    });
-  }
-
-  public async mfaDisable(code: string): Promise<ApiResponse<{ message: string }>> {
-    return this.http.fetchJson<ApiResponse<{ message: string }>>("/auth/mfa", {
-      method: "DELETE",
-      body: JSON.stringify({ code }),
-    });
-  }
-
+  /** GET /auth/me — current user (with roles + establishments when loaded). */
   public async me(): Promise<ApiResponse<User>> {
     return this.http.fetchJson<ApiResponse<User>>("/auth/me");
   }
 
-  public async logout(): Promise<ApiResponse<{ message: string }>> {
-    return this.http.fetchJson<ApiResponse<{ message: string }>>("/auth/logout", {
+  /** POST /auth/mfa/enable — returns the TOTP secret + otpauth URL. */
+  public async mfaEnable(current_password: string): Promise<ApiResponse<MfaSetupResponse>> {
+    return this.http.fetchJson<ApiResponse<MfaSetupResponse>>("/auth/mfa/enable", {
       method: "POST",
+      body: JSON.stringify({ current_password }),
     });
   }
 
-  public async refresh(): Promise<ApiResponse<AuthSession>> {
-    return this.http.fetchJson<ApiResponse<AuthSession>>("/auth/refresh", {
-      method: "POST",
+  /** POST /auth/mfa/verify-setup — confirms a fresh TOTP code. */
+  public async mfaVerifySetup(code: string): Promise<ApiResponse<{ mfa_enabled: boolean }>> {
+    return this.http.fetchJson<ApiResponse<{ mfa_enabled: boolean }>>(
+      "/auth/mfa/verify-setup",
+      { method: "POST", body: JSON.stringify({ code }) },
+    );
+  }
+
+  /** DELETE /auth/mfa — disables MFA on the authenticated user. */
+  public async mfaDisable(current_password: string): Promise<ApiResponse<{ mfa_enabled: boolean }>> {
+    return this.http.fetchJson<ApiResponse<{ mfa_enabled: boolean }>>("/auth/mfa", {
+      method: "DELETE",
+      body: JSON.stringify({ current_password }),
     });
   }
 
-  // ---- Users (admin) ------------------------------------------------------
+  /** POST /auth/password/request-reset (public). */
+  public async requestPasswordReset(email: string, locale?: string): Promise<ApiResponse<{ sent: boolean }>> {
+    return this.http.fetchJson<ApiResponse<{ sent: boolean }>>(
+      "/auth/password/request-reset",
+      { method: "POST", body: JSON.stringify({ email, locale }) },
+    );
+  }
+
+  /** POST /auth/password/reset (public). */
+  public async resetPassword(args: {
+    email: string;
+    token: string;
+    new_password: string;
+  }): Promise<ApiResponse<User>> {
+    return this.http.fetchJson<ApiResponse<User>>("/auth/password/reset", {
+      method: "POST",
+      body: JSON.stringify(args),
+    });
+  }
+
+  // ---- Users (admin) --------------------------------------------------
+
   public async listUsers(args?: ListUsersArgs): Promise<PaginatedResult<User>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
     return this.http.fetchJson<PaginatedResult<User>>(`/users${qs}`);
+  }
+
+  public async getMe(): Promise<ApiResponse<User>> {
+    return this.http.fetchJson<ApiResponse<User>>("/users/me");
   }
 
   public async getUser(id: string): Promise<ApiResponse<User>> {
@@ -127,7 +177,26 @@ export class AuthClient {
     });
   }
 
-  public async deleteUser(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/users/${id}`, { method: "DELETE" });
+  public async deleteUser(id: string): Promise<void> {
+    await this.http.fetchJson<null>(`/users/${id}`, { method: "DELETE" });
+  }
+
+  // ---- Sessions (self) ------------------------------------------------
+
+  public async listSessions(): Promise<PaginatedResult<Session>> {
+    return this.http.fetchJson<PaginatedResult<Session>>(`/sessions`);
+  }
+
+  public async revokeSession(id: string): Promise<void> {
+    await this.http.fetchJson<null>(`/sessions/${id}`, { method: "DELETE" });
+  }
+
+  public async revokeOtherSessions(): Promise<ApiResponse<{ revoked_count: number }>> {
+    return this.http.fetchJson<ApiResponse<{ revoked_count: number }>>(
+      "/sessions/revoke-others",
+      { method: "POST" },
+    );
   }
 }
+
+export type { MfaChallengeRequired };

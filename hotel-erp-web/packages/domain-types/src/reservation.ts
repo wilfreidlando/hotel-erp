@@ -1,21 +1,26 @@
 /**
- * Module 9 — Reservation aggregate.
+ * Module 9 — Reservation domain types.
  *
- * Mirrors `app/Http/Resources/Reservation/` on the backend.
- *
- * ## Single vs master/line (X5 — ADR-0013)
- *
- * A reservation is either:
- *   - **single**: one guest, one room, one folio.
- *   - **master**: a group booking with N rooms (`ReservationLine[]`).
- *
- * Master reservations are how we model allotments (M12), tour groups,
- * corporate blocks. Each line can either share the master's folio or
- * open its own.
+ * Mirrors the Laravel resources in
+ * `hotel-erp-api/app/Http/Resources/Reservation*` and the
+ * `App\Domain\Reservation\Models\Reservation` model.
  */
 
 import type { ISODateString, UUID } from "./common";
-import type { RoomCategory } from "./room-category";
+
+export interface ListReservationsArgs {
+  establishment_id?: UUID;
+  guest_id?: UUID;
+  status?: ReservationStatus | ReservationStatus[];
+  source?: ReservationSource;
+  check_in_from?: ISODateString;
+  check_in_to?: ISODateString;
+  reference?: string;
+  include_cancelled?: boolean;
+  search?: string;
+  page?: number;
+  per_page?: number;
+}
 
 export type ReservationStatus =
   | "DRAFT"
@@ -27,200 +32,184 @@ export type ReservationStatus =
   | "CANCELLED"
   | "NO_SHOW";
 
+export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
+  DRAFT: "Brouillon",
+  PENDING: "En attente",
+  CONFIRMED: "Confirmée",
+  GUARANTEED: "Garantie",
+  CHECKED_IN: "Arrivée",
+  CHECKED_OUT: "Départ",
+  CANCELLED: "Annulée",
+  NO_SHOW: "No-show",
+};
+
+export const RESERVATION_STATUS_COLOR: Record<ReservationStatus, string> = {
+  DRAFT: "#9CA3AF",
+  PENDING: "#F59E0B",
+  CONFIRMED: "#2563EB",
+  GUARANTEED: "#059669",
+  CHECKED_IN: "#16A34A",
+  CHECKED_OUT: "#1F2937",
+  CANCELLED: "#DC2626",
+  NO_SHOW: "#BE123C",
+};
+
 export type ReservationSource =
   | "DIRECT"
+  | "PHONE"
+  | "EMAIL"
   | "BOOKING_ENGINE"
+  | "CHANNEL_MANAGER"
   | "OTA"
-  | "ALLOTMENT"
   | "WALK_IN"
-  | "CORPORATE";
+  | "CORPORATE"
+  | "TRAVEL_AGENT";
 
-export type GuaranteeType =
-  | "NONE"
-  | "CREDIT_CARD_IMPRINT"
-  | "PRE_AUTHORIZATION"
-  | "BANK_TRANSFER"
-  | "CASH_DEPOSIT";
+export type GuaranteeType = "CARD" | "DEPOSIT" | "TRAVEL_AGENT" | "CORPORATE" | "NONE";
 
-export type GuaranteeStatus =
-  | "PENDING"
-  | "TAKEN"
-  | "PARTIALLY_CAPTURED"
-  | "CAPTURED"
-  | "RELEASED"
-  | "EXPIRED";
-
-export interface ReservationGuestSummary {
+export interface Reservation {
   id: UUID;
-  full_name: string;
-  email: string | null;
-  phone: string | null;
-  is_vip: boolean;
-  loyalty_tier: string | null;
+  reference: string;
+  establishment_id: UUID;
+  guest_id: UUID;
+  /** Inline guest summary when loaded. */
+  guest?: { id: UUID; first_name: string; last_name: string; email: string | null; vip: boolean } | null;
+  room_id: UUID | null;
+  room_category_id: UUID | null;
+  check_in_date: ISODateString;
+  check_out_date: ISODateString;
+  nights: number;
+  adults: number;
+  children: number;
+  status: ReservationStatus;
+  source: ReservationSource;
+  total_amount: string;
+  currency: string;
+  /** ISO-8601 datetime when the guest actually arrived. */
+  checked_in_at: ISODateString | null;
+  checked_out_at: ISODateString | null;
+  cancelled_at: ISODateString | null;
+  /** Free-text cancellation reason. */
+  cancellation_reason: string | null;
+  /** Free-text internal notes (not visible to guests). */
+  internal_notes: string | null;
+  guarantee_type: GuaranteeType;
+  guarantee_amount: string | null;
+  guarantee_reference: string | null;
+  /** True when the booking was created offline (PowerSync). */
+  created_offline: boolean;
+  /** Lamport sequence (offline-first conflict resolution). */
+  lamport_seq: number;
+  synced_at: ISODateString | null;
+  terminal_id: UUID | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
 }
 
 export interface ReservationLine {
   id: UUID;
   reservation_id: UUID;
   room_id: UUID | null;
-  room_category_id: UUID;
-  guest_id: UUID | null;
-  /** Per-night overrides. If null, the rate engine computes the price. */
-  nightly_rate: string | null;
-  /** Set when the room is physically assigned at check-in time. */
-  assigned_room_id: UUID | null;
-  /** True if this line carries its own folio on check-in (split billing). */
-  has_own_folio: boolean;
-  /** Optional — adult/child breakdown per line. */
-  adults: number;
-  children: number;
-  notes: string | null;
-}
-
-export interface Reservation {
-  id: UUID;
-  establishment_id: UUID;
-  /** Master reservations group multiple `ReservationLine` rows. */
-  is_master: boolean;
-  parent_reservation_id: UUID | null;
-  /** Reference the guest knows (booking reference shown in confirmations). */
-  reference: string;
-  status: ReservationStatus;
-  source: ReservationSource;
-  /** When the guest checks in (planned). */
-  check_in_date: string;
-  /** When the guest checks out (planned). */
-  check_out_date: string;
-  /** Effective check-in timestamp — set by the CheckInCompleted event. */
-  checked_in_at: ISODateString | null;
-  checked_out_at: ISODateString | null;
-  /** Number of nights, computed from check_in_date/check_out_date. */
-  nights: number;
-  /** Sum of nightly rates × nights, before taxes. */
-  total_amount: string;
-  /** ISO 4217. */
-  currency: string;
-  /** Primary guest (always populated, even for master reservations). */
-  primary_guest: ReservationGuestSummary;
-  /** Adults / children across the whole reservation (or just this line for single). */
-  adults: number;
-  children: number;
-  /** Whether the primary guest is flagged blacklisted (M24). */
-  is_blacklisted: boolean;
-  /** True if no-show already applied (CDC §Module 14). */
-  no_show_marked: boolean;
-  /** Guarantee state. */
-  guarantee: {
-    type: GuaranteeType;
-    status: GuaranteeStatus;
-    amount: string | null;
-    captured_at: ISODateString | null;
-    released_at: ISODateString | null;
-    expires_at: ISODateString | null;
-  };
-  /** Internal rate plan reference. */
   rate_plan_id: UUID | null;
-  /** Cancellation policy in effect (M6). */
-  cancellation_policy_id: UUID | null;
-  /** Optional — corporate / agency account. */
-  company_id: UUID | null;
-  /** Lines — for single reservations there's exactly one. */
-  lines: ReservationLine[];
-  /** Free-text booking notes (e.g. "guest arrives after midnight"). */
-  notes: string | null;
-  /** True if this was a no-show (Vol.1 §Module 9 no-show handling). */
-  is_no_show: boolean;
-  /** Origin reference (OTA confirmation number, allotment code, etc.). */
-  external_reference: string | null;
-  /** Operational channel — for reporting by channel. */
-  channel: string | null;
-  /** Per Vol.3 — every offline-writeable row carries these. */
-  created_offline: boolean;
-  terminal_id: UUID | null;
-  synced_at: ISODateString | null;
-  lamport_seq: number;
+  description: string;
+  date: ISODateString;
+  quantity: number;
+  unit_price: string;
+  amount: string;
+  tax_rate: string;
+  tax_amount: string;
+  /** When true, this line represents a discount (negative amount). */
+  is_discount: boolean;
   created_at: ISODateString;
-  updated_at: ISODateString;
-}
-
-export interface CreateReservationInput {
-  establishment_id: UUID;
-  source?: ReservationSource;
-  check_in_date: string;
-  check_out_date: string;
-  /** Primary guest details — server creates / merges the Guest record. */
-  guest: {
-    full_name: string;
-    email?: string | null;
-    phone?: string | null;
-    /** Server uses email/phone to detect an existing guest (M24 dedupe). */
-  };
-  /** Required for single reservations; for master reservations pass one
-   *  entry per room with the same primary_guest info. */
-  lines: Array<{
-    room_category_id: UUID;
-    adults: number;
-    children?: number;
-    /** Per-night override; null = let the rate engine decide. */
-    nightly_rate?: string | null;
-    has_own_folio?: boolean;
-    notes?: string | null;
-  }>;
-  rate_plan_id?: UUID | null;
-  cancellation_policy_id?: UUID | null;
-  company_id?: UUID | null;
-  external_reference?: string | null;
-  channel?: string | null;
-  notes?: string | null;
-  /** Server-issued idempotency key — protects against double-submit on retry. */
-  idempotency_key: string;
-}
-
-export interface UpdateReservationInput {
-  status?: ReservationStatus;
-  notes?: string | null;
-  cancellation_policy_id?: UUID | null;
-}
-
-export interface ListReservationsArgs {
-  establishment_id?: UUID;
-  guest_id?: UUID;
-  status?: ReservationStatus | ReservationStatus[];
-  source?: ReservationSource;
-  check_in_from?: string;
-  check_in_to?: string;
-  reference?: string;
-  /** True to include cancelled reservations; default false. */
-  include_cancelled?: boolean;
-  page?: number;
-  per_page?: number;
 }
 
 export interface AvailabilityQuery {
   establishment_id: UUID;
-  check_in_date: string;
-  check_out_date: string;
-  room_category_id?: UUID;
-  adults?: number;
+  check_in_date: ISODateString;
+  check_out_date: ISODateString;
+  adults: number;
   children?: number;
-}
-
-export interface AvailabilityOffer {
-  room_category: Pick<RoomCategory, "id" | "code" | "name" | "base_rate" | "currency">;
-  available_count: number;
-  total_nightly_rate: string;
-  average_nightly_rate: string;
-  restrictions: {
-    min_los: number | null;
-    max_los: number | null;
-    closed_to_arrival: boolean;
-    closed_to_departure: boolean;
-  };
+  room_category_id?: UUID;
 }
 
 export interface AvailabilityResponse {
-  check_in_date: string;
-  check_out_date: string;
+  available: boolean;
+  rooms_available: number;
+  /** Cheapest available rate, in the establishment's currency. */
+  cheapest_rate: string | null;
+  currency: string;
+}
+
+export interface ReservationQuoteRequest {
+  establishment_id: UUID;
+  room_category_id: UUID;
+  check_in_date: ISODateString;
+  check_out_date: ISODateString;
+  adults: number;
+  children?: number;
+  rate_plan_id?: UUID;
+  promo_code?: string;
+}
+
+export interface ReservationQuote {
+  currency: string;
   nights: number;
-  offers: AvailabilityOffer[];
+  subtotal: string;
+  taxes: string;
+  total: string;
+  /** Per-day breakdown. */
+  lines: Array<{
+    date: ISODateString;
+    rate_plan_name: string;
+    unit_price: string;
+    amount: string;
+  }>;
+}
+
+export interface CreateReservationInput {
+  establishment_id: UUID;
+  guest_id?: UUID;
+  /** Inline guest creation — used when the guest is new. */
+  guest?: {
+    first_name: string;
+    last_name: string;
+    email?: string | null;
+    phone?: string | null;
+    locale?: string;
+  };
+  room_id?: UUID | null;
+  room_category_id?: UUID;
+  check_in_date: ISODateString;
+  check_out_date: ISODateString;
+  adults: number;
+  children?: number;
+  source?: ReservationSource;
+  rate_plan_id?: UUID;
+  internal_notes?: string | null;
+}
+
+export interface UpdateReservationInput extends Partial<Omit<CreateReservationInput, "establishment_id">> {}
+
+export interface CancelReservationInput {
+  reason: string;
+  /** True if the no-show/cancellation fee must still be charged. */
+  charge_fee?: boolean;
+  /** Free-text internal note for the audit trail. */
+  internal_note?: string | null;
+}
+
+export interface ReservationAuditEvent {
+  id: UUID;
+  reservation_id: UUID;
+  actor_id: UUID | null;
+  actor_name: string | null;
+  action: string;
+  details: Record<string, unknown> | null;
+  occurred_at: ISODateString;
+}
+
+export interface ListReservationAuditArgs {
+  reservation_id: UUID;
+  page?: number;
+  per_page?: number;
 }

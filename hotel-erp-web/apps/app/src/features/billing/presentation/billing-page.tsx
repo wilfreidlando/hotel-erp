@@ -1,0 +1,363 @@
+"use client";
+
+import * as React from "react";
+import { Plus, FileText, AlertCircle, Banknote, Euro } from "lucide-react";
+import {
+  PageHeader,
+  Button,
+  Card,
+  PageSpinner,
+  EmptyState,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+  Badge,
+  DataTable,
+  useToast,
+} from "@/presentation/primitives";
+import {
+  useInvoiceList,
+  useReceivableList,
+  useCityLedgerList,
+  useSendReminder,
+  useWriteOff,
+} from "./use-billing";
+import { useEstablishmentId } from "@hotel-erp/state";
+import type { Invoice, InvoiceStatus, Receivable, CityLedgerAccount } from "@hotel-erp/domain-types";
+
+const INVOICE_STATUS_VARIANT: Record<InvoiceStatus, "success" | "info" | "warning" | "danger" | "muted" | "neutral" | "gold"> = {
+  paid: "success",
+  issued: "info",
+  partially_paid: "warning",
+  overdue: "danger",
+  draft: "muted",
+  cancelled: "muted",
+  credited: "gold",
+};
+
+const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+  paid: "Payée",
+  issued: "Émise",
+  partially_paid: "Partiellement payée",
+  overdue: "En retard",
+  draft: "Brouillon",
+  cancelled: "Annulée",
+  credited: "Avoir",
+};
+
+export function BillingPage() {
+  const establishmentId = useEstablishmentId();
+
+  if (!establishmentId) {
+    return (
+      <EmptyState
+        title="Aucun établissement actif"
+        description="Sélectionnez un établissement dans le menu latéral pour accéder à sa facturation."
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        kicker="Module 30"
+        title="Facturation"
+        description="Factures, paiements, créances et comptes city-ledger. Le cycle financier complet."
+        actions={
+          <Button variant="gold" leftIcon={<Plus className="h-4 w-4" />}>
+            Nouvelle facture
+          </Button>
+        }
+      />
+
+      <Tabs defaultValue="invoices">
+        <TabsList>
+          <TabsTrigger value="invoices">Factures</TabsTrigger>
+          <TabsTrigger value="receivables">Créances</TabsTrigger>
+          <TabsTrigger value="city-ledger">City ledger</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="invoices"><InvoicesTab /></TabsContent>
+        <TabsContent value="receivables"><ReceivablesTab /></TabsContent>
+        <TabsContent value="city-ledger"><CityLedgerTab /></TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function InvoicesTab() {
+  const establishmentId = useEstablishmentId();
+  const { data, isLoading } = useInvoiceList({ establishment_id: establishmentId ?? undefined });
+
+  if (isLoading) return <PageSpinner label="Chargement des factures…" />;
+
+  const items = data?.data ?? [];
+
+  return (
+    <Card>
+      {items.length === 0 ? (
+        <EmptyState
+          icon={<FileText className="h-6 w-6" />}
+          title="Aucune facture"
+          description="Les factures sont générées lors du check-out ou créées manuellement."
+        />
+      ) : (
+        <DataTable<Invoice>
+          rowKey={(i) => i.id}
+          rows={items}
+          columns={[
+            {
+              key: "number",
+              header: "N° Facture",
+              width: "140px",
+              cell: (i) => <span className="font-mono text-xs tracking-wider text-ink-900">{i.number}</span>,
+            },
+            {
+              key: "customer",
+              header: "Client",
+              cell: (i) => (
+                <div>
+                  <p className="text-sm font-medium text-ink-900">{i.customer_name}</p>
+                  <p className="text-xs text-ink-500">
+                    {i.customer_kind === "GUEST" ? "Client" : "Entreprise"} · {i.scope}
+                  </p>
+                </div>
+              ),
+            },
+            {
+              key: "total",
+              header: "Total",
+              align: "right",
+              cell: (i) => (
+                <span className="font-mono text-sm tabular-nums text-ink-900">
+                  {i.total} {i.currency}
+                </span>
+              ),
+            },
+            {
+              key: "balance",
+              header: "Solde",
+              align: "right",
+              cell: (i) => (
+                <span
+                  className={
+                    i.balance === "0.00" || i.balance === "0"
+                      ? "font-mono text-sm tabular-nums text-emerald-700"
+                      : "font-mono text-sm tabular-nums text-ruby-700"
+                  }
+                >
+                  {i.balance} {i.currency}
+                </span>
+              ),
+            },
+            {
+              key: "issued",
+              header: "Émise",
+              cell: (i) => (
+                <span className="font-mono text-xs text-ink-500">
+                  {i.issued_at ? new Date(i.issued_at).toLocaleDateString("fr-FR") : "—"}
+                </span>
+              ),
+            },
+            {
+              key: "status",
+              header: "Statut",
+              cell: (i) => <Badge variant={INVOICE_STATUS_VARIANT[i.status]}>{INVOICE_STATUS_LABEL[i.status]}</Badge>,
+            },
+          ]}
+        />
+      )}
+    </Card>
+  );
+}
+
+function ReceivablesTab() {
+  const establishmentId = useEstablishmentId();
+  const { data, isLoading } = useReceivableList({ establishment_id: establishmentId ?? undefined });
+  const remind = useSendReminder();
+  const writeOff = useWriteOff();
+  const toast = useToast();
+
+  React.useEffect(() => {
+    if (remind.isSuccess) toast.success("Relance envoyée.");
+    if (writeOff.isSuccess) toast.success("Créance passée en perte.");
+    if (remind.isError && remind.error) toast.error(remind.error.message);
+    if (writeOff.isError && writeOff.error) toast.error(writeOff.error.message);
+  }, [remind.isSuccess, remind.isError, remind.error, writeOff.isSuccess, writeOff.isError, writeOff.error, toast]);
+
+  if (isLoading) return <PageSpinner label="Chargement des créances…" />;
+
+  const items = data?.data ?? [];
+
+  return (
+    <Card>
+      {items.length === 0 ? (
+        <EmptyState
+          icon={<AlertCircle className="h-6 w-6" />}
+          title="Aucune créance"
+          description="Aucune facture impayée au-delà de l'échéance."
+        />
+      ) : (
+        <DataTable<Receivable>
+          rowKey={(r) => r.id}
+          rows={items}
+          columns={[
+            {
+              key: "customer",
+              header: "Client",
+              cell: (r) => <span className="text-sm text-ink-900">{r.customer_name}</span>,
+            },
+            {
+              key: "amount",
+              header: "Montant",
+              align: "right",
+              cell: (r) => (
+                <span className="font-mono text-sm tabular-nums text-ruby-700">
+                  {r.amount} {r.currency}
+                </span>
+              ),
+            },
+            {
+              key: "overdue",
+              header: "Jours de retard",
+              align: "right",
+              cell: (r) => (
+                <span className={cn(r.days_overdue > 30 ? "font-mono text-sm tabular-nums text-ruby-700" : "font-mono text-sm tabular-nums text-ink-700")}>
+                  {r.days_overdue} j
+                </span>
+              ),
+            },
+            {
+              key: "reminders",
+              header: "Relances",
+              align: "right",
+              cell: (r) => (
+                <span className="font-mono text-xs tabular-nums text-ink-700">
+                  {r.reminder_count}
+                </span>
+              ),
+            },
+            {
+              key: "status",
+              header: "Statut",
+              cell: (r) => (
+                <Badge variant={
+                  r.status === "written_off" ? "muted" :
+                  r.status === "settled" ? "success" :
+                  r.status === "escalated" ? "danger" : "warning"
+                }>
+                  {r.status === "in_collection" ? "En relance" :
+                   r.status === "escalated" ? "Escaladée" :
+                   r.status === "written_off" ? "Perte" : "Réglée"}
+                </Badge>
+              ),
+            },
+            {
+              key: "actions", header: "", align: "right",
+              cell: (r) => r.status === "in_collection" || r.status === "escalated" ? (
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); remind.mutate(r.id); }}
+                    className="text-xs font-medium text-gold-700 hover:text-gold-800"
+                  >
+                    Relancer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const reason = prompt("Motif de la perte ?");
+                      if (reason) writeOff.mutate({ id: r.id, reason });
+                    }}
+                    className="text-xs font-medium text-ruby-700 hover:text-ruby-800"
+                  >
+                    Perte
+                  </button>
+                </div>
+              ) : null,
+            },
+          ]}
+        />
+      )}
+    </Card>
+  );
+}
+
+function CityLedgerTab() {
+  const establishmentId = useEstablishmentId();
+  const { data, isLoading } = useCityLedgerList({ establishment_id: establishmentId ?? undefined });
+
+  if (isLoading) return <PageSpinner label="Chargement des comptes city-ledger…" />;
+
+  const items = data?.data ?? [];
+
+  return (
+    <Card>
+      {items.length === 0 ? (
+        <EmptyState
+          icon={<Banknote className="h-6 w-6" />}
+          title="Aucun compte city-ledger"
+          description="Créez un compte pour vos partenaires entreprises avec paiement différé."
+          action={<Button leftIcon={<Plus className="h-4 w-4" />}>Nouveau compte</Button>}
+        />
+      ) : (
+        <DataTable<CityLedgerAccount>
+          rowKey={(a) => a.id}
+          rows={items}
+          columns={[
+            {
+              key: "partner",
+              header: "Partenaire",
+              cell: (a) => <span className="text-sm font-medium text-ink-900">{a.partner_name}</span>,
+            },
+            {
+              key: "credit_limit",
+              header: "Limite",
+              align: "right",
+              cell: (a) => <span className="font-mono text-sm tabular-nums text-ink-700">{a.credit_limit}</span>,
+            },
+            {
+              key: "balance",
+              header: "Encours",
+              align: "right",
+              cell: (a) => {
+                const limit = parseFloat(a.credit_limit);
+                const bal = parseFloat(a.balance);
+                const ratio = limit > 0 ? bal / limit : 0;
+                return (
+                  <span
+                    className={
+                      ratio > 0.9
+                        ? "font-mono text-sm tabular-nums text-ruby-700"
+                        : ratio > 0.5
+                        ? "font-mono text-sm tabular-nums text-amber-700"
+                        : "font-mono text-sm tabular-nums text-ink-700"
+                    }
+                  >
+                    {a.balance}
+                  </span>
+                );
+              },
+            },
+            {
+              key: "terms",
+              header: "Délai",
+              align: "right",
+              cell: (a) => <span className="font-mono text-xs text-ink-700">{a.payment_terms_days} j</span>,
+            },
+            {
+              key: "status",
+              header: "Statut",
+              cell: (a) => <Badge variant={a.is_active ? "success" : "muted"}>{a.is_active ? "Actif" : "Inactif"}</Badge>,
+            },
+          ]}
+        />
+      )}
+    </Card>
+  );
+}
+
+// Helper import to avoid circular dep in destructuring.
+import { cn } from "@hotel-erp/utils";

@@ -9,6 +9,7 @@ use App\Domain\Room\Models\SmokingPolicy;
 use App\Domain\Room\Models\ViewType;
 use App\Domain\RoomCategory\Models\RoomCategory;
 use App\Domain\Room\Models\RoomStatusHistory;
+use App\Support\Audit\ObservesAuditable;
 use App\Support\Ids\UuidV7;
 use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -69,6 +70,7 @@ class Room extends Model
     use BelongsToTenant;
     use HasFactory;
     use HasUuids;
+    use ObservesAuditable;   // ADR-0007 — Room is the operational pivot, all mutations audited
     use SoftDeletes;
 
     protected $table = 'rooms';
@@ -269,3 +271,4 @@ class Room extends Model
         return false;
     }
 }
+

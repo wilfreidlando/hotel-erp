@@ -66,7 +66,7 @@ export class IntegrationsClient {
   }
 
   public async listIncidents(args: ListIncidentsArgs): Promise<PaginatedResult<IntegrationIncident>> {
-    const qs = `?${new URLSearchParams(args as Record<string, string>)}`;
+    const qs = `?${new URLSearchParams(args as unknown as Record<string, string>)}`;
     return this.http.fetchJson<PaginatedResult<IntegrationIncident>>(
       `/integrations/${args.integration_id}/incidents${qs}`,
     );

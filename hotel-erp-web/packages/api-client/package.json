@@ -8,7 +8,7 @@
   "dependencies": {
     "openapi-typescript": "^7.4.0",
     "openapi-fetch": "^0.13.0",
-    "@hotel-erp/domain-types": "workspace:*"
+    "@hotel-erp/domain-types": "*"
   },
   "scripts": {
     "gen": "openapi-typescript ../../hotel-erp-api/storage/api-docs/openapi.json -o src/generated/schema.ts"

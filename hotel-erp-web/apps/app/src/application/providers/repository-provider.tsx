@@ -1,0 +1,90 @@
+/**
+ * Repository provider — exposes HTTP or PowerSync implementations
+ * of the per-feature repositories.
+ *
+ *   mode="backoffice" → HTTP (online only)
+ *   mode="terminal"   → PowerSync (offline-first)
+ *
+ * Pages consume data via `useRoomsRepository()` etc., never importing
+ * concrete classes.
+ */
+
+"use client";
+
+import * as React from "react";
+import { createApiClient } from "@hotel-erp/auth";
+import {
+  HttpRoomsRepository,
+  PowerSyncRoomsRepository,
+  HttpEstablishmentsRepository,
+  type RoomsRepository,
+  type EstablishmentsRepository,
+} from "@hotel-erp/repositories";
+import { useSessionContext } from "@/application/session/session-provider";
+import { getPowerSyncDb } from "@/application/offline/power-sync-db";
+import { PageSpinner } from "@/presentation/primitives/spinner";
+
+export type RepositoryMode = "backoffice" | "terminal";
+
+export interface RepositoryBundle {
+  rooms: RoomsRepository;
+  establishments: EstablishmentsRepository;
+}
+
+const RepositoryContext = React.createContext<RepositoryBundle | null>(null);
+
+export function useRepositoryBundle(): RepositoryBundle {
+  const ctx = React.useContext(RepositoryContext);
+  if (!ctx) throw new Error("useRepositoryBundle must be used inside <RepositoryProvider>");
+  return ctx;
+}
+
+export function useRoomsRepository(): RoomsRepository {
+  return useRepositoryBundle().rooms;
+}
+
+export function useEstablishmentsRepository(): EstablishmentsRepository {
+  return useRepositoryBundle().establishments;
+}
+
+export interface RepositoryProviderProps {
+  mode: RepositoryMode;
+  children: React.ReactNode;
+}
+
+export function RepositoryProvider({ mode, children }: RepositoryProviderProps) {
+  const { session, hydrated } = useSessionContext();
+  const [bundle, setBundle] = React.useState<RepositoryBundle | null>(null);
+
+  React.useEffect(() => {
+    if (!session) {
+      setBundle(null);
+      return;
+    }
+    const client = createApiClient({ session });
+    if (mode === "backoffice") {
+      setBundle({
+        rooms: new HttpRoomsRepository(client),
+        establishments: new HttpEstablishmentsRepository(client),
+      });
+      return;
+    }
+    // mode === "terminal" — wait for OfflineProvider to publish the DB.
+    const check = (): void => {
+      const db = getPowerSyncDb();
+      if (db) {
+        setBundle({
+          rooms: new PowerSyncRoomsRepository(db),
+          establishments: new HttpEstablishmentsRepository(client),
+        });
+      } else {
+        setTimeout(check, 100);
+      }
+    };
+    check();
+  }, [mode, session]);
+
+  if (!hydrated) return <PageSpinner label="Chargement…" />;
+  if (!bundle) return <PageSpinner label="Initialisation des données…" />;
+  return <RepositoryContext.Provider value={bundle}>{children}</RepositoryContext.Provider>;
+}

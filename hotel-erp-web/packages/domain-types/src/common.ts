@@ -54,6 +54,28 @@ export type PaginatedResult<T> = {
   meta: ApiMeta & CursorMeta;
 };
 
+/** Laravel offset-paginated list (some endpoints return this shape). */
+export interface LaravelPagedResult<T> {
+  data: T[];
+  links?: {
+    first?: string | null;
+    last?: string | null;
+    prev?: string | null;
+    next?: string | null;
+  };
+  meta?: {
+    current_page: number;
+    from: number | null;
+    last_page: number;
+    per_page: number;
+    to: number | null;
+    total: number;
+    path?: string;
+    request_id?: string;
+    server_time?: ISODateString;
+  };
+}
+
 /** Thrown by the api-client wrapper on non-2xx responses. */
 export class ApiError extends Error {
   public readonly status: number;

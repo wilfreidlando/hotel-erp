@@ -1,0 +1,150 @@
+"use client";
+
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSessionContext } from "@/application/session/session-provider";
+import { createApiClient } from "@hotel-erp/auth";
+import { ApiError } from "@hotel-erp/api-client";
+import { useToast } from "@/presentation/primitives";
+import { queryKeys } from "@hotel-erp/query";
+import type {
+  AvailabilityQuery,
+  AvailabilityResponse,
+  CancelReservationInput,
+  CreateReservationInput,
+  ListReservationsArgs,
+  PaginatedResult,
+  Reservation,
+  ReservationQuoteRequest,
+  ReservationQuote,
+  UpdateReservationInput,
+  UUID,
+} from "@hotel-erp/domain-types";
+
+export function useReservationList(args?: ListReservationsArgs) {
+  const { session } = useSessionContext();
+  return useQuery<PaginatedResult<Reservation>>({
+    queryKey: queryKeys.reservations.list(args as Record<string, unknown>),
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      return client.reservations.list(args);
+    },
+    enabled: !!session,
+  });
+}
+
+export function useReservation(id: UUID | undefined) {
+  const { session } = useSessionContext();
+  return useQuery<Reservation | null>({
+    queryKey: queryKeys.reservations.detail(id ?? ""),
+    queryFn: async () => {
+      if (!id) return null;
+      const client = createApiClient({ session });
+      const res = await client.reservations.get(id);
+      return res.data;
+    },
+    enabled: !!session && !!id,
+  });
+}
+
+export function useReservationAvailability(query: AvailabilityQuery | null) {
+  const { session } = useSessionContext();
+  return useQuery<AvailabilityResponse | null>({
+    queryKey: query ? queryKeys.reservations.availability(query as unknown as Record<string, unknown>) : ["reservations", "availability", "disabled"],
+    queryFn: async () => {
+      if (!query) return null;
+      const client = createApiClient({ session });
+      const res = await client.reservations.availability(query);
+      return res.data;
+    },
+    enabled: !!session && !!query,
+  });
+}
+
+export function useReservationQuote(request: ReservationQuoteRequest | null) {
+  const { session } = useSessionContext();
+  return useQuery<ReservationQuote | null>({
+    queryKey: request ? queryKeys.reservations.quote(request as unknown as Record<string, unknown>) : ["reservations", "quote", "disabled"],
+    queryFn: async () => {
+      if (!request) return null;
+      const client = createApiClient({ session });
+      const res = await client.reservations.quote(request);
+      return res.data;
+    },
+    enabled: !!session && !!request,
+  });
+}
+
+export function useCreateReservation() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<Reservation, ApiError, CreateReservationInput>({
+    mutationFn: async (input) => {
+      const client = createApiClient({ session });
+      const res = await client.reservations.create(input);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
+      toast.success(`Réservation ${data.reference} créée.`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+export function useUpdateReservation() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<Reservation, ApiError, { id: string; input: UpdateReservationInput }>({
+    mutationFn: async ({ id, input }) => {
+      const client = createApiClient({ session });
+      const res = await client.reservations.update(id, input);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.detail(data.id) });
+      toast.success(`Réservation ${data.reference} mise à jour.`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+export function useConfirmReservation() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<Reservation, ApiError, string>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      const res = await client.reservations.confirm(id);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.detail(data.id) });
+      toast.success(`Réservation ${data.reference} confirmée.`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+export function useCancelReservation() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<Reservation, ApiError, { id: string; input: CancelReservationInput }>({
+    mutationFn: async ({ id, input }) => {
+      const client = createApiClient({ session });
+      const res = await client.reservations.cancel(id, input);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.detail(data.id) });
+      toast.success(`Réservation ${data.reference} annulée.`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}

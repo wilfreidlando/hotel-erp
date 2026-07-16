@@ -62,10 +62,21 @@ export { PowerSyncClient } from "./modules/power-sync";
 export type { PowerSyncCredentialsResponse } from "./modules/power-sync";
 
 export { ReservationsClient } from "./modules/reservations";
-export type { ListReservationAuditArgs } from "./modules/reservations";
+export type {
+  ListReservationAuditArgs,
+  ListReservationsArgs,
+} from "./modules/reservations";
 
 export { CheckInClient } from "./modules/check-in";
 export type { ListCheckInsArgs, ListShiftsArgs } from "./modules/check-in";
+
+export { RatePlansClient } from "./modules/rate-plans";
+
+export { BillingClient } from "./modules/billing";
+
+export { PosClient } from "./modules/pos";
+
+export { ServicesClient } from "./modules/services";
 
 // Envelope types — re-exported from `@hotel-erp/domain-types` for
 // convenience so consumers don't need a second import.
