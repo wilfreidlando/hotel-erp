@@ -84,7 +84,7 @@ return new class extends Migration
             $table->unsignedTinyInteger('adults')->default(1);
             $table->unsignedTinyInteger('children')->default(0);
             $table->unsignedTinyInteger('infants')->default(0);
-            $table->string('room_category_id')->nullable();
+            $table->uuid('room_category_id')->nullable();
             $table->uuid('rate_plan_id')->nullable();
 
             // Money (decimal(12,2) is the spec; currency ISO 4217)
@@ -122,19 +122,6 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
 
-            $table->foreign('establishment_id')
-                ->references('id')->on('establishments')
-                ->restrictOnDelete();
-            $table->foreign('parent_reservation_id')
-                ->references('id')->on('reservations')
-                ->nullOnDelete();
-            $table->foreign('rate_plan_id')
-                ->references('id')->on('rate_plans')
-                ->nullOnDelete();
-            $table->foreign('room_category_id')
-                ->references('id')->on('room_categories')
-                ->nullOnDelete();
-
             // Leftmost-prefix indexes: establishment_id first.
             $table->index(['establishment_id', 'status'], 'idx_reservations_establishment_status');
             $table->index(['establishment_id', 'check_in_date'], 'idx_reservations_establishment_checkin');
@@ -148,6 +135,25 @@ return new class extends Migration
 
             // Idempotency — when set, must be unique within the tenant.
             $table->unique(['establishment_id', 'idempotency_key'], 'reservations_establishment_idem_unique');
+        });
+
+        // FK constraints are declared AFTER the table is created so
+        // Postgres resolves the primary key + unique constraints correctly.
+        // (Declaring them inside Schema::create trips a `foreign_key_mismatch`
+        //  on Postgres 16 because the table is in a transitional state.)
+        Schema::table('reservations', function (Blueprint $table): void {
+            $table->foreign('establishment_id')
+                ->references('id')->on('establishments')
+                ->restrictOnDelete();
+            $table->foreign('parent_reservation_id')
+                ->references('id')->on('reservations')
+                ->nullOnDelete();
+            $table->foreign('rate_plan_id')
+                ->references('id')->on('rate_plans')
+                ->nullOnDelete();
+            $table->foreign('room_category_id')
+                ->references('id')->on('room_categories')
+                ->nullOnDelete();
         });
 
         // Required by PowerSync logical replication (ADR-0004).

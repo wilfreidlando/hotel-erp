@@ -109,6 +109,8 @@ class Reservation extends Model
         'infants',
         'room_category_id',
         'rate_plan_id',
+        'total_amount',
+        'tax_amount',
         'currency',
         'status',
         'guarantee_type',

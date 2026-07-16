@@ -25,8 +25,12 @@ final class QuoteReservationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'rate_plan_id' => ['required', 'uuid', 'exists:rate_plans,id'],
-            'room_category_id' => ['required', 'uuid', 'exists:room_categories,id'],
+            // Both optional — when omitted, the pricing engine picks
+            // the cheapest applicable rate plan / category. For the
+            // booking engine UI we pass them explicitly; for the
+            // public "best-available-rate" lookup we omit them.
+            'rate_plan_id' => ['nullable', 'uuid', 'exists:rate_plans,id'],
+            'room_category_id' => ['nullable', 'uuid', 'exists:room_categories,id'],
             'check_in_date' => ['required', 'date'],
             'check_out_date' => ['required', 'date', 'after:check_in_date'],
             'adults' => ['nullable', 'integer', 'min:1', 'max:20'],

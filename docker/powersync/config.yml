@@ -30,16 +30,21 @@ metrics:
 storage:
   type: mongodb
   mongodb:
-    uri: ${POWERSYNC_MONGO_URL:-mongodb://infra-mongo:27017/powersync}
+    # The PowerSync service does NOT perform shell-style env-var
+    # substitution on its YAML config — the value must be literal.
+    # For local dev this resolves to the `infra-mongo` container on
+    # the `hotel-erp-net` network. In production, override the file
+    # via a bind-mount or a config-map.
+    uri: mongodb://infra-mongo:27017/powersync
 
 # JWT validation — must match the Laravel /api/v1/sync/token contract.
 # The `audience` here is what PowerSync will check against the `aud`
 # claim in the JWT issued by `IssuePowerSyncTokenController`.
 auth:
   jwt:
-    secret: ${POWERSYNC_JWT_SECRET:-dev-only-do-not-use-in-prod}
-    audience: ${POWERSYNC_AUDIENCE:-powersync}
-    issuer: ${POWERSYNC_ISSUER:-http://localhost}
+    secret: dev-only-do-not-use-in-prod
+    audience: powersync
+    issuer: http://localhost
 
 # =============================================================================
 # Sync rules — embedded from docs/architecture/powersync-sync-rules.yml

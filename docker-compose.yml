@@ -199,6 +199,9 @@ services:
     environment:
       POWERSYNC_CONFIG_PATH: /config/powersync.yml
       POWERSYNC_JWT_SECRET: dev-only-do-not-use-in-prod
+      POWERSYNC_MONGO_URL: mongodb://infra-mongo:27017/powersync
+      POWERSYNC_AUDIENCE: powersync
+      POWERSYNC_ISSUER: http://localhost
     ports:
       - "8080:8080"
     volumes:
@@ -365,8 +368,16 @@ services:
         condition: service_healthy
       infra-redis:
         condition: service_healthy
+      # PowerSync is intentionally NOT a hard dependency here.
+      # The web app's PowerSyncProvider gracefully degrades when the
+      # service is offline, and the API only needs PowerSync to be
+      # reachable for the `/api/v1/sync/token` issuance — which is
+      # already wrapped in a try/catch in `IssuePowerSyncTokenController`.
+      # We start PowerSync opportunistically and the API waits
+      # only for it to be `started`, not `healthy`, so a slow
+      # PowerSync boot does not block the rest of the stack.
       infra-powersync:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/api/v1/health || exit 1"]
       interval: 10s

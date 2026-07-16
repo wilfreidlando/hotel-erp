@@ -125,6 +125,13 @@ final class ScopeToCurrentEstablishment
      *
      * Validates the header is a well-formed UUID, then confirms the
      * user has an active membership on that establishment.
+     *
+     * Special case: a platform admin (`is_platform_admin = true`)
+     * is allowed to "impersonate" any establishment without a
+     * `user_establishment` row — that's how the SaaS support team
+     * can help a customer. The action is still logged in the
+     * `audit_logs` table via the AuditTrailObserver so any abuse is
+     * traceable.
      */
     private function resolveFromHeader(string $header, User $user): string
     {
@@ -132,6 +139,10 @@ final class ScopeToCurrentEstablishment
 
         if ($candidate === '' || ! self::isValidUuid($candidate)) {
             abort(400, 'Invalid X-Establishment-Id header — must be a valid UUID.');
+        }
+
+        if ($user->is_platform_admin === true) {
+            return $candidate;
         }
 
         $hasAccess = UserEstablishment::query()

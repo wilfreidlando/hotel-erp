@@ -46,8 +46,19 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // `SetRequestContext` runs FIRST (global) so we get
+        // structured logs and a clean per-request cycle (the context
+        // service resets stale tenancy between async jobs / Octane
+        // requests).
         $middleware->prepend(SetRequestContext::class);
-        $middleware->append(ScopeToCurrentEstablishment::class);
+
+        // ScopeToCurrentEstablishment needs the authenticated user to
+        // resolve the establishment (header check + pivot fallback)
+        // and therefore runs AFTER `auth:sanctum`. We add it to the
+        // `api` middleware group (run by routes/api.php) right after
+        // Laravel's own `SubstituteBindings` step so auth has resolved
+        // before we look at `$request->user()`.
+        $middleware->appendToGroup('api', ScopeToCurrentEstablishment::class);
 
         $middleware->alias([
             'tenant' => ScopeToCurrentEstablishment::class,
