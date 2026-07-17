@@ -479,6 +479,8 @@ Route::prefix('subscription')->group(function (): void {
     Route::get('plans', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'index']);
     Route::get('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'show']);
     Route::post('plans', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'store']);
+    Route::patch('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'update']);
+    Route::delete('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'destroy']);
 
     Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::get('/', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'show']);
@@ -489,6 +491,20 @@ Route::prefix('subscription')->group(function (): void {
         Route::post('cancel', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'cancel']);
     });
 });
+
+// ─── Platform admin console (Vol.1 §Module 7) ───────────────────
+// Cross-tenant read + admin actions. All routes here go through
+// `auth:sanctum` AND `platform.admin` (EnsurePlatformAdmin).
+Route::middleware(['auth:sanctum', 'platform.admin'])
+    ->prefix('platform')
+    ->group(function (): void {
+        Route::get('kpis', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'kpis']);
+        Route::get('tenants', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'tenants']);
+        Route::get('groups', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'groups']);
+        Route::get('subscriptions', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'subscriptions']);
+        Route::post('subscriptions/{id}/suspend', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'suspendSubscription']);
+        Route::post('subscriptions/{id}/reactivate', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'reactivateSubscription']);
+    });
 
 // ─── Module 6 — Configuration & Paramétrage (Vol.1 §Module 6) ─────
 // Named, reusable business rules (policies) that other modules

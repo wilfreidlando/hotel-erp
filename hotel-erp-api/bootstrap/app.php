@@ -6,6 +6,7 @@ use App\Http\Errors\ErrorCode;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureEstablishmentActive;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureTerminalActive;
 use App\Http\Middleware\ScopeToCurrentEstablishment;
 use App\Http\Middleware\SetRequestContext;
@@ -67,6 +68,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => CheckRole::class,
             'permission' => CheckPermission::class,
             'subscription.active' => \App\Http\Middleware\EnsureSubscriptionActive::class,
+            'platform.admin' => EnsurePlatformAdmin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

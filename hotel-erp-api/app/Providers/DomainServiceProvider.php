@@ -55,6 +55,7 @@ use App\Domain\Services\Models\SpaBooking;
 use App\Domain\Services\Models\SpaPractitioner;
 use App\Domain\Services\Models\SpaResource;
 use App\Domain\Services\Models\SpaService;
+use App\Domain\Subscription\Models\Plan;
 use App\Domain\Subscription\Models\Subscription;
 use App\Support\Audit\AuditTrailObserver;
 use App\Support\Tenancy\Contracts\TenancyContext;
@@ -142,6 +143,7 @@ class DomainServiceProvider extends ServiceProvider
         SpaResource::class,
         SpaService::class,
         Subscription::class,
+        Plan::class,
     ];
 
     public function register(): void

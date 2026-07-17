@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use Database\Seeders\PlatformSeeder;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -40,16 +41,10 @@ class DatabaseSeeder extends Seeder
 
     private function seedAdmin(): void
     {
-        \App\Domain\Identity\Models\User::firstOrCreate(
-            ['email' => 'admin@hotel-erp.local'],
-            [
-                'name' => 'Platform Admin',
-                'password' => \Illuminate\Support\Facades\Hash::make('admin'),
-                'is_platform_admin' => true,
-                'email_verified_at' => now(),
-                'locale' => 'fr',
-            ],
-        );
+        // Platform admin seeding lives in PlatformSeeder (it also
+        // creates the commercial plans + a second tenant so the
+        // platform dashboard has non-zero KPIs from the first run).
+        $this->call(PlatformSeeder::class);
     }
 
     private function seedDemo(): void
