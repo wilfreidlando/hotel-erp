@@ -1,5 +1,5 @@
 import { PlatformShell } from "@/presentation/layouts/platform/platform-shell";
-import PlatformPlansPage from "@/features/platform/plans/platform-plans-page";
+import { PlatformPlansPage } from "@/features/platform/plans/platform-plans-page";
 
 export default function Page() {
   return (

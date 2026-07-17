@@ -47,6 +47,7 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     label: "Clients",
     items: [
       { href: "/platform/tenants", label: "Tenants & établissements", icon: Building2 },
+      { href: "/platform/all-subscriptions", label: "Toutes les subscriptions", icon: Receipt },
       { href: "/platform/payments", label: "Paiements SaaS", icon: CreditCard },
     ],
   },

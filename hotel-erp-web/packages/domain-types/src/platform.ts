@@ -20,7 +20,8 @@ import type { ISODateString, UUID } from "./common";
 // ---- Plans ---------------------------------------------------------------
 
 export type PlanBillingPeriod = "monthly" | "yearly";
-export type PlanStatus = "draft" | "active" | "archived";
+export type PlanStatus = "active" | "archived";
+export type PlanOveragePolicy = "block" | "charge";
 
 export interface SaasPlan {
   id: UUID;
@@ -35,8 +36,8 @@ export interface SaasPlan {
   included_storage_bytes: number | null;
   included_users: number | null;
   included_establishments: number | null;
-  features: string[];
-  overage_policy: Record<string, unknown> | null;
+  features: Record<string, boolean> | null;
+  overage_policy: PlanOveragePolicy | null;
   overage_unit_price: string | null;
   trial_days: number;
   created_at: ISODateString;
@@ -47,18 +48,19 @@ export interface CreateSaasPlanInput {
   code: string;
   name: string;
   description?: string | null;
+  status?: PlanStatus;
   billing_period: PlanBillingPeriod;
-  price: string;
+  /** Numeric price (decimal). Sent as number, backend accepts numeric. */
+  price: number;
   currency?: string;
   included_notifications_per_period?: number | null;
   included_storage_bytes?: number | null;
   included_users?: number | null;
   included_establishments?: number | null;
-  features?: string[];
-  overage_policy?: Record<string, unknown> | null;
+  features?: Record<string, boolean>;
+  overage_policy?: PlanOveragePolicy;
   overage_unit_price?: string | null;
   trial_days?: number;
-  status?: PlanStatus;
 }
 
 // ---- Subscriptions ---------------------------------------------------
@@ -130,7 +132,6 @@ export interface ListPlatformGroupsArgs {
 // ---- Platform KPIs (computed server-side) -----------------------------
 
 export interface PlatformKpis {
-  active_groups: number;
   active_tenants: number;
   mrr_eur: string;
   arr_eur: string;
@@ -138,4 +139,31 @@ export interface PlatformKpis {
   establishments_count: number;
   churn_rate_30d: number;
   subs_by_plan: Array<{ plan_code: string; plan_name: string; count: number }>;
+  as_of: string;
+}
+
+export interface PlatformTenant {
+  id: UUID;
+  name: string;
+  legal_name: string | null;
+  country_code: string | null;
+  timezone: string | null;
+  currency: string | null;
+  star_rating: number | null;
+  category: string | null;
+  status: "active" | "draft" | "paused" | "archived";
+  group_id: UUID | null;
+  group_name: string | null;
+  subscription_status: SaasSubscriptionStatus | null;
+  subscription_plan_code: string | null;
+  subscription_plan_name: string | null;
+  subscription_period_ends_at: ISODateString | null;
+  plan: SaasPlan | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export interface ListPlatformTenantsArgs {
+  status?: "active" | "draft" | "paused" | "archived";
+  search?: string;
 }

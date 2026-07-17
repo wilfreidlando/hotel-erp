@@ -1,13 +1,13 @@
 /**
  * Module 7 — SaaS Platform (super-admin) client.
  *
- * **Aligned with the backend PlanResource + SubscriptionResource.**
+ * Endpoints:
+ *   /api/v1/subscription/*   — per-establishment plan catalog + lifecycle
+ *   /api/v1/platform/*       — cross-tenant SaaS console (admin only)
  *
- * Important separation: the **platform** namespace (/platform) is
- * reserved for the SaaS operator (plans, subscriptions, tenant groups,
- * SaaS billing). Operational modules (rooms, reservations, Group /
- * Brand / Establishment CRUD) live in the **backoffice** namespace
- * (/backoffice) and are not surfaced here.
+ * `listSubscriptions` and `listGroups` here point at the cross-tenant
+ * `/platform/*` routes — NOT the operational `Subscription` lifecycle
+ * endpoints (which are exposed via `subscribe` / `changePlan` etc.).
  */
 import { ApiError, HttpClient } from "../http-client";
 import type {
@@ -15,22 +15,25 @@ import type {
   CreateSaasPlanInput,
   ListPlatformGroupsArgs,
   ListPlatformSubscriptionsArgs,
+  ListPlatformTenantsArgs,
   PaginatedResult,
-  PlatformGroup,
+  PlatformKpis,
+  PlatformTenant,
   SaasPlan,
   SaasSubscription,
+  UUID,
 } from "@hotel-erp/domain-types";
 
 export class PlatformClient {
   public constructor(private readonly http: HttpClient) {}
 
-  // ---- Plans ------------------------------------------------------------
+  // ---- Plans (per-establishment catalog, platform-admin managed) ----
 
   public async listPlans(): Promise<PaginatedResult<SaasPlan>> {
     return this.http.fetchJson<PaginatedResult<SaasPlan>>("/subscription/plans");
   }
 
-  public async getPlan(id: string): Promise<ApiResponse<SaasPlan>> {
+  public async getPlan(id: UUID): Promise<ApiResponse<SaasPlan>> {
     return this.http.fetchJson<ApiResponse<SaasPlan>>(`/subscription/plans/${id}`);
   }
 
@@ -41,61 +44,124 @@ export class PlatformClient {
     });
   }
 
-  public async updatePlan(id: string, input: Partial<CreateSaasPlanInput>): Promise<ApiResponse<SaasPlan>> {
-    return this.http.fetchJson<ApiResponse<SaasPlan>>(`/subscription/plans/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(input),
+  public async updatePlan(
+    id: UUID,
+    input: Partial<CreateSaasPlanInput>,
+  ): Promise<ApiResponse<SaasPlan>> {
+    return this.http.fetchJson<ApiResponse<SaasPlan>>(
+      `/subscription/plans/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deletePlan(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/subscription/plans/${id}`, {
+      method: "DELETE",
     });
   }
 
-  public async deletePlan(id: string): Promise<void> {
-    await this.http.fetchJson<null>(`/subscription/plans/${id}`, { method: "DELETE" });
-  }
-
-  // ---- Tenant-side subscription actions ----
+  // ---- Per-establishment subscription lifecycle ----
 
   public async getCurrentSubscription(): Promise<ApiResponse<SaasSubscription | null>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription | null>>("/subscription");
+    return this.http.fetchJson<ApiResponse<SaasSubscription | null>>(
+      "/subscription",
+    );
   }
 
-  public async subscribe(planId: string): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>("/subscription", {
-      method: "POST",
-      body: JSON.stringify({ plan_id: planId }),
-    });
+  public async subscribe(planId: UUID): Promise<ApiResponse<SaasSubscription>> {
+    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
+      "/subscription",
+      { method: "POST", body: JSON.stringify({ plan_id: planId }) },
+    );
   }
 
-  public async changePlan(planId: string): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>("/subscription/change-plan", {
-      method: "POST",
-      body: JSON.stringify({ plan_id: planId }),
-    });
+  public async changePlan(planId: UUID): Promise<ApiResponse<SaasSubscription>> {
+    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
+      "/subscription/change-plan",
+      { method: "POST", body: JSON.stringify({ plan_id: planId }) },
+    );
   }
 
   public async suspendSubscription(): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>("/subscription/suspend", { method: "POST" });
+    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
+      "/subscription/suspend",
+      { method: "POST" },
+    );
   }
 
   public async reactivateSubscription(): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>("/subscription/reactivate", { method: "POST" });
+    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
+      "/subscription/reactivate",
+      { method: "POST" },
+    );
   }
 
   public async cancelSubscription(): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>("/subscription/cancel", { method: "POST" });
+    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
+      "/subscription/cancel",
+      { method: "POST" },
+    );
   }
 
-  // ---- Platform-admin subscriptions listing (placeholder) ----
-  // Backend doesn't expose a cross-tenant list yet. The frontend will
-  // switch to the real endpoint as soon as it's added.
-  public async listSubscriptions(_args?: ListPlatformSubscriptionsArgs): Promise<PaginatedResult<SaasSubscription>> {
-    return { data: [], items: [], nextCursor: null, meta: { request_id: "" } };
+  // ---- Platform console (cross-tenant) ----------------------------
+
+  public async getKpis(): Promise<ApiResponse<PlatformKpis>> {
+    return this.http.fetchJson<ApiResponse<PlatformKpis>>("/platform/kpis");
   }
 
-  // ---- Groups (placeholder) ----
-  // Backend doesn't expose /platform/groups yet — once available,
-  // wire it here and render the KPI dashboard from it.
-  public async listGroups(_args?: ListPlatformGroupsArgs): Promise<PaginatedResult<PlatformGroup>> {
-    return { data: [], items: [], nextCursor: null, meta: { request_id: "" } };
+  public async listTenants(
+    args?: ListPlatformTenantsArgs,
+  ): Promise<PaginatedResult<PlatformTenant>> {
+    return this.http.fetchJson<PaginatedResult<PlatformTenant>>(
+      "/platform/tenants",
+      {},
+      { params: (args ?? {}) as Record<string, unknown> },
+    );
+  }
+
+  public async listGroups(
+    args?: ListPlatformGroupsArgs,
+  ): Promise<PaginatedResult<Record<string, unknown>>> {
+    return this.http.fetchJson<PaginatedResult<Record<string, unknown>>>(
+      "/platform/groups",
+      {},
+      { params: (args ?? {}) as Record<string, unknown> },
+    );
+  }
+
+  public async listSubscriptions(
+    args?: ListPlatformSubscriptionsArgs,
+  ): Promise<PaginatedResult<SaasSubscription>> {
+    return this.http.fetchJson<PaginatedResult<SaasSubscription>>(
+      "/platform/subscriptions",
+      {},
+      { params: (args ?? {}) as Record<string, unknown> },
+    );
+  }
+
+  // ---- Cross-tenant subscription admin actions ---------------------
+  // These are platform-admin only and operate on a specific
+  // subscription id (NOT the current tenant's subscription).
+  // The per-tenant `suspendSubscription`/`reactivateSubscription`
+  // methods above use `/subscription/{suspend,reactivate}` and act
+  // on the current establishment.
+
+  public async adminSuspendSubscription(
+    args: { id: UUID; reason?: string | null },
+  ): Promise<ApiResponse<SaasSubscription>> {
+    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
+      `/platform/subscriptions/${args.id}/suspend`,
+      { method: "POST", body: JSON.stringify({ reason: args.reason ?? null }) },
+    );
+  }
+
+  public async adminReactivateSubscription(
+    args: { id: UUID },
+  ): Promise<ApiResponse<SaasSubscription>> {
+    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
+      `/platform/subscriptions/${args.id}/reactivate`,
+      { method: "POST" },
+    );
   }
 }
 
