@@ -111,7 +111,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | 12 | Agences / Contrats | ❌ | ❌ | ❌ | ❌ | `PartnerController` + `ContractController` à créer |
 | 13 | Sales CRM (pipeline + devis + signature) | ❌ | ❌ | ❌ | ❌ | `ProspectController` + `QuoteController` + signature |
 | 14 | Check-in/out + folio + main courante | ✅ | ✅ | 🟡 | 🟡 | UI split-billing (facturation par service — cf. M30). Export PDF fiche police. Main courante détaillée |
-| 15 | Housekeeping (planning + inspection) | 🟠 | ❌ | ❌ | ❌ | Backend : seul `POST /rooms/{id}/housekeeping/done` existe. Manque `HousekeepingTaskController` (planning, agent, inspection, signalement → M16) |
+| 15 | Housekeeping (planning + inspection) | ✅ | ✅ | ✅ | ✅ | **Sprint 4 livré** : `HousekeepingTask` model + state machine (PENDING→IN_PROGRESS→COMPLETED→INSPECTED) + 4 actions (plan/start/complete/inspect) + cancel + 5 events + 7 routes. UI planning + suivi + inspection qualité. |
 | 16 | Maintenance | ✅ | 🟡 | ✅ | 🟡 | Gaps backend documentés : `POST /maintenance-tickets/{id}/start|resolve|cancel` + `POST /sync/maintenance-tickets`. UI ne les expose pas encore. Sprint 2. |
 | 17 | Minibar (inventaire + consommation) | ✅ | ✅ | 🟡 | 🟡 | UI inventaire de référence + comparaison inventaire physique absentes. Backend complet (`/services/minibar/*`) |
 | 18 | Blanchisserie (pressing + cycles) | ✅ | ✅ | 🟡 | 🟡 | UI suivi cycle (succès/échec) + hébergement prestataire absente |

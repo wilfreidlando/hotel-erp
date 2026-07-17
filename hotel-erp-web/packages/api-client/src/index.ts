@@ -57,6 +57,7 @@ export { SubscriptionClient } from "./modules/subscription";
 
 export { MaintenanceClient } from "./modules/maintenance";
 export type { ListMaintenanceTicketsArgs } from "./modules/maintenance";
+export { HousekeepingClient } from "./modules/housekeeping";
 export { RoomCategoriesClient } from "./modules/room-categories";
 export { AuditClient } from "./modules/audit";
 export type { ListAuditLogArgs } from "./modules/audit";

@@ -277,6 +277,21 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::get('search', [\App\Http\Controllers\Api\V1\Guest\GuestController::class, 'search']);
     });
 
+    // Module 15 — Housekeeping tasks (planning + tracking)
+    Route::prefix('housekeeping-tasks')->group(function (): void {
+        Route::get('/', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'index']);
+        Route::post('/', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'store']);
+        Route::post('generate-daily', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'generateDaily']);
+        Route::get('{id}', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'show']);
+        Route::post('{id}/start', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'start']);
+        Route::post('{id}/complete', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'complete']);
+        Route::post('{id}/inspect', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'inspect']);
+        Route::post('{id}/reject', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'reject']);
+        Route::post('{id}/reassign', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'reassign']);
+        Route::post('{id}/signal-anomaly', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'signalAnomaly']);
+        Route::post('{id}/cancel', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'cancel']);
+    });
+
     // Module 16 — Maintenance tickets (full state machine)
     Route::prefix('maintenance-tickets')->group(function (): void {
         Route::get('/', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'index']);

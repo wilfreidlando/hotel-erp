@@ -16,6 +16,7 @@ import { EstablishmentsClient } from "./modules/establishments";
 import { RoomsClient } from "./modules/rooms";
 import { RoomCategoriesClient } from "./modules/room-categories";
 import { ConfigurationClient } from "./modules/configuration";
+import { HousekeepingClient } from "./modules/housekeeping";
 import { IntegrationsClient } from "./modules/integrations";
 import { SubscriptionClient } from "./modules/subscription";
 import { MaintenanceClient } from "./modules/maintenance";
@@ -44,6 +45,7 @@ export class HotelErpClient {
   public readonly integrations: IntegrationsClient;
   public readonly subscription: SubscriptionClient;
   public readonly maintenance: MaintenanceClient;
+  public readonly housekeeping: HousekeepingClient;
   public readonly whatsapp: WhatsAppClient;
   public readonly powerSync: PowerSyncClient;
   public readonly ratePlans: RatePlansClient;
@@ -67,6 +69,7 @@ export class HotelErpClient {
     this.integrations = new IntegrationsClient(this.http);
     this.subscription = new SubscriptionClient(this.http);
     this.maintenance = new MaintenanceClient(this.http);
+    this.housekeeping = new HousekeepingClient(this.http);
     this.whatsapp = new WhatsAppClient(this.http);
     this.powerSync = new PowerSyncClient(this.http);
     this.ratePlans = new RatePlansClient(this.http);

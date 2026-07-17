@@ -24,6 +24,7 @@ use App\Domain\Establishment\Models\Terminal;
 use App\Domain\Guest\Models\Guest;
 use App\Domain\Guest\Models\GuestPreference;
 use App\Domain\Guest\Models\Segment;
+use App\Domain\Housekeeping\Models\HousekeepingTask;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserInvitation;
@@ -115,6 +116,7 @@ class DomainServiceProvider extends ServiceProvider
         UserRole::class,
         UserSession::class,
         Integration::class,
+        HousekeepingTask::class,
         MaintenanceTicket::class,
         PosItem::class,
         PosSale::class,

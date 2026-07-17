@@ -16,6 +16,7 @@
  *   tarification.ts   — Module 8 (RatePlan, RatePeriod, Tax, Quote, …)
  *   reservation.ts    — Module 9 (Reservation, ReservationLine, Availability, …)
  *   check-in.ts       — Module 14 + X2 (CheckIn, CheckOut, Shift, MainCourante)
+ *   housekeeping.ts   — Module 15 (HousekeepingTask, …)
  *   maintenance.ts    — Module 16 (MaintenanceTicket, …)
  *   subscription.ts   — Module 7 (SubscriptionPlan, …)
  *   folio.ts          — X1 (Folio, FolioLine, …) — central billing aggregate
@@ -37,6 +38,7 @@ export * from "./configuration";
 export * from "./tarification";
 export * from "./reservation";
 export * from "./check-in";
+export * from "./housekeeping";
 export * from "./maintenance";
 export * from "./subscription";
 export * from "./folio";

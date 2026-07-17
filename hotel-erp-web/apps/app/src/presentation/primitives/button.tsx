@@ -4,7 +4,7 @@ import * as React from "react";
 import { cn } from "@hotel-erp/utils";
 import { Spinner } from "./spinner";
 
-type Variant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "gold";
+type Variant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "warning" | "gold";
 type Size = "sm" | "md" | "lg" | "xl";
 
 const VARIANTS: Record<Variant, string> = {
@@ -18,6 +18,8 @@ const VARIANTS: Record<Variant, string> = {
     "bg-transparent text-ink-700 hover:bg-ink-100 hover:text-ink-900",
   destructive:
     "bg-ruby-600 text-white hover:bg-ruby-700 shadow-soft",
+  warning:
+    "bg-amber-500 text-white hover:bg-amber-600 shadow-soft",
   gold:
     "bg-gold-500 text-white hover:bg-gold-600 shadow-gold",
 };

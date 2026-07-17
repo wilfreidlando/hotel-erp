@@ -69,4 +69,9 @@ export const queryKeys = {
     list: (p?: Record<string, unknown>) => ["maintenance", "list", p ?? {}] as const,
     detail: (id: string) => ["maintenance", "detail", id] as const,
   },
+  housekeeping: {
+    all: ["housekeeping"] as const,
+    list: (p?: Record<string, unknown>) => ["housekeeping", "list", p ?? {}] as const,
+    detail: (id: string) => ["housekeeping", "detail", id] as const,
+  },
 } as const;

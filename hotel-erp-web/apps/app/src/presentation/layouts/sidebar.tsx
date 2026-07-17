@@ -22,6 +22,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Sparkles,
+  Brush,
 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import { Avatar } from "@/presentation/primitives";
@@ -56,6 +57,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/rooms", label: "Chambres", icon: BedDouble },
       { href: "/categories", label: "Catégories", icon: Hotel },
+      { href: "/housekeeping", label: "Housekeeping", icon: Brush },
       { href: "/maintenance", label: "Maintenance", icon: Wrench },
       { href: "/pos", label: "Restaurant / Bar", icon: Coffee },
       { href: "/services", label: "Services", icon: Utensils },
