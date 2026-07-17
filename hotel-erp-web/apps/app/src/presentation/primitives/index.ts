@@ -11,3 +11,4 @@ export * from "./avatar";
 export * from "./page-header";
 export * from "./stat-card";
 export * from "./data-table";
+export * from "./switch";

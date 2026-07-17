@@ -100,7 +100,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | 1 | Établissements (groups/brands/etab) | ✅ | ✅ | 🟡 | 🟡 | (a) UI structure physique bâtiments/ailes/étages (entité `Building/Wing/Floor` à confirmer côté backend). (b) Liaison UI `BrandPicker`↔`EstablishmentCreate` |
 | 2 | Rooms | ✅ | ✅ | ✅ | ✅ | — (état rack OK ; manque `state machine transitions` testée) |
 | 3 | Catégories + équipement + photos | ✅ | ✅ | ✅ | ✅ | UI `change-room` (associer chambre↔catégorie) non câblée → utiliser `client.roomCategories.changeRoomCategory` |
-| 4 | Identité & sécurité | ✅ | ✅ | 🟡 | 🟡 | (a) UI **rôles CRUD** (catalogue read-only actuellement). (b) UI **invitations**. (c) UI **journal d'audit** (`audit_logs` table existe). (d) UI **demandes RGPD** (M28 partie) |
+| 4 | Identité & sécurité | ✅ | ✅ | ✅ | ✅ | (a) ✅ UI rôles CRUD (+ assign / revoke par utilisateur). (b) ✅ UI invitations (+ révocation + drawer de création). (c) ✅ UI **journal d'audit** : `/platform/audit-logs` (ADR-0026 — backend controller ajouté). Reste : (d) UI **demandes RGPD** (M28 partie) — backlog Sprint 5+ |
 | 5 | Intégrations | ✅ | ✅ | ✅ | ✅ | UI manquante : `setCredential`, `deleteCredential`, `listWebhooks`, `createWebhook`, `deleteWebhook`, `health`. Effort ~1 j |
 | 6 | Configuration | ✅ | ✅ | 🟡 | 🟡 | UI manquante : `currencies`, `rate-periods`, `document-templates`, `email-templates`, `sms-templates`, `workflows` (CRUD + `evaluate`), `role-thresholds`. UI présente : policies, document-sequences, taxes, payment-methods. Effort ~3 j |
 | 7 | Abonnements SaaS | ✅ | ✅ | 🟡 | 🟡 | UI **consommation quotas** + **facturation SaaS** absente. Cross-tenant actuellement bloqué par `ScopeToCurrentEstablishment` → nécessite exception |
@@ -112,7 +112,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | 13 | Sales CRM (pipeline + devis + signature) | ❌ | ❌ | ❌ | ❌ | `ProspectController` + `QuoteController` + signature |
 | 14 | Check-in/out + folio + main courante | ✅ | ✅ | 🟡 | 🟡 | UI split-billing (facturation par service — cf. M30). Export PDF fiche police. Main courante détaillée |
 | 15 | Housekeeping (planning + inspection) | 🟠 | ❌ | ❌ | ❌ | Backend : seul `POST /rooms/{id}/housekeeping/done` existe. Manque `HousekeepingTaskController` (planning, agent, inspection, signalement → M16) |
-| 16 | Maintenance | ✅ | ✅ | ✅ | ✅ | Gaps backend documentés : `POST /maintenance-tickets/{id}/start|resolve|cancel` + `POST /sync/maintenance-tickets`. UI ne les expose pas encore. Effort ~1 j |
+| 16 | Maintenance | ✅ | 🟡 | ✅ | 🟡 | Gaps backend documentés : `POST /maintenance-tickets/{id}/start|resolve|cancel` + `POST /sync/maintenance-tickets`. UI ne les expose pas encore. Sprint 2. |
 | 17 | Minibar (inventaire + consommation) | ✅ | ✅ | 🟡 | 🟡 | UI inventaire de référence + comparaison inventaire physique absentes. Backend complet (`/services/minibar/*`) |
 | 18 | Blanchisserie (pressing + cycles) | ✅ | ✅ | 🟡 | 🟡 | UI suivi cycle (succès/échec) + hébergement prestataire absente |
 | 19 | POS Restaurant/Bar | ✅ | ✅ | 🟡 | 🟡 | UI écran cuisine/bar séparé (KDS) à ajouter. Multivente OK |
@@ -194,6 +194,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | ADR-0023 | Tax consolidé dans `domain-types/configuration.ts` (M6 = source). `Policy` reste placeholder — 12 sous-ressources backend exposées via ADR-0023-bis en sprint 5+. `as never` retirés. | Sprint 0.5 — dette |
 | ADR-0024 | Hooks Module 1 (groups, brands, establishments) consolidés dans `features/establishments/hooks.ts`. Aucun hook dispersé dans `presentation/` ou `application/`. | Sprint 0.5 — dette |
 | ADR-0025 | Tests d'architecture Vitest dans `tests/arch/` : interdit `as any`, `Math.random()`, et imports directs api-client depuis `presentation/`. CI gate sur chaque PR. | Sprint 0.5 — gouvernance |
+| ADR-0026 | Audit log viewer : `GET /api/v1/audit-logs` paginé, scoped via `X-Establishment-Id`. RLS défense en profondeur : `REVOKE UPDATE, DELETE` côté migration. UI plateforme-admin à `/platform/audit-logs`. | Sprint 1C |
 
 ---
 

@@ -34,7 +34,7 @@ import {
   useDeleteYieldRule,
 } from "./use-pricing";
 import { useEstablishmentId } from "@hotel-erp/state";
-import type { RatePlan, RatePlanStatus, RatePeriodKind, PromoCode } from "@hotel-erp/domain-types";
+import type { RatePlan, RatePlanStatus, RatePeriodSeason, PromoCode } from "@hotel-erp/domain-types";
 
 const STATUS_VARIANT: Record<RatePlanStatus, "success" | "muted" | "neutral"> = {
   active: "success",
@@ -228,19 +228,18 @@ function RatePeriodsTab() {
                 <div
                   key={p.id}
                   className="rounded-lg border border-ink-100 p-4 transition-colors hover:border-ink-200"
-                  style={{ borderLeft: `3px solid ${p.color ?? "var(--ink-200)"}` }}
                 >
                   <div className="flex items-start justify-between">
                     <div>
                       <p className="font-display text-base text-ink-900">{p.name}</p>
-                      <p className="mt-1 font-mono text-xs uppercase tracking-wider text-ink-500">{p.kind}</p>
+                      <p className="mt-1 font-mono text-xs uppercase tracking-wider text-ink-500">{p.season}</p>
                     </div>
-                    <Badge variant={p.multiplier === "1.00" ? "neutral" : parseFloat(p.multiplier) > 1 ? "warning" : "success"}>
-                      ×{p.multiplier}
+                    <Badge variant={p.adjustment_percent === "0.00" || p.adjustment_percent === "0" ? "neutral" : parseFloat(p.adjustment_percent) > 0 ? "warning" : "success"}>
+                      {parseFloat(p.adjustment_percent) >= 0 ? "+" : ""}{p.adjustment_percent}%
                     </Badge>
                   </div>
                   <p className="mt-2 font-mono text-xs text-ink-500">
-                    {p.start_date} → {p.end_date}
+                    {p.start_date ?? "—"} → {p.end_date ?? "—"}
                   </p>
                   <button
                     type="button"

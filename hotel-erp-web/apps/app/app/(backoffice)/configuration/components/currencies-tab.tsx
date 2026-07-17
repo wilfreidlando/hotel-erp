@@ -1,0 +1,284 @@
+"use client";
+
+import * as React from "react";
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  X,
+  CircleDollarSign,
+} from "lucide-react";
+import {
+  Button,
+  Input,
+  Select,
+  Card,
+  CardContent,
+  Badge,
+  PageSpinner,
+  EmptyState,
+  Sheet,
+  Field,
+  Switch,
+} from "@/presentation/primitives";
+import {
+  useCurrencyList,
+  useUpsertCurrency,
+  useDeleteCurrency,
+} from "@/features/configuration/hooks";
+import type { Currency } from "@hotel-erp/domain-types";
+
+export function CurrenciesTab() {
+  const { data, isLoading, error } = useCurrencyList();
+  const del = useDeleteCurrency();
+  const [editing, setEditing] = React.useState<Currency | null>(null);
+  const [open, setOpen] = React.useState(false);
+
+  const items = data?.data ?? [];
+
+  return (
+    <Card>
+      <CardContent className="p-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-display text-xl text-ink-900">Devises</h3>
+            <p className="mt-1 text-sm text-ink-500">
+              Catalogue des devises acceptées. La devise de base (is_base) sert
+              au reporting consolidé.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => {
+              setEditing(null);
+              setOpen(true);
+            }}
+          >
+            Nouvelle devise
+          </Button>
+        </div>
+
+        {isLoading && <PageSpinner />}
+        {error && (
+          <EmptyState
+            title="Erreur de chargement"
+            description={error.message}
+          />
+        )}
+        {!isLoading && items.length === 0 && (
+          <EmptyState
+            icon={<CircleDollarSign className="h-6 w-6" />}
+            title="Aucune devise"
+            description="Ajoutez une devise pour commencer."
+          />
+        )}
+        {!isLoading && items.length > 0 && (
+          <table className="mt-6 w-full">
+            <thead>
+              <tr className="border-b border-ink-100">
+                <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-ink-500">
+                  Code
+                </th>
+                <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-ink-500">
+                  Nom
+                </th>
+                <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-ink-500">
+                  Symbole
+                </th>
+                <th className="px-3 py-2 text-right text-xs font-medium uppercase tracking-wider text-ink-500">
+                  Taux
+                </th>
+                <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-ink-500">
+                  Statut
+                </th>
+                <th className="px-3 py-2 text-right text-xs font-medium uppercase tracking-wider text-ink-500">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ink-100">
+              {items.map((c) => (
+                <tr key={c.id}>
+                  <td className="px-3 py-3 font-mono text-xs uppercase text-ink-900">
+                    {c.code}
+                  </td>
+                  <td className="px-3 py-3 text-sm text-ink-700">{c.name}</td>
+                  <td className="px-3 py-3 font-mono text-base text-ink-700">
+                    {c.symbol}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono text-xs tabular-nums text-ink-700">
+                    1 = {c.exchange_rate_to_base} {c.base_currency ?? "—"}
+                  </td>
+                  <td className="px-3 py-3">
+                    {c.is_base ? (
+                      <Badge variant="gold">Base</Badge>
+                    ) : c.status === "active" ? (
+                      <Badge variant="success">Active</Badge>
+                    ) : (
+                      <Badge variant="muted">{c.status}</Badge>
+                    )}
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={<Pencil className="h-3 w-3" />}
+                        onClick={() => {
+                          setEditing(c);
+                          setOpen(true);
+                        }}
+                      >
+                        Modifier
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={<Trash2 className="h-3 w-3" />}
+                        onClick={() => {
+                          if (confirm(`Supprimer ${c.code} ?`)) {
+                            del.mutate(c.id);
+                          }
+                        }}
+                        disabled={c.is_base}
+                        isLoading={del.isPending}
+                      >
+                        Supprimer
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </CardContent>
+
+      <CurrencySheet open={open} editing={editing} onClose={() => setOpen(false)} />
+    </Card>
+  );
+}
+
+function CurrencySheet({
+  open,
+  editing,
+  onClose,
+}: {
+  open: boolean;
+  editing: Currency | null;
+  onClose: () => void;
+}) {
+  const upsert = useUpsertCurrency();
+  const [code, setCode] = React.useState("");
+  const [name, setName] = React.useState("");
+  const [symbol, setSymbol] = React.useState("€");
+  const [decimalPlaces, setDecimalPlaces] = React.useState("2");
+  const [exchangeRate, setExchangeRate] = React.useState("1.0000");
+  const [isBase, setIsBase] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      setCode(editing?.code ?? "");
+      setName(editing?.name ?? "");
+      setSymbol(editing?.symbol ?? "€");
+      setDecimalPlaces(String(editing?.decimal_places ?? 2));
+      setExchangeRate(editing?.exchange_rate_to_base ?? "1.0000");
+      setIsBase(editing?.is_base ?? false);
+    }
+  }, [open, editing]);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    upsert.mutate(
+      {
+        id: editing?.id,
+        input: {
+          code: code.trim().toUpperCase(),
+          name: name.trim(),
+          symbol: symbol.trim(),
+          decimal_places: Number(decimalPlaces),
+          exchange_rate_to_base: exchangeRate,
+          is_base: isBase,
+        },
+      },
+      { onSuccess: onClose },
+    );
+  };
+
+  if (!open) return null;
+
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={editing ? `Devise ${editing.code}` : "Nouvelle devise"}
+    >
+      <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
+        <div className="grid grid-cols-3 gap-4">
+          <Field label="Code ISO" required>
+            <Input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="EUR"
+              maxLength={3}
+              disabled={!!editing}
+            />
+          </Field>
+          <Field label="Symbole" required>
+            <Input
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value)}
+              maxLength={4}
+            />
+          </Field>
+          <Field label="Décimales" required>
+            <Input
+              type="number"
+              min={0}
+              max={6}
+              value={decimalPlaces}
+              onChange={(e) => setDecimalPlaces(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Field label="Nom" required>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Euro"
+          />
+        </Field>
+        <Field
+          label="Taux de change vers la devise de base"
+          required
+          hint="Décimal(8,4) — ex. 1.0000 (parité) ou 5.4321 (si 1 EUR = 5.43... MAD)"
+        >
+          <Input
+            type="number"
+            step="0.0001"
+            value={exchangeRate}
+            onChange={(e) => setExchangeRate(e.target.value)}
+          />
+        </Field>
+        <div className="flex items-center gap-2 text-sm">
+          <Switch checked={isBase} onChange={setIsBase} />
+          <span>Désigner cette devise comme devise de base (is_base)</span>
+        </div>
+        <div className="mt-2 flex items-center justify-end gap-3">
+          <Button type="button" variant="outline" leftIcon={<X className="h-4 w-4" />} onClick={onClose}>
+            Annuler
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            isLoading={upsert.isPending}
+          >
+            {editing ? "Enregistrer" : "Créer"}
+          </Button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}

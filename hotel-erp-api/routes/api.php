@@ -277,11 +277,14 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::get('search', [\App\Http\Controllers\Api\V1\Guest\GuestController::class, 'search']);
     });
 
-    // Module 16 — Maintenance tickets
+    // Module 16 — Maintenance tickets (full state machine)
     Route::prefix('maintenance-tickets')->group(function (): void {
         Route::get('/', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'index']);
         Route::post('/', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'store']);
         Route::get('{id}', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'show']);
+        Route::post('{id}/start', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'start']);
+        Route::post('{id}/resolve', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'resolve']);
+        Route::post('{id}/cancel', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'cancel']);
         Route::post('{id}/close', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'close']);
     });
 

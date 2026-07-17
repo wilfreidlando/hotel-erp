@@ -80,16 +80,21 @@ export const PRIORITY_TONE: Record<
 };
 
 /**
- * Backend transitions available in the API surface (only `close` is
- * exposed). The UI uses this to decide which action buttons to show.
+ * Backend transitions available in the API surface. The state machine
+ * is encoded in `MaintenanceTicketStatus::canTransitionTo()` on the
+ * backend; the UI mirrors it so a button only renders when the
+ * corresponding transition is reachable.
  *
- * ⚠ Update if/when the backend exposes additional transitions in
- * `MaintenanceTicketController` (lines 280-286 of routes/api.php).
+ * Mapped to backend endpoints:
+ *   - start   → `POST /maintenance-tickets/{id}/start`   (OPEN → IN_PROGRESS)
+ *   - resolve → `POST /maintenance-tickets/{id}/resolve` (IN_PROGRESS → RESOLVED)
+ *   - close   → `POST /maintenance-tickets/{id}/close`   (RESOLVED → CLOSED)
+ *   - cancel  → `POST /maintenance-tickets/{id}/cancel`  (any non-terminal → CANCELLED)
  */
 export interface AvailableActions {
-  close: boolean;
   start: boolean;
   resolve: boolean;
+  close: boolean;
   cancel: boolean;
 }
 
@@ -97,10 +102,10 @@ export function availableActions(
   status: MaintenanceTicketStatus,
 ): AvailableActions {
   return {
-    close: !isTerminalStatus(status),
-    start: false,
-    resolve: false,
-    cancel: false,
+    start: status === "OPEN",
+    resolve: status === "IN_PROGRESS",
+    close: status === "RESOLVED",
+    cancel: !isTerminalStatus(status),
   };
 }
 

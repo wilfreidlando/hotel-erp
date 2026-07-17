@@ -1,26 +1,38 @@
 /**
- * Module 6 — Configuration (policies, document sequences, payment methods, taxes, currencies, rate periods).
+ * Module 6 — Configuration (policies, document sequences, payment
+ * methods, taxes, currencies, rate periods, document templates,
+ * role thresholds). Email/SMS templates and workflows remain a
+ * backend backlog (Sprint 3+).
  */
 
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
+  CreateCurrencyInput,
   CreateDocumentSequenceInput,
+  CreateDocumentTemplateInput,
   CreatePaymentMethodInput,
   CreatePolicyInput,
   CreateRatePeriodInput,
+  CreateRoleThresholdInput,
   CreateTaxInput,
+  Currency,
   DocumentSequence,
+  DocumentTemplate,
   PaginatedResult,
   PaymentMethod,
   Policy,
   PolicyType,
   RatePeriod,
+  RoleThreshold,
   Tax,
+  UpdateCurrencyInput,
   UpdateDocumentSequenceInput,
+  UpdateDocumentTemplateInput,
   UpdatePaymentMethodInput,
   UpdatePolicyInput,
   UpdateRatePeriodInput,
+  UpdateRoleThresholdInput,
   UpdateTaxInput,
 } from "@hotel-erp/domain-types";
 
@@ -43,6 +55,11 @@ export interface ListRatePeriodsArgs {
   establishment_id?: string;
   page?: number;
   per_page?: number;
+}
+
+export interface ListCurrenciesArgs {
+  status?: "active" | "inactive" | "draft";
+  is_base?: boolean;
 }
 
 export interface ListTaxesArgs {
@@ -152,33 +169,7 @@ export class ConfigurationClient {
     });
   }
 
-  // ---- Rate periods (saisons) -------------------------------------------
-  public async listRatePeriods(args?: ListRatePeriodsArgs): Promise<PaginatedResult<RatePeriod>> {
-    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<RatePeriod>>(`/configuration/rate-periods${qs}`);
-  }
-  public async createRatePeriod(input: CreateRatePeriodInput): Promise<ApiResponse<RatePeriod>> {
-    return this.http.fetchJson<ApiResponse<RatePeriod>>(`/configuration/rate-periods`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-  public async updateRatePeriod(
-    id: string,
-    input: UpdateRatePeriodInput,
-  ): Promise<ApiResponse<RatePeriod>> {
-    return this.http.fetchJson<ApiResponse<RatePeriod>>(`/configuration/rate-periods/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(input),
-    });
-  }
-  public async deleteRatePeriod(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/configuration/rate-periods/${id}`, {
-      method: "DELETE",
-    });
-  }
-
-  // ---- Taxes -------------------------------------------------------------
+  // ---- Currencies -------------------------------------------------------
   public async listTaxes(args?: ListTaxesArgs): Promise<PaginatedResult<Tax>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
     return this.http.fetchJson<PaginatedResult<Tax>>(`/configuration/taxes${qs}`);
@@ -197,6 +188,160 @@ export class ConfigurationClient {
   }
   public async deleteTax(id: string): Promise<ApiResponse<{ id: string }>> {
     return this.http.fetchJson<ApiResponse<{ id: string }>>(`/configuration/taxes/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Currencies -------------------------------------------------------
+
+  public async listCurrencies(args?: ListCurrenciesArgs): Promise<PaginatedResult<Currency>> {
+    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
+    return this.http.fetchJson<PaginatedResult<Currency>>(`/configuration/currencies${qs}`);
+  }
+
+  public async getCurrency(id: string): Promise<ApiResponse<Currency>> {
+    return this.http.fetchJson<ApiResponse<Currency>>(`/configuration/currencies/${id}`);
+  }
+
+  public async createCurrency(input: CreateCurrencyInput): Promise<ApiResponse<Currency>> {
+    return this.http.fetchJson<ApiResponse<Currency>>(`/configuration/currencies`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async updateCurrency(
+    id: string,
+    input: UpdateCurrencyInput,
+  ): Promise<ApiResponse<Currency>> {
+    return this.http.fetchJson<ApiResponse<Currency>>(
+      `/configuration/currencies/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deleteCurrency(id: string): Promise<void> {
+    await this.http.fetchJson<null>(`/configuration/currencies/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Rate periods -----------------------------------------------------
+
+  public async listRatePeriods(
+    args?: ListRatePeriodsArgs,
+  ): Promise<PaginatedResult<RatePeriod>> {
+    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
+    return this.http.fetchJson<PaginatedResult<RatePeriod>>(
+      `/configuration/rate-periods${qs}`,
+    );
+  }
+
+  public async getRatePeriod(id: string): Promise<ApiResponse<RatePeriod>> {
+    return this.http.fetchJson<ApiResponse<RatePeriod>>(`/configuration/rate-periods/${id}`);
+  }
+
+  public async createRatePeriod(
+    input: CreateRatePeriodInput,
+  ): Promise<ApiResponse<RatePeriod>> {
+    return this.http.fetchJson<ApiResponse<RatePeriod>>(
+      `/configuration/rate-periods`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  public async updateRatePeriod(
+    id: string,
+    input: UpdateRatePeriodInput,
+  ): Promise<ApiResponse<RatePeriod>> {
+    return this.http.fetchJson<ApiResponse<RatePeriod>>(
+      `/configuration/rate-periods/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deleteRatePeriod(id: string): Promise<void> {
+    await this.http.fetchJson<null>(`/configuration/rate-periods/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Document templates -----------------------------------------------
+
+  public async listDocumentTemplates(
+    args?: ListDocumentSequencesArgs,
+  ): Promise<PaginatedResult<DocumentTemplate>> {
+    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
+    return this.http.fetchJson<PaginatedResult<DocumentTemplate>>(
+      `/configuration/document-templates${qs}`,
+    );
+  }
+
+  public async getDocumentTemplate(
+    id: string,
+  ): Promise<ApiResponse<DocumentTemplate>> {
+    return this.http.fetchJson<ApiResponse<DocumentTemplate>>(
+      `/configuration/document-templates/${id}`,
+    );
+  }
+
+  public async createDocumentTemplate(
+    input: CreateDocumentTemplateInput,
+  ): Promise<ApiResponse<DocumentTemplate>> {
+    return this.http.fetchJson<ApiResponse<DocumentTemplate>>(
+      `/configuration/document-templates`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  public async updateDocumentTemplate(
+    id: string,
+    input: UpdateDocumentTemplateInput,
+  ): Promise<ApiResponse<DocumentTemplate>> {
+    return this.http.fetchJson<ApiResponse<DocumentTemplate>>(
+      `/configuration/document-templates/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deleteDocumentTemplate(id: string): Promise<void> {
+    await this.http.fetchJson<null>(`/configuration/document-templates/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Role thresholds ------------------------------------------------
+
+  public async listRoleThresholds(
+    args?: ListDocumentSequencesArgs,
+  ): Promise<PaginatedResult<RoleThreshold>> {
+    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
+    return this.http.fetchJson<PaginatedResult<RoleThreshold>>(
+      `/configuration/role-thresholds${qs}`,
+    );
+  }
+
+  public async createRoleThreshold(
+    input: CreateRoleThresholdInput,
+  ): Promise<ApiResponse<RoleThreshold>> {
+    return this.http.fetchJson<ApiResponse<RoleThreshold>>(
+      `/configuration/role-thresholds`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  public async updateRoleThreshold(
+    id: string,
+    input: UpdateRoleThresholdInput,
+  ): Promise<ApiResponse<RoleThreshold>> {
+    return this.http.fetchJson<ApiResponse<RoleThreshold>>(
+      `/configuration/role-thresholds/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deleteRoleThreshold(id: string): Promise<void> {
+    await this.http.fetchJson<null>(`/configuration/role-thresholds/${id}`, {
       method: "DELETE",
     });
   }

@@ -926,3 +926,10 @@ function PaymentMethodSheet({
 }
 
 export { ChevronDown, X }; // re-exports to avoid linter complaining about unused imports
+
+// Sprint 2 A2 sub-resources live in their own files to keep this
+// file's responsibility focused on the four original M6 tabs.
+export { CurrenciesTab } from "./currencies-tab";
+export { RatePeriodsTab } from "./rate-periods-tab";
+export { DocumentTemplatesTab } from "./document-templates-tab";
+export { RoleThresholdsTab } from "./role-thresholds-tab";

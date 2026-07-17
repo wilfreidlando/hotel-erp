@@ -1,7 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, X, ShieldAlert } from "lucide-react";
+import {
+  CheckCircle2,
+  X,
+  Play,
+  Wrench,
+  Ban,
+  History,
+} from "lucide-react";
 import {
   Button,
   Input,
@@ -11,13 +18,17 @@ import {
   PageSpinner,
 } from "@/presentation/primitives";
 import { useMaintenanceTicket } from "./use-maintenance-list";
-import { useCloseMaintenanceTicket } from "./use-maintenance-mutations";
+import {
+  useStartMaintenanceTicket,
+  useResolveMaintenanceTicket,
+  useCloseMaintenanceTicket,
+  useCancelMaintenanceTicket,
+} from "./use-maintenance-mutations";
 import {
   PRIORITY_LABELS,
   PRIORITY_TONE,
   STATUS_TONE,
   TICKET_STATUS_LABELS,
-  availableActions,
   formatDate,
   isTerminalStatus,
 } from "../domain/maintenance";
@@ -34,13 +45,15 @@ export interface TicketDetailSheetProps {
 /**
  * Detail drawer for a maintenance ticket.
  *
- * Renders the read-only ticket payload from `GET /maintenance-tickets/{id}`
- * and offers the only state transition exposed by the backend: close.
+ * Surfaces every transition the backend actually exposes:
+ *   - OPEN          → start (IN_PROGRESS)
+ *   - IN_PROGRESS   → resolve (RESOLVED)
+ *   - RESOLVED      → close   (CLOSED, optional note)
+ *   - any non-final  → cancel (CANCELLED, optional reason)
  *
- * Transitions `start` / `resolve` / `cancel` are model-level only and
- * have no controller endpoint (see backend audit 16-Juillet). They are
- * therefore intentionally not exposed in the UI — the button surface
- * is driven by {@link availableActions}.
+ * Buttons are gated by the backend's `canTransitionTo()` state machine:
+ * a button only renders when the corresponding state transition is
+ * reachable. We never call an unreachable endpoint.
  */
 export function TicketDetailSheet({
   ticketId,
@@ -48,208 +61,315 @@ export function TicketDetailSheet({
   onClose,
 }: TicketDetailSheetProps) {
   const { data: ticket, isLoading, error } = useMaintenanceTicket(ticketId);
+  const start = useStartMaintenanceTicket();
+  const resolve = useResolveMaintenanceTicket();
   const close = useCloseMaintenanceTicket();
+  const cancel = useCancelMaintenanceTicket();
   const [note, setNote] = React.useState("");
+  const [resolveNote, setResolveNote] = React.useState("");
+  const [cancelReason, setCancelReason] = React.useState("");
   const [localError, setLocalError] = React.useState<string | null>(null);
+  const [activeFlow, setActiveFlow] = React.useState<
+    "start" | "resolve" | "close" | "cancel" | null
+  >(null);
 
   React.useEffect(() => {
     if (open) {
       setNote("");
+      setResolveNote("");
+      setCancelReason("");
       setLocalError(null);
+      setActiveFlow(null);
     }
   }, [open, ticketId]);
 
-  const handleClose = () => {
+  if (!ticket) {
+    return (
+      <Sheet open={open} onClose={onClose} title="Ticket de maintenance">
+        {isLoading && <PageSpinner label="Chargement du ticket…" />}
+        {error && (
+          <div className="p-6">
+            <EmptyState title="Ticket introuvable" description={error.message} />
+          </div>
+        )}
+      </Sheet>
+    );
+  }
+
+  const isTerminal = isTerminalStatus(ticket.status);
+  const canStart = ticket.status === "OPEN";
+  const canResolve = ticket.status === "IN_PROGRESS";
+  const canClose = ticket.status === "RESOLVED";
+  const canCancel = !isTerminal;
+
+  const runMutation = () => {
     if (!ticket) return;
     setLocalError(null);
-    close.mutate(
-      {
-        id: ticket.id,
-        input: note.trim() ? { resolution_note: note.trim() } : {},
-      },
-      {
-        onSuccess: () => {
-          setNote("");
-          onClose();
+    const onSuccess = () => {
+      setNote("");
+      setResolveNote("");
+      setCancelReason("");
+      setActiveFlow(null);
+      onClose();
+    };
+    if (activeFlow === "start") {
+      start.mutate(ticket.id, { onSuccess });
+    } else if (activeFlow === "resolve") {
+      resolve.mutate(
+        { id: ticket.id, resolution_note: resolveNote.trim() || undefined },
+        { onSuccess },
+      );
+    } else if (activeFlow === "close") {
+      close.mutate(
+        {
+          id: ticket.id,
+          input: note.trim() ? { resolution_note: note.trim() } : {},
         },
-      },
-    );
+        { onSuccess },
+      );
+    } else if (activeFlow === "cancel") {
+      cancel.mutate(
+        {
+          id: ticket.id,
+          reason: cancelReason.trim() || undefined,
+        },
+        { onSuccess },
+      );
+    }
   };
+
+  const isPending =
+    start.isPending || resolve.isPending || close.isPending || cancel.isPending;
 
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={ticket ? `Ticket ${ticket.title}` : "Ticket de maintenance"}
-      description={
-        ticket
-          ? `Ouvert le ${formatDate(ticket.opened_at)}`
-          : "Détail et actions sur le ticket"
-      }
+      title={`Ticket ${ticket.title}`}
+      description={`Ouvert le ${formatDate(ticket.opened_at)}`}
     >
-      {isLoading && <PageSpinner label="Chargement du ticket…" />}
-      {error && (
-        <div className="p-6">
-          <EmptyState
-            title="Ticket introuvable"
-            description={error.message}
+      <div className="flex flex-col gap-6 px-6 pb-10 pt-6">
+        <section className="flex flex-wrap items-center gap-2">
+          <Badge variant={STATUS_TONE[ticket.status]}>
+            {TICKET_STATUS_LABELS[ticket.status]}
+          </Badge>
+          <Badge variant={PRIORITY_TONE[ticket.priority]}>
+            Priorité {PRIORITY_LABELS[ticket.priority]}
+          </Badge>
+          {ticket.category && (
+            <Badge variant="muted">Catégorie : {ticket.category}</Badge>
+          )}
+        </section>
+
+        <section className="rounded-md border border-ink-100 bg-canvas-subtle/30 p-4">
+          <h3 className="text-xs font-medium uppercase tracking-wider text-ink-500">
+            Description
+          </h3>
+          <p className="mt-2 whitespace-pre-line text-sm text-ink-700 leading-relaxed">
+            {ticket.description}
+          </p>
+        </section>
+
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Meta
+            label="Chambre"
+            value={ticket.room_id.slice(0, 8) + "…"}
           />
-        </div>
-      )}
-      {ticket && (
-        <DetailBody
-          ticket={ticket}
-          note={note}
-          setNote={setNote}
-          localError={localError}
-          setLocalError={setLocalError}
-          onSubmitClose={handleClose}
-          closePending={close.isPending}
-        />
-      )}
+          <Meta
+            label="Établissement"
+            value={ticket.establishment_id.slice(0, 8) + "…"}
+          />
+          <Meta
+            label="Ouvert par"
+            value={ticket.opened_by_user_id.slice(0, 8) + "…"}
+          />
+          <Meta
+            label="Assigné à"
+            value={
+              ticket.assigned_to_user_id
+                ? ticket.assigned_to_user_id.slice(0, 8) + "…"
+                : "—"
+            }
+          />
+          <Meta label="Ouvert le" value={formatDate(ticket.opened_at)} />
+          <Meta label="Résolu le" value={formatDate(ticket.resolved_at)} />
+          <Meta label="Fermé le" value={formatDate(ticket.closed_at)} />
+          <Meta
+            label="Fermé par"
+            value={
+              ticket.closed_by_user_id
+                ? ticket.closed_by_user_id.slice(0, 8) + "…"
+                : "—"
+            }
+          />
+        </section>
+
+        {ticket.resolution_note && (
+          <section className="rounded-md border border-emerald-100 bg-emerald-50/40 p-4">
+            <h3 className="text-xs font-medium uppercase tracking-wider text-emerald-700">
+              Note de résolution
+            </h3>
+            <p className="mt-2 whitespace-pre-line text-sm text-ink-700 leading-relaxed">
+              {ticket.resolution_note}
+            </p>
+          </section>
+        )}
+
+        <hr className="border-ink-100" />
+
+        {isTerminal ? (
+          <ClosedHint status={ticket.status} />
+        ) : (
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {canStart && (
+                <Button
+                  variant={activeFlow === "start" ? "primary" : "outline"}
+                  size="sm"
+                  leftIcon={<Play className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    setActiveFlow(activeFlow === "start" ? null : "start")
+                  }
+                >
+                  Démarrer (IN_PROGRESS)
+                </Button>
+              )}
+              {canResolve && (
+                <Button
+                  variant={activeFlow === "resolve" ? "primary" : "outline"}
+                  size="sm"
+                  leftIcon={<Wrench className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    setActiveFlow(activeFlow === "resolve" ? null : "resolve")
+                  }
+                >
+                  Marquer résolu
+                </Button>
+              )}
+              {canClose && (
+                <Button
+                  variant={activeFlow === "close" ? "primary" : "outline"}
+                  size="sm"
+                  leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    setActiveFlow(activeFlow === "close" ? null : "close")
+                  }
+                >
+                  Clôturer
+                </Button>
+              )}
+              {canCancel && (
+                <Button
+                  variant={activeFlow === "cancel" ? "destructive" : "outline"}
+                  size="sm"
+                  leftIcon={<Ban className="h-3.5 w-3.5" />}
+                  onClick={() =>
+                    setActiveFlow(activeFlow === "cancel" ? null : "cancel")
+                  }
+                >
+                  Annuler
+                </Button>
+              )}
+            </div>
+
+            {activeFlow === "resolve" && (
+              <Field
+                label="Note de résolution"
+                optional
+                hint="Pré-rempli si déjà connue — sinon laissez vide pour compléter plus tard."
+              >
+                <Input
+                  value={resolveNote}
+                  onChange={(e) => setResolveNote(e.target.value)}
+                  placeholder="Diagnostic, action menée…"
+                  maxLength={2000}
+                />
+              </Field>
+            )}
+
+            {activeFlow === "close" && (
+              <Field
+                label="Note de clôture"
+                optional
+                hint="Optionnelle — laissez vide si la note de résolution suffit."
+              >
+                <Input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Validation finale…"
+                  maxLength={2000}
+                />
+              </Field>
+            )}
+
+            {activeFlow === "cancel" && (
+              <Field
+                label="Raison de l'annulation"
+                optional
+                hint="Fausse alerte, doublon, etc. Tracé dans le journal d'audit."
+              >
+                <Input
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="Faux signalement, autre ticket ouvert…"
+                  maxLength={2000}
+                />
+              </Field>
+            )}
+
+            {activeFlow && (
+              <div className="flex items-center justify-end gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  leftIcon={<X className="h-4 w-4" />}
+                  onClick={() => setActiveFlow(null)}
+                >
+                  Annuler
+                </Button>
+                <Button
+                  type="button"
+                  variant={
+                    activeFlow === "cancel" ? "destructive" : "primary"
+                  }
+                  leftIcon={<History className="h-4 w-4" />}
+                  isLoading={isPending}
+                  onClick={runMutation}
+                >
+                  {activeFlow === "start" && "Confirmer la prise en charge"}
+                  {activeFlow === "resolve" && "Marquer résolu"}
+                  {activeFlow === "close" && "Clôturer le ticket"}
+                  {activeFlow === "cancel" && "Confirmer l'annulation"}
+                </Button>
+              </div>
+            )}
+
+            {localError && (
+              <p className="text-xs text-ruby-600" role="alert">
+                {localError}
+              </p>
+            )}
+          </section>
+        )}
+      </div>
     </Sheet>
   );
 }
 
-function DetailBody({
-  ticket,
-  note,
-  setNote,
-  localError,
-  setLocalError,
-  onSubmitClose,
-  closePending,
-}: {
-  ticket: MaintenanceTicket;
-  note: string;
-  setNote: (v: string) => void;
-  localError: string | null;
-  setLocalError: (v: string | null) => void;
-  onSubmitClose: () => void;
-  closePending: boolean;
-}) {
-  const actions = availableActions(ticket.status);
-  const terminal = isTerminalStatus(ticket.status);
-
+function ClosedHint({ status }: { status: MaintenanceTicket["status"] }) {
   return (
-    <div className="flex flex-col gap-6 px-6 pb-10 pt-6">
-      <section className="flex flex-wrap items-center gap-2">
-        <Badge variant={STATUS_TONE[ticket.status]}>
-          {TICKET_STATUS_LABELS[ticket.status]}
-        </Badge>
-        <Badge variant={PRIORITY_TONE[ticket.priority]}>
-          Priorité {PRIORITY_LABELS[ticket.priority]}
-        </Badge>
-        {ticket.category && (
-          <Badge variant="muted">Catégorie : {ticket.category}</Badge>
-        )}
-      </section>
-
-      <section className="rounded-md border border-ink-100 bg-canvas-subtle/30 p-4">
-        <h3 className="text-xs font-medium uppercase tracking-wider text-ink-500">
-          Description
-        </h3>
-        <p className="mt-2 whitespace-pre-line text-sm text-ink-700 leading-relaxed">
-          {ticket.description}
+    <div className="flex items-start gap-3 rounded-md border border-ink-200 bg-canvas-subtle/40 p-4">
+      <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-600" />
+      <div>
+        <p className="text-sm font-medium text-ink-900">
+          Ticket {TICKET_STATUS_LABELS[status].toLowerCase()}
         </p>
-      </section>
-
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Meta label="Chambre" value={ticket.room_id.slice(0, 8) + "…"} />
-        <Meta label="Établissement" value={ticket.establishment_id.slice(0, 8) + "…"} />
-        <Meta label="Ouvert par" value={ticket.opened_by_user_id.slice(0, 8) + "…"} />
-        <Meta
-          label="Assigné à"
-          value={ticket.assigned_to_user_id ? ticket.assigned_to_user_id.slice(0, 8) + "…" : "—"}
-        />
-        <Meta label="Ouvert le" value={formatDate(ticket.opened_at)} />
-        <Meta label="Résolu le" value={formatDate(ticket.resolved_at)} />
-        <Meta label="Fermé le" value={formatDate(ticket.closed_at)} />
-        <Meta
-          label="Fermé par"
-          value={ticket.closed_by_user_id ? ticket.closed_by_user_id.slice(0, 8) + "…" : "—"}
-        />
-      </section>
-
-      {ticket.resolution_note && (
-        <section className="rounded-md border border-emerald-100 bg-emerald-50/40 p-4">
-          <h3 className="text-xs font-medium uppercase tracking-wider text-emerald-700">
-            Note de résolution
-          </h3>
-          <p className="mt-2 whitespace-pre-line text-sm text-ink-700 leading-relaxed">
-            {ticket.resolution_note}
-          </p>
-        </section>
-      )}
-
-      <hr className="border-ink-100" />
-
-      {terminal ? (
-        <div className="flex items-start gap-3 rounded-md border border-ink-200 bg-canvas-subtle/40 p-4">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-600" />
-          <div>
-            <p className="text-sm font-medium text-ink-900">
-              Ticket {TICKET_STATUS_LABELS[ticket.status].toLowerCase()}
-            </p>
-            <p className="mt-1 text-xs text-ink-500 leading-relaxed">
-              Aucune transition supplémentaire n'est possible. Le statut{" "}
-              <strong>{ticket.status}</strong> est terminal (cf.
-              <code>MaintenanceTicketStatus::isTerminal()</code> backend).
-            </p>
-          </div>
-        </div>
-      ) : !actions.close ? (
-        <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50/40 p-4">
-          <ShieldAlert className="mt-0.5 h-5 w-5 text-amber-600" />
-          <p className="text-sm text-ink-700">
-            Transition non exposée par le backend (cf. audit Module 16).
-          </p>
-        </div>
-      ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setLocalError(null);
-            onSubmitClose();
-          }}
-          className="flex flex-col gap-4"
-        >
-          <Field
-            label="Note de résolution"
-            optional
-            hint="Décrivez succinctement l'intervention effectuée (facultatif)."
-            error={localError ?? undefined}
-          >
-            <Input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Pièce remplacée, diagnostic…"
-              maxLength={2000}
-            />
-          </Field>
-          <div className="flex items-center justify-end gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              leftIcon={<X className="h-4 w-4" />}
-              onClick={() => {
-                setNote("");
-                setLocalError(null);
-              }}
-            >
-              Effacer
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={closePending}
-              leftIcon={<CheckCircle2 className="h-4 w-4" />}
-            >
-              Clôturer le ticket
-            </Button>
-          </div>
-        </form>
-      )}
+        <p className="mt-1 text-xs text-ink-500 leading-relaxed">
+          Aucune transition supplémentaire n'est possible. Le statut{" "}
+          <strong>{status}</strong> est terminal (cf.{" "}
+          <code>MaintenanceTicketStatus::isTerminal()</code> backend).
+        </p>
+      </div>
     </div>
   );
 }

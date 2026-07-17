@@ -208,3 +208,167 @@ export type CreatePaymentMethodInput = {
 };
 
 export type UpdatePaymentMethodInput = Partial<CreatePaymentMethodInput>;
+
+// ---- Currencies --------------------------------------------------------
+//
+// Mirrors `hotel-erp-api/app/Http/Resources/Configuration/CurrencyResource.php`.
+
+export type CurrencySymbolPosition = "before" | "after";
+
+export interface Currency {
+  id: UUID;
+  establishment_id: UUID;
+  code: string;
+  name: string;
+  symbol: string;
+  decimal_places: number;
+  decimal_separator: string;
+  thousands_separator: string;
+  symbol_position: CurrencySymbolPosition;
+  exchange_rate_to_base: string;
+  base_currency: string | null;
+  is_base: boolean;
+  status: "active" | "inactive" | "draft";
+  settings: Record<string, unknown> | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export type CreateCurrencyInput = {
+  code: string;
+  name: string;
+  symbol: string;
+  decimal_places?: number;
+  decimal_separator?: string;
+  thousands_separator?: string;
+  symbol_position?: CurrencySymbolPosition;
+  exchange_rate_to_base?: string;
+  is_base?: boolean;
+};
+
+export type UpdateCurrencyInput = Partial<CreateCurrencyInput>;
+
+// ---- Rate periods (seasons / sales windows) --------------------------
+//
+// Mirrors `hotel-erp-api/app/Http/Resources/Configuration/RatePeriodResource.php`.
+
+export type RatePeriodSeason =
+  | "high"
+  | "low"
+  | "shoulder"
+  | "event"
+  | "holiday";
+
+export interface RatePeriod {
+  id: UUID;
+  establishment_id: UUID;
+  name: string;
+  code: string;
+  season: RatePeriodSeason;
+  start_date: string | null;
+  end_date: string | null;
+  priority: number;
+  adjustment_percent: string;
+  is_override: boolean;
+  status: "active" | "inactive" | "draft";
+  day_of_week_override: Record<string, unknown> | null;
+  settings: Record<string, unknown> | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export type CreateRatePeriodInput = {
+  name: string;
+  code: string;
+  season: RatePeriodSeason;
+  start_date?: string | null;
+  end_date?: string | null;
+  priority?: number;
+  adjustment_percent?: string;
+  is_override?: boolean;
+};
+
+export type UpdateRatePeriodInput = Partial<CreateRatePeriodInput>;
+
+export interface ListRatePeriodsArgs {
+  establishment_id?: UUID;
+  /** Filter by season kind (string-typed so the wire enum can evolve). */
+  season?: RatePeriodSeason;
+  page?: number;
+  per_page?: number;
+}
+
+// ---- Document templates ------------------------------------------------
+//
+// Mirrors `hotel-erp-api/app/Http/Resources/Configuration/DocumentTemplateResource.php`.
+
+export type DocumentTemplateFormat = "html" | "markdown" | "blade";
+
+export interface DocumentTemplate {
+  id: UUID;
+  establishment_id: UUID;
+  name: string;
+  /** e.g. `invoice`, `receipt`, `contract`, `registration_card`. */
+  type: string;
+  language: string;
+  content: string;
+  format: DocumentTemplateFormat;
+  is_default: boolean;
+  status: "active" | "inactive" | "draft";
+  variables: Record<string, unknown> | null;
+  settings: Record<string, unknown> | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export type CreateDocumentTemplateInput = {
+  name: string;
+  type: string;
+  language: string;
+  content: string;
+  format: DocumentTemplateFormat;
+  is_default?: boolean;
+  variables?: Record<string, unknown> | null;
+};
+
+export type UpdateDocumentTemplateInput = Partial<CreateDocumentTemplateInput>;
+
+// ---- Role thresholds --------------------------------------------------
+//
+// Mirrors `hotel-erp-api/app/Http/Resources/Configuration/RoleThresholdResource.php`.
+// Drives workflow validation (Module 8 / Module 33) — e.g. "any
+// purchase above X must be approved by Y".
+
+export type ThresholdType = "amount" | "percentage" | "duration" | "count";
+
+export interface RoleThreshold {
+  id: UUID;
+  establishment_id: UUID;
+  role_code: string;
+  permission: string;
+  resource_type: string;
+  threshold_type: ThresholdType;
+  threshold_value: string | null;
+  threshold_min: string | null;
+  currency: string | null;
+  context: Record<string, unknown> | null;
+  approval_required_above: boolean;
+  status: "active" | "inactive" | "draft";
+  conditions: Record<string, unknown> | null;
+  settings: Record<string, unknown> | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export type CreateRoleThresholdInput = {
+  role_code: string;
+  permission: string;
+  resource_type: string;
+  threshold_type: ThresholdType;
+  threshold_value?: string | null;
+  threshold_min?: string | null;
+  currency?: string | null;
+  approval_required_above?: boolean;
+};
+
+export type UpdateRoleThresholdInput = Partial<CreateRoleThresholdInput>;

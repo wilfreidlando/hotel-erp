@@ -75,23 +75,10 @@ export interface RatePlanRoomCategory {
   bookable_until_days: number | null;
 }
 
-export interface RatePeriod {
-  id: UUID;
-  establishment_id: UUID;
-  code: string;
-  name: string;
-  description: string | null;
-  /** Inclusive — both dates belong to the period. */
-  start_date: string;
-  end_date: string;
-  /** Display colour for the rate calendar UI. */
-  color: string | null;
-  /** Priority when two periods overlap — higher wins. */
-  priority: number;
-  is_active: boolean;
-  created_at: ISODateString;
-  updated_at: ISODateString;
-}
+// ⚠ `RatePeriod` and `CreateRatePeriodInput` / `UpdateRatePeriodInput`
+// live in `configuration.ts` (Sprint 2). The previous shape here was
+// wrong (no `season`, no `adjustment_percent`, no backend columns)
+// and caused silent drift. See ADR-0027 (Sprint 2 close-out).
 
 export interface DailyRate {
   id: UUID;
@@ -409,40 +396,10 @@ export interface CreatePromoCodeInput {
 
 export type UpdatePromoCodeInput = Partial<Omit<CreatePromoCodeInput, "establishment_id">>;
 
-// ---- Rate period (seasonality) ---------------------------------------
-
-export type RatePeriodKind = "HIGH_SEASON" | "LOW_SEASON" | "SHOULDER" | "EVENT" | "HOLIDAY";
-
-export interface RatePeriod {
-  id: UUID;
-  establishment_id: UUID;
-  code: string;
-  name: string;
-  kind: RatePeriodKind;
-  start_date: string;
-  end_date: string;
-  /** Multiplier applied on top of base rates (1.0 = no change). */
-  multiplier: string;
-  /** Optional priority — higher wins when periods overlap. */
-  priority: number;
-  color: string | null;
-  created_at: ISODateString;
-  updated_at: ISODateString;
-}
-
-export interface CreateRatePeriodInput {
-  establishment_id: UUID;
-  code: string;
-  name: string;
-  kind: RatePeriodKind;
-  start_date: string;
-  end_date: string;
-  multiplier?: string;
-  priority?: number;
-  color?: string | null;
-}
-
-export type UpdateRatePeriodInput = Partial<Omit<CreateRatePeriodInput, "establishment_id">>;
+// `RatePeriod`, `RatePeriodKind`, `CreateRatePeriodInput`,
+// `UpdateRatePeriodInput`, and `ListRatePeriodsArgs` now live in
+// `configuration.ts` (Sprint 2 — aligned on `RatePeriodResource`).
+// See ADR-0027.
 
 // ---- List query types ------------------------------------------------
 
@@ -460,14 +417,6 @@ export interface ListPromoCodesArgs {
   is_active?: boolean;
   valid_at?: string;
   search?: string;
-  page?: number;
-  per_page?: number;
-}
-
-export interface ListRatePeriodsArgs {
-  establishment_id?: UUID;
-  kind?: RatePeriodKind;
-  year?: number;
   page?: number;
   per_page?: number;
 }

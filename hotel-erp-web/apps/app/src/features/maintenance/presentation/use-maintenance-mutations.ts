@@ -78,3 +78,88 @@ export function useCloseMaintenanceTicket() {
     onError: (err) => toast.error(err.message),
   });
 }
+
+/**
+ * Move an OPEN ticket to IN_PROGRESS.
+ *
+ * Allowed only from OPEN. The MaintenanceTicketStatus state machine
+ * (`canTransitionTo`) is the single source of truth -- the backend
+ * returns 422 via `InvalidMaintenanceTicketTransitionException` if
+ * the transition isn't valid; we surface that as a toast.
+ */
+export function useStartMaintenanceTicket() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<MaintenanceTicket, ApiError, string>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      const res = await client.maintenance.startTicket(id);
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.maintenance.all });
+      toast.success("Prise en charge enregistrée (IN_PROGRESS).");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+/**
+ * Move an IN_PROGRESS ticket to RESOLVED. Stamps `resolved_at`.
+ *
+ * The room stays BLOCKED -- `closeTicket` is the one that unblocks
+ * once the operator is satisfied with the fix.
+ */
+export function useResolveMaintenanceTicket() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<
+    MaintenanceTicket,
+    ApiError,
+    { id: string; resolution_note?: string }
+  >({
+    mutationFn: async ({ id, resolution_note }) => {
+      const client = createApiClient({ session });
+      const res = await client.maintenance.resolveTicket(id, {
+        resolution_note: resolution_note ?? null,
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.maintenance.all });
+      toast.success("Ticket résolu (RESOLVED).");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+/**
+ * Cancel a ticket (false alarm / superseded). Allowed from any
+ * non-terminal state; unblocks the room if it's the last active ticket.
+ */
+export function useCancelMaintenanceTicket() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<
+    MaintenanceTicket,
+    ApiError,
+    { id: string; reason?: string }
+  >({
+    mutationFn: async ({ id, reason }) => {
+      const client = createApiClient({ session });
+      const res = await client.maintenance.cancelTicket(id, {
+        reason: reason ?? null,
+      });
+      return res.data;
+    },
+    onSuccess: (ticket) => {
+      qc.invalidateQueries({ queryKey: queryKeys.maintenance.all });
+      qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
+      toast.success(`Ticket annulé : ${ticket.title}`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}

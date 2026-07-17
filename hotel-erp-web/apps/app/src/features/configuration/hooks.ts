@@ -10,20 +10,34 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import type {
+  CreateCurrencyInput,
   CreateDocumentSequenceInput,
+  CreateDocumentTemplateInput,
   CreatePaymentMethodInput,
   CreatePolicyInput,
+  CreateRatePeriodInput,
+  CreateRoleThresholdInput,
   CreateTaxInput,
+  Currency,
   DocumentSequence,
+  DocumentTemplate,
   DocumentType,
+  ListRatePeriodsArgs,
+  PaginatedResult,
   PaymentMethod,
   PaymentMethodType,
   Policy,
   PolicyType,
+  RatePeriod,
+  RoleThreshold,
   Tax,
+  UpdateCurrencyInput,
   UpdateDocumentSequenceInput,
+  UpdateDocumentTemplateInput,
   UpdatePaymentMethodInput,
   UpdatePolicyInput,
+  UpdateRatePeriodInput,
+  UpdateRoleThresholdInput,
   UpdateTaxInput,
 } from "@hotel-erp/domain-types";
 import { useToast } from "@/presentation/primitives";
@@ -271,6 +285,236 @@ export function useDeletePaymentMethod() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["configuration", "payment-methods"] });
       toast.success("Moyen de paiement supprimé.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+// ---- Currencies (Sprint 2 A2) -----------------------------------------
+
+export function useCurrencyList(args?: { is_base?: boolean }) {
+  const { session } = useSessionContext();
+  return useQuery<PaginatedResult<Currency>>({
+    queryKey: ["configuration", "currencies", args ?? {}],
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      return client.configuration.listCurrencies(args);
+    },
+    enabled: !!session,
+  });
+}
+
+export interface UpsertCurrencyVars {
+  id?: string;
+  input: CreateCurrencyInput;
+}
+
+export function useUpsertCurrency() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<Currency, ApiError, UpsertCurrencyVars>({
+    mutationFn: async ({ id, input }) => {
+      const client = createApiClient({ session });
+      const res = id
+        ? await client.configuration.updateCurrency(id, input as UpdateCurrencyInput)
+        : await client.configuration.createCurrency(input);
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "currencies"] });
+      toast.success("Devise enregistrée.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+export function useDeleteCurrency() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<void, ApiError, string>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      await client.configuration.deleteCurrency(id);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "currencies"] });
+      toast.success("Devise supprimée.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+// ---- Rate periods (Sprint 2 A2) --------------------------------------
+
+export function useRatePeriodList(args?: ListRatePeriodsArgs) {
+  const { session } = useSessionContext();
+  return useQuery<PaginatedResult<RatePeriod>>({
+    queryKey: ["configuration", "rate-periods", args ?? {}],
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      return client.configuration.listRatePeriods(args);
+    },
+    enabled: !!session,
+  });
+}
+
+export interface UpsertRatePeriodVars {
+  id?: string;
+  input: CreateRatePeriodInput;
+}
+
+export function useUpsertRatePeriod() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<RatePeriod, ApiError, UpsertRatePeriodVars>({
+    mutationFn: async ({ id, input }) => {
+      const client = createApiClient({ session });
+      const res = id
+        ? await client.configuration.updateRatePeriod(id, input as UpdateRatePeriodInput)
+        : await client.configuration.createRatePeriod(input);
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "rate-periods"] });
+      toast.success("Période enregistrée.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+export function useDeleteRatePeriod() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<void, ApiError, string>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      await client.configuration.deleteRatePeriod(id);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "rate-periods"] });
+      toast.success("Période supprimée.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+// ---- Document templates (Sprint 2 A2) -----------------------------
+
+export function useDocumentTemplateList(args?: { establishment_id?: string }) {
+  const { session } = useSessionContext();
+  return useQuery<PaginatedResult<DocumentTemplate>>({
+    queryKey: ["configuration", "document-templates", args ?? {}],
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      return client.configuration.listDocumentTemplates(args);
+    },
+    enabled: !!session,
+  });
+}
+
+export interface UpsertDocumentTemplateVars {
+  id?: string;
+  input: CreateDocumentTemplateInput;
+}
+
+export function useUpsertDocumentTemplate() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<DocumentTemplate, ApiError, UpsertDocumentTemplateVars>({
+    mutationFn: async ({ id, input }) => {
+      const client = createApiClient({ session });
+      const res = id
+        ? await client.configuration.updateDocumentTemplate(
+            id,
+            input as UpdateDocumentTemplateInput,
+          )
+        : await client.configuration.createDocumentTemplate(input);
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "document-templates"] });
+      toast.success("Modèle enregistré.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+export function useDeleteDocumentTemplate() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<void, ApiError, string>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      await client.configuration.deleteDocumentTemplate(id);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "document-templates"] });
+      toast.success("Modèle supprimé.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+// ---- Role thresholds (Sprint 2 A2) -------------------------------
+
+export function useRoleThresholdList(args?: { establishment_id?: string }) {
+  const { session } = useSessionContext();
+  return useQuery<PaginatedResult<RoleThreshold>>({
+    queryKey: ["configuration", "role-thresholds", args ?? {}],
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      return client.configuration.listRoleThresholds(args);
+    },
+    enabled: !!session,
+  });
+}
+
+export interface UpsertRoleThresholdVars {
+  id?: string;
+  input: CreateRoleThresholdInput;
+}
+
+export function useUpsertRoleThreshold() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<RoleThreshold, ApiError, UpsertRoleThresholdVars>({
+    mutationFn: async ({ id, input }) => {
+      const client = createApiClient({ session });
+      const res = id
+        ? await client.configuration.updateRoleThreshold(
+            id,
+            input as UpdateRoleThresholdInput,
+          )
+        : await client.configuration.createRoleThreshold(input);
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "role-thresholds"] });
+      toast.success("Seuil enregistré.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+export function useDeleteRoleThreshold() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<void, ApiError, string>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      await client.configuration.deleteRoleThreshold(id);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "role-thresholds"] });
+      toast.success("Seuil supprimé.");
     },
     onError: (err) => toast.error(err.message),
   });
