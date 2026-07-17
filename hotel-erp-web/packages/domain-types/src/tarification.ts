@@ -125,28 +125,6 @@ export interface RateRestriction {
   value: number | null;
 }
 
-export interface Tax {
-  id: UUID;
-  establishment_id: UUID;
-  code: string;
-  name: string;
-  /** Percentage (e.g. 20.00 for 20% TVA). */
-  rate: string;
-  /** ISO 4217 — what currency this tax applies to. */
-  currency: string;
-  /** Whether the tax is included in the displayed price (true) or added (false). */
-  is_inclusive: boolean;
-  /** What type of charge this tax applies to (ROOM, FNB, SPA, ...). */
-  applies_to: "ROOM" | "FNB" | "SPA" | "ALL" | "EXTRA";
-  /** E.g. `VAT`, `CITY_TAX`, `TOURISM_TAX`. */
-  type: string;
-  is_active: boolean;
-  effective_from: string | null;
-  effective_to: string | null;
-  created_at: ISODateString;
-  updated_at: ISODateString;
-}
-
 // ---- Quote (Pricing engine output) --------------------------------------
 
 export interface QuoteLine {
@@ -466,36 +444,6 @@ export interface CreateRatePeriodInput {
 
 export type UpdateRatePeriodInput = Partial<Omit<CreateRatePeriodInput, "establishment_id">>;
 
-// ---- Tax -------------------------------------------------------------
-
-export type TaxKind = "VAT" | "CITY_TAX" | "SERVICE_FEE" | "TOURISM_FEE" | "OTHER";
-
-export interface Tax {
-  id: UUID;
-  establishment_id: UUID;
-  code: string;
-  label: string;
-  kind: TaxKind;
-  /** Decimal rate (e.g. 0.20 for 20% VAT). */
-  rate: string;
-  is_inclusive: boolean;
-  is_active: boolean;
-  created_at: ISODateString;
-  updated_at: ISODateString;
-}
-
-export interface CreateTaxInput {
-  establishment_id: UUID;
-  code: string;
-  label: string;
-  kind: TaxKind;
-  rate: string;
-  is_inclusive?: boolean;
-  is_active?: boolean;
-}
-
-export type UpdateTaxInput = Partial<Omit<CreateTaxInput, "establishment_id">>;
-
 // ---- List query types ------------------------------------------------
 
 export interface ListRatePlansArgs {
@@ -526,7 +474,6 @@ export interface ListRatePeriodsArgs {
 
 export interface ListTaxesArgs {
   establishment_id?: UUID;
-  kind?: TaxKind;
   is_active?: boolean;
   page?: number;
   per_page?: number;

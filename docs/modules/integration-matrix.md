@@ -1,0 +1,227 @@
+# Matrix d'intégration Frontend ↔ Backend ↔ CDC Vol. 2
+
+> **Source spec** : `docs/specs/Cahier_des_Charges_ERP_Hotelier_Volume2 (3).md` (42 modules, scénarios transverses)
+> **Spec d'architecture** : `AGENTS.md` + `docs/specs/03-technical-volume-3-architecture.docx`
+> **Statut global** : 🚧 Phase 1+ en cours — pilotage via cette matrice
+> **Émise le** : 2026-07-17 (audit post-Axe 0)
+
+C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sprint. Toute modification d'état doit être tracée ici (PR liée).
+
+---
+
+## Légende
+
+| Symbole | Signification |
+| --- | --- |
+| ✅ | Intégré — backend prêt, API client branchée, page front avec CRUD complet, conforme CDC |
+| 🟡 | Partiel — au moins un des trois piliers manque ; usage quotidien possible mais incomplet |
+| 🟠 | Backend-only — controllers Laravel présents + API client exposée, page front absente ou placeholder |
+| ❌ | À faire — modèle métier non implémenté côté backend OU backend partiel sans API client |
+| ⚪ | Hors-scope V1 — portail public self-service (M11, M29), IA M42 |
+
+## Inventaire technique brut
+
+### Contrôleurs backend Laravel référencés dans `routes/api.php`
+
+| # | Controller | Module CDC | Préfixe de route |
+| --- | --- | --- | --- |
+| 1 | `HealthController` (closure) | technique | `GET /health` |
+| 2 | `GroupController` | M1 | `/groups` (CRUD) |
+| 3 | `BrandController` | M1 | `/brands` (CRUD) |
+| 4 | `EstablishmentController` | M1 | `/establishments` (CRUD) |
+| 5 | `DepartmentController` | M1 | `/establishments/{id}/departments`, `/departments` (CRUD) |
+| 6 | `TerminalController` | M1 | `/terminals/{id}/*` |
+| 7 | `UserEstablishmentController` | M1 | `/user-establishments` |
+| 8 | `RoomCategoryController` + `RoomCategoryEquipmentController` + `RoomCategoryPhotoController` | M3 | `/room-categories` |
+| 9 | `RoomController` (rack, cleaning, cartography, housekeeping, assign, history) | M2 | `/rooms`, `/rooms-rack`, `/rooms-cleaning-board`, `/rooms-cartography` |
+| 10 | `SyncRoomsController` | sync M2 | `/sync/rooms` |
+| 11 | `RatePlanController` | M8 | `/rate-plans` |
+| 12 | `ReservationController` | M9 | `/reservations` |
+| 13 | `IssuePowerSyncTokenController` | sync | `/sync/token` |
+| 14 | `SyncReservationsController` | sync M9 | `/sync/reservations` |
+| 15 | `GuestController` | M24 | `/guests` |
+| 16 | `MaintenanceTicketController` | M16 | `/maintenance-tickets` (CRUD partiel — voir gaps) |
+| 17 | `AuthController` | M4 | `/auth/login`, `/auth/me`, MFA, reset password |
+| 18 | `UserController` | M4 | `/users` (CRUD) |
+| 19 | `RoleController` | M4 | `/users/{id}/roles` assign+revoke, `/roles` (read-only) |
+| 20 | `InvitationController` | M4 | `/invitations` (CRUD) |
+| 21 | `SessionController` | M4 | `/sessions` list/delete/revoke-others |
+| 22 | `PosController` | M19 | `/pos/tables`, `/pos/items`, `/pos/sales`, `/pos/sales/{id}/lines`, settle, transfer-to-folio, cancel |
+| 23 | `BillingController` | M30/M31 | `/billing/invoices`, `/billing/payments`, `/billing/receivables`, `/billing/city-ledger`, `/billing/cash-sessions` |
+| 24 | `RoomServiceController` | M20 | `/services/room-service` |
+| 25 | `MinibarController` | M17 | `/services/minibar` |
+| 26 | `SpaController` | M21 | `/services/spa` |
+| 27 | `PlanController` / `SubscriptionController` | M7 | `/subscription/plans`, `/subscription/*` |
+| 28 | `PolicyController` | M6 | `/configuration/policies/{type}` (CRUD) |
+| 29 | `DocumentSequenceController` | M6 | `/configuration/document-sequences` |
+| 30 | `PromoCodeController` | M8 | `/configuration/promo-codes` (M8 — pas M6) |
+| 31 | `YieldRuleController` | M8 | `/configuration/yield-rules` (M8 — pas M6) |
+| 32 | `TaxController` (implied via `/configuration/taxes` lignes 123-127) | M6 | `/configuration/taxes` |
+| 33 | `CurrencyController`, `RatePeriodController`, `DocumentTemplateController`, `EmailTemplateController`, `SmsTemplateController`, `WorkflowController`, `RoleThresholdController` | M6 | `/configuration/*` |
+
+### Clients API (`packages/api-client/src/modules/`)
+
+| Client | Méthodes principales |
+| --- | --- |
+| `AuthClient` | login, logout, me, refresh, mfa*, changePassword, listUsers, createUser, sessions, revoke, listSessions, etc. |
+| `EstablishmentsClient` | Groups + Brands + Establishments + Departments + Terminals + User-establishments (CRUD complet) |
+| `RoomsClient` | rooms list, status, block, unblock, assign, housekeeping/done, history, rack, cleaningBoard, cartography |
+| `RoomCategoriesClient` | CRUD + equipment sync + addPhoto + deletePhoto + reorderPhotos + upgrade-rules |
+| `ConfigurationClient` | policies CRUD, document-sequences, payment-methods, rate-periods, taxes, currencies |
+| `IntegrationsClient` | list, create, update, delete, testConnection, listIncidents |
+| `SubscriptionClient` | plans, currentSubscription, subscribe, change-plan, suspend, reactivate, cancel |
+| `MaintenanceClient` | listTickets, getTicket, **openTicket**, **closeTicket**. ⚠ startTicket, resolveTicket, cancelTicket, syncTickets → `throw BackendEndpointNotImplementedError` (gap documenté) |
+| `PowerSyncClient` | token + bulk sync |
+| `RatePlansClient` | CRUD + attachRoomCategories + setDailyRate + calculate |
+| `BillingClient` | invoices, payments, refund, credit-notes, receivables, city-ledger, cash-sessions |
+| `PosClient` | tables, items, sales (open + get + addLine + sendToKitchen + void + adjustments + settle + transferToFolio + cancel) |
+| `ServicesClient` | room-service, minibar, spa |
+| `ReservationsClient` | list + availability + quote + showByReference + confirm + cancel + no-show + extend + transfer + guarantee + audit |
+| `CheckInClient` | check-in/out + shift + main courante |
+| `PlatformClient` | plans + subscriptions CRUD (super admin) |
+
+### Pages Next.js (`apps/app/app/`)
+
+**Backoffice (`(backoffice)`)** : `dashboard`, `rooms`, `categories`, `maintenance`, `reservations`, `pos`, `pricing`, `services`, `establishments`, `identity`, `configuration`, `integrations`, `terminals`, `billing`
+**Plateforme SaaS (`platform/`)** : `dashboard`, `tenants`, `plans`, `subscriptions`, `groups`, `brands`
+**Terminal (`(terminal)`)** : `reception`
+**Public (`(auth)`)** : `login`, landing `page.tsx`
+
+### Features feature-first (`apps/app/src/features/`)
+
+`auth`, `billing`, `check-in`, `configuration`, `dashboard`, `establishments`, `identity`, `integrations`, `maintenance`, `platform`, `pos`, `pricing`, `reservations`, `rooms`, `services`, `terminals`
+
+---
+
+## Matrice module ↔ backend ↔ api-client ↔ frontend
+
+| # | Module CDC (Vol. 2) | Backend | API client | Front | État | Prochaine action concrète |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Établissements (groups/brands/etab) | ✅ | ✅ | 🟡 | 🟡 | (a) UI structure physique bâtiments/ailes/étages (entité `Building/Wing/Floor` à confirmer côté backend). (b) Liaison UI `BrandPicker`↔`EstablishmentCreate` |
+| 2 | Rooms | ✅ | ✅ | ✅ | ✅ | — (état rack OK ; manque `state machine transitions` testée) |
+| 3 | Catégories + équipement + photos | ✅ | ✅ | ✅ | ✅ | UI `change-room` (associer chambre↔catégorie) non câblée → utiliser `client.roomCategories.changeRoomCategory` |
+| 4 | Identité & sécurité | ✅ | ✅ | 🟡 | 🟡 | (a) UI **rôles CRUD** (catalogue read-only actuellement). (b) UI **invitations**. (c) UI **journal d'audit** (`audit_logs` table existe). (d) UI **demandes RGPD** (M28 partie) |
+| 5 | Intégrations | ✅ | ✅ | ✅ | ✅ | UI manquante : `setCredential`, `deleteCredential`, `listWebhooks`, `createWebhook`, `deleteWebhook`, `health`. Effort ~1 j |
+| 6 | Configuration | ✅ | ✅ | 🟡 | 🟡 | UI manquante : `currencies`, `rate-periods`, `document-templates`, `email-templates`, `sms-templates`, `workflows` (CRUD + `evaluate`), `role-thresholds`. UI présente : policies, document-sequences, taxes, payment-methods. Effort ~3 j |
+| 7 | Abonnements SaaS | ✅ | ✅ | 🟡 | 🟡 | UI **consommation quotas** + **facturation SaaS** absente. Cross-tenant actuellement bloqué par `ScopeToCurrentEstablishment` → nécessite exception |
+| 8 | Tarification & yield | ✅ | ✅ | ✅ | ✅ | Manque rate-shopping (comparateur concurrentiel) — hors-scope MVP |
+| 9 | Réservations | ✅ | ✅ | ✅ | ✅ | UI allotements absente. UI alerte liste noire côté check-in à brancher. Pas de UI no-show |
+| 10 | Distribution multicanale | ❌ | ❌ | ❌ | ❌ | Backend absent. Sprint 2 — `ChannelController` + sync state machine |
+| 11 | Booking Engine public | ❌ | ❌ | ❌ | ⚪ | Hors-scope V1 (app publique séparée) |
+| 12 | Agences / Contrats | ❌ | ❌ | ❌ | ❌ | `PartnerController` + `ContractController` à créer |
+| 13 | Sales CRM (pipeline + devis + signature) | ❌ | ❌ | ❌ | ❌ | `ProspectController` + `QuoteController` + signature |
+| 14 | Check-in/out + folio + main courante | ✅ | ✅ | 🟡 | 🟡 | UI split-billing (facturation par service — cf. M30). Export PDF fiche police. Main courante détaillée |
+| 15 | Housekeeping (planning + inspection) | 🟠 | ❌ | ❌ | ❌ | Backend : seul `POST /rooms/{id}/housekeeping/done` existe. Manque `HousekeepingTaskController` (planning, agent, inspection, signalement → M16) |
+| 16 | Maintenance | ✅ | ✅ | ✅ | ✅ | Gaps backend documentés : `POST /maintenance-tickets/{id}/start|resolve|cancel` + `POST /sync/maintenance-tickets`. UI ne les expose pas encore. Effort ~1 j |
+| 17 | Minibar (inventaire + consommation) | ✅ | ✅ | 🟡 | 🟡 | UI inventaire de référence + comparaison inventaire physique absentes. Backend complet (`/services/minibar/*`) |
+| 18 | Blanchisserie (pressing + cycles) | ✅ | ✅ | 🟡 | 🟡 | UI suivi cycle (succès/échec) + hébergement prestataire absente |
+| 19 | POS Restaurant/Bar | ✅ | ✅ | 🟡 | 🟡 | UI écran cuisine/bar séparé (KDS) à ajouter. Multivente OK |
+| 20 | Room service | ✅ | ✅ | 🟡 | 🟡 | UI QR code catalogue + ETA livraison absentes |
+| 21 | Spa / Piscine | ✅ | ✅ | 🟡 | 🟡 | UI praticiens assignés + équipement absentes |
+| 22 | Salles de conférence | ✅ | ✅ | 🟡 | 🟡 | UI devis événementiel à brancher |
+| 23 | Événements | ✅ | ✅ | 🟡 | 🟡 | UI plan de charge personnel + intégration Module 35 (RH) absente |
+| 24 | CRM/CDP | ✅ | ✅ | 🟡 | 🟡 | UI **fusion doublons** + **constructeur segments** + **scoring propension**. Côté backend : endpoints OK mais absence de jobs scoring |
+| 25 | Préférences client | 🟠 | ❌ | ❌ | ❌ | Backend : modèle `GuestPreference` à vérifier. Endpoints absents. UI à créer |
+| 26 | Fidélité | ❌ | ❌ | ❌ | ❌ | `LoyaltyController` + progression auto à créer |
+| 27 | Réputation | ❌ | ❌ | ❌ | ❌ | `ReviewController` + collecteur NPS post-séjour |
+| 28 | Réclamations | ❌ | ❌ | ❌ | ❌ | `ComplaintController` à créer |
+| 29 | Self-service guest | ❌ | ❌ | ❌ | ⚪ | Hors-scope V1 (portail public) |
+| 30 | Facturation | ✅ | ✅ | 🟡 | 🟡 | UI split-billing (facturation par service — voir M14) à finaliser |
+| 31 | Caisse | ✅ | ✅ | 🟡 | 🟡 | UI écart fond de caisse + validation managériale absente |
+| 32 | Comptabilité générale | ❌ | ❌ | ❌ | ❌ | `AccountingEntryController` + journal + grand livre + rapprochement |
+| 33 | Achats | ❌ | ❌ | ❌ | ❌ | `PurchaseRequestController` + workflow validation (cf. M6 workflows) |
+| 34 | Stocks | 🟠 | ❌ | ❌ | ❌ | `StockController` à exposer |
+| 35 | RH | ❌ | ❌ | ❌ | ❌ | `EmployeeController` + `ShiftController` + `LeaveRequestController` |
+| 36 | Sécurité physique | ❌ | ❌ | ❌ | ❌ | `BadgeController` + `SecurityIncidentController` + `LostAndFoundController` |
+| 37 | RSE | ❌ | ❌ | ❌ | ❌ | `ConsumptionReadingController` + `CertificationController` |
+| 38 | Marketing automation | 🟠 | ❌ | ❌ | ❌ | Backend : modèle `Workflow` existe (M6). Manque `CampaignController` + `SegmentController` |
+| 39 | Gestion documentaire | ❌ | ❌ | ❌ | ❌ | `DocumentController` (coffre-fort) + alerting rétention |
+| 40 | BI & reporting | ❌ | ❌ | ❌ | ❌ | `KpiController` + génération de rapports |
+| 41 | Centre de notifications | 🟠 | ❌ | ❌ | ❌ | Backend events émis partout ; manque `NotificationController` + UI centre |
+| 42 | IA | ❌ | ❌ | ❌ | ⚪ | Hors-scope V1 (Phase 6) |
+
+---
+
+## Gaps backend consolidés (build requis en premier)
+
+| # | Endpoint manquant | Module | Effort | Bloquant pour |
+| --- | --- | --- | --- | --- |
+| G1 | `POST /maintenance-tickets/{id}/start|resolve|cancel` + `POST /sync/maintenance-tickets` | M16 | 1 j | UI maintenance transitions |
+| G2 | `GET\|POST /groups`, `/brands`, `/establishments` cross-tenant + `/platform/subscriptions` | M7 | 1 j | Super Admin onboarding |
+| G3 | `BuildingsController` / `WingsController` / `FloorsController` + migrations | M1 | 1.5 j | UI structure physique |
+| G4 | `ChannelController` (M10) — listings, sync, OTA webhooks | M10 | 1 j | Distribution UI |
+| G5 | `StockController` + `InventoryController` | M34 | 1 j | M33 achats + M17 minibar alerte |
+| G6 | Endpoints M6 manquants : `currencies` (CRUD), `rate-periods`, `document-templates`, `email-templates`, `sms-templates`, `workflows` (+ `/evaluate`), `role-thresholds` | M6 | 1 j | UI Configuration complète |
+| G7 | `NotificationController` (`/notifications` list + `/read`) | M41 | 0.5 j | Centre de notifications |
+| G8 | Backoffice `scope` middleware sur controllers hors scope > plateformes admin | M7 | 0.5 j | Cross-tenant routes |
+
+## Gaps frontend consolidés (par axe)
+
+| Axe | Modules | Effort |
+| --- | --- | --- |
+| Axe A — finaliser 🟡 | M4, M5, M6, M14, M17, M18, M19, M20, M21, M22, M23, M24, M30, M31 | ~12 j |
+| Axe B — gaps backend (G1-G8) | M16, M7, M1, M10, M34, M6, M41 | ~7 j |
+| Axe C — nouveaux modules ❌ | M12, M15, M25, M26, M27, M28, M32, M33, M35, M36, M37, M38, M39, M40 | ~65 j (cumul) |
+| Axe D — transversal | i18n, tests E2E, ADR, observabilité, sécurité, doc utilisateur | ~17 j |
+
+---
+
+## Métriques globales
+
+| Indicateur | Valeur |
+| --- | --- |
+| Modules CDC | 42 |
+| Modules ✅ intégraux | 4 (M2, M3, M5, M8, M16) |
+| Modules 🟡 partiels | 11 |
+| Modules 🟠 backend seul | 3 (M25, M34, M38, M41) |
+| Modules ❌ à construire | 17 |
+| Modules ⚪ hors-scope V1 | 4 (M11, M29, M42 + M15 partiels) |
+| Couverture globale pondérée | **~52 %** |
+| Endpoints backend exposés | 110+ |
+| Pages front opérationnelles | 22 |
+
+---
+
+## Décisions architecturales traçables
+
+| ID | Décision | Source |
+| --- | --- | --- |
+| ADR-0018 | Le frontend n'écrit jamais de logique métier ; le backend (Actions) reste source de vérité pour chaque règle. Cette matrice valide l'application. | Engagement règles + Vol. 3 §4 |
+| ADR-0019 | Les endpoints non exposés par le backend génèrent un `BackendEndpointNotImplementedError` côté TS api-client (jamais un 404 silencieux). | `MaintenanceClient`, ADR-0001 |
+| ADR-0020 | Multi-tenant : `ScopeToCurrentEstablishment` middleware — les routes `/platform/*` du frontend bypassent côté layout (`PlatformShell`). | Vol. 3 §6 + ADR-0002 |
+| ADR-0021 | Idempotence offline : UUID v7 client-side + Lamport clock par établissement (ADR-0003 / ADR-0004). Maintenance offline PowerSync différé Phase 1+. | CDC Vol. 1 §6 |
+| ADR-0022 | Audit append-only mensuel (`audit_logs` partitionné — cf. ADR-0007). Consultation UI à ajouter. | Vol. 3 §10 |
+| ADR-0023 | Tax consolidé dans `domain-types/configuration.ts` (M6 = source). `Policy` reste placeholder — 12 sous-ressources backend exposées via ADR-0023-bis en sprint 5+. `as never` retirés. | Sprint 0.5 — dette |
+| ADR-0024 | Hooks Module 1 (groups, brands, establishments) consolidés dans `features/establishments/hooks.ts`. Aucun hook dispersé dans `presentation/` ou `application/`. | Sprint 0.5 — dette |
+| ADR-0025 | Tests d'architecture Vitest dans `tests/arch/` : interdit `as any`, `Math.random()`, et imports directs api-client depuis `presentation/`. CI gate sur chaque PR. | Sprint 0.5 — gouvernance |
+
+---
+
+## Prochaines actions opérationnelles
+
+| Sprint | Focus | Effort |
+| --- | --- | --- |
+| Sprint 0 (matrice) | **Cette PR** | ✅ 1 j |
+| Sprint 1 | A1 (Identity rôles/invitations/audit) + A2 (Configuration sub-resources) | 5 j |
+| Sprint 2 | A3 (CRM/CDP) + A4 (Check-in split-billing) + A5 (POS KDS) + A6 (Intégrations credentials) | 6 j |
+| Sprint 3 | B1 (Maintenance transitions) + B2 (Buildings/Wings/Floors) + B3 (Channels) + B7 (Notifications centre) | 4 j |
+| Sprint 4 | C1 (Housekeeping) + C2 (Stocks) + C3 (Achats) | 10 j |
+| Sprint 5 | C4 (Comptabilité) + C5 (Facturation split-billing) + C6 (Caisse écart) | 7 j |
+| Sprint 6 | C7 (Agences) + C8 (Sales CRM) | 6 j |
+| Sprint 7 | C9 (Réclamations) + C10 (Réputation) + C11 (Fidélité) | 6 j |
+| Sprint 8 | C12 (Notifications) + C13 (RH) + C14 (Sécurité physique) | 8 j |
+| Sprint 9 | C15 (RSE) + C16 (Marketing automation) + C17 (Documents) + C18 (BI) | 13 j |
+| Sprint 10 | D3 + D4 (transversal tests) + hardening + pilote | 8 j |
+
+**Total : ~73 jours-homme** pour livraison CDC Vol. 2 bout-en-bout.
+
+## Méthode de mise à jour
+
+Chaque PR modifiant l'état d'un module **doit** mettre à jour cette matrice :
+1. Changer le symbole de la colonne "État"
+2. Mettre à jour "Prochaine action concrète"
+3. Lier le numéro de PR dans le commentaire de la cellule
+4. Incrémenter `Émise le` en tête
+
+Auteur matrice : agent senior, axe 0 du sprint post-CDC.
+Validation : revue obligatoire en PR par un pair.

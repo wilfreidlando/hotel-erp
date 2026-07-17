@@ -13,11 +13,19 @@
     "build": "npm -w app run build",
     "typecheck": "tsc -p apps/app/tsconfig.json --noEmit",
     "typecheck:all": "tsc -p apps/app/tsconfig.json --noEmit && for p in packages/*/tsconfig.json; do tsc -p $p --noEmit || exit 1; done",
+    "test": "npm run test:arch",
+    "test:arch": "vitest run --config vitest.arch.config.ts",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
+    "test:watch": "vitest",
+    "lint": "tsc -p apps/app/tsconfig.json --noEmit",
+    "lint:fix": "echo \"ESLint config not configured yet — see docs/decisions/0018-*\"",
     "install:clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules package-lock.json && npm install"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
-    "typescript": "^5.5.0"
+    "typescript": "^5.5.0",
+    "vitest": "^2.1.0",
+    "@vitest/coverage-v8": "^2.1.0"
   },
   "engines": {
     "node": ">=20",

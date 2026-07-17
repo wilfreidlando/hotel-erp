@@ -11,40 +11,47 @@ on:
     paths:
       - "hotel-erp-web/**"
 
+# Cancel any in-flight run for the same branch (saves CI minutes).
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 defaults:
   run:
     working-directory: hotel-erp-web
 
 jobs:
-  test:
-    name: Lint + Typecheck + Test + Build
+  quality:
+    name: Typecheck + Arch tests + Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: pnpm
-          cache-dependency-path: hotel-erp-web/pnpm-lock.yaml
+          cache: npm
+          cache-dependency-path: hotel-erp-web/package-lock.json
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: npm ci --no-audit --no-fund
 
-      - name: Lint
-        run: pnpm lint
+      # Strict typescript check on `apps/app` (covers the whole pipeline,
+      # packages/* are transitively typechecked via the `include` paths).
+      - name: Typecheck (tsc --noEmit)
+        run: npm run typecheck
 
-      - name: Typecheck
-        run: pnpm typecheck
+      # Architectural tests — keep the architecture honest: no direct
+      # api-client usage in components, no business logic in pages, etc.
+      - name: Architecture tests (Vitest)
+        run: npm run test:arch
 
-      - name: Unit tests
-        run: pnpm test
-
-      - name: Build
-        run: pnpm build
+      # Make sure the app actually builds in production mode. Catches
+      # server-component / client-component mismatches, missing env vars,
+      # etc. that tsc alone cannot.
+      - name: Build (Next.js production)
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"

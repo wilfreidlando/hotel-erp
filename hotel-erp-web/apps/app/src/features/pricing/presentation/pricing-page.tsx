@@ -299,9 +299,10 @@ function TaxesTab() {
               rows={items}
               columns={[
                 { key: "code", header: "Code", cell: (t) => <span className="font-mono text-xs text-ink-900">{t.code}</span> },
-                { key: "label", header: "Libellé", cell: (t) => <span className="text-sm text-ink-900">{t.label}</span> },
-                { key: "kind", header: "Type", cell: (t) => <Badge variant="muted">{t.kind}</Badge> },
+                { key: "name", header: "Libellé", cell: (t) => <span className="text-sm text-ink-900">{t.name}</span> },
+                { key: "type", header: "Type", cell: (t) => <Badge variant="muted">{t.type}</Badge> },
                 { key: "rate", header: "Taux", align: "right", cell: (t) => <span className="font-mono text-sm tabular-nums text-ink-900">{(parseFloat(t.rate) * 100).toFixed(2)} %</span> },
+                { key: "status", header: "Statut", cell: (t) => <Badge variant={t.status === "active" ? "success" : "muted"}>{t.status}</Badge> },
                 { key: "inclusive", header: "Inclus", cell: (t) => t.is_inclusive ? <Badge variant="info">Inclus</Badge> : <span className="text-xs text-ink-400">—</span> },
                 {
                   key: "actions", header: "", align: "right", cell: (t) => (
