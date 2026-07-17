@@ -13,6 +13,7 @@ import type {
   CreateCurrencyInput,
   CreateDocumentSequenceInput,
   CreateDocumentTemplateInput,
+  CreateEmailTemplateInput,
   CreatePaymentMethodInput,
   CreatePolicyInput,
   CreateRatePeriodInput,
@@ -22,6 +23,8 @@ import type {
   DocumentSequence,
   DocumentTemplate,
   DocumentType,
+  EmailTemplate,
+  ListEmailTemplatesArgs,
   ListRatePeriodsArgs,
   PaginatedResult,
   PaymentMethod,
@@ -34,6 +37,7 @@ import type {
   UpdateCurrencyInput,
   UpdateDocumentSequenceInput,
   UpdateDocumentTemplateInput,
+  UpdateEmailTemplateInput,
   UpdatePaymentMethodInput,
   UpdatePolicyInput,
   UpdateRatePeriodInput,
@@ -49,6 +53,10 @@ import { useToast } from "@/presentation/primitives";
  * correspond 1-to-1 to the backend `FormRequest` validators. Never
  * hand-roll `Record<string, unknown>` payloads here — that's exactly
  * how the previous Tax double-shape debt was hidden for months.
+ *
+ * Email templates are wired (backend ready). WhatsApp templates are
+ * stubbed — the gateway is not yet wired, the api-client throws
+ * `BackendEndpointNotImplementedError` on every call.
  */
 
 // ---- Policies ---------------------------------------------------------
@@ -515,6 +523,65 @@ export function useDeleteRoleThreshold() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["configuration", "role-thresholds"] });
       toast.success("Seuil supprimé.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+// ---- Email templates (M6) ------------------------------------------
+
+export function useEmailTemplateList(args?: ListEmailTemplatesArgs) {
+  const { session } = useSessionContext();
+  return useQuery<PaginatedResult<EmailTemplate>>({
+    queryKey: ["configuration", "email-templates", args ?? {}],
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      return client.configuration.listEmailTemplates(args);
+    },
+    enabled: !!session,
+  });
+}
+
+export interface UpsertEmailTemplateVars {
+  id?: string;
+  input: CreateEmailTemplateInput;
+}
+
+export function useUpsertEmailTemplate() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<EmailTemplate, ApiError, UpsertEmailTemplateVars>({
+    mutationFn: async ({ id, input }) => {
+      const client = createApiClient({ session });
+      const res = id
+        ? await client.configuration.updateEmailTemplate(
+            id,
+            input as UpdateEmailTemplateInput,
+          )
+        : await client.configuration.createEmailTemplate(input);
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "email-templates"] });
+      toast.success("Modèle email enregistré.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+export function useDeleteEmailTemplate() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<void, ApiError, string>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      await client.configuration.deleteEmailTemplate(id);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["configuration", "email-templates"] });
+      toast.success("Modèle email supprimé.");
     },
     onError: (err) => toast.error(err.message),
   });

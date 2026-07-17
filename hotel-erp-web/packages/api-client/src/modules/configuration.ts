@@ -1,8 +1,11 @@
 /**
  * Module 6 — Configuration (policies, document sequences, payment
  * methods, taxes, currencies, rate periods, document templates,
- * role thresholds). Email/SMS templates and workflows remain a
- * backend backlog (Sprint 3+).
+ * role thresholds, email templates, WhatsApp templates).
+ *
+ * SMS templates removed (no external gateway configured) — replaced
+ * by WhatsApp templates (Sprint 3 stub, real integration later).
+ * Workflows remain deferred to a future sprint.
  */
 
 import type { HttpClient } from "../http-client";
@@ -11,6 +14,7 @@ import type {
   CreateCurrencyInput,
   CreateDocumentSequenceInput,
   CreateDocumentTemplateInput,
+  CreateEmailTemplateInput,
   CreatePaymentMethodInput,
   CreatePolicyInput,
   CreateRatePeriodInput,
@@ -19,6 +23,8 @@ import type {
   Currency,
   DocumentSequence,
   DocumentTemplate,
+  EmailTemplate,
+  ListEmailTemplatesArgs,
   PaginatedResult,
   PaymentMethod,
   Policy,
@@ -29,6 +35,7 @@ import type {
   UpdateCurrencyInput,
   UpdateDocumentSequenceInput,
   UpdateDocumentTemplateInput,
+  UpdateEmailTemplateInput,
   UpdatePaymentMethodInput,
   UpdatePolicyInput,
   UpdateRatePeriodInput,
@@ -342,6 +349,51 @@ export class ConfigurationClient {
 
   public async deleteRoleThreshold(id: string): Promise<void> {
     await this.http.fetchJson<null>(`/configuration/role-thresholds/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Email templates (M6) -------------------------------------------
+
+  public async listEmailTemplates(
+    args?: ListEmailTemplatesArgs,
+  ): Promise<PaginatedResult<EmailTemplate>> {
+    return this.http.fetchJson<PaginatedResult<EmailTemplate>>(
+      `/configuration/email-templates`,
+      {},
+      { params: (args ?? {}) as Record<string, unknown> },
+    );
+  }
+
+  public async getEmailTemplate(
+    id: string,
+  ): Promise<ApiResponse<EmailTemplate>> {
+    return this.http.fetchJson<ApiResponse<EmailTemplate>>(
+      `/configuration/email-templates/${id}`,
+    );
+  }
+
+  public async createEmailTemplate(
+    input: CreateEmailTemplateInput,
+  ): Promise<ApiResponse<EmailTemplate>> {
+    return this.http.fetchJson<ApiResponse<EmailTemplate>>(
+      `/configuration/email-templates`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  public async updateEmailTemplate(
+    id: string,
+    input: UpdateEmailTemplateInput,
+  ): Promise<ApiResponse<EmailTemplate>> {
+    return this.http.fetchJson<ApiResponse<EmailTemplate>>(
+      `/configuration/email-templates/${id}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deleteEmailTemplate(id: string): Promise<void> {
+    await this.http.fetchJson<null>(`/configuration/email-templates/${id}`, {
       method: "DELETE",
     });
   }

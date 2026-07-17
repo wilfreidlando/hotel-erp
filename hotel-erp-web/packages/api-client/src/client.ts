@@ -27,6 +27,7 @@ import { BillingClient } from "./modules/billing";
 import { PosClient } from "./modules/pos";
 import { ServicesClient } from "./modules/services";
 import { PlatformClient } from "./modules/platform";
+import { WhatsAppClient } from "./modules/whatsapp";
 
 export { ApiError, HttpClient } from "./http-client";
 
@@ -43,6 +44,7 @@ export class HotelErpClient {
   public readonly integrations: IntegrationsClient;
   public readonly subscription: SubscriptionClient;
   public readonly maintenance: MaintenanceClient;
+  public readonly whatsapp: WhatsAppClient;
   public readonly powerSync: PowerSyncClient;
   public readonly ratePlans: RatePlansClient;
   public readonly billing: BillingClient;
@@ -65,6 +67,7 @@ export class HotelErpClient {
     this.integrations = new IntegrationsClient(this.http);
     this.subscription = new SubscriptionClient(this.http);
     this.maintenance = new MaintenanceClient(this.http);
+    this.whatsapp = new WhatsAppClient(this.http);
     this.powerSync = new PowerSyncClient(this.http);
     this.ratePlans = new RatePlansClient(this.http);
     this.billing = new BillingClient(this.http);

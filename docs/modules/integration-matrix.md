@@ -102,7 +102,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | 3 | Catégories + équipement + photos | ✅ | ✅ | ✅ | ✅ | UI `change-room` (associer chambre↔catégorie) non câblée → utiliser `client.roomCategories.changeRoomCategory` |
 | 4 | Identité & sécurité | ✅ | ✅ | ✅ | ✅ | (a) ✅ UI rôles CRUD (+ assign / revoke par utilisateur). (b) ✅ UI invitations (+ révocation + drawer de création). (c) ✅ UI **journal d'audit** : `/platform/audit-logs` (ADR-0026 — backend controller ajouté). Reste : (d) UI **demandes RGPD** (M28 partie) — backlog Sprint 5+ |
 | 5 | Intégrations | ✅ | ✅ | ✅ | ✅ | UI manquante : `setCredential`, `deleteCredential`, `listWebhooks`, `createWebhook`, `deleteWebhook`, `health`. Effort ~1 j |
-| 6 | Configuration | ✅ | ✅ | 🟡 | 🟡 | UI manquante : `currencies`, `rate-periods`, `document-templates`, `email-templates`, `sms-templates`, `workflows` (CRUD + `evaluate`), `role-thresholds`. UI présente : policies, document-sequences, taxes, payment-methods. Effort ~3 j |
+| 6 | Configuration | ✅ | ✅ | 🟡 | 🟡 | **Sprint 2 livré** : Currencies, RatePeriods, DocumentTemplates, RoleThresholds. **Sprint 3** : Email templates (backend OK) + **WhatsApp templates** (stub frontend, backend à venir — pas d'API gateway SMS configurée côté M6, remplacé par WhatsApp). Workflows : différé. |
 | 7 | Abonnements SaaS | ✅ | ✅ | 🟡 | 🟡 | UI **consommation quotas** + **facturation SaaS** absente. Cross-tenant actuellement bloqué par `ScopeToCurrentEstablishment` → nécessite exception |
 | 8 | Tarification & yield | ✅ | ✅ | ✅ | ✅ | Manque rate-shopping (comparateur concurrentiel) — hors-scope MVP |
 | 9 | Réservations | ✅ | ✅ | ✅ | ✅ | UI allotements absente. UI alerte liste noire côté check-in à brancher. Pas de UI no-show |

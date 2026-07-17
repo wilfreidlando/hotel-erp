@@ -372,3 +372,56 @@ export type CreateRoleThresholdInput = {
 };
 
 export type UpdateRoleThresholdInput = Partial<CreateRoleThresholdInput>;
+
+// ---- Email templates (M6) --------------------------------------------
+//
+// Mirrors `hotel-erp-api/app/Http/Resources/Configuration/EmailTemplateResource.php`.
+// SMS templates have been removed (no external gateway configured).
+// WhatsApp templates live in `whatsapp.ts` (Sprint 3) — frontend
+// stub today, gateway integration to come.
+
+export interface EmailTemplate {
+  id: UUID;
+  establishment_id: UUID;
+  name: string;
+  /** Event-driven trigger (e.g. `booking.confirmed`, `checkin.welcome`). */
+  trigger: string;
+  subject: string;
+  body_text: string | null;
+  body_html: string | null;
+  /** BCP-47 language tag — ex. `fr`, `en`, `es`. */
+  language: string;
+  from_name: string | null;
+  from_address: string | null;
+  reply_to: string | null;
+  status: "active" | "inactive" | "draft";
+  variables: Record<string, unknown> | null;
+  conditions: Record<string, unknown> | null;
+  is_default: boolean;
+  settings: Record<string, unknown> | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export type CreateEmailTemplateInput = {
+  name: string;
+  trigger: string;
+  subject: string;
+  body_text?: string | null;
+  body_html?: string | null;
+  language: string;
+  from_name?: string | null;
+  from_address?: string | null;
+  reply_to?: string | null;
+  is_default?: boolean;
+  variables?: Record<string, unknown> | null;
+  conditions?: Record<string, unknown> | null;
+};
+
+export type UpdateEmailTemplateInput = Partial<CreateEmailTemplateInput>;
+
+export interface ListEmailTemplatesArgs {
+  trigger?: string;
+  language?: string;
+  status?: "active" | "inactive" | "draft";
+}

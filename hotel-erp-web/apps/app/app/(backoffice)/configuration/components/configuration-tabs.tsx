@@ -933,3 +933,5 @@ export { CurrenciesTab } from "./currencies-tab";
 export { RatePeriodsTab } from "./rate-periods-tab";
 export { DocumentTemplatesTab } from "./document-templates-tab";
 export { RoleThresholdsTab } from "./role-thresholds-tab";
+export { EmailTemplatesTab } from "./email-templates-tab";
+export { WhatsAppTemplatesTab } from "./whatsapp-templates-tab";

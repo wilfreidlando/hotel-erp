@@ -18,6 +18,8 @@ import {
   RatePeriodsTab,
   DocumentTemplatesTab,
   RoleThresholdsTab,
+  EmailTemplatesTab,
+  WhatsAppTemplatesTab,
 } from "./components/configuration-tabs";
 
 /**
@@ -57,6 +59,8 @@ export default function ConfigurationPage() {
           <TabsTrigger value="currencies">Devises</TabsTrigger>
           <TabsTrigger value="periods">Saisons</TabsTrigger>
           <TabsTrigger value="documents">Modèles</TabsTrigger>
+          <TabsTrigger value="emails">Emails</TabsTrigger>
+          <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
           <TabsTrigger value="thresholds">Seuils</TabsTrigger>
           <TabsTrigger value="taxes">Taxes</TabsTrigger>
           <TabsTrigger value="payments">Paiements</TabsTrigger>
@@ -78,6 +82,14 @@ export default function ConfigurationPage() {
         </TabsContent>
         <TabsContent value="documents" className="mt-6">
           <DocumentTemplatesTab />
+        </TabsContent>
+        <TabsContent value="emails" className="mt-6">
+          <Card>
+            <EmailTemplatesTab />
+          </Card>
+        </TabsContent>
+        <TabsContent value="whatsapp" className="mt-6">
+          <WhatsAppTemplatesTab />
         </TabsContent>
         <TabsContent value="thresholds" className="mt-6">
           <RoleThresholdsTab />

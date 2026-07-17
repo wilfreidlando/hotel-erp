@@ -60,6 +60,12 @@ export type { ListMaintenanceTicketsArgs } from "./modules/maintenance";
 export { RoomCategoriesClient } from "./modules/room-categories";
 export { AuditClient } from "./modules/audit";
 export type { ListAuditLogArgs } from "./modules/audit";
+export {
+  WhatsAppClient,
+  type CreateWhatsAppTemplateInput,
+  type UpdateWhatsAppTemplateInput,
+  type WhatsAppTemplate,
+} from "./modules/whatsapp";
 
 export { PowerSyncClient } from "./modules/power-sync";
 export type { PowerSyncCredentialsResponse } from "./modules/power-sync";
