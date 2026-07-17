@@ -345,6 +345,14 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::delete('{id}', [SessionController::class, 'destroy']);
         Route::post('revoke-others', [SessionController::class, 'revokeOthers']);
     });
+
+    // ---- Module 4 -- Audit log viewer (ADR-0007 + ADR-0022) ------------
+    // Global append-only table. Platform admins see everything; per-
+    // establishment admins are SQL-scoped to their establishment via
+    // the X-Establishment-Id header.
+    Route::prefix('audit-logs')->group(function (): void {
+        Route::get('/', [\App\Http\Controllers\Api\V1\Identity\AuditLogController::class, 'index']);
+    });
 });
 
 // Public auth endpoints — outside the auth:sanctum group.

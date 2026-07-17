@@ -13,6 +13,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Sparkles,
+  Activity,
   Globe,
 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
@@ -53,6 +54,7 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     label: "Support",
     items: [
       { href: "/platform/support", label: "Tickets & incidents", icon: LifeBuoy },
+      { href: "/platform/audit-logs", label: "Journal d'audit", icon: Activity },
     ],
   },
 ];

@@ -186,3 +186,34 @@ export interface CreateInvitationInput {
 export interface RevokeInvitationInput {
   reason?: string | null;
 }
+
+// ---- Audit log --------------------------------------------------------
+//
+// Mirrors `hotel-erp-api/app/Http/Resources/Identity/AuditLogResource.php`
+// (Sprint 1C). The underlying `audit_logs` table is append-only (no
+// `updated_at`, no `deleted_at`) per ADR-0007.
+
+/** A `created`, `updated`, `deleted`, or domain event name. */
+export type AuditAction = string;
+
+export interface AuditLog {
+  id: UUID;
+  action: AuditAction;
+  /** Polymorphic target. Backend fully-qualified class name. */
+  auditable_type: string;
+  auditable_id: UUID;
+  /** Null when the audited event is tenant-agnostic (e.g. platform admin action). */
+  establishment_id: UUID | null;
+  /** Null for system events (cron jobs, seeded actions). */
+  actor_id: UUID | null;
+  /** Physical device for offline-then-synced actions. */
+  terminal_id: UUID | null;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  /** Correlates with the server's `X-Request-Id` header (ADR-0001). */
+  request_id: UUID | null;
+  /** ISO-8601 UTC. */
+  created_at: ISODateString;
+}

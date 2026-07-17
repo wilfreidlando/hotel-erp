@@ -11,6 +11,7 @@
 
 import { ApiError, HttpClient, type HttpClientOptions } from "./http-client";
 import { AuthClient } from "./modules/auth";
+import { AuditClient } from "./modules/audit";
 import { EstablishmentsClient } from "./modules/establishments";
 import { RoomsClient } from "./modules/rooms";
 import { RoomCategoriesClient } from "./modules/room-categories";
@@ -34,6 +35,7 @@ export class HotelErpClient {
 
   // Module clients
   public readonly auth: AuthClient;
+  public readonly audit: AuditClient;
   public readonly establishments: EstablishmentsClient;
   public readonly rooms: RoomsClient;
   public readonly roomCategories: RoomCategoriesClient;
@@ -55,6 +57,7 @@ export class HotelErpClient {
   public constructor(opts: HttpClientOptions = {}) {
     this.http = new HttpClient(opts);
     this.auth = new AuthClient(this.http);
+    this.audit = new AuditClient(this.http);
     this.establishments = new EstablishmentsClient(this.http);
     this.rooms = new RoomsClient(this.http);
     this.roomCategories = new RoomCategoriesClient(this.http);
