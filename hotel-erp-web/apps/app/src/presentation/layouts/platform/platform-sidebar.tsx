@@ -1,0 +1,194 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  Tags,
+  Building2,
+  Receipt,
+  CreditCard,
+  LifeBuoy,
+  ChevronsLeft,
+  ChevronsRight,
+  Sparkles,
+  Globe,
+} from "lucide-react";
+import { cn } from "@hotel-erp/utils";
+import { Avatar, Badge } from "@/presentation/primitives";
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  /** Optional badge — e.g. "Beta" or count. */
+  badge?: string;
+}
+
+const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Pilotage",
+    items: [
+      { href: "/platform/dashboard", label: "Vue d'ensemble", icon: LayoutDashboard },
+      { href: "/platform/subscriptions", label: "Abonnements", icon: Receipt },
+    ],
+  },
+  {
+    label: "Catalogue",
+    items: [
+      { href: "/platform/plans", label: "Plans d'abonnement", icon: Tags },
+      { href: "/platform/groups", label: "Groupes hôteliers", icon: Building2 },
+      { href: "/platform/brands", label: "Enseignes", icon: Tags },
+    ],
+  },
+  {
+    label: "Clients",
+    items: [
+      { href: "/platform/tenants", label: "Tenants & établissements", icon: Building2 },
+      { href: "/platform/payments", label: "Paiements SaaS", icon: CreditCard },
+    ],
+  },
+  {
+    label: "Support",
+    items: [
+      { href: "/platform/support", label: "Tickets & incidents", icon: LifeBuoy },
+    ],
+  },
+];
+
+export interface PlatformSidebarProps {
+  collapsed: boolean;
+  onToggle: () => void;
+  user?: { name: string; email: string } | null;
+  onSignOut?: () => void;
+}
+
+export function PlatformSidebar({ collapsed, onToggle, user, onSignOut }: PlatformSidebarProps) {
+  const pathname = usePathname();
+
+  return (
+    <aside
+      className={cn(
+        "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-ink-100 bg-canvas md:flex",
+        "transition-[width] duration-300 ease-elegant",
+        collapsed ? "w-[68px]" : "w-64",
+      )}
+      aria-label="Navigation plateforme"
+    >
+      {/* Brand */}
+      <div className="flex h-16 items-center border-b border-ink-100 px-5">
+        <Link href="/platform/dashboard" className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gold-500 text-ink-950">
+            <Sparkles className="h-4 w-4" />
+          </div>
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="font-display text-base font-medium leading-tight tracking-tight text-ink-900">Maison</p>
+              <p className="text-[10px] uppercase tracking-[0.25em] text-gold-700">Platform Console</p>
+            </div>
+          )}
+        </Link>
+      </div>
+
+      {/* Nav */}
+      <nav className="flex-1 overflow-y-auto py-4">
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.label} className={cn("mb-6", collapsed && "mb-4")}>
+            {!collapsed && (
+              <p className="px-5 pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-ink-400">
+                {section.label}
+              </p>
+            )}
+            <ul className="space-y-0.5 px-2.5">
+              {section.items.map(({ href, label, icon: Icon, badge }) => {
+                const active = pathname === href || pathname.startsWith(href + "/");
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      title={collapsed ? label : undefined}
+                      className={cn(
+                        "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium tracking-tight transition-colors",
+                        active
+                          ? "bg-gold-50 text-gold-900"
+                          : "text-ink-600 hover:bg-canvas-subtle hover:text-ink-900",
+                        collapsed && "justify-center px-2",
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "h-[18px] w-[18px] shrink-0 transition-colors",
+                          active ? "text-gold-700" : "text-ink-400 group-hover:text-ink-700",
+                        )}
+                      />
+                      {!collapsed && (
+                        <>
+                          <span className="truncate flex-1">{label}</span>
+                          {badge && (
+                            <span className="rounded-full bg-gold-100 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-gold-700">
+                              {badge}
+                            </span>
+                          )}
+                          {active && (
+                            <span
+                              aria-hidden
+                              className="absolute right-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-gold-500"
+                            />
+                          )}
+                        </>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {/* Footer — user + collapse */}
+      <div className="border-t border-ink-100 p-3">
+        {user && !collapsed && (
+          <div className="mb-2 flex items-center gap-3 rounded-md px-2 py-2">
+            <Avatar name={user.name} size="sm" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-medium text-ink-900">{user.name}</p>
+              <div className="flex items-center gap-1">
+                <Globe className="h-3 w-3 text-gold-600" />
+                <p className="truncate text-[10px] text-ink-500">{user.email}</p>
+              </div>
+            </div>
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-900"
+                aria-label="Se déconnecter"
+                title="Se déconnecter"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+              </button>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onToggle}
+          className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-ink-500 hover:bg-canvas-subtle hover:text-ink-900"
+        >
+          {collapsed ? <ChevronsRight className="h-4 w-4" /> : (
+            <>
+              <ChevronsLeft className="h-4 w-4" />
+              <span>Réduire</span>
+            </>
+          )}
+        </button>
+      </div>
+    </aside>
+  );
+}

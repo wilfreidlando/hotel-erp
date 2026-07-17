@@ -10,7 +10,7 @@
  * via the constructor. They never call `fetch` directly.
  */
 
-import type { ApiResponse, PaginatedResult } from "@hotel-erp/domain-types";
+import type { ApiMeta, ApiResponse, PaginatedResult } from "@hotel-erp/domain-types";
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -213,13 +213,15 @@ export class HttpClient {
   public async getPage<T>(
     path: string,
     params?: Record<string, unknown>,
-  ): Promise<{ data: T[]; nextCursor: string | null }> {
+  ): Promise<{ data: T[]; items: T[]; nextCursor: string | null; meta: ApiMeta & { links?: { next?: string | null } } }> {
     const envelope = await this.fetchJson<
       ApiResponse<T[]> & { links?: { next?: string | null }; meta?: { next_cursor?: string | null } }
     >(path, {}, { params });
     return {
       data: envelope.data,
+      items: envelope.data,
       nextCursor: envelope.links?.next ?? envelope.meta?.next_cursor ?? null,
+      meta: envelope.meta as ApiMeta & { links?: { next?: string | null } },
     };
   }
 }

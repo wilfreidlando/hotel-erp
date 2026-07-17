@@ -1,6 +1,12 @@
 export const queryKeys = {
   auth: {
     me: ["auth", "me"] as const,
+    users: () => ["auth", "users"] as const,
+    user: (id: string) => ["auth", "users", id] as const,
+    roles: () => ["auth", "roles"] as const,
+    role: (id: string) => ["auth", "roles", id] as const,
+    invitations: () => ["auth", "invitations"] as const,
+    invitation: (id: string) => ["auth", "invitations", id] as const,
   },
   establishments: {
     all: ["establishments"] as const,
@@ -57,5 +63,10 @@ export const queryKeys = {
     items: (p?: Record<string, unknown>) => ["pos", "items", p ?? {}] as const,
     sales: (p?: Record<string, unknown>) => ["pos", "sales", p ?? {}] as const,
     kitchen: ["pos", "kitchen"] as const,
+  },
+  maintenance: {
+    all: ["maintenance"] as const,
+    list: (p?: Record<string, unknown>) => ["maintenance", "list", p ?? {}] as const,
+    detail: (id: string) => ["maintenance", "detail", id] as const,
   },
 } as const;

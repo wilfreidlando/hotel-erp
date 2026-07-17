@@ -57,6 +57,7 @@ export { SubscriptionClient } from "./modules/subscription";
 
 export { MaintenanceClient } from "./modules/maintenance";
 export type { ListMaintenanceTicketsArgs } from "./modules/maintenance";
+export { RoomCategoriesClient } from "./modules/room-categories";
 
 export { PowerSyncClient } from "./modules/power-sync";
 export type { PowerSyncCredentialsResponse } from "./modules/power-sync";
@@ -77,6 +78,8 @@ export { BillingClient } from "./modules/billing";
 export { PosClient } from "./modules/pos";
 
 export { ServicesClient } from "./modules/services";
+
+export { PlatformClient } from "./modules/platform";
 
 // Envelope types — re-exported from `@hotel-erp/domain-types` for
 // convenience so consumers don't need a second import.

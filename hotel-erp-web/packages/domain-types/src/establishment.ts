@@ -5,23 +5,53 @@
  * `hotel-erp-api/app/Http/Resources/Establishment/`.
  *
  * Hierarchy: Group → Brand → Establishment → Department → Terminal.
+ *
+ * Source of truth (per engagement rules): the backend. Field names and
+ * nullable modifiers mirror the wire format.
  */
 
 import type { ISODateString, UUID } from "./common";
 
 export type EstablishmentStatus = "draft" | "active" | "paused" | "archived";
 
+/**
+ * Status of a hotel `Group` (commercial/legal entity).
+ *
+ * Namespaced with `Hotel` prefix to avoid collision with the SaaS
+ * tenant group in `platform.ts`.
+ */
+export type HotelGroupStatus = "active" | "paused" | "archived";
+
+/** Status of a hotel `Brand` under a hotel group. */
+export type HotelBrandStatus = "active" | "paused" | "archived";
+
+export type EstablishmentCategory =
+  | "hotel"
+  | "residence"
+  | "resort"
+  | "motel"
+  | "auberge"
+  | "apartment";
+
 export interface Address {
-  street?: string;
-  city?: string;
-  postal_code?: string;
-  country?: string;
-  region?: string;
+  street?: string | null;
+  city?: string | null;
+  postal_code?: string | null;
+  country?: string | null;
+  region?: string | null;
 }
 
 export interface Coordinates {
   lat: number;
   lng: number;
+}
+
+/** Free-form JSONB charter for visual brand identity. */
+export interface BrandCharter {
+  logo_url?: string | null;
+  primary_color?: string | null;
+  secondary_color?: string | null;
+  [key: string]: unknown;
 }
 
 export interface Establishment {
@@ -35,12 +65,13 @@ export interface Establishment {
   timezone: string;
   currency: string;
   star_rating: number | null;
-  category: string | null;
+  category: EstablishmentCategory | null;
   status: EstablishmentStatus;
   address: Address | null;
   coordinates: Coordinates | null;
   check_in_time: string;
   check_out_time: string;
+  settings: Record<string, unknown> | null;
   is_active: boolean;
   created_at: ISODateString;
   updated_at: ISODateString;
@@ -51,10 +82,15 @@ export interface Group {
   name: string;
   legal_name: string | null;
   tax_id: string | null;
-  country_code: string;
-  is_active: boolean;
+  country_code: string | null;
+  status: HotelGroupStatus;
+  settings: Record<string, unknown> | null;
+  /** Computed via `withCount('brands')` — present on `index`/`show`. */
   brands_count?: number;
+  /** Computed via `withCount('establishments')` — present on `index`/`show`. */
   establishments_count?: number;
+  /** Eager-loaded brands (only on `show`). */
+  brands?: Brand[];
   created_at: ISODateString;
   updated_at: ISODateString;
 }
@@ -63,14 +99,24 @@ export interface Brand {
   id: UUID;
   group_id: UUID;
   name: string;
-  code: string;
+  code: string | null;
   description: string | null;
-  logo_url: string | null;
-  primary_color: string | null;
+  charter: BrandCharter | null;
+  status: HotelBrandStatus;
+  /** Derived in resource from `status === 'active'`. */
   is_active: boolean;
-  establishments_count?: number;
+  /** Computed via `withCount('establishments')`. */
+  establishment_count?: number;
+  /** Group loaded on `show`. */
+  group?: GroupSummary | null;
   created_at: ISODateString;
   updated_at: ISODateString;
+}
+
+export interface GroupSummary {
+  id: UUID;
+  name: string;
+  legal_name: string | null;
 }
 
 export interface Department {
@@ -106,23 +152,72 @@ export interface Terminal {
   updated_at: ISODateString;
 }
 
-export type CreateEstablishmentInput = Omit<
-  Establishment,
-  "id" | "created_at" | "updated_at" | "is_active" | "coordinates"
-> & {
+/**
+ * Payload to `POST /api/v1/establishments`.
+ *
+ * The backend injects `group_id` from the `X-Group-Id` header or the
+ * user's active establishment (see CreateEstablishmentInput factory)
+ * — the frontend does not need to set it. `check_in_time` and
+ * `check_out_time` default server-side to 15:00 and 11:00
+ * respectively.
+ */
+export type CreateEstablishmentInput = {
+  name: string;
+  legal_name?: string | null;
+  tax_id?: string | null;
+  country_code: string;
+  timezone: string;
+  currency: string;
+  star_rating?: number | null;
+  category?: EstablishmentCategory | null;
+  brand_id?: UUID | null;
+  address?: Address | null;
   coordinates?: Coordinates | null;
+  check_in_time?: string;
+  check_out_time?: string;
+  settings?: Record<string, unknown> | null;
 };
 
-export type UpdateEstablishmentInput = Partial<CreateEstablishmentInput>;
+/** Payload to `PATCH /api/v1/establishments/{id}` — every field optional. */
+export type UpdateEstablishmentInput = Partial<CreateEstablishmentInput> & {
+  status?: EstablishmentStatus;
+};
 
-export type CreateGroupInput = Pick<Group, "name" | "country_code"> &
-  Partial<Pick<Group, "legal_name" | "tax_id">>;
+/** Payload to `POST /api/v1/groups` — mirrors `CreateGroupRequest`. */
+export type CreateGroupInput = {
+  name: string;
+  legal_name?: string | null;
+  tax_id?: string | null;
+  country_code?: string | null;
+  settings?: Record<string, unknown> | null;
+};
 
-export type CreateBrandInput = Pick<Brand, "group_id" | "name" | "code"> &
-  Partial<Pick<Brand, "description" | "logo_url" | "primary_color">>;
+/** Payload to `PATCH /api/v1/groups/{id}` — `status` transitions available. */
+export type UpdateGroupInput = Partial<CreateGroupInput> & {
+  status?: HotelGroupStatus;
+};
 
-export type CreateDepartmentInput = Pick<Department, "establishment_id" | "name" | "code"> &
-  Partial<Pick<Department, "description" | "parent_id">>;
+/** Payload to `POST /api/v1/brands` — mirrors `CreateBrandRequest`. */
+export type CreateBrandInput = {
+  group_id: UUID;
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  charter?: BrandCharter | null;
+};
+
+/** Payload to `PATCH /api/v1/brands/{id}`. */
+export type UpdateBrandInput = Partial<CreateBrandInput> & {
+  status?: HotelBrandStatus;
+};
+
+export type CreateDepartmentInput = {
+  establishment_id: UUID;
+  name: string;
+  code: string;
+  description?: string | null;
+  parent_id?: UUID | null;
+};
 
 export type RegisterTerminalInput = {
   establishment_id: UUID;

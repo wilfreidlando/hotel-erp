@@ -76,6 +76,7 @@ export type CreateRoomCategoryInput = {
   size_sqm?: number | null;
   default_view?: string;
   view_types?: string[];
+  status?: RoomCategoryStatus;
 };
 
 export type UpdateRoomCategoryInput = Partial<CreateRoomCategoryInput>;

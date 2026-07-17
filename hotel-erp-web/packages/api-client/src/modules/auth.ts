@@ -7,11 +7,17 @@
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
+  AssignRoleInput,
+  CreateInvitationInput,
+  Invitation,
   LoginResponse,
   MfaChallengeRequired,
   MfaRecoveryCodesResponse,
   MfaSetupResponse,
   PaginatedResult,
+  RevokeInvitationInput,
+  RevokeRoleInput,
+  Role,
   Session,
   User,
 } from "@hotel-erp/domain-types";
@@ -179,6 +185,64 @@ export class AuthClient {
 
   public async deleteUser(id: string): Promise<void> {
     await this.http.fetchJson<null>(`/users/${id}`, { method: "DELETE" });
+  }
+
+  // ---- Roles (Module 4 Admin & Sécurité) ------------------------------
+
+  public async listRoles(): Promise<PaginatedResult<Role>> {
+    return this.http.fetchJson<PaginatedResult<Role>>("/roles");
+  }
+
+  public async assignRole(
+    userId: string,
+    input: AssignRoleInput,
+  ): Promise<ApiResponse<User>> {
+    return this.http.fetchJson<ApiResponse<User>>(
+      `/users/${userId}/roles`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  public async revokeRole(
+    userId: string,
+    userRoleId: string,
+    reason?: string,
+  ): Promise<ApiResponse<User>> {
+    const body: RevokeRoleInput = { user_role_id: userRoleId, reason: reason ?? null };
+    return this.http.fetchJson<ApiResponse<User>>(
+      `/users/${userId}/roles/${userRoleId}`,
+      { method: "DELETE", body: JSON.stringify(body) },
+    );
+  }
+
+  // ---- Invitations (Module 4 onboarding) -------------------------------
+
+  public async listInvitations(): Promise<PaginatedResult<Invitation>> {
+    return this.http.fetchJson<PaginatedResult<Invitation>>("/invitations");
+  }
+
+  public async getInvitation(id: string): Promise<ApiResponse<Invitation>> {
+    return this.http.fetchJson<ApiResponse<Invitation>>(`/invitations/${id}`);
+  }
+
+  public async inviteUser(
+    input: CreateInvitationInput,
+  ): Promise<ApiResponse<Invitation>> {
+    return this.http.fetchJson<ApiResponse<Invitation>>(`/invitations`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async revokeInvitation(
+    id: string,
+    reason?: string,
+  ): Promise<ApiResponse<{ revoked: boolean }>> {
+    const body: RevokeInvitationInput = { reason: reason ?? null };
+    return this.http.fetchJson<ApiResponse<{ revoked: boolean }>>(
+      `/invitations/${id}`,
+      { method: "DELETE", body: JSON.stringify(body) },
+    );
   }
 
   // ---- Sessions (self) ------------------------------------------------

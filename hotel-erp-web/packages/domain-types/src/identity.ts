@@ -89,3 +89,100 @@ export interface MfaSetupResponse {
 export interface MfaRecoveryCodesResponse {
   recovery_codes: string[];
 }
+
+// ---- Role catalogue ----------------------------------------------------
+//
+// Mirrors `hotel-erp-api/app/Http/Resources/Identity/RoleResource.php`.
+// Roles are tenant-scoped through `UserRole` pivot rows; the catalogue
+// itself is global.
+
+export interface RolePermission {
+  id: UUID;
+  slug: string;
+  name: string;
+  group: string | null;
+}
+
+export interface Role {
+  id: UUID;
+  slug: string;
+  name: string;
+  description: string | null;
+  /** System roles cannot be edited via the UI — backend enforces this. */
+  is_system: boolean;
+  priority: number;
+  metadata: Record<string, unknown> | null;
+  permissions: RolePermission[];
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+/** Wire format for `POST /api/v1/users/{userId}/roles` (AssignRoleRequest). */
+export interface AssignRoleInput {
+  user_id: UUID;
+  role_id: UUID;
+  /** Required by backend — assigned within an establishment scope. */
+  establishment_id: UUID;
+  department_id?: UUID | null;
+  expires_at?: ISODateString | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+/** Revoke a role binding via `DELETE /api/v1/users/{userId}/roles/{userRoleId}`. */
+export interface RevokeRoleInput {
+  user_role_id: UUID;
+  reason?: string | null;
+}
+
+// ---- Invitations -------------------------------------------------------
+//
+// Mirrors `hotel-erp-api/app/Http/Resources/Identity/InvitationResource.php`.
+// The accept flow lives on the public `/auth/invitations/accept` endpoint —
+// `AuthClient.acceptInvitation` (handled at login time).
+
+export type InvitationStatus =
+  | "pending"
+  | "accepted"
+  | "revoked"
+  | "expired";
+
+export interface Invitation {
+  id: UUID;
+  establishment_id: UUID;
+  role_id: UUID;
+  role_slug: string | null;
+  role_name: string | null;
+  email: string;
+  name: string | null;
+  /** User ID who issued the invitation (admin). */
+  invited_by: UUID | null;
+  expires_at: ISODateString | null;
+  accepted_at: ISODateString | null;
+  accepted_by_user_id: UUID | null;
+  revoked_at: ISODateString | null;
+  revoked_reason: string | null;
+  locale: string;
+  /** Derived in the resource — single source of truth. */
+  is_pending: boolean;
+  is_accepted: boolean;
+  is_revoked: boolean;
+  is_expired: boolean;
+  created_at: ISODateString;
+}
+
+/** Wire format for `POST /api/v1/invitations` (InviteUserRequest). */
+export interface CreateInvitationInput {
+  email: string;
+  name?: string | null;
+  /** Required by backend (resolved server-side from user's headers in V2). */
+  establishment_id: UUID;
+  role_id: UUID;
+  locale?: string | null;
+  /** TTL in hours (1-168). Backend defaults to 72. */
+  ttl_hours?: number | null;
+}
+
+/** Wire format for `DELETE /api/v1/invitations/{id}`. */
+export interface RevokeInvitationInput {
+  reason?: string | null;
+}

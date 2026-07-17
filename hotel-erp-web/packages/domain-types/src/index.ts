@@ -44,4 +44,6 @@ export * from "./guest";
 export * from "./billing";
 export * from "./pos";
 export * from "./services";
+export * from "./platform";
+export * from "./integration";
 export * from "./_compatibility";

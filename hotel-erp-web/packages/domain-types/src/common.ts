@@ -48,11 +48,35 @@ export interface ApiErrorResponse {
   meta: ApiMeta;
 }
 
-/** Cursor-paginated list (most endpoints return this shape). */
-export type PaginatedResult<T> = {
+/** Cursor-paginated list. The backend returns the ADR-0005 envelope
+ *  `{ data, meta }` (per ADR-0005). Some endpoints (Laravel offset-
+ *  paginated) return `{ data, meta }` without the `links` array.
+ *
+ *  Consumer pages can read `.data` (canonical) or `.items` (alias).
+ *  We expose both for ergonomics — both point to the same underlying
+ *  array. */
+export interface PaginatedResult<T> {
   data: T[];
-  meta: ApiMeta & CursorMeta;
-};
+  items: T[];
+  nextCursor: string | null;
+  meta: ApiMeta & { links?: { next?: string | null } };
+}
+
+/** Raw envelope from the backend — `{ data, meta }` per ADR-0005. */
+export interface PaginatedEnvelope<T> {
+  data: T[];
+  meta: ApiMeta & { links?: { next?: string | null } };
+}
+
+/** Adapter: derive the consumer-friendly shape. */
+export function toPaginatedResult<T>(raw: { data: T[]; meta?: ApiMeta & { links?: { next?: string | null } } }): PaginatedResult<T> {
+  return {
+    data: raw.data,
+    items: raw.data,
+    nextCursor: raw.meta?.links?.next ?? null,
+    meta: raw.meta as ApiMeta & { links?: { next?: string | null } },
+  };
+}
 
 /** Laravel offset-paginated list (some endpoints return this shape). */
 export interface LaravelPagedResult<T> {

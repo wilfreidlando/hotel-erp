@@ -15,32 +15,14 @@ export interface CreateTerminalInput {
   public_key: string;
 }
 
-// ---- Integrations ----
-export interface Integration {
-  id: UUID;
-  establishment_id: UUID;
-  provider: string;
-  status: "ACTIVE" | "INACTIVE" | "ERROR";
-  config: Record<string, unknown>;
-  last_sync_at: string | null;
-}
-export interface IntegrationIncident {
-  id: UUID;
-  integration_id: UUID;
-  severity: "INFO" | "WARNING" | "ERROR" | "CRITICAL";
-  message: string;
-  occurred_at: string;
-  resolved_at: string | null;
-}
-export interface CreateIntegrationInput {
-  provider: string;
-  config: Record<string, unknown>;
-}
-export interface UpdateIntegrationInput extends Partial<CreateIntegrationInput> {}
-
 // ---- Reservations ----
 // `CancelReservationInput` lives in `./reservation.ts` and is re-exported from there.
 export interface CheckInReservationInput {
   performed_at: string;
   notes?: string | null;
 }
+
+// NOTE: `Integration` + `IntegrationIncident` + `CreateIntegrationInput`
+// + `UpdateIntegrationInput` are not declared here anymore — they now
+// live in `./integration.ts` to match the backend resource shape.
+// See packages/domain-types/src/integration.ts.

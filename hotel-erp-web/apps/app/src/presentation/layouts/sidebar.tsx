@@ -16,6 +16,9 @@ import {
   Receipt,
   Banknote,
   Utensils,
+  Wrench,
+  Plug,
+  Users,
   ChevronsLeft,
   ChevronsRight,
   Sparkles,
@@ -43,9 +46,17 @@ const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    label: "Personnel",
+    items: [
+      { href: "/identity", label: "Utilisateurs", icon: Users },
+    ],
+  },
+  {
     label: "Opérations",
     items: [
       { href: "/rooms", label: "Chambres", icon: BedDouble },
+      { href: "/categories", label: "Catégories", icon: Hotel },
+      { href: "/maintenance", label: "Maintenance", icon: Wrench },
       { href: "/pos", label: "Restaurant / Bar", icon: Coffee },
       { href: "/services", label: "Services", icon: Utensils },
       { href: "/billing", label: "Facturation", icon: Receipt },
@@ -63,6 +74,7 @@ const NAV_SECTIONS: NavSection[] = [
     label: "Configuration",
     items: [
       { href: "/configuration", label: "Paramètres", icon: Settings },
+      { href: "/integrations", label: "Intégrations", icon: Plug },
       { href: "/subscription", label: "Abonnement", icon: CreditCard },
     ],
   },

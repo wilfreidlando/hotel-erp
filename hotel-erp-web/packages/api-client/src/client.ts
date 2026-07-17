@@ -13,6 +13,7 @@ import { ApiError, HttpClient, type HttpClientOptions } from "./http-client";
 import { AuthClient } from "./modules/auth";
 import { EstablishmentsClient } from "./modules/establishments";
 import { RoomsClient } from "./modules/rooms";
+import { RoomCategoriesClient } from "./modules/room-categories";
 import { ConfigurationClient } from "./modules/configuration";
 import { IntegrationsClient } from "./modules/integrations";
 import { SubscriptionClient } from "./modules/subscription";
@@ -24,6 +25,7 @@ import { RatePlansClient } from "./modules/rate-plans";
 import { BillingClient } from "./modules/billing";
 import { PosClient } from "./modules/pos";
 import { ServicesClient } from "./modules/services";
+import { PlatformClient } from "./modules/platform";
 
 export { ApiError, HttpClient } from "./http-client";
 
@@ -34,6 +36,7 @@ export class HotelErpClient {
   public readonly auth: AuthClient;
   public readonly establishments: EstablishmentsClient;
   public readonly rooms: RoomsClient;
+  public readonly roomCategories: RoomCategoriesClient;
   public readonly configuration: ConfigurationClient;
   public readonly integrations: IntegrationsClient;
   public readonly subscription: SubscriptionClient;
@@ -43,6 +46,7 @@ export class HotelErpClient {
   public readonly billing: BillingClient;
   public readonly pos: PosClient;
   public readonly services: ServicesClient;
+  public readonly platform: PlatformClient;
 
   // Operational pivot
   public readonly reservations: ReservationsClient;
@@ -53,6 +57,7 @@ export class HotelErpClient {
     this.auth = new AuthClient(this.http);
     this.establishments = new EstablishmentsClient(this.http);
     this.rooms = new RoomsClient(this.http);
+    this.roomCategories = new RoomCategoriesClient(this.http);
     this.configuration = new ConfigurationClient(this.http);
     this.integrations = new IntegrationsClient(this.http);
     this.subscription = new SubscriptionClient(this.http);
@@ -62,6 +67,7 @@ export class HotelErpClient {
     this.billing = new BillingClient(this.http);
     this.pos = new PosClient(this.http);
     this.services = new ServicesClient(this.http);
+    this.platform = new PlatformClient(this.http);
     this.reservations = new ReservationsClient(this.http);
     this.checkIn = new CheckInClient(this.http);
   }

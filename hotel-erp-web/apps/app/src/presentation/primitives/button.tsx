@@ -36,6 +36,9 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   fullWidth?: boolean;
+  /** When true, render an anchor (`<a>`) instead of `<button>` so the
+   *  consumer can pass an `href` and reuse button styling on links. */
+  asChild?: boolean;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -48,6 +51,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       leftIcon,
       rightIcon,
       fullWidth,
+      asChild,
       children,
       disabled,
       type = "button",
@@ -55,6 +59,31 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
+    if (asChild) {
+      const { href, ...anchorRest } = rest as { href?: string } & Record<string, unknown>;
+      return (
+        <a
+          ref={ref as unknown as React.Ref<HTMLAnchorElement>}
+          href={href}
+          className={cn(
+            "inline-flex items-center justify-center rounded-md font-medium tracking-tight",
+            "transition-all duration-250 ease-elegant",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+            "disabled:cursor-not-allowed disabled:opacity-50",
+            VARIANTS[variant],
+            SIZES[size],
+            fullWidth && "w-full",
+            className,
+          )}
+          {...anchorRest}
+        >
+          {isLoading && <Spinner size={size === "sm" ? 12 : 14} className="shrink-0" />}
+          {!isLoading && leftIcon}
+          <span>{children}</span>
+          {!isLoading && rightIcon}
+        </a>
+      );
+    }
     return (
       <button
         ref={ref}

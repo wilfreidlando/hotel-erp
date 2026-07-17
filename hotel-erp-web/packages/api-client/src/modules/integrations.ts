@@ -1,27 +1,33 @@
 /**
  * Module 5 — Integrations (third-party connectors, credentials, webhooks, incidents).
+ *
+ * Mirrors `hotel-erp-api/app/Http/Controllers/Api/V1/Integration/IntegrationController.php`
+ * exposed at `/integrations` (see routes/api.php lines 178-193).
  */
 
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
   CreateIntegrationInput,
+  IncidentSeverity,
   Integration,
   IntegrationIncident,
+  IntegrationStatus,
+  IntegrationType,
   PaginatedResult,
   UpdateIntegrationInput,
 } from "@hotel-erp/domain-types";
 
 export interface ListIntegrationsArgs {
-  type?: string;
-  status?: "active" | "inactive" | "failed";
+  type?: IntegrationType;
+  status?: IntegrationStatus;
   page?: number;
   per_page?: number;
 }
 
 export interface ListIncidentsArgs {
   integration_id: string;
-  severity?: "info" | "warning" | "error" | "critical";
+  severity?: IncidentSeverity;
   page?: number;
   per_page?: number;
 }
@@ -30,8 +36,11 @@ export class IntegrationsClient {
   public constructor(private readonly http: HttpClient) {}
 
   public async list(args?: ListIntegrationsArgs): Promise<PaginatedResult<Integration>> {
-    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Integration>>(`/integrations${qs}`);
+    return this.http.fetchJson<PaginatedResult<Integration>>(
+      `/integrations`,
+      {},
+      { params: (args ?? {}) as Record<string, unknown> },
+    );
   }
 
   public async get(id: string): Promise<ApiResponse<Integration>> {
@@ -45,7 +54,10 @@ export class IntegrationsClient {
     });
   }
 
-  public async update(id: string, input: UpdateIntegrationInput): Promise<ApiResponse<Integration>> {
+  public async update(
+    id: string,
+    input: UpdateIntegrationInput,
+  ): Promise<ApiResponse<Integration>> {
     return this.http.fetchJson<ApiResponse<Integration>>(`/integrations/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
@@ -58,17 +70,23 @@ export class IntegrationsClient {
     });
   }
 
-  public async testConnection(id: string): Promise<ApiResponse<{ success: boolean; message: string }>> {
+  public async testConnection(
+    id: string,
+  ): Promise<ApiResponse<{ success: boolean; message: string }>> {
     return this.http.fetchJson<ApiResponse<{ success: boolean; message: string }>>(
       `/integrations/${id}/test`,
       { method: "POST" },
     );
   }
 
-  public async listIncidents(args: ListIncidentsArgs): Promise<PaginatedResult<IntegrationIncident>> {
-    const qs = `?${new URLSearchParams(args as unknown as Record<string, string>)}`;
+  public async listIncidents(
+    args: ListIncidentsArgs,
+  ): Promise<PaginatedResult<IntegrationIncident>> {
+    const { integration_id, ...params } = args;
     return this.http.fetchJson<PaginatedResult<IntegrationIncident>>(
-      `/integrations/${args.integration_id}/incidents${qs}`,
+      `/integrations/${integration_id}/incidents`,
+      {},
+      { params: params as Record<string, unknown> },
     );
   }
 }
