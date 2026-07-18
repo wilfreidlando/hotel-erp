@@ -29,6 +29,9 @@ import { PosClient } from "./modules/pos";
 import { ServicesClient } from "./modules/services";
 import { PlatformClient } from "./modules/platform";
 import { WhatsAppClient } from "./modules/whatsapp";
+import { UsersClient } from "./modules/users";
+import { VendorClient } from "./modules/vendor";
+import { SupportClient } from "./modules/support";
 
 export { ApiError, HttpClient } from "./http-client";
 
@@ -53,6 +56,9 @@ export class HotelErpClient {
   public readonly pos: PosClient;
   public readonly services: ServicesClient;
   public readonly platform: PlatformClient;
+  public readonly users: UsersClient;
+  public readonly vendor: VendorClient;
+  public readonly support: SupportClient;
 
   // Operational pivot
   public readonly reservations: ReservationsClient;
@@ -77,6 +83,9 @@ export class HotelErpClient {
     this.pos = new PosClient(this.http);
     this.services = new ServicesClient(this.http);
     this.platform = new PlatformClient(this.http);
+    this.users = new UsersClient(this.http);
+    this.vendor = new VendorClient(this.http);
+    this.support = new SupportClient(this.http);
     this.reservations = new ReservationsClient(this.http);
     this.checkIn = new CheckInClient(this.http);
   }

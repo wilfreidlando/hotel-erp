@@ -57,6 +57,7 @@ class User extends Authenticatable
         'password',
         'locale',
         'is_platform_admin',
+        'vendor_role',
         'mfa_enabled',
         'last_login_at',
         'last_login_ip',
@@ -76,7 +77,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_platform_admin' => 'boolean',
-            'mfa_enabled' => 'boolean',
+            'vendor_role' => \App\Domain\Identity\Enums\VendorRole::class,
         ];
     }
 

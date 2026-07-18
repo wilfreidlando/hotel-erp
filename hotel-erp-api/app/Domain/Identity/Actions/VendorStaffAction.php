@@ -1,0 +1,173 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Identity\Actions;
+
+use App\Domain\Identity\Actions\Inputs\InviteVendorStaffInput;
+use App\Domain\Identity\Actions\Inputs\UpdateVendorStaffInput;
+use App\Domain\Identity\Enums\VendorRole;
+use App\Domain\Identity\Events\UserCreated;
+use App\Domain\Identity\Events\VendorStaffInvited;
+use App\Domain\Identity\Events\VendorStaffRoleChanged;
+use App\Domain\Identity\Events\VendorStaffRevoked;
+use App\Domain\Identity\Exceptions\VendorStaffOperationException;
+use App\Domain\Identity\Models\User;
+use App\Domain\Support\BaseAction;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
+
+/**
+ * Vendor team management (Sprint 6B-2).
+ *
+ * Encapsulates the 3 operations a super_admin can perform on the
+ * vendor team:
+ *   1. `invite()` — create a new vendor user OR attach to an
+ *      existing one (by email)
+ *   2. `updateRole()` — change the vendor_role (and optionally
+ *      name / locale)
+ *   3. `revoke()` — strip the vendor privileges
+ *      (`is_platform_admin = false`, `vendor_role = null`)
+ *
+ * All three emit a domain event so listeners can:
+ *   - send the welcome / role-change / goodbye email
+ *   - audit-log the action
+ *   - notify the vendor's Slack channel
+ */
+final class VendorStaffAction extends BaseAction
+{
+    public function invite(InviteVendorStaffInput $input): User
+    {
+        return $this->transaction(function () use ($input): User {
+            $existing = User::query()
+                ->where('email', $input->email)
+                ->whereNull('deleted_at')
+                ->first();
+
+            if ($existing !== null) {
+                if ($existing->isPlatformAdmin()) {
+                    throw new VendorStaffOperationException(
+                        "L'utilisateur {$input->email} est déjà membre de l'équipe plateforme."
+                    );
+                }
+                // Attach: promote the existing user.
+                $existing->update([
+                    'is_platform_admin' => true,
+                    'vendor_role' => $input->vendor_role->value,
+                    'name' => $input->name,
+                    'password' => Hash::make($input->password),
+                    'locale' => $input->locale ?? $existing->locale,
+                ]);
+                $user = $existing;
+            } else {
+                $user = User::create([
+                    'email' => $input->email,
+                    'name' => $input->name,
+                    'password' => Hash::make($input->password),
+                    'locale' => $input->locale ?? 'fr',
+                    'is_platform_admin' => true,
+                    'vendor_role' => $input->vendor_role->value,
+                    'email_verified_at' => Carbon::now(),
+                ]);
+
+                $this->emit(new UserCreated(
+                    user: $user,
+                    origin: 'vendor_staff_invite',
+                    actorId: $input->actor_id,
+                ));
+            }
+
+            $this->emit(new VendorStaffInvited(
+                user: $user,
+                role: $input->vendor_role,
+                actorId: $input->actor_id,
+            ));
+
+            return $user;
+        });
+    }
+
+    public function updateRole(UpdateVendorStaffInput $input): User
+    {
+        return $this->transaction(function () use ($input): User {
+            $user = User::query()
+                ->where('id', $input->user_id)
+                ->whereNull('deleted_at')
+                ->first();
+            if ($user === null) {
+                throw new VendorStaffOperationException(
+                    "Membre de l'équipe introuvable."
+                );
+            }
+            if (! $user->isPlatformAdmin()) {
+                throw new VendorStaffOperationException(
+                    "Cet utilisateur n'est pas membre de l'équipe plateforme."
+                );
+            }
+            if ($user->id === $input->actor_id
+                && $input->vendor_role !== VendorRole::SUPER_ADMIN
+            ) {
+                throw new VendorStaffOperationException(
+                    'Vous ne pouvez pas vous retirer vous-même le rôle super_admin.'
+                );
+            }
+
+            $previousRole = $user->vendor_role;
+            $payload = ['vendor_role' => $input->vendor_role->value];
+            if ($input->name !== null) {
+                $payload['name'] = $input->name;
+            }
+            if ($input->locale !== null) {
+                $payload['locale'] = $input->locale;
+            }
+            $user->update($payload);
+
+            $this->emit(new VendorStaffRoleChanged(
+                user: $user->refresh(),
+                previousRole: $previousRole instanceof VendorRole ? $previousRole : null,
+                newRole: $input->vendor_role,
+                actorId: $input->actor_id,
+            ));
+
+            return $user->refresh();
+        });
+    }
+
+    public function revoke(string $userId, string $actorId): void
+    {
+        $this->transaction(function () use ($userId, $actorId): void {
+            $user = User::query()
+                ->where('id', $userId)
+                ->whereNull('deleted_at')
+                ->first();
+            if ($user === null) {
+                throw new VendorStaffOperationException(
+                    "Membre de l'équipe introuvable."
+                );
+            }
+            if ($user->id === $actorId) {
+                throw new VendorStaffOperationException(
+                    'Vous ne pouvez pas vous retirer vous-même de l\'équipe plateforme.'
+                );
+            }
+            if (! $user->isPlatformAdmin()) {
+                throw new VendorStaffOperationException(
+                    "Cet utilisateur n'est pas membre de l'équipe plateforme."
+                );
+            }
+
+            $previousRole = $user->vendor_role;
+            $user->update([
+                'is_platform_admin' => false,
+                'vendor_role' => null,
+            ]);
+
+            $this->emit(new VendorStaffRevoked(
+                user: $user->refresh(),
+                previousRole: $previousRole instanceof VendorRole ? $previousRole : null,
+                actorId: $actorId,
+            ));
+        });
+    }
+}

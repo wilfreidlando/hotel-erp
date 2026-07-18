@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Domain\Identity\Exceptions\EmailAlreadyTakenException;
+use App\Domain\Identity\Exceptions\InvalidSignupPlanException;
+use App\Domain\Identity\Exceptions\VendorStaffOperationException;
+use App\Domain\Subscription\Exceptions\PlanLimitReachedException;
+use App\Domain\Support\Exceptions\ClosedTicketException;
+use App\Domain\Support\Exceptions\InvalidStatusTransitionException;
 use App\Http\Errors\ErrorCode;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\CheckRole;
@@ -47,11 +53,13 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // `SetRequestContext` runs FIRST (global) so we get
-        // structured logs and a clean per-request cycle (the context
-        // service resets stale tenancy between async jobs / Octane
-        // requests).
-        $middleware->prepend(SetRequestContext::class);
+        // CORS for the front-end at localhost:3000 (and 3001 when
+        // Next.js falls back to the next free port). The api group
+        // is prepended so HandleCors runs on every API request,
+        // including the preflight OPTIONS. The same allowed origins
+        // are used by both the local dev workflow and the live
+        // marketing site.
+        $middleware->prepend(\Illuminate\Http\Middleware\HandleCors::class);
 
         // ScopeToCurrentEstablishment needs the authenticated user to
         // resolve the establishment (header check + pivot fallback)
@@ -69,6 +77,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => CheckPermission::class,
             'subscription.active' => \App\Http\Middleware\EnsureSubscriptionActive::class,
             'platform.admin' => EnsurePlatformAdmin::class,
+            'vendor' => \App\Http\Middleware\EnsureVendorRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -77,6 +86,100 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (Throwable $e, Request $request) {
             if (! $request->is('api/*')) {
                 return null;
+            }
+
+            // Signup domain exceptions → 409 / 422 with stable codes.
+            if ($e instanceof EmailAlreadyTakenException) {
+                return response()->json([
+                    'data' => null,
+                    'errors' => [[
+                        'code' => ErrorCode::SIGNUP_EMAIL_TAKEN->value,
+                        'message' => $e->getMessage(),
+                        'field' => 'email',
+                    ]],
+                    'meta' => [
+                        'request_id' => $request->headers->get(
+                            'X-Request-Id',
+                            (string) \Illuminate\Support\Str::ulid()
+                        ),
+                    ],
+                ], Response::HTTP_CONFLICT);
+            }
+            if ($e instanceof InvalidSignupPlanException) {
+                return response()->json([
+                    'data' => null,
+                    'errors' => [[
+                        'code' => ErrorCode::SIGNUP_PLAN_INVALID->value,
+                        'message' => $e->getMessage(),
+                        'field' => 'plan_code',
+                    ]],
+                    'meta' => [
+                        'request_id' => $request->headers->get(
+                            'X-Request-Id',
+                            (string) \Illuminate\Support\Str::ulid()
+                        ),
+                    ],
+                ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            if ($e instanceof PlanLimitReachedException) {
+                return response()->json([
+                    'data' => null,
+                    'errors' => [[
+                        'code' => ErrorCode::PLAN_LIMIT_REACHED->value,
+                        'message' => $e->getMessage(),
+                    ]],
+                    'meta' => [
+                        'request_id' => $request->headers->get(
+                            'X-Request-Id',
+                            (string) \Illuminate\Support\Str::ulid()
+                        ),
+                    ],
+                ], Response::HTTP_PAYMENT_REQUIRED);
+            }
+            if ($e instanceof VendorStaffOperationException) {
+                return response()->json([
+                    'data' => null,
+                    'errors' => [[
+                        'code' => ErrorCode::VENDOR_STAFF_OPERATION_FAILED->value,
+                        'message' => $e->getMessage(),
+                    ]],
+                    'meta' => [
+                        'request_id' => $request->headers->get(
+                            'X-Request-Id',
+                            (string) \Illuminate\Support\Str::ulid()
+                        ),
+                    ],
+                ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            if ($e instanceof ClosedTicketException) {
+                return response()->json([
+                    'data' => null,
+                    'errors' => [[
+                        'code' => ErrorCode::SUPPORT_TICKET_CLOSED->value,
+                        'message' => $e->getMessage(),
+                    ]],
+                    'meta' => [
+                        'request_id' => $request->headers->get(
+                            'X-Request-Id',
+                            (string) \Illuminate\Support\Str::ulid()
+                        ),
+                    ],
+                ], Response::HTTP_CONFLICT);
+            }
+            if ($e instanceof InvalidStatusTransitionException) {
+                return response()->json([
+                    'data' => null,
+                    'errors' => [[
+                        'code' => ErrorCode::SUPPORT_TICKET_INVALID_TRANSITION->value,
+                        'message' => $e->getMessage(),
+                    ]],
+                    'meta' => [
+                        'request_id' => $request->headers->get(
+                            'X-Request-Id',
+                            (string) \Illuminate\Support\Str::ulid()
+                        ),
+                    ],
+                ], Response::HTTP_CONFLICT);
             }
 
             // ValidationException → 422 with field-level errors.

@@ -36,7 +36,7 @@ export function useUserList(args?: { search?: string; role?: string }) {
     queryKey: ["identity", "users", "list", args ?? {}],
     queryFn: async () => {
       const client = createApiClient({ session });
-      return client.auth.listUsers(args);
+      return client.users.listUsers(args);
     },
     enabled: !!session,
     placeholderData: keepPreviousData,
@@ -50,7 +50,7 @@ export function useCurrentUser() {
     queryFn: async (): Promise<User | null> => {
       if (!session) return null;
       const client = createApiClient({ session });
-      const res = await client.auth.getMe();
+      const res = await client.users.getMe();
       return res.data;
     },
     enabled: !!session,
@@ -64,7 +64,7 @@ export function useCreateUser() {
   return useMutation<User, ApiError, CreateUserArgs>({
     mutationFn: async (input) => {
       const client = createApiClient({ session });
-      const res = await client.auth.createUser(input);
+      const res = await client.users.createUser(input);
       return res.data;
     },
     onSuccess: (u) => {
@@ -82,7 +82,7 @@ export function useUpdateUser() {
   return useMutation<User, ApiError, { id: UUID; input: UpdateUserArgs }>({
     mutationFn: async ({ id, input }) => {
       const client = createApiClient({ session });
-      const res = await client.auth.updateUser(id, input);
+      const res = await client.users.updateUser(id, input);
       return res.data;
     },
     onSuccess: (u) => {
@@ -97,10 +97,10 @@ export function useUpdateUser() {
 export function useChangeUserPassword() {
   const { session } = useSessionContext();
   const toast = useToast();
-  return useMutation<{ message: string }, ApiError, { id: UUID; args: ChangePasswordArgs }>({
+  return useMutation<{ changed: boolean }, ApiError, { id: UUID; args: ChangePasswordArgs }>({
     mutationFn: async ({ id, args }) => {
       const client = createApiClient({ session });
-      const res = await client.auth.changePassword(id, args);
+      const res = await client.users.changePassword(id, args);
       return res.data;
     },
     onSuccess: () => toast.success("Mot de passe modifié."),
@@ -115,7 +115,7 @@ export function useDeleteUser() {
   return useMutation<void, ApiError, UUID>({
     mutationFn: async (id) => {
       const client = createApiClient({ session });
-      await client.auth.deleteUser(id);
+      await client.users.deleteUser(id);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["identity", "users"] });
@@ -131,7 +131,7 @@ export function useSessions() {
     queryKey: ["identity", "sessions", "list"],
     queryFn: async () => {
       const client = createApiClient({ session });
-      return client.auth.listSessions();
+      return client.users.listSessions();
     },
     enabled: !!session,
   });
@@ -144,7 +144,7 @@ export function useRevokeSession() {
   return useMutation<void, ApiError, UUID>({
     mutationFn: async (id) => {
       const client = createApiClient({ session });
-      await client.auth.revokeSession(id);
+      await client.users.revokeSession(id);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["identity", "sessions"] });
@@ -158,16 +158,17 @@ export function useRevokeOtherSessions() {
   const { session } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
-  return useMutation<{ revoked_count: number }, ApiError, void>({
+  return useMutation<{ revoked: number }, ApiError, void>({
     mutationFn: async () => {
       const client = createApiClient({ session });
-      const res = await client.auth.revokeOtherSessions();
+      const res = await client.users.revokeOtherSessions();
       return res.data;
     },
     onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ["identity", "sessions"] });
-      toast.success(`${result.revoked_count} session(s) révoquée(s).`);
+      toast.success(`${result.revoked} session(s) révoquée(s).`);
     },
     onError: (err) => toast.error(err.message),
   });
 }
+

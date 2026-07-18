@@ -10,6 +10,9 @@ export interface TopbarProps {
   onSignOut?: () => void;
   /** Optional override for the search placeholder. */
   searchPlaceholder?: string;
+  /** Optional content to render between the breadcrumbs/search and the
+   *  right-aligned actions (e.g. an EstablishmentSwitcher). */
+  beforeActions?: React.ReactNode;
 }
 
 /**
@@ -17,7 +20,7 @@ export interface TopbarProps {
  *
  * Sticky, glass surface, gold-tinted search ring on focus.
  */
-export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder }: TopbarProps) {
+export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, beforeActions }: TopbarProps) {
   const [theme, setTheme] = React.useState<"light" | "dark">("light");
   const [search, setSearch] = React.useState("");
 
@@ -75,6 +78,8 @@ export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder }: Topb
           </kbd>
         </label>
       </div>
+
+      {beforeActions && <div className="ml-auto flex items-center gap-2">{beforeActions}</div>}
 
       <div className="ml-auto flex items-center gap-1">
         <IconButton label="Langue">

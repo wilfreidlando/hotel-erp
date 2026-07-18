@@ -62,6 +62,13 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::delete('{id}', [GroupController::class, 'destroy']);
     });
 
+    // Group-level chain dashboard (Sprint "Chain Dashboard"). Owner-
+    // scoped: the user must be a member of the target group. Bypasses
+    // the tenant scope middleware because it's a group-level query.
+    Route::middleware(['auth:sanctum'])
+        ->withoutMiddleware([\App\Http\Middleware\ScopeToCurrentEstablishment::class])
+        ->get('groups/{id}/dashboard', [\App\Http\Controllers\Api\V1\Establishment\GroupDashboardController::class, 'show']);
+
     // Brands are group-scoped. Most actions are platform-admin only.
     Route::prefix('brands')->group(function (): void {
         Route::get('/', [BrandController::class, 'index']);
@@ -375,6 +382,12 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
 
 // Public auth endpoints — outside the auth:sanctum group.
 Route::prefix('auth')->group(function (): void {
+    // Self-service tenant provisioning (Sprint 6B-1). Public,
+    // throttled aggressively to prevent abuse — the limiter is
+    // declared in `App\Providers\RouteServiceProvider` (or the
+    // equivalent) under the `signup` key.
+    Route::post('signup', [AuthController::class, 'signup'])->middleware('throttle:signup');
+
     Route::post('login', [AuthController::class, 'login']);
     Route::post('mfa/challenge', [AuthController::class, 'mfaChallenge']);
     Route::post('password/request-reset', [AuthController::class, 'requestPasswordReset']);
@@ -504,6 +517,36 @@ Route::middleware(['auth:sanctum', 'platform.admin'])
         Route::get('subscriptions', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'subscriptions']);
         Route::post('subscriptions/{id}/suspend', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'suspendSubscription']);
         Route::post('subscriptions/{id}/reactivate', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'reactivateSubscription']);
+    });
+
+// Vendor team management — only super_admins can access.
+Route::middleware(['auth:sanctum', 'vendor:super_admin'])
+    ->prefix('platform/team')
+    ->group(function (): void {
+        Route::get('/', [\App\Http\Controllers\Api\V1\Platform\PlatformTeamController::class, 'index']);
+        Route::post('/', [\App\Http\Controllers\Api\V1\Platform\PlatformTeamController::class, 'store']);
+        Route::match(['put', 'patch'], '{id}', [\App\Http\Controllers\Api\V1\Platform\PlatformTeamController::class, 'update']);
+        Route::delete('{id}', [\App\Http\Controllers\Api\V1\Platform\PlatformTeamController::class, 'destroy']);
+    });
+
+// Customer support — owner-facing (Sprint 6B-3).
+Route::middleware(['auth:sanctum'])->prefix('support')->group(function (): void {
+    Route::get('tickets', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'index']);
+    Route::post('tickets', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'store']);
+    Route::get('tickets/{id}', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'show']);
+    Route::post('tickets/{id}/messages', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'reply']);
+});
+
+// Vendor support console — cross-tenant (Sprint 6B-3). super_admin,
+// support and engineering roles can access; sales and finance
+// cannot (they have other /platform/* surfaces).
+Route::middleware(['auth:sanctum', 'vendor:super_admin,support,engineering'])
+    ->prefix('platform/support')
+    ->group(function (): void {
+        Route::get('tickets', [\App\Http\Controllers\Api\V1\Platform\PlatformSupportController::class, 'index']);
+        Route::get('tickets/{id}', [\App\Http\Controllers\Api\V1\Platform\PlatformSupportController::class, 'show']);
+        Route::post('tickets/{id}/messages', [\App\Http\Controllers\Api\V1\Platform\PlatformSupportController::class, 'reply']);
+        Route::patch('tickets/{id}/status', [\App\Http\Controllers\Api\V1\Platform\PlatformSupportController::class, 'changeStatus']);
     });
 
 // ─── Module 6 — Configuration & Paramétrage (Vol.1 §Module 6) ─────

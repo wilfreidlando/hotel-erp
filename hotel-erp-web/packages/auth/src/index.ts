@@ -11,6 +11,7 @@ export {
   hydrateSession,
   persistSession,
   clearPersistedSession,
+  updateActiveEstablishment,
   useSession,
 } from "./session-store";
 

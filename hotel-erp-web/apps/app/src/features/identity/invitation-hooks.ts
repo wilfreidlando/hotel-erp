@@ -38,7 +38,7 @@ export function useInvitationList(args?: ListInvitationArgs) {
     queryKey: queryKeys.auth.invitations(),
     queryFn: async () => {
       const client = createApiClient({ session });
-      return client.auth.listInvitations();
+      return client.users.listInvitations();
     },
     enabled: !!session,
     placeholderData: keepPreviousData,
@@ -52,7 +52,7 @@ export function useCreateInvitation() {
   return useMutation<Invitation, ApiError, CreateInvitationInput>({
     mutationFn: async (input) => {
       const client = createApiClient({ session });
-      const res = await client.auth.inviteUser(input);
+      const res = await client.users.inviteUser(input);
       return res.data;
     },
     onSuccess: () => {
@@ -67,11 +67,10 @@ export function useRevokeInvitation() {
   const { session } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
-  return useMutation<unknown, ApiError, { id: UUID; reason?: string }>({
+  return useMutation<void, ApiError, { id: UUID; reason?: string }>({
     mutationFn: async ({ id, reason }) => {
       const client = createApiClient({ session });
-      const res = await client.auth.revokeInvitation(id, reason);
-      return res.data;
+      await client.users.revokeInvitation(id, reason ? { reason } : {});
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.auth.invitations() });
@@ -80,3 +79,4 @@ export function useRevokeInvitation() {
     onError: (err) => toast.error(err.message),
   });
 }
+

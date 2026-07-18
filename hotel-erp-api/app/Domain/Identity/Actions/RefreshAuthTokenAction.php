@@ -43,7 +43,7 @@ final class RefreshAuthTokenAction extends BaseAction
 
             return [
                 'token' => $plain,
-                'user' => $user,
+                'user' => $user->refresh()->loadMissing(['userRoles.role', 'establishments']),
             ];
         });
     }

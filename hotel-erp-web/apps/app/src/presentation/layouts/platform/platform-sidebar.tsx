@@ -15,6 +15,7 @@ import {
   Sparkles,
   Activity,
   Globe,
+  Users,
 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import { Avatar, Badge } from "@/presentation/primitives";
@@ -54,7 +55,8 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
   {
     label: "Support",
     items: [
-      { href: "/platform/support", label: "Tickets & incidents", icon: LifeBuoy },
+      { href: "/platform/support", label: "Tickets clients", icon: LifeBuoy },
+      { href: "/platform/team", label: "Équipe plateforme", icon: Users },
       { href: "/platform/audit-logs", label: "Journal d'audit", icon: Activity },
     ],
   },

@@ -42,6 +42,7 @@ final class CreateUserAction extends BaseAction
 
             $this->emit(new UserCreated(
                 user: $user,
+                origin: 'admin_created',
                 actorId: $input->actor_id,
             ));
 

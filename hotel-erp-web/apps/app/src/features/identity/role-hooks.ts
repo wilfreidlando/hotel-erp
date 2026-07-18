@@ -34,7 +34,7 @@ export function useRoleList() {
     queryKey: queryKeys.auth.roles(),
     queryFn: async () => {
       const client = createApiClient({ session });
-      return client.auth.listRoles();
+      return client.users.listRoles();
     },
     enabled: !!session,
   });
@@ -47,7 +47,7 @@ export function useAssignRole() {
   return useMutation<unknown, ApiError, { userId: UUID; input: AssignRoleInput }>({
     mutationFn: async ({ userId, input }) => {
       const client = createApiClient({ session });
-      const res = await client.auth.assignRole(userId, input);
+      const res = await client.users.assignRole(userId, input);
       return res.data;
     },
     onSuccess: () => {
@@ -63,14 +63,17 @@ export function useRevokeRole() {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation<
-    unknown,
+    void,
     ApiError,
     { userId: UUID; userRoleId: UUID; reason?: string }
   >({
     mutationFn: async ({ userId, userRoleId, reason }) => {
       const client = createApiClient({ session });
-      const res = await client.auth.revokeRole(userId, userRoleId, reason);
-      return res.data;
+      await client.users.revokeRole(
+        userId,
+        userRoleId,
+        reason ? { reason } : undefined,
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.auth.users() });
@@ -79,3 +82,4 @@ export function useRevokeRole() {
     onError: (err) => toast.error(err.message),
   });
 }
+

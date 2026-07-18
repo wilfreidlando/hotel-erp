@@ -24,6 +24,7 @@ import type {
   UpdateGroupInput,
   UUID,
 } from "@hotel-erp/domain-types";
+import type { AddHotelToGroupResult } from "@hotel-erp/api-client";
 
 /**
  * Module 1 — Establishment hierarchy hooks.
@@ -269,6 +270,62 @@ export function useCreateEstablishment() {
       toast.success(`${data.name} créé avec succès.`);
     },
     onError: (err) => toast.error(err.message),
+  });
+}
+
+/**
+ * Add a hotel to the current group (Sprint 6B-1.1).
+ *
+ * Wraps the chain-friendly backend endpoint
+ * `POST /establishments/add-hotel` that creates the establishment
+ * AND a trial subscription in one shot. Used by the
+ * `+ Ajouter un hôtel` button on the establishments page and by
+ * the onboarding wizard's "Add another hotel" step.
+ */
+export function useAddHotelToGroup() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<
+    AddHotelToGroupResult,
+    ApiError,
+    {
+      group_id: UUID;
+      name: string;
+      country_code: string;
+      currency: string;
+      plan_code?: "starter" | "professional" | "enterprise" | null;
+      legal_name?: string | null;
+      tax_id?: string | null;
+      timezone?: string | null;
+      star_rating?: number | null;
+      category?: string | null;
+      brand_id?: UUID | null;
+    }
+  >({
+    mutationFn: async (input) => {
+      const client = createApiClient({ session });
+      const res = await client.establishments.addHotelToGroup(input);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: queryKeys.establishments.all });
+      qc.invalidateQueries({ queryKey: ["establishments", "list"] });
+      const trial = data.subscription.trial_ends_at;
+      const days = data.plan.trial_days;
+      toast.success(
+        `${data.establishment.name} créé · ${days} jours d'essai${trial ? ` (jusqu'au ${trial.slice(0, 10)})` : ""}`,
+      );
+    },
+    onError: (err) => {
+      if (err.code === "PLAN_LIMIT_REACHED") {
+        toast.error(
+          "Limite de votre plan atteinte. Passez au plan supérieur pour ajouter un hôtel.",
+        );
+        return;
+      }
+      toast.error(err.message);
+    },
   });
 }
 

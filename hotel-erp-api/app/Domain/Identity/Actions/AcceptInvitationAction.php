@@ -83,6 +83,7 @@ final class AcceptInvitationAction extends BaseAction
 
                 $this->emit(new UserCreated(
                     user: $user,
+                    origin: 'invitation_accepted',
                     actorId: $user->id,
                 ));
             } else {

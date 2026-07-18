@@ -114,8 +114,13 @@ final class MfaLoginChallengeAction extends BaseAction
                 establishmentId: (string) ($challenge->establishment_id ?? ''),
             ));
 
+            // Carry the tenant context on the user payload so the
+            // client can set the default establishment on the session.
+            $user = $user->refresh();
+            $user->loadMissing(['userRoles.role', 'establishments']);
+
             return [
-                'user' => $user->refresh(),
+                'user' => $user,
                 'token' => $tokenPlain,
                 'session' => $session,
             ];

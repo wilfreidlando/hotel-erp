@@ -9,6 +9,7 @@ use App\Domain\Identity\Actions\Inputs\EnableMfaInput;
 use App\Domain\Identity\Actions\Inputs\LoginInput;
 use App\Domain\Identity\Actions\Inputs\LogoutInput;
 use App\Domain\Identity\Actions\Inputs\MfaChallengeInput;
+use App\Domain\Identity\Actions\Inputs\SignupInput;
 use App\Domain\Identity\Actions\AcceptInvitationAction;
 use App\Domain\Identity\Actions\DisableMfaAction;
 use App\Domain\Identity\Actions\EnableMfaAction;
@@ -17,9 +18,8 @@ use App\Domain\Identity\Actions\LogoutAction;
 use App\Domain\Identity\Actions\MfaLoginChallengeAction;
 use App\Domain\Identity\Actions\RefreshAuthTokenAction;
 use App\Domain\Identity\Actions\RequestPasswordResetAction;
-use App\Domain\Identity\Actions\Inputs\RequestPasswordResetInput;
 use App\Domain\Identity\Actions\ResetPasswordAction;
-use App\Domain\Identity\Actions\Inputs\ResetPasswordInput;
+use App\Domain\Identity\Actions\SignupAction;
 use App\Domain\Identity\Actions\VerifyMfaSetupAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Identity\AcceptInvitationRequest;
@@ -29,6 +29,7 @@ use App\Http\Requests\Api\V1\Identity\LoginRequest;
 use App\Http\Requests\Api\V1\Identity\MfaChallengeRequest;
 use App\Http\Requests\Api\V1\Identity\RequestPasswordResetRequest;
 use App\Http\Requests\Api\V1\Identity\ResetPasswordRequest;
+use App\Http\Requests\Api\V1\Identity\SignupRequest;
 use App\Http\Requests\Api\V1\Identity\VerifyMfaSetupRequest;
 use App\Http\Resources\Identity\SessionResource;
 use App\Http\Resources\Identity\UserResource;
@@ -44,6 +45,40 @@ use Illuminate\Routing\Controllers\HasMiddleware;
  */
 final class AuthController extends Controller
 {
+    /**
+     * POST /auth/signup
+     *
+     * Public, rate-limited self-service tenant provisioning
+     * (Sprint 6B-1). The endpoint is documented in
+     * `docs/decisions/0005-api-response-format.md` and gated by
+     * the `throttle:signup` limiter declared in `routes/api.php`.
+     *
+     * On success, returns the same envelope as `/auth/login`
+     * (user + meta.token + meta.session) so the client can
+     * persist the session and skip a follow-up login call.
+     */
+    public function signup(SignupRequest $request, SignupAction $action): JsonResponse
+    {
+        $input = SignupInput::fromRequest($request);
+        $result = $action->execute($input);
+
+        return (new UserResource($result->user))
+            ->additional([
+                'meta' => [
+                    'token' => $result->token,
+                    'session' => (new SessionResource($result->session))->resolve($request),
+                    'tenant' => [
+                        'group_id' => $result->group->id,
+                        'establishment_id' => $result->establishment->id,
+                        'subscription_id' => $result->subscription->id,
+                        'plan_code' => $result->subscription->plan?->code,
+                        'trial_ends_at' => $result->subscription->trial_ends_at?->toIso8601String(),
+                    ],
+                ],
+            ])
+            ->response();
+    }
+
     /**
      * POST /auth/login
      *
@@ -131,7 +166,7 @@ final class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
-        $user->loadMissing(['userRoles.role', 'establishments']);
+        $user->loadMissing(['userRoles.role', 'establishments', 'userRoles.role.permissions']);
 
         return (new UserResource($user))->response();
     }

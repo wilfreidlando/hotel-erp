@@ -61,8 +61,21 @@ use App\Support\Audit\AuditTrailObserver;
 use App\Support\Tenancy\Contracts\TenancyContext;
 use App\Support\Tenancy\RequestTenancyContext;
 use App\Support\Tenancy\TenantScope;
+use App\Support\Mail\MailService;
+use App\Domain\Identity\Events\TenantProvisioned;
+use App\Domain\Identity\Events\UserCreated;
+use App\Domain\Identity\Events\UserInvitationAccepted;
+use App\Domain\Identity\Events\VendorStaffInvited;
+use App\Domain\Support\Events\SupportMessagePosted;
+use App\Domain\Support\Events\SupportTicketOpened;
+use App\Listeners\Identity\SendInvitationAcceptedWelcomeEmail;
+use App\Listeners\Identity\SendTenantOwnerWelcomeEmail;
+use App\Listeners\Identity\SendWelcomeEmail;
+use App\Listeners\Identity\NotifyVendorStaffOfInvite;
+use App\Listeners\Support\SendSupportEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -149,6 +162,7 @@ class DomainServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(TenancyContext::class, RequestTenancyContext::class);
+        $this->app->singleton(MailService::class);
     }
 
     public function boot(): void
@@ -192,5 +206,27 @@ class DomainServiceProvider extends ServiceProvider
         if (app()->environment('staging', 'production')) {
             URL::forceScheme('https');
         }
+
+        $this->registerDomainListeners();
+    }
+
+    /**
+     * Wire every domain event to its listener. Every entry MUST
+     * pass through {@see MailService} on the way out — direct
+     * `Mail::send()` / `Mail::queue()` calls are forbidden by
+     * architecture review.
+     */
+    private function registerDomainListeners(): void
+    {
+        // Identity — welcome emails.
+        EventFacade::listen(UserCreated::class, SendWelcomeEmail::class);
+        EventFacade::listen(TenantProvisioned::class, SendTenantOwnerWelcomeEmail::class);
+        EventFacade::listen(UserInvitationAccepted::class, SendInvitationAcceptedWelcomeEmail::class);
+        EventFacade::listen(VendorStaffInvited::class, NotifyVendorStaffOfInvite::class);
+
+        // Support — ticket opened / vendor reply (single listener
+        // dispatches by event type in handle()).
+        EventFacade::listen(SupportTicketOpened::class, SendSupportEmail::class);
+        EventFacade::listen(SupportMessagePosted::class, SendSupportEmail::class);
     }
 }

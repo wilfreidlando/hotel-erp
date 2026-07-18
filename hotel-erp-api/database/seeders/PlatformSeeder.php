@@ -43,12 +43,40 @@ class PlatformSeeder extends Seeder
             ['email' => 'admin@hotel-erp.local'],
             [
                 'name' => 'Platform Admin',
-                'password' => Hash::make('admin'),
+                // Sprint 6B-1.3: the frontend login form validates
+                // minLength=8, so the seed password must be at least
+                // 8 chars (the old "admin" was only 4). All seed
+                // accounts share the same demo password for easy
+                // testing.
+                'password' => Hash::make('Demo1234!'),
                 'is_platform_admin' => true,
+                'vendor_role' => 'super_admin',
                 'email_verified_at' => now(),
                 'locale' => 'fr',
             ],
         );
+
+        // Demo vendor staff — one per role, for testing the /platform
+        // role-based gating. Password is the role name for clarity.
+        $demoStaff = [
+            ['email' => 'sales@hotel-erp.local', 'name' => 'Camille Ventes', 'vendor_role' => 'sales', 'password' => 'Demo1234!'],
+            ['email' => 'support@hotel-erp.local', 'name' => 'Léo Support', 'vendor_role' => 'support', 'password' => 'Demo1234!'],
+            ['email' => 'finance@hotel-erp.local', 'name' => 'Ana Finance', 'vendor_role' => 'finance', 'password' => 'Demo1234!'],
+            ['email' => 'engineering@hotel-erp.local', 'name' => 'Noa Ingénierie', 'vendor_role' => 'engineering', 'password' => 'Demo1234!'],
+        ];
+        foreach ($demoStaff as $member) {
+            User::firstOrCreate(
+                ['email' => $member['email']],
+                [
+                    'name' => $member['name'],
+                    'password' => Hash::make($member['password']),
+                    'is_platform_admin' => true,
+                    'vendor_role' => $member['vendor_role'],
+                    'email_verified_at' => now(),
+                    'locale' => 'fr',
+                ],
+            );
+        }
     }
 
     private function seedPlans(): void

@@ -33,6 +33,7 @@ export interface User {
   name: string;
   locale: string;
   is_platform_admin: boolean;
+  vendor_role?: VendorRoleValue | null;
   mfa_enabled: boolean;
   email_verified_at: ISODateString | null;
   last_login_at: ISODateString | null;
@@ -67,6 +68,74 @@ export interface Session {
   last_used_at: ISODateString | null;
   expires_at: ISODateString;
   created_at: ISODateString;
+  is_current?: boolean;
+  is_active?: boolean;
+  login_at?: ISODateString | null;
+  last_activity_at?: ISODateString | null;
+}
+
+// ---- Vendor roles (Sprint 6B-2) -------------------------------------------
+
+export type VendorRoleValue =
+  | "super_admin"
+  | "sales"
+  | "support"
+  | "finance"
+  | "engineering";
+
+export const VENDOR_ROLE_VALUES: VendorRoleValue[] = [
+  "super_admin",
+  "sales",
+  "support",
+  "finance",
+  "engineering",
+];
+
+export const VENDOR_ROLE_LABEL: Record<VendorRoleValue, string> = {
+  super_admin: "Super administrateur",
+  sales: "Commercial",
+  support: "Support client",
+  finance: "Finance",
+  engineering: "Ingénierie",
+};
+
+export const VENDOR_ROLE_DESCRIPTION: Record<VendorRoleValue, string> = {
+  super_admin: "Accès complet — gestion de l'équipe, billing, support, technique.",
+  sales: "Pipeline commercial, leads, KPIs MRR/ARR, démos.",
+  support: "Tickets clients, impersonation, audit log opérationnel.",
+  finance: "Subscriptions, factures, export comptable, dunning.",
+  engineering: "Audit log, feature flags, erreurs. Pas d'accès billing.",
+};
+
+/** Vendor staff member (Sprint 6B-2) — same shape as `User` but
+ *  guaranteed to have `is_platform_admin = true` and a non-null
+ *  `vendor_role`. Returned by the `/platform/team` endpoint. */
+export interface VendorStaffMember {
+  id: UUID;
+  email: string;
+  name: string;
+  locale: string;
+  vendor_role: VendorRoleValue;
+  vendor_role_label: string | null;
+  mfa_enabled: boolean;
+  last_login_at: ISODateString | null;
+  last_login_ip: string | null;
+  email_verified_at: ISODateString | null;
+  created_at: ISODateString | null;
+}
+
+export interface InviteVendorStaffArgs {
+  email: string;
+  name: string;
+  vendor_role: VendorRoleValue;
+  password: string;
+  locale?: string | null;
+}
+
+export interface UpdateVendorStaffArgs {
+  vendor_role: VendorRoleValue;
+  name?: string;
+  locale?: string;
 }
 
 /** API response shape: `data` wraps the User, `meta` carries the token. */
@@ -128,9 +197,10 @@ export interface AssignRoleInput {
   metadata?: Record<string, unknown> | null;
 }
 
-/** Revoke a role binding via `DELETE /api/v1/users/{userId}/roles/{userRoleId}`. */
+/** Revoke a role binding via `DELETE /api/v1/users/{userId}/roles/{userRoleId}`.
+ *  The `user_role_id` lives in the URL — the body only carries the
+ *  optional `reason`. */
 export interface RevokeRoleInput {
-  user_role_id: UUID;
   reason?: string | null;
 }
 

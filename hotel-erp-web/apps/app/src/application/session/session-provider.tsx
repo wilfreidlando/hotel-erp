@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   hydrateSession,
   persistSession,
+  updateActiveEstablishment,
   clearPersistedSession,
   createApiClient,
   type Session,
@@ -26,6 +27,12 @@ export interface SessionContextValue {
   signOut: () => Promise<void>;
   /** Refresh the current token (called automatically on 401). */
   refresh: () => Promise<void>;
+  /** Switch the active establishment (multi-tenant owners). */
+  setEstablishment: (establishmentId: string | null) => Promise<void>;
+  /** Replace the current Session wholesale. Used by the self-service
+   *  signup flow to persist the freshly-issued session without a
+   *  follow-up login call. */
+  setSession: (session: Session | null) => void;
 }
 
 export type LoginResult =
@@ -53,6 +60,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const persistNew = React.useCallback(async (resp: LoginResponse): Promise<Session> => {
+    // Pick the default establishment from the user payload. The
+    // backend now eager-loads `user.establishments` and
+    // `user.userRoles` on /auth/login, /auth/mfa/challenge and
+    // /auth/refresh (since Sprint 6A). We pick the first active
+    // establishment — the same rule the backend uses to default
+    // the X-Establishment-Id header.
+    const defaultEst = pickDefaultEstablishmentId(resp.data);
     const s = await persistSession({
       token: resp.meta.token,
       user: resp.data,
@@ -60,6 +74,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         ? // Sanctum default expiry (we don't have expires_at in meta) — refresh in 24h.
           24 * 60 * 60 * 1000
         : 24 * 60 * 60 * 1000,
+      establishmentId: defaultEst,
       locale: resp.data.locale,
     });
     setSession(s);
@@ -126,10 +141,64 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setSession(null);
   }, [session]);
 
+  const setEstablishment = React.useCallback(
+    async (establishmentId: string | null) => {
+      if (!session) return;
+      const next = await updateActiveEstablishment(session, establishmentId);
+      setSession(next);
+    },
+    [session],
+  );
+
   const value = React.useMemo<SessionContextValue>(
-    () => ({ session, hydrated, signIn, verifyMfa, signOut, refresh }),
-    [session, hydrated, signIn, verifyMfa, signOut, refresh],
+    () => ({
+      session,
+      hydrated,
+      signIn,
+      verifyMfa,
+      signOut,
+      refresh,
+      setEstablishment,
+      setSession,
+    }),
+    [
+      session,
+      hydrated,
+      signIn,
+      verifyMfa,
+      signOut,
+      refresh,
+      setEstablishment,
+    ],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+/**
+ * Choose the default establishment the session should be bound to.
+ *
+ * Mirrors the backend's {@see \App\Domain\Identity\Actions\LoginAction::pickDefaultEstablishmentId}
+ * so the client and the server pick the same establishment.
+ *
+ * Priority:
+ *   1. First ACTIVE establishment in `user.establishments` (alphabetical).
+ *   2. First establishment the user holds a non-revoked role on.
+ *   3. First establishment at all (regardless of active flag).
+ *   4. `null` for platform-only admins.
+ */
+function pickDefaultEstablishmentId(
+  user: LoginResponse["data"],
+): string | null {
+  const list = (user.establishments ?? []).filter((e) => e.active !== false);
+  if (list.length > 0 && list[0]) {
+    return list[0].id;
+  }
+  const roles = user.roles ?? [];
+  const viaRole = roles.find((r) => r.establishment_id && r.is_active);
+  if (viaRole && viaRole.establishment_id) {
+    return viaRole.establishment_id;
+  }
+  const any = (user.establishments ?? [])[0];
+  return any ? any.id : null;
 }

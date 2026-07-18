@@ -198,6 +198,36 @@ export async function clearPersistedSession(): Promise<void> {
   emit();
 }
 
+/**
+ * Switch the active establishment on a live session and persist the
+ * choice. Used by the EstablishmentSwitcher in the topbar.
+ *
+ * Returns the new Session value (or the original when called
+ * server-side / without storage).
+ */
+export async function updateActiveEstablishment(
+  session: Session,
+  establishmentId: string | null,
+): Promise<Session> {
+  const next: Session = { ...session, establishmentId };
+  const subtle = getSubtle();
+  if (typeof window !== "undefined") {
+    try {
+      if (!subtle) {
+        savePlaintext(next);
+      } else {
+        const enc = await encrypt(next);
+        window.localStorage.setItem(STORAGE_KEY, enc);
+      }
+    } catch {
+      // ignore — in-memory state still flips
+    }
+  }
+  storeState = { session: next, hydrated: true };
+  emit();
+  return next;
+}
+
 export function useSession(): { session: Session | null; hydrated: boolean } {
   return React.useSyncExternalStore(
     (cb) => {

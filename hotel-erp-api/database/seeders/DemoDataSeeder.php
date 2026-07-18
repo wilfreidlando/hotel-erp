@@ -58,12 +58,16 @@ class DemoDataSeeder extends Seeder
             ],
         );
 
-        // The admin user
+        // The admin user (the PlatformSeeder is authoritative; we
+        // only re-create the row here so `migrate:fresh` on a fresh
+        // volume still works even if the seeders run in isolation).
+        // Password is 9+ chars to satisfy the frontend login form
+        // minLength=8 validation (see PlatformSeeder for context).
         User::firstOrCreate(
             ['email' => 'admin@hotel-erp.local'],
             [
                 'name' => 'Platform Admin',
-                'password' => Hash::make('admin'),
+                'password' => Hash::make('Demo1234!'),
                 'is_platform_admin' => true,
                 'email_verified_at' => now(),
                 'locale' => 'fr',
@@ -75,7 +79,7 @@ class DemoDataSeeder extends Seeder
             ['email' => 'reception@hotel-erp.local'],
             [
                 'name' => 'Réceptionniste Demo',
-                'password' => Hash::make('reception'),
+                'password' => Hash::make('Demo1234!'),
                 'is_platform_admin' => false,
                 'email_verified_at' => now(),
                 'locale' => 'fr',

@@ -1,7 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Plus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Plus,
+  X,
+  Building2,
+  Sparkles,
+  Hotel as HotelIcon,
+  ArrowRight,
+} from "lucide-react";
 import {
   PageHeader,
   Button,
@@ -23,6 +31,8 @@ import {
   useGroupList,
   useBrandList,
 } from "../hooks";
+import { useCurrentSubscription } from "@/features/subscription/hooks";
+import { AddHotelSheet } from "./add-hotel-sheet";
 import type {
   Establishment,
   EstablishmentCategory,
@@ -69,18 +79,27 @@ const STATUS_LABEL_MAP: Record<EstablishmentCategory, string> = {
 };
 
 export function EstablishmentListPage() {
+  const router = useRouter();
   const [search, setSearch] = React.useState("");
   const [status, setStatus] = React.useState<EstablishmentStatus | "">("");
   const [openCreate, setOpenCreate] = React.useState(false);
+  const [openAddHotel, setOpenAddHotel] = React.useState(false);
   const [editing, setEditing] = React.useState<Establishment | null>(null);
 
   const { data, isLoading, error } = useEstablishmentList({
     search: search || undefined,
     status: status || undefined,
   });
+  const currentSub = useCurrentSubscription();
   const del = useDeleteEstablishment();
 
   const items = data?.data ?? [];
+  const activeCount = items.filter(
+    (e) => e.status !== "archived",
+  ).length;
+  const planMax = currentSub.data?.plan.max_establishments ?? 0;
+  const isAtLimit = planMax > 0 && activeCount >= planMax;
+  const groupId = items[0]?.group_id;
 
   return (
     <div className="space-y-8">
@@ -89,13 +108,28 @@ export function EstablishmentListPage() {
         title="Établissements"
         description="Vue d'ensemble de votre portefeuille. La création d'un établissement est rattachée au groupe actif ; le serveur résout automatiquement `group_id`."
         actions={
-          <Button
-            variant="gold"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => setOpenCreate(true)}
-          >
-            Nouvel établissement
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="gold"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => setOpenAddHotel(true)}
+              disabled={!groupId || isAtLimit}
+              title={
+                isAtLimit
+                  ? `Limite du plan ${currentSub.data?.plan.code ?? ""} atteinte`
+                  : "Ajouter un hôtel à votre groupe"
+              }
+            >
+              Ajouter un hôtel
+            </Button>
+            <Button
+              variant="outline"
+              leftIcon={<Building2 className="h-4 w-4" />}
+              onClick={() => setOpenCreate(true)}
+            >
+              Configuration avancée
+            </Button>
+          </div>
         }
       />
 
@@ -134,9 +168,55 @@ export function EstablishmentListPage() {
         </CardContent>
       </Card>
 
-      <p className="text-xs text-ink-500">
-        <span className="font-mono tabular-nums text-ink-900">{items.length}</span> établissement{items.length > 1 ? "s" : ""}
-      </p>
+      {/* Plan quota card — visible when the user is on a paid plan */}
+      {currentSub.data && (
+        <Card>
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-canvas-subtle text-gold-700">
+                <HotelIcon className="h-4 w-4" aria-hidden />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-ink-900">
+                  Plan{" "}
+                  <span className="font-display">
+                    {currentSub.data.plan.name}
+                  </span>
+                </p>
+                <p className="text-xs text-ink-500">
+                  <span className="font-mono tabular-nums text-ink-900">
+                    {activeCount}
+                  </span>{" "}
+                  hôtel{activeCount > 1 ? "s" : ""} actif
+                  {activeCount > 1 ? "s" : ""} ·{" "}
+                  {planMax === 0 || planMax >= 999
+                    ? "illimité"
+                    : `Quota : ${activeCount} / ${planMax}`}
+                </p>
+              </div>
+            </div>
+            {isAtLimit ? (
+              <Button
+                variant="gold"
+                size="sm"
+                leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                onClick={() => router.push("/subscription")}
+              >
+                Passer au plan supérieur
+              </Button>
+            ) : planMax > 0 ? (
+              <p className="text-[11px] text-ink-500">
+                Vous pouvez encore ajouter{" "}
+                <span className="font-mono tabular-nums text-ink-900">
+                  {planMax - activeCount}
+                </span>{" "}
+                hôtel{planMax - activeCount > 1 ? "s" : ""}.
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+      )}
 
       {isLoading && <PageSpinner label="Chargement des établissements…" />}
       {error && (
@@ -234,6 +314,14 @@ export function EstablishmentListPage() {
 
       {openCreate && (
         <EstablishmentSheet mode="create" onClose={() => setOpenCreate(false)} />
+      )}
+      {openAddHotel && groupId && (
+        <AddHotelSheet
+          open={openAddHotel}
+          onClose={() => setOpenAddHotel(false)}
+          groupId={groupId}
+          currentPlanCode={currentSub.data?.plan.code}
+        />
       )}
       {editing && (
         <EstablishmentSheet

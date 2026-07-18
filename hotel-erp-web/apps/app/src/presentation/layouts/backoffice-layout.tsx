@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { Hotel } from "lucide-react";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
+import { EstablishmentSwitcher } from "./establishment-switcher";
 import { PageSpinner } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
 import { setActiveEstablishment } from "@hotel-erp/state";
@@ -96,6 +97,7 @@ export function BackofficeLayout({ children }: { children: React.ReactNode }) {
             role: "Direction",
           }}
           onSignOut={handleSignOut}
+          beforeActions={<EstablishmentSwitcher />}
         />
         <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-12">
           {children}

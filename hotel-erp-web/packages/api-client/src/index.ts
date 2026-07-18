@@ -23,10 +23,14 @@ export { HotelErpClient } from "./client";
 export { AuthClient } from "./modules/auth";
 export type {
   LoginArgs,
+  MfaChallengeArgs,
   ListUsersArgs,
   CreateUserArgs,
   UpdateUserArgs,
   ChangePasswordArgs,
+  SignupArgs,
+  SignupResult,
+  SignupTenant,
 } from "./modules/auth";
 
 export { EstablishmentsClient } from "./modules/establishments";
@@ -36,7 +40,10 @@ export type {
   ListEstablishmentsArgs,
   ListDepartmentsArgs,
   ListTerminalsArgs,
+  AddHotelToGroupArgs,
+  AddHotelToGroupResult,
 } from "./modules/establishments";
+export type { GroupDashboard } from "@hotel-erp/domain-types";
 
 export { RoomsClient } from "./modules/rooms";
 export type { ListRoomsArgs, GetRackArgs } from "./modules/rooms";
@@ -89,6 +96,25 @@ export { PosClient } from "./modules/pos";
 export { ServicesClient } from "./modules/services";
 
 export { PlatformClient } from "./modules/platform";
+
+export { VendorClient } from "./modules/vendor";
+export type {
+  VendorStaffMember,
+  VendorRoleValue,
+  InviteVendorStaffArgs,
+  UpdateVendorStaffArgs,
+} from "./modules/vendor";
+
+export { SupportClient } from "./modules/support";
+export type { ListSupportTicketsArgs } from "./modules/support";
+
+export { UsersClient } from "./modules/users";
+export type {
+  ListUsersArgs as UsersListArgs,
+  CreateUserArgs as UsersCreateArgs,
+  UpdateUserArgs as UsersUpdateArgs,
+  ChangePasswordArgs as UsersChangePasswordArgs,
+} from "./modules/users";
 
 // Envelope types — re-exported from `@hotel-erp/domain-types` for
 // convenience so consumers don't need a second import.

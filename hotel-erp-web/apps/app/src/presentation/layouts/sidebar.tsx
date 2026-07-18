@@ -18,6 +18,8 @@ import {
   Utensils,
   Wrench,
   Plug,
+  LifeBuoy,
+  UserCog,
   Users,
   ChevronsLeft,
   ChevronsRight,
@@ -53,6 +55,18 @@ const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    label: "Aide",
+    items: [
+      { href: "/support", label: "Support Maison", icon: LifeBuoy },
+    ],
+  },
+  {
+    label: "Compte",
+    items: [
+      { href: "/account", label: "Mon compte", icon: UserCog },
+    ],
+  },
+  {
     label: "Opérations",
     items: [
       { href: "/rooms", label: "Chambres", icon: BedDouble },
@@ -62,6 +76,7 @@ const NAV_SECTIONS: NavSection[] = [
       { href: "/pos", label: "Restaurant / Bar", icon: Coffee },
       { href: "/services", label: "Services", icon: Utensils },
       { href: "/billing", label: "Facturation", icon: Receipt },
+      { href: "/departments", label: "Départements", icon: Building2 },
     ],
   },
   {

@@ -32,6 +32,7 @@
 export * from "./common";
 export * from "./identity";
 export * from "./establishment";
+export * from "./group-dashboard";
 export * from "./room";
 export * from "./room-category";
 export * from "./configuration";
@@ -41,6 +42,7 @@ export * from "./check-in";
 export * from "./housekeeping";
 export * from "./maintenance";
 export * from "./subscription";
+export * from "./support";
 export * from "./folio";
 export * from "./guest";
 export * from "./billing";

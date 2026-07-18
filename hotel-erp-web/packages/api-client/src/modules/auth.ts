@@ -58,8 +58,87 @@ export interface ChangePasswordArgs {
   new_password: string;
 }
 
+/** Self-service signup payload (POST /auth/signup). */
+export interface SignupArgs {
+  email: string;
+  password: string;
+  name: string;
+  hotel_name: string;
+  country_code: string;
+  currency?: string | null;
+  plan_code: "starter" | "professional" | "enterprise";
+  locale?: string | null;
+}
+
+export interface SignupTenant {
+  group_id: string;
+  establishment_id: string;
+  subscription_id: string;
+  plan_code: string | null;
+  trial_ends_at: string | null;
+}
+
+/** Response shape of POST /auth/signup (same envelope as /auth/login). */
+export interface SignupResult {
+  user: User;
+  token: string;
+  session?: Session;
+  tenant: SignupTenant;
+}
+
 export class AuthClient {
   public constructor(private readonly http: HttpClient) {}
+
+  /**
+   * POST /auth/signup — public, rate-limited self-service tenant
+   * provisioning (Sprint 6B-1).
+   *
+   * On success returns the same envelope as `/auth/login` plus a
+   * `meta.tenant` block carrying the new Group, Establishment,
+   * Subscription and trial end date. The client uses this to
+   * persist the session (skipping a follow-up login) and to
+   * redirect to the onboarding wizard.
+   *
+   * Failure modes (translated to the standard error envelope):
+   *   - 409 SIGNUP_EMAIL_TAKEN    — the email is already in use
+   *   - 422 SIGNUP_PLAN_INVALID   — the plan code doesn't exist or
+   *                                  is not public / not active
+   *   - 422 VALIDATION_FAILED     — any field-level error
+   *   - 429 RATE_LIMIT_EXCEEDED   — too many attempts from this IP
+   */
+  public async signup(args: SignupArgs): Promise<SignupResult> {
+    const payload = {
+      email: args.email,
+      password: args.password,
+      name: args.name,
+      hotel_name: args.hotel_name,
+      country_code: args.country_code,
+      currency: args.currency ?? null,
+      plan_code: args.plan_code,
+      locale: args.locale ?? null,
+    };
+    type RawResponse = ApiResponse<User> & {
+      meta?: {
+        token?: string;
+        session?: Session;
+        tenant?: SignupTenant;
+      };
+    };
+    const res = await this.http.fetchJson<RawResponse>("/auth/signup", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    const meta = res.meta ?? {};
+    if (typeof meta.token !== "string" || typeof meta.tenant !== "object") {
+      throw new Error("Réponse signup inattendue — token ou tenant manquant.");
+    }
+    return {
+      user: res.data,
+      token: meta.token,
+      session: meta.session,
+      tenant: meta.tenant,
+    };
+  }
 
   /**
    * POST /auth/login.
@@ -119,148 +198,11 @@ export class AuthClient {
     );
   }
 
-  /** DELETE /auth/mfa — disables MFA on the authenticated user. */
-  public async mfaDisable(current_password: string): Promise<ApiResponse<{ mfa_enabled: boolean }>> {
-    return this.http.fetchJson<ApiResponse<{ mfa_enabled: boolean }>>("/auth/mfa", {
-      method: "DELETE",
-      body: JSON.stringify({ current_password }),
-    });
-  }
-
-  /** POST /auth/password/request-reset (public). */
-  public async requestPasswordReset(email: string, locale?: string): Promise<ApiResponse<{ sent: boolean }>> {
-    return this.http.fetchJson<ApiResponse<{ sent: boolean }>>(
-      "/auth/password/request-reset",
-      { method: "POST", body: JSON.stringify({ email, locale }) },
-    );
-  }
-
-  /** POST /auth/password/reset (public). */
-  public async resetPassword(args: {
-    email: string;
-    token: string;
-    new_password: string;
-  }): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>("/auth/password/reset", {
-      method: "POST",
-      body: JSON.stringify(args),
-    });
-  }
-
-  // ---- Users (admin) --------------------------------------------------
-
-  public async listUsers(args?: ListUsersArgs): Promise<PaginatedResult<User>> {
-    const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<User>>(`/users${qs}`);
-  }
-
-  public async getMe(): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>("/users/me");
-  }
-
-  public async getUser(id: string): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>(`/users/${id}`);
-  }
-
-  public async createUser(input: CreateUserArgs): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>(`/users`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-
-  public async updateUser(id: string, input: UpdateUserArgs): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>(`/users/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(input),
-    });
-  }
-
-  public async changePassword(id: string, args: ChangePasswordArgs): Promise<ApiResponse<{ message: string }>> {
-    return this.http.fetchJson<ApiResponse<{ message: string }>>(`/users/${id}/password`, {
-      method: "POST",
-      body: JSON.stringify(args),
-    });
-  }
-
-  public async deleteUser(id: string): Promise<void> {
-    await this.http.fetchJson<null>(`/users/${id}`, { method: "DELETE" });
-  }
-
-  // ---- Roles (Module 4 Admin & Sécurité) ------------------------------
-
-  public async listRoles(): Promise<PaginatedResult<Role>> {
-    return this.http.fetchJson<PaginatedResult<Role>>("/roles");
-  }
-
-  public async assignRole(
-    userId: string,
-    input: AssignRoleInput,
-  ): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>(
-      `/users/${userId}/roles`,
-      { method: "POST", body: JSON.stringify(input) },
-    );
-  }
-
-  public async revokeRole(
-    userId: string,
-    userRoleId: string,
-    reason?: string,
-  ): Promise<ApiResponse<User>> {
-    const body: RevokeRoleInput = { user_role_id: userRoleId, reason: reason ?? null };
-    return this.http.fetchJson<ApiResponse<User>>(
-      `/users/${userId}/roles/${userRoleId}`,
-      { method: "DELETE", body: JSON.stringify(body) },
-    );
-  }
-
-  // ---- Invitations (Module 4 onboarding) -------------------------------
-
-  public async listInvitations(): Promise<PaginatedResult<Invitation>> {
-    return this.http.fetchJson<PaginatedResult<Invitation>>("/invitations");
-  }
-
-  public async getInvitation(id: string): Promise<ApiResponse<Invitation>> {
-    return this.http.fetchJson<ApiResponse<Invitation>>(`/invitations/${id}`);
-  }
-
-  public async inviteUser(
-    input: CreateInvitationInput,
-  ): Promise<ApiResponse<Invitation>> {
-    return this.http.fetchJson<ApiResponse<Invitation>>(`/invitations`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-
-  public async revokeInvitation(
-    id: string,
-    reason?: string,
-  ): Promise<ApiResponse<{ revoked: boolean }>> {
-    const body: RevokeInvitationInput = { reason: reason ?? null };
-    return this.http.fetchJson<ApiResponse<{ revoked: boolean }>>(
-      `/invitations/${id}`,
-      { method: "DELETE", body: JSON.stringify(body) },
-    );
-  }
-
-  // ---- Sessions (self) ------------------------------------------------
-
-  public async listSessions(): Promise<PaginatedResult<Session>> {
-    return this.http.fetchJson<PaginatedResult<Session>>(`/sessions`);
-  }
-
-  public async revokeSession(id: string): Promise<void> {
-    await this.http.fetchJson<null>(`/sessions/${id}`, { method: "DELETE" });
-  }
-
-  public async revokeOtherSessions(): Promise<ApiResponse<{ revoked_count: number }>> {
-    return this.http.fetchJson<ApiResponse<{ revoked_count: number }>>(
-      "/sessions/revoke-others",
-      { method: "POST" },
+  /** DELETE /auth/mfa — disable MFA on the current user. */
+  public async mfaDisable(currentPassword: string): Promise<ApiResponse<{ mfa_enabled: boolean }>> {
+    return this.http.fetchJson<ApiResponse<{ mfa_enabled: boolean }>>(
+      "/auth/mfa",
+      { method: "DELETE", body: JSON.stringify({ current_password: currentPassword }) },
     );
   }
 }
-
-export type { MfaChallengeRequired };

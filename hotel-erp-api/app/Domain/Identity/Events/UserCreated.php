@@ -8,21 +8,20 @@ use App\Domain\Identity\Models\User;
 use App\Domain\Support\DomainEvent;
 
 /**
- * Emitted when a new user is created and persisted.
- *
- * Listeners (typical, all queued):
- *   - Send a "Welcome" email with the temporary password or
- *     invitation link.
- *   - Audit log entry (handled by the AuditTrailObserver on the
- *     model, but the event lets us add cross-cutting listeners).
- *   - Notification to the inviting admin.
+ * Emitted when a brand-new user is created (signup, invitation
+ * accept, etc.). Listeners (typical):
+ *   - Send the "Welcome" email (or invite-accept confirmation).
+ *   - Audit log entry.
+ *   - Trigger the CRM lifecycle (vendor's sales pipeline).
  */
 final class UserCreated extends DomainEvent
 {
     public function __construct(
         public readonly User $user,
-        public readonly string $actorId,
-        string $establishmentId = '') {
+        public readonly string $origin,
+        public readonly ?string $actorId = null,
+        string $establishmentId = '',
+    ) {
         parent::__construct($establishmentId);
     }
 }

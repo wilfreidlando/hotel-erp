@@ -19,6 +19,7 @@ export interface ServerSession {
   session: Session;
   user: User;
   isPlatformAdmin: boolean;
+  establishmentId: string | null;
 }
 
 export async function getSession(): Promise<ServerSession | null> {
@@ -50,19 +51,41 @@ export async function getSession(): Promise<ServerSession | null> {
 
     // Reconstruct a Session-like object from the user payload. Token is
     // NOT reconstructed (the cookie holds it); we only need identity.
+    // Pick a default establishment so Server Components that call
+    // `useEstablishmentId()` get a non-null value on first render.
+    const defaultEst = pickDefaultEstablishmentId(user);
     const session: Session = {
       token: "",
       user,
       expiresAt: Date.now() + 60 * 60 * 1000,
-      establishmentId: null,
+      establishmentId: defaultEst,
       locale: user.locale ?? "fr",
     };
     return {
       session,
       user,
       isPlatformAdmin: Boolean(user.is_platform_admin),
+      establishmentId: defaultEst,
     };
   } catch {
     return null;
   }
+}
+
+/**
+ * Same default-establishment rule as the client-side
+ * SessionProvider (see Sprint 6A). Priority: active pivot row,
+ * then active user_role, then any establishment.
+ */
+function pickDefaultEstablishmentId(user: User): string | null {
+  const active = (user.establishments ?? []).filter((e) => e.active !== false);
+  if (active.length > 0 && active[0]) {
+    return active[0].id;
+  }
+  const viaRole = (user.roles ?? []).find((r) => r.establishment_id && r.is_active);
+  if (viaRole?.establishment_id) {
+    return viaRole.establishment_id;
+  }
+  const any = (user.establishments ?? [])[0];
+  return any ? any.id : null;
 }

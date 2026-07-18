@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Establishment;
 
+use App\Domain\Establishment\Actions\AddHotelToGroupAction;
+use App\Domain\Establishment\Actions\AddHotelToGroupInput;
 use App\Domain\Establishment\Actions\CreateEstablishmentAction;
 use App\Domain\Establishment\Actions\Inputs\CreateEstablishmentInput;
 use App\Domain\Establishment\Actions\Inputs\UpdateEstablishmentInput;
@@ -13,6 +15,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\CreateEstablishmentRequest;
 use App\Http\Requests\Api\V1\Establishment\UpdateEstablishmentRequest;
 use App\Http\Resources\EstablishmentResource;
+use App\Http\Resources\Subscription\SubscriptionResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -60,6 +63,74 @@ public function index(Request $request): JsonResponse
         $establishment = $action->execute($input);
 
         return (new EstablishmentResource($establishment))->response()->setStatusCode(201);
+    }
+
+    /**
+     * POST /api/v1/establishments/add-hotel
+     *
+     * Chain-friendly endpoint: adds a new hotel to the caller's
+     * group and auto-provisions a trial subscription for it.
+     * Used by `/onboarding` and the `+ Ajouter un hôtel` button
+     * on `/establishments`.
+     *
+     * Response: 201 with `{ data: { establishment, subscription,
+     * plan }, meta: { group_id, plan_code, trial_ends_at } }`.
+     *
+     * Failure modes:
+     *   - 403 — caller is not a group_admin on the target group
+     *   - 422 — payload validation failed
+     *   - 402 — `PlanLimitReachedException` (group has exhausted
+     *     the current plan's `included_establishments`)
+     */
+    public function addHotel(
+        \App\Http\Requests\Api\V1\Establishment\AddHotelToGroupRequest $request,
+        AddHotelToGroupAction $action,
+    ): JsonResponse {
+        $user = $request->user();
+        $data = $request->validated();
+
+        $result = $action->execute(new AddHotelToGroupInput(
+            group_id: $data['group_id'],
+            name: $data['name'],
+            legal_name: $data['legal_name'] ?? null,
+            tax_id: $data['tax_id'] ?? null,
+            country_code: $data['country_code'],
+            currency: $data['currency'],
+            timezone: $data['timezone'] ?? null,
+            star_rating: $data['star_rating'] ?? null,
+            category: $data['category'] ?? null,
+            brand_id: $data['brand_id'] ?? null,
+            address: $data['address'] ?? null,
+            coordinates: $data['coordinates'] ?? null,
+            check_in_time: $data['check_in_time'] ?? null,
+            check_out_time: $data['check_out_time'] ?? null,
+            settings: $data['settings'] ?? null,
+            preferred_plan_code: $data['plan_code'] ?? null,
+            actor_id: (string) $user->getAuthIdentifier(),
+        ));
+
+        return response()->json([
+            'data' => [
+                'establishment' => (new EstablishmentResource($result->establishment))->resolve($request),
+                'subscription' => (new SubscriptionResource($result->subscription))->resolve($request),
+                'plan' => [
+                    'id' => $result->plan->id,
+                    'code' => $result->plan->code,
+                    'name' => $result->plan->name,
+                    'trial_days' => $result->plan->trial_days,
+                    'included_establishments' => $result->plan->included_establishments,
+                ],
+            ],
+            'meta' => [
+                'request_id' => $request->headers->get(
+                    'X-Request-Id',
+                    (string) \Illuminate\Support\Str::ulid()
+                ),
+                'group_id' => $result->group->id,
+                'plan_code' => $result->plan->code,
+                'trial_ends_at' => $result->subscription->trial_ends_at?->toIso8601String(),
+            ],
+        ], 201);
     }
 
     public function update(UpdateEstablishmentRequest $request, string $id, UpdateEstablishmentAction $action): JsonResponse

@@ -78,6 +78,23 @@ return [
             ],
         ],
 
+        // `mail` channel — every dispatch from {@see \App\Support\Mail\MailService}
+        // is recorded here (JSON in prod, plain in dev) so we can audit
+        // exactly which transactional emails went out and to whom.
+        // Operates at info+ level; the channel writes to stderr so the
+        // same log pipeline picks it up.
+        'mail' => [
+            'driver' => 'monolog',
+            'level' => 'info',
+            'handler' => StreamHandler::class,
+            'formatter' => env('LOG_JSON', 'true') === 'true'
+                ? \Monolog\Formatter\JsonFormatter::class
+                : \Monolog\Formatter\LineFormatter::class,
+            'with' => [
+                'stream' => 'php://stderr',
+            ],
+        ],
+
         'null' => [
             'driver' => 'monolog',
             'handler' => NullHandler::class,

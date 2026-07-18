@@ -126,7 +126,7 @@ export interface Department {
   code: string;
   description: string | null;
   parent_id: UUID | null;
-  is_active: boolean;
+  is_operational: boolean;
   created_at: ISODateString;
   updated_at: ISODateString;
 }
@@ -217,6 +217,7 @@ export type CreateDepartmentInput = {
   code: string;
   description?: string | null;
   parent_id?: UUID | null;
+  is_operational?: boolean;
 };
 
 export type RegisterTerminalInput = {

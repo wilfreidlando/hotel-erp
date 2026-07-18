@@ -29,11 +29,22 @@ final class PlanController extends Controller
 {
     /**
      * GET /api/v1/subscription/plans
+     *
+     * Public catalog — returns ONLY plans that are both active
+     * and `is_public = true` (i.e. plans visible on the marketing
+     * site and selectable from the self-service signup wizard).
+     *
+     * Private plans (custom enterprise deals, negotiated
+     * contracts, internal SKUs) are NEVER returned here. They
+     * live exclusively on `/api/v1/platform/plans` (admin only)
+     * and are assigned to a tenant by the vendor team via the
+     * support flow.
      */
     public function index(Request $request): JsonResponse
     {
         $plans = Plan::query()
             ->where('status', Plan::STATUS_ACTIVE)
+            ->where('is_public', true)
             ->orderBy('price')
             ->get();
 

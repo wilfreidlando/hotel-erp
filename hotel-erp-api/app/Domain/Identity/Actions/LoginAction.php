@@ -10,6 +10,7 @@ use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserSession;
 use App\Domain\Support\BaseAction;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -66,6 +67,27 @@ final class LoginAction extends BaseAction
 
             if (method_exists($user, 'trashed') && $user->trashed()) {
                 $invalid();
+            }
+
+            // Eager-load the establishments + roles so the
+            // UserResource returned in the response (and embedded
+            // in `meta.session` for the MFA branch) carries the
+            // tenant context. The client uses this to pick the
+            // default `establishmentId` for the session.
+            $user->loadMissing(['userRoles.role', 'establishments']);
+
+            // Back-office logins (no X-Establishment-Id header)
+            // need a default establishment to bind the session
+            // to. Pick the first active membership.
+            if ($input->establishment_id === null || $input->establishment_id === '') {
+                $input = new LoginInput(
+                    email: $input->email,
+                    password: $input->password,
+                    device_name: $input->device_name,
+                    establishment_id: $this->pickDefaultEstablishmentId($user),
+                    ip_address: $input->ip_address,
+                    user_agent: $input->user_agent,
+                );
             }
 
             // MFA branch: issue a one-time challenge token, do NOT
@@ -179,5 +201,52 @@ final class LoginAction extends BaseAction
             str_contains($userAgent, 'Safari/') => 'safari',
             default => null,
         };
+    }
+
+    /**
+     * Pick a sensible default establishment for a back-office user
+     * login when no X-Establishment-Id was provided.
+     *
+     * Strategy:
+     *   - Prefer the first ACTIVE pivot row (user_establishment)
+     *     ordered by establishment name.
+     *   - Fall back to the first establishment the user holds a
+     *     formal RBAC role on (user_roles.establishment_id).
+     *   - Fall back to the first establishment the user belongs
+     *     to at all (regardless of active flag).
+     *   - Returns null if the user is a platform-only admin
+     *     (no establishment membership).
+     */
+    private function pickDefaultEstablishmentId(User $user): ?string
+    {
+        // 1) Active pivot row
+        $pivot = DB::table('user_establishment')
+            ->join('establishments', 'establishments.id', '=', 'user_establishment.establishment_id')
+            ->where('user_establishment.user_id', $user->id)
+            ->where('user_establishment.active', true)
+            ->whereNull('user_establishment.left_at')
+            ->orderBy('establishments.name')
+            ->value('user_establishment.establishment_id');
+        if ($pivot !== null) {
+            return (string) $pivot;
+        }
+
+        // 2) First establishment via formal RBAC role
+        $viaRole = DB::table('user_roles')
+            ->where('user_id', $user->id)
+            ->whereNull('revoked_at')
+            ->whereNotNull('establishment_id')
+            ->orderBy('granted_at')
+            ->value('establishment_id');
+        if ($viaRole !== null) {
+            return (string) $viaRole;
+        }
+
+        // 3) Any establishment, regardless of active flag
+        $any = DB::table('user_establishment')
+            ->where('user_id', $user->id)
+            ->orderBy('created_at')
+            ->value('establishment_id');
+        return $any !== null ? (string) $any : null;
     }
 }

@@ -17,6 +17,7 @@ import type {
   Establishment,
   EstablishmentStatus,
   Group,
+  GroupDashboard,
   PaginatedResult,
   RegisterTerminalInput,
   Terminal,
@@ -59,6 +60,43 @@ export interface ListTerminalsArgs {
   per_page?: number;
 }
 
+/** Payload for POST /establishments/add-hotel (Sprint 6B-1.1). */
+export interface AddHotelToGroupArgs {
+  group_id: UUID;
+  name: string;
+  legal_name?: string | null;
+  tax_id?: string | null;
+  country_code: string;
+  currency: string;
+  timezone?: string | null;
+  star_rating?: number | null;
+  category?: string | null;
+  brand_id?: UUID | null;
+  address?: Record<string, unknown> | null;
+  coordinates?: Record<string, unknown> | null;
+  check_in_time?: string | null;
+  check_out_time?: string | null;
+  settings?: Record<string, unknown> | null;
+  plan_code?: "starter" | "professional" | "enterprise" | null;
+}
+
+export interface AddHotelToGroupResult {
+  establishment: Establishment;
+  subscription: {
+    id: UUID;
+    status: "trialing" | "active" | "suspended" | "cancelled" | "expired";
+    trial_ends_at: string | null;
+    current_period_ends_at: string | null;
+  };
+  plan: {
+    id: UUID;
+    code: string;
+    name: string;
+    trial_days: number;
+    included_establishments: number;
+  };
+}
+
 export class EstablishmentsClient {
   public constructor(private readonly http: HttpClient) {}
 
@@ -68,6 +106,18 @@ export class EstablishmentsClient {
   }
   public async getGroup(id: UUID): Promise<ApiResponse<Group>> {
     return this.http.fetchJson<ApiResponse<Group>>(`/groups/${id}`);
+  }
+
+  /**
+   * GET /api/v1/groups/{id}/dashboard — Sprint "Chain Dashboard".
+   * Aggregated KPIs across every hotel in the group (rooms,
+   * occupancy, today's arrivals, today's departures, per-hotel
+   * breakdown). The caller must be a member of the group.
+   */
+  public async groupDashboard(id: UUID): Promise<ApiResponse<GroupDashboard>> {
+    return this.http.fetchJson<ApiResponse<GroupDashboard>>(
+      `/groups/${id}/dashboard`,
+    );
   }
   public async createGroup(input: CreateGroupInput): Promise<ApiResponse<Group>> {
     return this.http.fetchJson<ApiResponse<Group>>(`/groups`, {
@@ -132,6 +182,25 @@ export class EstablishmentsClient {
   }
   public async deleteEstablishment(id: UUID): Promise<void> {
     await this.http.fetchJson<null>(`/establishments/${id}`, { method: "DELETE" });
+  }
+
+  /**
+   * POST /establishments/add-hotel — chain-friendly endpoint
+   * (Sprint 6B-1.1). Adds a hotel to the caller's group and
+   * auto-provisions a trial subscription in one shot.
+   *
+   * Returns the establishment, the new subscription and the
+   * resolved plan in a single envelope. The client uses the
+   * subscription's `trial_ends_at` to surface the trial duration
+   * to the owner.
+   */
+  public async addHotelToGroup(
+    input: AddHotelToGroupArgs,
+  ): Promise<ApiResponse<AddHotelToGroupResult>> {
+    return this.http.fetchJson<ApiResponse<AddHotelToGroupResult>>(
+      "/establishments/add-hotel",
+      { method: "POST", body: JSON.stringify(input) },
+    );
   }
 
   // ---- Departments (nested alt path) -----------------------------------
