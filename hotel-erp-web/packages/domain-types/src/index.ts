@@ -50,4 +50,6 @@ export * from "./pos";
 export * from "./services";
 export * from "./platform";
 export * from "./integration";
+export * from "./inventory";
+export * from "./purchasing";
 export * from "./_compatibility";

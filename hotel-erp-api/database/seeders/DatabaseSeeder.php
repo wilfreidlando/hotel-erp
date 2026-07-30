@@ -73,5 +73,9 @@ class DatabaseSeeder extends Seeder
         // to the establishment the demo seeder creates.
         $this->call(IdentitySeeder::class);
         $this->call(DemoDataSeeder::class);
+        // ADR-0027 §3 — every establishment MUST have KITCHEN + BAR + TECHNIQUE + ECONOMAT warehouses.
+        $this->call(DefaultWarehouseSeeder::class);
+        // Sample stock catalog + supplier directory.
+        $this->call(InventoryPurchasingDemoSeeder::class);
     }
 }

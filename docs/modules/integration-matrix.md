@@ -1,7 +1,7 @@
 # Matrix d'intégration Frontend ↔ Backend ↔ CDC Vol. 2
 
 > **Source spec** : `docs/specs/Cahier_des_Charges_ERP_Hotelier_Volume2 (3).md` (42 modules, scénarios transverses)
-> **Spec d'architecture** : `AGENTS.md` + `docs/specs/03-technical-volume-3-architecture.docx`
+> **Spec d'architecture** : `AGENTS.md` + `docs/specs/03-technical-volume-3-architecture.doxc`
 > **Statut global** : 🚧 Phase 1+ en cours — pilotage via cette matrice
 > **Émise le** : 2026-07-17 (audit post-Axe 0)
 
@@ -115,7 +115,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | 16 | Maintenance | ✅ | 🟡 | ✅ | 🟡 | Gaps backend documentés : `POST /maintenance-tickets/{id}/start|resolve|cancel` + `POST /sync/maintenance-tickets`. UI ne les expose pas encore. Sprint 2. |
 | 17 | Minibar (inventaire + consommation) | ✅ | ✅ | 🟡 | 🟡 | UI inventaire de référence + comparaison inventaire physique absentes. Backend complet (`/services/minibar/*`) |
 | 18 | Blanchisserie (pressing + cycles) | ✅ | ✅ | 🟡 | 🟡 | UI suivi cycle (succès/échec) + hébergement prestataire absente |
-| 19 | POS Restaurant/Bar | ✅ | ✅ | 🟡 | 🟡 | UI écran cuisine/bar séparé (KDS) à ajouter. Multivente OK |
+| 19 | POS Restaurant/Bar | ✅ | ✅ | 🟡 | 🟡 | SPRINT 4 livré : KDS multi-stations ? `/pos/kitchen/tickets`, split-bill (`/pos/sales/{id}/split`), transfer-table, merge, cash session + Z report. Multivente OK. Ségrégation BAR ↔ KITCHEN stock respectée (ADR-0027). |
 | 20 | Room service | ✅ | ✅ | 🟡 | 🟡 | UI QR code catalogue + ETA livraison absentes |
 | 21 | Spa / Piscine | ✅ | ✅ | 🟡 | 🟡 | UI praticiens assignés + équipement absentes |
 | 22 | Salles de conférence | ✅ | ✅ | 🟡 | 🟡 | UI devis événementiel à brancher |
@@ -129,8 +129,8 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | 30 | Facturation | ✅ | ✅ | 🟡 | 🟡 | UI split-billing (facturation par service — voir M14) à finaliser |
 | 31 | Caisse | ✅ | ✅ | 🟡 | 🟡 | UI écart fond de caisse + validation managériale absente |
 | 32 | Comptabilité générale | ❌ | ❌ | ❌ | ❌ | `AccountingEntryController` + journal + grand livre + rapprochement |
-| 33 | Achats | ❌ | ❌ | ❌ | ❌ | `PurchaseRequestController` + workflow validation (cf. M6 workflows) |
-| 34 | Stocks | 🟠 | ❌ | ❌ | ❌ | `StockController` à exposer |
+| 33 | Achats | ✅ | ✅ | 🟡 | 🟡 | Cycle complet : Supplier + PR + PO + Réception + Facture + 3-way match + Approve + Pay. Backend complet, API client exposé. UI : écrans CRUD de base, reste à compléter (e.g.Three-way-match UI). |
+| 34 | Stocks | ✅ | ✅ | 🟡 | 🟡 | Cycle complet : Warehouses + Items + Movements + Inventory Counts + Transfers + Valuation. Couplage POS → SALE_CONSUMPTION au settle (ADR-0029). UI : dashboard + catalogue + entrepôts, écrans transfert/inventory-count à finaliser. |
 | 35 | RH | ❌ | ❌ | ❌ | ❌ | `EmployeeController` + `ShiftController` + `LeaveRequestController` |
 | 36 | Sécurité physique | ❌ | ❌ | ❌ | ❌ | `BadgeController` + `SecurityIncidentController` + `LostAndFoundController` |
 | 37 | RSE | ❌ | ❌ | ❌ | ❌ | `ConsumptionReadingController` + `CertificationController` |
@@ -150,7 +150,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | G2 | `GET\|POST /groups`, `/brands`, `/establishments` cross-tenant + `/platform/subscriptions` | M7 | 1 j | Super Admin onboarding |
 | G3 | `BuildingsController` / `WingsController` / `FloorsController` + migrations | M1 | 1.5 j | UI structure physique |
 | G4 | `ChannelController` (M10) — listings, sync, OTA webhooks | M10 | 1 j | Distribution UI |
-| G5 | `StockController` + `InventoryController` | M34 | 1 j | M33 achats + M17 minibar alerte |
+| G5 | `StockController` + `InventoryController` | M34 | ✅ LIVRÉ | M33 achats + M17 minibar alerte |
 | G6 | Endpoints M6 manquants : `currencies` (CRUD), `rate-periods`, `document-templates`, `email-templates`, `sms-templates`, `workflows` (+ `/evaluate`), `role-thresholds` | M6 | 1 j | UI Configuration complète |
 | G7 | `NotificationController` (`/notifications` list + `/read`) | M41 | 0.5 j | Centre de notifications |
 | G8 | Backoffice `scope` middleware sur controllers hors scope > plateformes admin | M7 | 0.5 j | Cross-tenant routes |
@@ -176,8 +176,8 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | Modules 🟠 backend seul | 3 (M25, M34, M38, M41) |
 | Modules ❌ à construire | 17 |
 | Modules ⚪ hors-scope V1 | 4 (M11, M29, M42 + M15 partiels) |
-| Couverture globale pondérée | **~52 %** |
-| Endpoints backend exposés | 110+ |
+| Couverture globale pondérée | **~62 %** |
+| Endpoints backend exposés | 150+ |
 | Pages front opérationnelles | 22 |
 
 ---
@@ -195,6 +195,9 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | ADR-0024 | Hooks Module 1 (groups, brands, establishments) consolidés dans `features/establishments/hooks.ts`. Aucun hook dispersé dans `presentation/` ou `application/`. | Sprint 0.5 — dette |
 | ADR-0025 | Tests d'architecture Vitest dans `tests/arch/` : interdit `as any`, `Math.random()`, et imports directs api-client depuis `presentation/`. CI gate sur chaque PR. | Sprint 0.5 — gouvernance |
 | ADR-0026 | Audit log viewer : `GET /api/v1/audit-logs` paginé, scoped via `X-Establishment-Id`. RLS défense en profondeur : `REVOKE UPDATE, DELETE` côté migration. UI plateforme-admin à `/platform/audit-logs`. | Sprint 1C |
+| ADR-0027 | Bounded context Inventory (M34) — modèle multi-magasins, ségrégation BAR ↔ KITCHEN, `stock_movements` comme journal append-only | Sprint 4 |
+| ADR-0028 | Module Achats (M33) — cycle validation + rapprochement 3-way, intégration Inventory auto via PURCHASE_RECEIPT | Sprint 4 |
+| ADR-0029 | Couplage Stock ↔ POS/Minibar/Maintenance — décrémentation au settle, idempotence via `stock_operation_id`, mode dégradé configurable | Sprint 4 |
 
 ---
 

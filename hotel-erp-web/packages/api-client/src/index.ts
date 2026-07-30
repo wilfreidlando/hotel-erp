@@ -108,6 +108,9 @@ export type {
 export { SupportClient } from "./modules/support";
 export type { ListSupportTicketsArgs } from "./modules/support";
 
+export { InventoryClient } from "./modules/inventory";
+export { PurchasingClient } from "./modules/purchasing";
+
 export { UsersClient } from "./modules/users";
 export type {
   ListUsersArgs as UsersListArgs,

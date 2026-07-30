@@ -12,3 +12,5 @@ export * from "./page-header";
 export * from "./stat-card";
 export * from "./data-table";
 export * from "./switch";
+export * from "./status-badge";
+export * from "./breadcrumbs";

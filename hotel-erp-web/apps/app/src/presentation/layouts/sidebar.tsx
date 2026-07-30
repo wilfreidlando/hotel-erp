@@ -25,6 +25,12 @@ import {
   ChevronsRight,
   Sparkles,
   Brush,
+  Package,
+  PackageOpen,
+  ShoppingCart,
+  Truck,
+  Wallet,
+  ScrollText,
 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import { Avatar } from "@/presentation/primitives";
@@ -49,6 +55,52 @@ const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    label: "Hébergement",
+    items: [
+      { href: "/rooms", label: "Chambres", icon: BedDouble },
+      { href: "/categories", label: "Catégories", icon: Hotel },
+      { href: "/housekeeping", label: "Housekeeping", icon: Brush },
+      { href: "/maintenance", label: "Maintenance", icon: Wrench },
+    ],
+  },
+  {
+    label: "Restauration",
+    items: [
+      { href: "/pos", label: "Restaurant / Bar", icon: Coffee },
+      { href: "/services", label: "Room service & Spa", icon: Utensils },
+    ],
+  },
+  {
+    label: "Stocks & Achats",
+    items: [
+      { href: "/inventory", label: "Stocks", icon: Package },
+      { href: "/purchasing", label: "Approvisionnements", icon: Truck },
+    ],
+  },
+  {
+    label: "Caisse",
+    items: [
+      { href: "/billing", label: "Facturation", icon: Receipt },
+      { href: "/departments", label: "Départements", icon: Building2 },
+    ],
+  },
+  {
+    label: "Établissement",
+    items: [
+      { href: "/pricing", label: "Plans & saisons", icon: Banknote },
+      { href: "/establishments", label: "Établissements", icon: Building2 },
+      { href: "/terminals", label: "Terminaux", icon: MonitorSmartphone },
+    ],
+  },
+  {
+    label: "Configuration",
+    items: [
+      { href: "/configuration", label: "Paramètres", icon: Settings },
+      { href: "/integrations", label: "Intégrations", icon: Plug },
+      { href: "/subscription", label: "Abonnement", icon: CreditCard },
+    ],
+  },
+  {
     label: "Personnel",
     items: [
       { href: "/identity", label: "Utilisateurs", icon: Users },
@@ -64,35 +116,6 @@ const NAV_SECTIONS: NavSection[] = [
     label: "Compte",
     items: [
       { href: "/account", label: "Mon compte", icon: UserCog },
-    ],
-  },
-  {
-    label: "Opérations",
-    items: [
-      { href: "/rooms", label: "Chambres", icon: BedDouble },
-      { href: "/categories", label: "Catégories", icon: Hotel },
-      { href: "/housekeeping", label: "Housekeeping", icon: Brush },
-      { href: "/maintenance", label: "Maintenance", icon: Wrench },
-      { href: "/pos", label: "Restaurant / Bar", icon: Coffee },
-      { href: "/services", label: "Services", icon: Utensils },
-      { href: "/billing", label: "Facturation", icon: Receipt },
-      { href: "/departments", label: "Départements", icon: Building2 },
-    ],
-  },
-  {
-    label: "Tarification",
-    items: [
-      { href: "/pricing", label: "Plans & saisons", icon: Banknote },
-      { href: "/establishments", label: "Établissements", icon: Building2 },
-      { href: "/terminals", label: "Terminaux", icon: MonitorSmartphone },
-    ],
-  },
-  {
-    label: "Configuration",
-    items: [
-      { href: "/configuration", label: "Paramètres", icon: Settings },
-      { href: "/integrations", label: "Intégrations", icon: Plug },
-      { href: "/subscription", label: "Abonnement", icon: CreditCard },
     ],
   },
 ];

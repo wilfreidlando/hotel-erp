@@ -32,6 +32,8 @@ import { WhatsAppClient } from "./modules/whatsapp";
 import { UsersClient } from "./modules/users";
 import { VendorClient } from "./modules/vendor";
 import { SupportClient } from "./modules/support";
+import { InventoryClient } from "./modules/inventory";
+import { PurchasingClient } from "./modules/purchasing";
 
 export { ApiError, HttpClient } from "./http-client";
 
@@ -59,6 +61,8 @@ export class HotelErpClient {
   public readonly users: UsersClient;
   public readonly vendor: VendorClient;
   public readonly support: SupportClient;
+  public readonly inventory: InventoryClient;
+  public readonly purchasing: PurchasingClient;
 
   // Operational pivot
   public readonly reservations: ReservationsClient;
@@ -86,6 +90,8 @@ export class HotelErpClient {
     this.users = new UsersClient(this.http);
     this.vendor = new VendorClient(this.http);
     this.support = new SupportClient(this.http);
+    this.inventory = new InventoryClient(this.http);
+    this.purchasing = new PurchasingClient(this.http);
     this.reservations = new ReservationsClient(this.http);
     this.checkIn = new CheckInClient(this.http);
   }

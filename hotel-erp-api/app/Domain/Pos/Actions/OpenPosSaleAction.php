@@ -10,6 +10,8 @@ use App\Domain\Pos\Events\PosSaleOpened;
 use App\Domain\Pos\Models\PosSale;
 use App\Domain\Pos\Models\PosTable;
 use App\Domain\Support\BaseAction;
+use App\Support\Ids\UuidV7;
+use App\Support\Sequences\DocumentSequence;
 use Illuminate\Support\Carbon;
 
 /**
@@ -39,14 +41,14 @@ final class OpenPosSaleAction extends BaseAction
             }
 
             // Generate sequential number per establishment per day.
-            $today = Carbon::today();
-            $countToday = PosSale::query()
-                ->where('establishment_id', $input->establishment_id)
-                ->whereDate('created_at', $today)
-                ->withTrashed()
-                ->count();
-            $sequence = str_pad((string) ($countToday + 1), 6, '0', STR_PAD_LEFT);
-            $number = sprintf('R-%s-%s', $today->format('Ymd'), $sequence);
+            // Atomic, race-free via DocumentSequence.
+            $sequence = DocumentSequence::next(
+                'pos_sale',
+                $input->establishment_id,
+                '',
+                now()->format('Ymd'),
+            );
+            $number = sprintf('R-%s-%s', now()->format('Ymd'), $sequence);
 
             $sale = PosSale::create([
                 'establishment_id' => $input->establishment_id,

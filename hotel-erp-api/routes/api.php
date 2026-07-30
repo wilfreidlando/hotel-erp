@@ -34,6 +34,8 @@ use App\Http\Controllers\Api\V1\RoomCategoryPhotoController;
 use App\Http\Controllers\Api\V1\Services\MinibarController;
 use App\Http\Controllers\Api\V1\Services\RoomServiceController;
 use App\Http\Controllers\Api\V1\Services\SpaController;
+use App\Http\Controllers\Api\V1\Inventory\InventoryController;
+use App\Http\Controllers\Api\V1\Purchasing\PurchasingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -417,6 +419,7 @@ Route::middleware(['auth:sanctum'])->prefix('pos')->group(function (): void {
     Route::patch('items/{id}', [PosController::class, 'updateItem']);
 
     Route::post('sales', [PosController::class, 'openSale']);
+    Route::get('sales', [PosController::class, 'listSales']);
     Route::get('sales/{id}', [PosController::class, 'getSale']);
     Route::post('sales/{id}/lines', [PosController::class, 'addLine']);
     Route::post('sales/{id}/lines/{lineId}/send-to-kitchen', [PosController::class, 'sendLineToKitchen']);
@@ -425,6 +428,21 @@ Route::middleware(['auth:sanctum'])->prefix('pos')->group(function (): void {
     Route::post('sales/{id}/settle', [PosController::class, 'settle']);
     Route::post('sales/{id}/transfer-to-folio', [PosController::class, 'transferToFolio']);
     Route::post('sales/{id}/cancel', [PosController::class, 'cancel']);
+
+    // Split-bill / transfer-table / merge — PR8 enhancements
+    Route::post('sales/{id}/split', [PosController::class, 'splitSale']);
+    Route::post('sales/{id}/transfer-table', [PosController::class, 'transferTable']);
+    Route::post('sales/{targetSaleId}/merge/{pivotSaleId}', [PosController::class, 'mergeSales']);
+
+    // KDS (Kitchen Display System)
+    Route::get('kitchen/tickets', [PosController::class, 'listKitchenTickets']);
+    Route::post('kitchen/tickets/{lineId}/bump', [PosController::class, 'bumpKitchenLine']);
+
+    // Cash session (Z/X report)
+    Route::get('cash-session/current', [PosController::class, 'currentCashSession']);
+    Route::post('cash-session/open', [PosController::class, 'openCashSession']);
+    Route::post('cash-session/{id}/close', [PosController::class, 'closeCashSession']);
+    Route::get('cash-session/{id}/z-report', [PosController::class, 'zReport']);
 });
 
 // ??? Module 30 ? Facturation + Module 31 ? Caisse ??????????????????
@@ -467,6 +485,88 @@ Route::middleware(['auth:sanctum'])->prefix('services')->group(function (): void
     Route::get('spa/services', [SpaController::class, 'listServices']);
     Route::get('spa/bookings', [SpaController::class, 'listBookings']);
     Route::post('spa/bookings', [SpaController::class, 'createBooking']);
+});
+
+// === Module 34 — Inventory (Stocks) =====================================
+Route::middleware(['auth:sanctum'])->prefix('inventory')->group(function (): void {
+    // Warehouses
+    Route::get('warehouses', [InventoryController::class, 'listWarehouses']);
+    Route::post('warehouses', [InventoryController::class, 'createWarehouse']);
+    Route::get('warehouses/{id}', [InventoryController::class, 'showWarehouse']);
+    Route::patch('warehouses/{id}', [InventoryController::class, 'updateWarehouse']);
+
+    // Items
+    Route::get('items', [InventoryController::class, 'listItems']);
+    Route::post('items', [InventoryController::class, 'createItem']);
+    Route::get('items-needing-reorder', [InventoryController::class, 'itemsNeedingReorder']);
+    Route::get('items/{id}', [InventoryController::class, 'showItem']);
+    Route::patch('items/{id}', [InventoryController::class, 'updateItem']);
+    Route::get('items/{id}/levels', [InventoryController::class, 'itemLevels']);
+    Route::get('items/{id}/movements', [InventoryController::class, 'itemMovements']);
+
+    // Movements
+    Route::post('movements', [InventoryController::class, 'recordMovement']);
+
+    // Transfers
+    Route::get('transfers', [InventoryController::class, 'listTransfers']);
+    Route::post('transfers', [InventoryController::class, 'createTransfer']);
+    Route::get('transfers/{id}', [InventoryController::class, 'showTransfer']);
+
+    // Inventory counts
+    Route::get('inventory-counts', [InventoryController::class, 'listInventoryCounts']);
+    Route::post('inventory-counts', [InventoryController::class, 'createInventoryCount']);
+    Route::get('inventory-counts/{id}', [InventoryController::class, 'showInventoryCount']);
+    Route::post('inventory-counts/{id}/lines', [InventoryController::class, 'saveInventoryCountLines']);
+    Route::post('inventory-counts/{id}/validate', [InventoryController::class, 'validateInventoryCount']);
+    Route::post('inventory-counts/{id}/cancel', [InventoryController::class, 'cancelInventoryCount']);
+
+    // Dashboard
+    Route::get('valuation', [InventoryController::class, 'valuation']);
+    Route::get('dashboard', [InventoryController::class, 'dashboard']);
+});
+
+// === Module 33 — Purchasing (Achats) ====================================
+Route::middleware(['auth:sanctum'])->prefix('purchasing')->group(function (): void {
+    // Suppliers
+    Route::get('suppliers', [PurchasingController::class, 'listSuppliers']);
+    Route::post('suppliers', [PurchasingController::class, 'createSupplier']);
+    Route::get('suppliers/{id}', [PurchasingController::class, 'showSupplier']);
+    Route::patch('suppliers/{id}', [PurchasingController::class, 'updateSupplier']);
+
+    // Purchase requests
+    Route::get('purchase-requests', [PurchasingController::class, 'listPurchaseRequests']);
+    Route::post('purchase-requests', [PurchasingController::class, 'createPurchaseRequest']);
+    Route::get('purchase-requests/{id}', [PurchasingController::class, 'showPurchaseRequest']);
+    Route::post('purchase-requests/{id}/submit', [PurchasingController::class, 'submitPurchaseRequest']);
+    Route::post('purchase-requests/{id}/approve', [PurchasingController::class, 'approvePurchaseRequest']);
+    Route::post('purchase-requests/{id}/reject', [PurchasingController::class, 'rejectPurchaseRequest']);
+    Route::post('purchase-requests/{id}/convert-to-po', [PurchasingController::class, 'convertToPo']);
+
+    // Purchase orders
+    Route::get('purchase-orders', [PurchasingController::class, 'listPurchaseOrders']);
+    Route::post('purchase-orders', [PurchasingController::class, 'createPurchaseOrder']);
+    Route::get('purchase-orders/{id}', [PurchasingController::class, 'showPurchaseOrder']);
+    Route::post('purchase-orders/{id}/approve', [PurchasingController::class, 'approvePurchaseOrder']);
+    Route::post('purchase-orders/{id}/send', [PurchasingController::class, 'sendPurchaseOrder']);
+    Route::post('purchase-orders/{id}/cancel', [PurchasingController::class, 'cancelPurchaseOrder']);
+
+    // Goods receipts
+    Route::get('goods-receipts', [PurchasingController::class, 'listGoodsReceipts']);
+    Route::post('goods-receipts', [PurchasingController::class, 'createGoodsReceipt']);
+    Route::get('goods-receipts/{id}', [PurchasingController::class, 'showGoodsReceipt']);
+    Route::post('goods-receipts/{id}/validate', [PurchasingController::class, 'validateGoodsReceipt']);
+
+    // Supplier invoices
+    Route::get('supplier-invoices', [PurchasingController::class, 'listSupplierInvoices']);
+    Route::post('supplier-invoices', [PurchasingController::class, 'createSupplierInvoice']);
+    Route::get('supplier-invoices/{id}', [PurchasingController::class, 'showSupplierInvoice']);
+    Route::post('supplier-invoices/{id}/three-way-match', [PurchasingController::class, 'threeWayMatch']);
+    Route::post('supplier-invoices/{id}/approve', [PurchasingController::class, 'approveSupplierInvoice']);
+    Route::post('supplier-invoices/{id}/dispute', [PurchasingController::class, 'disputeSupplierInvoice']);
+    Route::post('supplier-invoices/{id}/pay', [PurchasingController::class, 'paySupplierInvoice']);
+
+    // Dashboard
+    Route::get('dashboard', [PurchasingController::class, 'dashboard']);
 });
 
 // ??? Module 24 ? CRM / CDP (Guests) ?????????????????????????????

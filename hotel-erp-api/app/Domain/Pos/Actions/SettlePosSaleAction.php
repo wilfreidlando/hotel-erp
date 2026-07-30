@@ -6,9 +6,11 @@ namespace App\Domain\Pos\Actions;
 
 use App\Domain\Billing\Actions\RecordPaymentAction;
 use App\Domain\Billing\Actions\Inputs\CreatePaymentInput;
+use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Pos\Actions\Inputs\SettlePosSaleInput;
 use App\Domain\Pos\Events\PosSaleSettled;
 use App\Domain\Pos\Models\PosSale;
+use App\Domain\Pos\Models\PosSaleLine;
 use App\Domain\Pos\Models\PosTable;
 use App\Domain\Support\BaseAction;
 
@@ -53,6 +55,25 @@ final class SettlePosSaleAction extends BaseAction
                 'paid_amount' => (float) $sale->paid_amount + $paid,
             ]);
             $sale->refresh();
+
+            // M4 fix — Snapshot `cost_of_goods_sold` on every line
+            // SYNCHRONOUSLY here, so margin reports stay accurate
+            // even before the async listener runs. We pull the
+            // cost from the linked stock_item (or fall back to 0).
+            $sale->load('lines.item');
+            foreach ($sale->lines as $line) {
+                $cost = 0.0;
+                if ($line->item !== null && $line->item->stock_item_id !== null) {
+                    $stockItem = StockItem::find($line->item->stock_item_id);
+                    if ($stockItem !== null) {
+                        $cost = (float) $stockItem->cost_price;
+                    }
+                }
+                $line->update([
+                    'cost_of_goods_sold' => round($cost * (float) $line->quantity, 4),
+                ]);
+            }
+
             $sale->recomputeTotals();
 
             // Free the table if applicable.

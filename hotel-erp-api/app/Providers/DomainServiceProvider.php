@@ -31,12 +31,30 @@ use App\Domain\Identity\Models\UserInvitation;
 use App\Domain\Identity\Models\UserRole;
 use App\Domain\Identity\Models\UserSession;
 use App\Domain\Integration\Models\Integration;
+use App\Domain\Inventory\Models\StockInventoryCount;
+use App\Domain\Inventory\Models\StockInventoryCountLine;
+use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\Models\StockItemCategory;
+use App\Domain\Inventory\Models\StockLevel;
+use App\Domain\Inventory\Models\StockLotMovement;
+use App\Domain\Inventory\Models\StockMovement;
+use App\Domain\Inventory\Models\StockTransfer;
+use App\Domain\Inventory\Models\StockTransferLine;
+use App\Domain\Inventory\Models\StockWarehouse;
 use App\Domain\Maintenance\Models\MaintenanceTicket;
 use App\Domain\Pos\Models\PosItem;
 use App\Domain\Pos\Models\PosSale;
 use App\Domain\Pos\Models\PosSaleAdjustment;
 use App\Domain\Pos\Models\PosSaleLine;
 use App\Domain\Pos\Models\PosTable;
+use App\Domain\Purchasing\Models\GoodsReceipt;
+use App\Domain\Purchasing\Models\GoodsReceiptLine;
+use App\Domain\Purchasing\Models\PurchaseOrder;
+use App\Domain\Purchasing\Models\PurchaseOrderLine;
+use App\Domain\Purchasing\Models\PurchaseRequest;
+use App\Domain\Purchasing\Models\PurchaseRequestLine;
+use App\Domain\Purchasing\Models\Supplier;
+use App\Domain\Purchasing\Models\SupplierInvoice;
 use App\Domain\Rate\Models\PromoCode;
 use App\Domain\Rate\Models\RatePlan;
 use App\Domain\Rate\Models\YieldRule;
@@ -68,10 +86,16 @@ use App\Domain\Identity\Events\UserInvitationAccepted;
 use App\Domain\Identity\Events\VendorStaffInvited;
 use App\Domain\Support\Events\SupportMessagePosted;
 use App\Domain\Support\Events\SupportTicketOpened;
+use App\Domain\Pos\Events\PosSaleSettled;
+use App\Domain\Services\Events\MinibarConsumptionDeclared;
 use App\Listeners\Identity\SendInvitationAcceptedWelcomeEmail;
 use App\Listeners\Identity\SendTenantOwnerWelcomeEmail;
 use App\Listeners\Identity\SendWelcomeEmail;
 use App\Listeners\Identity\NotifyVendorStaffOfInvite;
+use App\Listeners\Inventory\DecrementStockFromMinibarListener;
+use App\Listeners\Inventory\DecrementStockFromPosSaleListener;
+use App\Listeners\Inventory\NotifyLowStockListener;
+use App\Listeners\Inventory\NotifyOutOfStockListener;
 use App\Listeners\Support\SendSupportEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -130,6 +154,24 @@ class DomainServiceProvider extends ServiceProvider
         UserRole::class,
         UserSession::class,
         Integration::class,
+        StockInventoryCount::class,
+        StockInventoryCountLine::class,
+        StockItem::class,
+        StockItemCategory::class,
+        StockLevel::class,
+        StockLotMovement::class,
+        StockMovement::class,
+        StockTransfer::class,
+        StockTransferLine::class,
+        StockWarehouse::class,
+        GoodsReceipt::class,
+        GoodsReceiptLine::class,
+        PurchaseOrder::class,
+        PurchaseOrderLine::class,
+        PurchaseRequest::class,
+        PurchaseRequestLine::class,
+        Supplier::class,
+        SupplierInvoice::class,
         HousekeepingTask::class,
         MaintenanceTicket::class,
         PosItem::class,
@@ -228,5 +270,11 @@ class DomainServiceProvider extends ServiceProvider
         // dispatches by event type in handle()).
         EventFacade::listen(SupportTicketOpened::class, SendSupportEmail::class);
         EventFacade::listen(SupportMessagePosted::class, SendSupportEmail::class);
+
+        // Inventory — POS/Minibar stock decrement (ADR-0029).
+        EventFacade::listen(PosSaleSettled::class, DecrementStockFromPosSaleListener::class);
+        EventFacade::listen(MinibarConsumptionDeclared::class, DecrementStockFromMinibarListener::class);
+        EventFacade::listen(\App\Domain\Inventory\Events\StockLevelLow::class, NotifyLowStockListener::class);
+        EventFacade::listen(\App\Domain\Inventory\Events\StockOutOfStock::class, NotifyOutOfStockListener::class);
     }
 }

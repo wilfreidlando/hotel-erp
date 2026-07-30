@@ -5,6 +5,13 @@ declare(strict_types=1);
 use App\Domain\Identity\Exceptions\EmailAlreadyTakenException;
 use App\Domain\Identity\Exceptions\InvalidSignupPlanException;
 use App\Domain\Identity\Exceptions\VendorStaffOperationException;
+use App\Domain\Inventory\Exceptions\InsufficientStockException;
+use App\Domain\Inventory\Exceptions\InventoryCountImmutabilityException;
+use App\Domain\Inventory\Exceptions\StockItemNotFoundInWarehouseException;
+use App\Domain\Inventory\Exceptions\StockTransferKindViolationException;
+use App\Domain\Inventory\Exceptions\StockWarehouseNotConfiguredException;
+use App\Domain\Purchasing\Exceptions\PurchaseOrderImmutableException;
+use App\Domain\Purchasing\Exceptions\ThreeWayMatchFailedException;
 use App\Domain\Subscription\Exceptions\PlanLimitReachedException;
 use App\Domain\Support\Exceptions\ClosedTicketException;
 use App\Domain\Support\Exceptions\InvalidStatusTransitionException;
@@ -180,6 +187,34 @@ return Application::configure(basePath: dirname(__DIR__))
                         ),
                     ],
                 ], Response::HTTP_CONFLICT);
+            }
+
+            // Inventory + Purchasing exceptions.
+            $domainErrorMap = [
+                InsufficientStockException::class => ErrorCode::INSUFFICIENT_STOCK,
+                StockItemNotFoundInWarehouseException::class => ErrorCode::STOCK_ITEM_NOT_FOUND_IN_WAREHOUSE,
+                StockWarehouseNotConfiguredException::class => ErrorCode::STOCK_WAREHOUSE_NOT_CONFIGURED,
+                InventoryCountImmutabilityException::class => ErrorCode::INVENTORY_COUNT_IMMUTABLE,
+                StockTransferKindViolationException::class => ErrorCode::STOCK_TRANSFER_KIND_VIOLATION,
+                ThreeWayMatchFailedException::class => ErrorCode::THREE_WAY_MATCH_FAILED,
+                PurchaseOrderImmutableException::class => ErrorCode::PURCHASE_ORDER_IMMUTABLE,
+            ];
+            foreach ($domainErrorMap as $exceptionClass => $errorCode) {
+                if ($e instanceof $exceptionClass) {
+                    return response()->json([
+                        'data' => null,
+                        'errors' => [[
+                            'code' => $errorCode->value,
+                            'message' => $e->getMessage(),
+                        ]],
+                        'meta' => [
+                            'request_id' => $request->headers->get(
+                                'X-Request-Id',
+                                (string) \Illuminate\Support\Str::ulid()
+                            ),
+                        ],
+                    ], $errorCode->httpStatus());
+                }
             }
 
             // ValidationException → 422 with field-level errors.

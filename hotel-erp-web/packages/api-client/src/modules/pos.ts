@@ -140,6 +140,23 @@ export class PosClient {
       method: "POST",
     });
   }
+
+  public async splitBill(input: { sale_id: UUID; splits: Array<{ line_ids: string[]; target_server_user_id?: string; target_table_id?: string }> }): Promise<ApiResponse<{ parent: PosSale; sub_sales: PosSale[] }>> {
+    return this.http.fetchJson<ApiResponse<{ parent: PosSale; sub_sales: PosSale[] }>>(
+      `/pos/sales/${input.sale_id}/split`,
+      {
+        method: "POST",
+        body: JSON.stringify({ splits: input.splits }),
+      },
+    );
+  }
+
+  public async transferTable(saleId: UUID, targetTableId: UUID | null): Promise<ApiResponse<PosSale>> {
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${saleId}/transfer-table`, {
+      method: "POST",
+      body: JSON.stringify({ target_table_id: targetTableId }),
+    });
+  }
   public async cancelSale(saleId: UUID, reason: string): Promise<ApiResponse<PosSale>> {
     return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${saleId}/cancel`, {
       method: "POST",
@@ -147,17 +164,50 @@ export class PosClient {
     });
   }
 
+  // ---- Cash session (Z/X report) -----------------------------------
+  public async currentCashSession(establishmentId: UUID): Promise<{ data: import("@hotel-erp/domain-types").CashSession | null; meta?: unknown }> {
+    return this.http.fetchJson<{ data: import("@hotel-erp/domain-types").CashSession | null }>(
+      "/pos/cash-session/current",
+      {},
+      { params: { establishment_id: establishmentId } },
+    );
+  }
+
+  public async openCashSession(input: { establishment_id: UUID; opening_float: string; notes?: string | null }): Promise<ApiResponse<unknown>> {
+    return this.http.fetchJson<ApiResponse<unknown>>("/pos/cash-session/open", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async closeCashSession(id: UUID, input: { closing_actual: string; notes?: string | null }): Promise<ApiResponse<unknown>> {
+    return this.http.fetchJson<ApiResponse<unknown>>(`/pos/cash-session/${id}/close`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async zReport(id: UUID): Promise<ApiResponse<unknown>> {
+    return this.http.fetchJson<ApiResponse<unknown>>(`/pos/cash-session/${id}/z-report`);
+  }
+
   // ---- Kitchen Display System ---------------------------------------
   public async listKitchenTickets(station?: string): Promise<KitchenTicket[]> {
     return this.http.fetchJson<KitchenTicket[]>(
       "/pos/kitchen/tickets",
       {},
-      { params: station ? { station } : undefined },
+      { params: station ? { station, establishment_id: "" /* set by caller */ } : undefined },
     );
   }
-  public async markTicketReady(ticketId: UUID): Promise<ApiResponse<KitchenTicket>> {
-    return this.http.fetchJson<ApiResponse<KitchenTicket>>(
-      `/pos/kitchen/tickets/${ticketId}/ready`,
+
+  /**
+   * Bump a kitchen line to the next status.
+   * (sent → in_preparation → ready → served). The name `bump` is
+   * the kitchen-team vernacular; the parameter is a line id.
+   */
+  public async bumpKitchenLine(lineId: UUID): Promise<ApiResponse<{ id: UUID; status: string }>> {
+    return this.http.fetchJson<ApiResponse<{ id: UUID; status: string }>>(
+      `/pos/kitchen/tickets/${lineId}/bump`,
       { method: "POST" },
     );
   }

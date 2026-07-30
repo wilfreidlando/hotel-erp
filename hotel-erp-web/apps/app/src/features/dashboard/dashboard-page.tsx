@@ -1,14 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { Euro, TrendingUp, Users, BedDouble, Building2, Sparkles } from "lucide-react";
-import { PageSpinner, Card, CardContent, Badge } from "@/presentation/primitives";
+import Link from "next/link";
+import { Euro, TrendingUp, Users, BedDouble, Building2, Sparkles, Package, Truck, AlertCircle, Clock } from "lucide-react";
+import { PageSpinner, Card, CardContent, CardHeader, CardTitle, CardDescription, Badge } from "@/presentation/primitives";
 import { StatCard } from "@/presentation/primitives";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useEstablishmentId } from "@hotel-erp/state";
 import { createApiClient } from "@hotel-erp/auth";
 import { useQuery } from "@tanstack/react-query";
+import { useInventoryDashboard, useItemsNeedingReorder } from "@/features/inventory/hooks";
+import { usePurchasingDashboard } from "@/features/purchasing/hooks";
+import { formatCurrency, formatRelative } from "@/presentation/formatters";
 
 /**
  * Live KPIs derived from the rooms and reservations endpoints.
@@ -102,6 +106,10 @@ export default function DashboardPage() {
   });
   const todayArrivals = reservationsQuery.data?.data?.length ?? 0;
 
+  // Operational queries (inventory + purchasing) for the alerts section.
+  const inventoryDashboard = useInventoryDashboard(establishmentId ?? "");
+  const purchasingDashboard = usePurchasingDashboard(establishmentId ?? "");
+
   if (roomsLoading) return <PageSpinner label="Chargement des indicateurs…" />;
 
   return (
@@ -166,6 +174,112 @@ export default function DashboardPage() {
           icon={<Users className="h-4 w-4" />}
         />
       </div>
+
+      {/* Operational alerts — quick overview */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <OperationalCard
+          title="Stocks"
+          icon={<Package className="h-5 w-5" />}
+          href="/inventory"
+          alerts={[
+            {
+              label: "Articles sous le seuil",
+              value: inventoryDashboard.data?.low_stock_count ?? 0,
+              variant: (inventoryDashboard.data?.low_stock_count ?? 0) > 0 ? "warning" : "neutral",
+            },
+            {
+              label: "Ruptures",
+              value: inventoryDashboard.data?.out_of_stock_count ?? 0,
+              variant: (inventoryDashboard.data?.out_of_stock_count ?? 0) > 0 ? "danger" : "neutral",
+            },
+          ]}
+        />
+        <OperationalCard
+          title="Approvisionnements"
+          icon={<Truck className="h-5 w-5" />}
+          href="/purchasing"
+          alerts={[
+            {
+              label: "Demandes à valider",
+              value: purchasingDashboard.data?.pending_purchase_requests ?? 0,
+              variant: (purchasingDashboard.data?.pending_purchase_requests ?? 0) > 0 ? "warning" : "neutral",
+            },
+            {
+              label: "À rapprocher",
+              value: purchasingDashboard.data?.pending_invoices ?? 0,
+              variant: (purchasingDashboard.data?.pending_invoices ?? 0) > 0 ? "warning" : "neutral",
+            },
+          ]}
+        />
+        <OperationalCard
+          title="Trésorerie fournisseurs"
+          icon={<Euro className="h-5 w-5" />}
+          href="/purchasing/invoices"
+          alerts={[
+            {
+              label: "À payer",
+              value: formatCurrency(purchasingDashboard.data?.total_to_pay_amount ?? 0),
+              variant: "neutral",
+            },
+            {
+              label: "BC ouverts",
+              value: purchasingDashboard.data?.open_purchase_orders ?? 0,
+              variant: "neutral",
+            },
+          ]}
+        />
+      </div>
     </div>
+  );
+}
+
+function OperationalCard({
+  title,
+  icon,
+  href,
+  alerts,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  href: string;
+  alerts: Array<{ label: string; value: string | number; variant: "warning" | "danger" | "neutral" }>;
+}) {
+  const hasAlert = alerts.some((a) => a.variant !== "neutral" && (typeof a.value === "number" ? a.value > 0 : true));
+  return (
+    <Link href={href}>
+      <Card className="transition-all hover:shadow-elevated">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-md bg-canvas-subtle p-2 text-ink-700">{icon}</div>
+            <CardTitle>{title}</CardTitle>
+          </div>
+          {hasAlert && (
+            <Badge variant="warning" dot>
+              Action
+            </Badge>
+          )}
+        </CardHeader>
+        <CardContent>
+          <ul className="space-y-2">
+            {alerts.map((a, i) => (
+              <li key={i} className="flex items-center justify-between text-sm">
+                <span className="text-ink-500">{a.label}</span>
+                <span
+                  className={
+                    a.variant === "danger"
+                      ? "font-medium text-ruby-700"
+                      : a.variant === "warning"
+                      ? "font-medium text-amber-700"
+                      : "font-medium text-ink-900"
+                  }
+                >
+                  {a.value}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }
