@@ -279,6 +279,13 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::post('{id}/transfer', [ReservationController::class, 'transfer']);
         Route::post('{id}/guarantee', [ReservationController::class, 'takeGuarantee']);
         Route::get('{id}/audit', [ReservationController::class, 'audit']);
+
+        // Sprint B1 — HOTFIX-CHECKLIST.md#c1. Check-in opens a folio
+        // + assigns the room + transitions to CHECKED_IN.
+        // Check-out closes the folio (balance must be 0) + marks the
+        // room VACANT_DIRTY + transitions to CHECKED_OUT.
+        Route::post('{id}/check-in', [\App\Http\Controllers\Api\V1\Reservation\CheckInOutController::class, 'checkIn']);
+        Route::post('{id}/check-out', [\App\Http\Controllers\Api\V1\Reservation\CheckInOutController::class, 'checkOut']);
     });
 
     // Module 24 — Guests (dedupe search; full CDP coming in a later phase)

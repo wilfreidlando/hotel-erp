@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Room\Actions;
 
+use App\Domain\Reservation\Models\ReservationLine;
 use App\Domain\Room\Actions\Inputs\AssignRoomInput;
 use App\Domain\Room\Events\RoomAssignedToReservation;
 use App\Domain\Room\Models\Room;
+use App\Domain\Room\Models\RoomStatus;
 use App\Domain\Support\BaseAction;
 use App\Support\Lamport\LamportClock;
 
@@ -22,10 +24,17 @@ use App\Support\Lamport\LamportClock;
  * {@see \App\Domain\Room\Exceptions\RoomNotAssignableException}
  * when the room is in a non-assignable state.
  *
- * The actual room-status change (VACANT_CLEAN → OCCUPIED or
- * RESERVED) is the responsibility of the Reservation module.
- * This action only validates + emits the event for the
- * downstream workflow to act on.
+ * HOTFIX-CHECKLIST.md#c1 (Sprint B1) — beyond the original spec, this
+ * action now ALSO:
+ *  1. Mutes the room status to `OCCUPIED_CLEAN` (the guest moves in).
+ *  2. Writes the `room_id` onto the first reservation line for the
+ *     reservation (the operational line that drives housekeeping).
+ *
+ * Both happen inside the same transaction so the room + the
+ * reservation stay consistent. The Lamport clock is bumped once
+ * (LWW conflict resolution) and the
+ * {@see \App\Domain\Room\Events\RoomAssignedToReservation} event is
+ * emitted for downstream listeners (housekeeping, BI, Reverb).
  */
 final class AssignRoomToReservationAction extends BaseAction
 {
@@ -35,21 +44,48 @@ final class AssignRoomToReservationAction extends BaseAction
 
     public function execute(AssignRoomInput $input): Room
     {
-        $room = Room::findOrFail($input->room_id);
+        return $this->transaction(function () use ($input): Room {
+            /** @var Room $room */
+            $room = Room::query()
+                ->where('id', $input->room_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        // Enforces Vol.1 §Module 2 — throws if status is not assignable.
-        $room->assertAssignable();
+            // Enforces Vol.1 §Module 2 — throws if status is not assignable.
+            $room->assertAssignable();
 
-        $lamportSeq = $this->lamportClock->next($room->establishment_id, 'rooms');
-        $room->lamport_seq = $lamportSeq;
-        $room->save();
+            // 1. Update the room's Lamport seq + status to OCCUPIED.
+            $lamportSeq = $this->lamportClock->next($room->establishment_id, 'rooms');
+            $room->update([
+                'status' => RoomStatus::OCCUPIED_CLEAN->value,
+                'lamport_seq' => $lamportSeq,
+            ]);
 
-        $this->emit(new RoomAssignedToReservation(
-            room: $room,
-            reservationId: $input->reservation_id,
-            actorId: $input->actor_id,
-        ));
+            // 2. Attach the room to the reservation line so housekeeping
+            // and front-desk know which physical unit is committed.
+            // We attach to the first line (group-bookings are
+            // out of scope of this action — multi-room bookings are
+            // covered by Sprint B5+).
+            $line = ReservationLine::query()
+                ->where('reservation_id', $input->reservation_id)
+                ->whereNull('room_id')
+                ->orderBy('check_in_date')
+                ->first();
 
-        return $room;
+            if ($line !== null) {
+                $line->update([
+                    'room_id' => $room->id,
+                    'status' => 'ASSIGNED',
+                ]);
+            }
+
+            $this->emit(new RoomAssignedToReservation(
+                room: $room,
+                reservationId: $input->reservation_id,
+                actorId: $input->actor_id,
+            ));
+
+            return $room->fresh();
+        });
     }
 }

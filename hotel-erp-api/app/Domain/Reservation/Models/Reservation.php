@@ -185,7 +185,19 @@ class Reservation extends Model
      */
     public function lines(): HasMany
     {
-        return $this->hasMany(ReservationLine::class)->orderBy('check_in_date');
+        return $this->hasMany(ReservationLine::class);
+    }
+
+    /**
+     * One-to-many to the operational folios (HOTFIX-CHECKLIST.md#c1).
+     * In V1, one reservation has at most one folio (unique
+     * constraint on (establishment_id, reservation_id)) but the
+     * relation is a HasMany for forward-compatibility (split-billing,
+     * group bookings).
+     */
+    public function folios(): HasMany
+    {
+        return $this->hasMany(\App\Domain\Folio\Models\Folio::class);
     }
 
     /**
