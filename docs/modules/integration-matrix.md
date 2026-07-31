@@ -3,7 +3,7 @@
 > **Source spec** : `docs/specs/Cahier_des_Charges_ERP_Hotelier_Volume2 (3).md` (42 modules, scénarios transverses)
 > **Spec d'architecture** : `AGENTS.md` + `docs/specs/03-technical-volume-3-architecture.doxc`
 > **Statut global** : 🚧 Phase A — Fondations en cours — pilotage via cette matrice
-> **Émise le** : 2026-07-31 (post-Sprint A1.2 — décision `reservation_lines.check_out_date`)
+> **Émise le** : 2026-07-31 (post-Sprint A4 — Base de tests)
 > **Référence plan** : `docs/PLAN.md` + ADR-0030 (master execution plan)
 
 C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sprint. Toute modification d'état doit être tracée ici (PR liée).
@@ -170,6 +170,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | G21 | ~~`pos_sale_lines` / `pos_sale_adjustments` sans `deleted_at` (SoftDeletes cassé)~~ ✅ **Fermé Sprint A3** | — | — | — |
 | G22 | ~~Event `PaymentRecorded` inexistant (RecordPaymentAction référence une classe fantôme)~~ ✅ **Fermé Sprint A3** | — | — | — |
 | G23 | ~~`GenerateDailyHousekeepingPlanAction` lit `Reservation::checked_out_at` (colonne inexistante)~~ ✅ **Fermé Sprint A1.2** (décision `reservation_lines.check_out_date`) | — | — | — |
+| G24 | ~~Aucun architecture test Pest, pas de coverage gate, pas d'E2E Playwright~~ ✅ **Fermé Sprint A4** : 10 arch tests, coverage 80% actif en CI backend, 23 tests utils + 12 tests http-client, 2 tests E2E Playwright (smoke) | — | — | — |
 
 ## Gaps frontend consolidés (par axe)
 
@@ -218,6 +219,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | ADR-0031 | Sprint A1 Stabilisation — dette critique fondations : migration `lamport_counters` dupliquée supprimée, 7 ADRs manquants comblés (0016-0022), dette TS nettoyée (`as never` / `as unknown as`), ESLint flat config + Prettier + husky installés. Cf. `docs/sprints/001-sprint-a1-stabilisation.md` | 2026-07-30 |
 | ADR-0032 | Sprint A2 Sécurité & conformité — middleware `AddSecurityHeaders` (CSP/HSTS/X-Frame-Options/Permissions-Policy), chiffrement PII `id_document_encrypted` + `bank_details_encrypted`, rate limiting sur `/auth/*`, policies RBAC sur FormRequests critiques (RecordPayment, SettlePosSale, RecordStockMovement, CreatePurchaseOrder, CreateSupplierInvoice). + HOTFIX Sprint 4 : migrations cassées (self-FK parent_id, missing establishment_id, RLS bypass clause, document_sequences duplicate). Cf. `docs/sprints/002-sprint-a2-security.md` | 2026-07-31 |
 | ADR-0033 | Sprint A3 Contrats API ↔ Frontend — 3 input drifts résolus (transferRoom `to_room_id` canonique, extendStay `additional_nights` canonique, takeGuarantee `guarantee_type`/`guarantee_reference` canonique avec alias legacy), 3 contract bugs POS résolus (STANDALONE_CASH kind, markLineServed endpoint, SettleModal aligne sur les 7 methodes backend). Cf. `docs/sprints/003-sprint-a3-contracts.md` | 2026-07-31 |
+| ADR-0034 | Sprint A4 Base de tests — 10 architecture tests Pest (strict_types, no DB facade in controllers, no as any, no debug functions, FormRequests final, etc.), coverage gate 80% actif en CI backend, 23 tests unitaires Vitest (formatters) + 12 tests http-client, premier test E2E Playwright (smoke). Cf. `docs/sprints/004-sprint-a4-tests-foundation.md` | 2026-07-31 |
 
 ---
 

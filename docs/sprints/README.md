@@ -16,7 +16,7 @@ But : éliminer la dette bloquante, établir la gouvernance code, durcir la séc
 | A1 | Stabilisation | 3 j | ✅ Done (A1.2 deferred décision prise) | [`001-sprint-a1-stabilisation.md`](./001-sprint-a1-stabilisation.md) |
 | A2 | Sécurité & conformité | 3 j | ✅ Done | [`002-sprint-a2-security.md`](./002-sprint-a2-security.md) |
 | A3 | Contrat API ↔ Frontend | 5 j | ✅ Done | [`003-sprint-a3-contracts.md`](./003-sprint-a3-contracts.md) |
-| A4 | Base de tests | 5 j | ⬜ | [`004-sprint-a4-tests-foundation.md`](./004-sprint-a4-tests-foundation.md) |
+| A4 | Base de tests | 5 j | ✅ Done | [`004-sprint-a4-tests-foundation.md`](./004-sprint-a4-tests-foundation.md) |
 
 **Findings HOTFIX-CHECKLIST fermés en Phase A** : C3, C4, C6, C7, C8, C9, C10.
 
@@ -119,7 +119,7 @@ Chaque fichier `00X-sprint-<name>.md` contient :
 | A1 | 3 j | 62 % | C6, C7, C8 |
 | A2 | 6 j | 62 % | C9 |
 | A3 | 11 j | 62 % | C3, C4 |
-| A4 | 16 j | 62 % | C10 |
+| A4 | 16 j | 62 % | C10 (arch tests + coverage + E2E) |
 | B1 | 21 j | 65 % | C1 |
 | B2 | 24 j | 68 % | C2 |
 | B3 | 29 j | 70 % | — |

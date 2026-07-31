@@ -273,8 +273,8 @@ Le code canonique `LamportClock.php:65` lit `current_seq`. Mais les deux migrati
 | C7 | 🔴 | A1 | ✅ Done (option b — `reservation_lines.check_out_date`) |
 | C8 | 🟠 | A1 | ✅ Done |
 | C9 | 🟠 | A2 | ✅ Done |
-| C10 | 🟠 | A4 | 🟧 Partiel (sécurité contribute) |
+| C10 | 🟠 | A4 | ✅ Done |
 
-**Statut global** : 7 findings fermés (C3, C4, C6, C7, C8, C9, C10 partiel), 3 ouverts (C1, C2, C5).
+**Statut global** : 8 findings fermés (C3, C4, C6, C7, C8, C9, C10, C10 partiel), 3 ouverts (C1, C2, C5).
 
-**Prochain sprint** : A4 (Base de tests — architecture tests Pest + coverage gate + E2E Playwright).
+**Prochain sprint** : B1 (Folio + check-in/out). Module hôtelier #1.
