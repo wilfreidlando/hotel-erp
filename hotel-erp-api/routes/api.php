@@ -660,6 +660,14 @@ Route::middleware(['auth:sanctum'])->prefix('support')->group(function (): void 
     Route::post('tickets/{id}/messages', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'reply']);
 });
 
+// Sprint C1 — M41 Notification center.
+Route::middleware(['auth:sanctum'])->prefix('notifications')->group(function (): void {
+    Route::get('/', [\App\Http\Controllers\Api\V1\Notification\NotificationController::class, 'index']);
+    Route::get('unread-count', [\App\Http\Controllers\Api\V1\Notification\NotificationController::class, 'unreadCount']);
+    Route::post('{id}/read', [\App\Http\Controllers\Api\V1\Notification\NotificationController::class, 'markAsRead']);
+    Route::post('read-all', [\App\Http\Controllers\Api\V1\Notification\NotificationController::class, 'markAllAsRead']);
+});
+
 // Vendor support console — cross-tenant (Sprint 6B-3). super_admin,
 // support and engineering roles can access; sales and finance
 // cannot (they have other /platform/* surfaces).

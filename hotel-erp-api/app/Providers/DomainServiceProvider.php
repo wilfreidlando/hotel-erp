@@ -276,5 +276,26 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(MinibarConsumptionDeclared::class, DecrementStockFromMinibarListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockLevelLow::class, NotifyLowStockListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockOutOfStock::class, NotifyOutOfStockListener::class);
+
+        // Sprint C1 — M41 Notification center. The dispatchers below
+        // persist a Notification row + broadcast a Reverb event for
+        // the real-time badge. The Inventory / Support listeners
+        // above keep the email channel (delivery is best-effort).
+        EventFacade::listen(
+            \App\Domain\Reservation\Events\ReservationCreated::class,
+            \App\Listeners\Notifications\NotifyOnReservationCreated::class,
+        );
+        EventFacade::listen(
+            \App\Domain\Maintenance\Events\MaintenanceTicketOpened::class,
+            \App\Listeners\Notifications\NotifyOnMaintenanceOpened::class,
+        );
+        EventFacade::listen(
+            \App\Domain\Reservation\Events\GuestCheckedIn::class,
+            \App\Listeners\Notifications\NotifyOnCheckInCompleted::class,
+        );
+        EventFacade::listen(
+            \App\Domain\Folio\Events\FolioClosed::class,
+            \App\Listeners\Notifications\NotifyOnFolioClosed::class,
+        );
     }
 }
