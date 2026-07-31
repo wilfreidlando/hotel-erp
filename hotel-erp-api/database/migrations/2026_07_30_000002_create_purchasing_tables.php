@@ -78,6 +78,8 @@ return new class extends Migration {
         // ============================================================
         Schema::create('purchase_request_lines', function (Blueprint $table): void {
             $table->uuid('id')->primary();
+            // HOTFIX Sprint A2 — denormalised establishment_id.
+            $table->uuid('establishment_id')->index();
             $table->uuid('request_id')->index();
             $table->uuid('stock_item_id')->nullable();
             $table->string('description', 255);
@@ -89,6 +91,9 @@ return new class extends Migration {
             $table->text('notes')->nullable();
             $table->timestamps();
 
+            $table->foreign('establishment_id')
+                ->references('id')->on('establishments')
+                ->cascadeOnDelete();
             $table->foreign('request_id')
                 ->references('id')->on('purchase_requests')
                 ->cascadeOnDelete();
@@ -142,6 +147,8 @@ return new class extends Migration {
         // ============================================================
         Schema::create('purchase_order_lines', function (Blueprint $table): void {
             $table->uuid('id')->primary();
+            // HOTFIX Sprint A2 — denormalised establishment_id.
+            $table->uuid('establishment_id')->index();
             $table->uuid('po_id')->index();
             $table->uuid('stock_item_id')->nullable();
             $table->string('description', 255);
@@ -155,6 +162,9 @@ return new class extends Migration {
             $table->text('notes')->nullable();
             $table->timestamps();
 
+            $table->foreign('establishment_id')
+                ->references('id')->on('establishments')
+                ->cascadeOnDelete();
             $table->foreign('po_id')
                 ->references('id')->on('purchase_orders')
                 ->cascadeOnDelete();
@@ -198,6 +208,8 @@ return new class extends Migration {
         // ============================================================
         Schema::create('goods_receipt_lines', function (Blueprint $table): void {
             $table->uuid('id')->primary();
+            // HOTFIX Sprint A2 — denormalised establishment_id.
+            $table->uuid('establishment_id')->index();
             $table->uuid('receipt_id')->index();
             $table->uuid('po_line_id');
             $table->uuid('stock_item_id')->nullable();
@@ -212,6 +224,9 @@ return new class extends Migration {
             $table->date('expiry_date')->nullable();
             $table->timestamps();
 
+            $table->foreign('establishment_id')
+                ->references('id')->on('establishments')
+                ->cascadeOnDelete();
             $table->foreign('receipt_id')
                 ->references('id')->on('goods_receipts')
                 ->cascadeOnDelete();

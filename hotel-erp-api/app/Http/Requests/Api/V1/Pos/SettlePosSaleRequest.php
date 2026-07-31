@@ -4,13 +4,26 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Pos;
 
+use App\Http\Requests\Concerns\RequiresEstablishmentRole;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * HOTFIX-CHECKLIST.md#c9 — RBAC enforced (cashier + manager + receptionist).
+ *
+ * Settling a POS sale posts payments into the financial ledger. Only
+ * roles that operate the cash drawer or supervise may post.
+ */
 final class SettlePosSaleRequest extends FormRequest
 {
+    use RequiresEstablishmentRole;
+
     public function authorize(): bool
     {
-        return true;
+        return $this->authorizeWithRoles([
+            'manager',
+            'cashier',
+            'receptionist',
+        ]);
     }
 
     public function rules(): array

@@ -16,6 +16,7 @@ use App\Domain\Subscription\Exceptions\PlanLimitReachedException;
 use App\Domain\Support\Exceptions\ClosedTicketException;
 use App\Domain\Support\Exceptions\InvalidStatusTransitionException;
 use App\Http\Errors\ErrorCode;
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureEstablishmentActive;
@@ -67,6 +68,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // are used by both the local dev workflow and the live
         // marketing site.
         $middleware->prepend(\Illuminate\Http\Middleware\HandleCors::class);
+
+        // HOTFIX-CHECKLIST.md#c9 — security headers (CSP, HSTS,
+        // X-Frame-Options, Permissions-Policy, Referrer-Policy).
+        // Runs on EVERY response (including preflight OPTIONS) so
+        // the headers are present in the audit report.
+        $middleware->append(AddSecurityHeaders::class);
 
         // ScopeToCurrentEstablishment needs the authenticated user to
         // resolve the establishment (header check + pivot fallback)

@@ -64,10 +64,19 @@ return new class extends Migration {
             $table->foreign('establishment_id')
                 ->references('id')->on('establishments')
                 ->cascadeOnDelete();
+            // Self-FK `parent_id → stock_item_categories.id` is added
+            // BELOW in a Schema::table block. Same fix as Sprint 0.5
+            // reservations hot-fix: Postgres cannot resolve a self-FK
+            // before the PK on `id` is committed inside the same tx.
+            $table->unique(['establishment_id', 'code']);
+        });
+
+        // HOTFIX Sprint A2 — self-referencing FK added after the
+        // CREATE TABLE completes (PK on `id` is now committed).
+        Schema::table('stock_item_categories', function (Blueprint $table): void {
             $table->foreign('parent_id')
                 ->references('id')->on('stock_item_categories')
                 ->nullOnDelete();
-            $table->unique(['establishment_id', 'code']);
         });
 
         // ============================================================
@@ -210,6 +219,10 @@ return new class extends Migration {
         // ============================================================
         Schema::create('stock_inventory_count_lines', function (Blueprint $table): void {
             $table->uuid('id')->primary();
+            // HOTFIX Sprint A2 — denormalised establishment_id
+            // (resolved from stock_inventory_counts at write time).
+            // Required for the RLS policy below.
+            $table->uuid('establishment_id')->index();
             $table->uuid('count_id')->index();
             $table->uuid('stock_item_id');
             $table->decimal('theoretical_qty', 12, 3);
@@ -221,6 +234,9 @@ return new class extends Migration {
             $table->string('lot_reference', 64)->nullable();
             $table->timestamps();
 
+            $table->foreign('establishment_id')
+                ->references('id')->on('establishments')
+                ->cascadeOnDelete();
             $table->foreign('count_id')
                 ->references('id')->on('stock_inventory_counts')
                 ->cascadeOnDelete();
@@ -265,6 +281,10 @@ return new class extends Migration {
         // ============================================================
         Schema::create('stock_transfer_lines', function (Blueprint $table): void {
             $table->uuid('id')->primary();
+            // HOTFIX Sprint A2 — denormalised establishment_id
+            // (resolved from stock_transfers at write time).
+            // Required for the RLS policy below.
+            $table->uuid('establishment_id')->index();
             $table->uuid('transfer_id')->index();
             $table->uuid('stock_item_id');
             $table->decimal('quantity', 12, 3);
@@ -272,6 +292,9 @@ return new class extends Migration {
             $table->string('lot_reference', 64)->nullable();
             $table->timestamps();
 
+            $table->foreign('establishment_id')
+                ->references('id')->on('establishments')
+                ->cascadeOnDelete();
             $table->foreign('transfer_id')
                 ->references('id')->on('stock_transfers')
                 ->cascadeOnDelete();
@@ -285,6 +308,10 @@ return new class extends Migration {
         // ============================================================
         Schema::create('stock_lot_movements', function (Blueprint $table): void {
             $table->uuid('id')->primary();
+            // HOTFIX Sprint A2 — denormalised establishment_id
+            // (resolved from stock_movements at write time).
+            // Required for the RLS policy below.
+            $table->uuid('establishment_id')->index();
             $table->uuid('movement_id');
             $table->uuid('stock_item_id');
             $table->string('lot_reference', 64)->index();
@@ -292,6 +319,9 @@ return new class extends Migration {
             $table->date('expiry_date')->nullable()->index();
             $table->timestamps();
 
+            $table->foreign('establishment_id')
+                ->references('id')->on('establishments')
+                ->cascadeOnDelete();
             $table->foreign('movement_id')
                 ->references('id')->on('stock_movements')
                 ->cascadeOnDelete();

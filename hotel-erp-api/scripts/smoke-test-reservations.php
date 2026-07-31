@@ -57,7 +57,7 @@ function http(string $method, string $url, ?array $body = null, ?string $token =
 echo "=== 1. Login ===\n";
 $login = http('POST', "$base/auth/login", [
     'email' => 'admin@hotel-erp.local',
-    'password' => 'admin',
+    'password' => 'Demo1234!',
 ]);
 echo "  status={$login['status']}\n";
 if ($login['status'] !== 200) {

@@ -31,9 +31,27 @@ class DefaultWarehouseSeeder extends Seeder
         ];
 
         // Bypass RLS for the duration of the seeding query.
+        // HOTFIX Sprint A2 — use SET (session-level) instead of SET
+        // LOCAL because seeders do not always run inside a wrapping
+        // transaction. SET LOCAL outside a tx emits a WARNING and
+        // does nothing — the subsequent inserts hit RLS and fail.
+        // We restore the previous value in the finally block.
         if (DB::getDriverName() === 'pgsql') {
-            DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            DB::statement("SET app.bypass_rls = 'true'");
         }
+        try {
+            $this->seedWarehouses($defaultKinds);
+        } finally {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("RESET app.bypass_rls");
+            }
+        }
+    }
+
+    private function seedWarehouses(array $defaultKinds): void
+    {
+        // (Body moved into this private helper so the try/finally
+        // above wraps the actual inserts.)
 
         Establishment::withoutTenancy()->chunk(100, function ($establishments) use ($defaultKinds): void {
             foreach ($establishments as $est) {

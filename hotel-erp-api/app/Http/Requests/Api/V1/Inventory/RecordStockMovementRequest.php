@@ -4,13 +4,27 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Inventory;
 
+use App\Http\Requests\Concerns\RequiresEstablishmentRole;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * HOTFIX-CHECKLIST.md#c9 — RBAC enforced (manager + purchasing_agent + inventory_clerk).
+ *
+ * Stock movements affect the inventory balance, the COGS calculation
+ * and the audit trail. Only roles that understand the implications
+ * may post movements.
+ */
 final class RecordStockMovementRequest extends FormRequest
 {
+    use RequiresEstablishmentRole;
+
     public function authorize(): bool
     {
-        return true;
+        return $this->authorizeWithRoles([
+            'manager',
+            'purchasing_agent',
+            'inventory_clerk',
+        ]);
     }
 
     public function rules(): array

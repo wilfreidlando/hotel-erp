@@ -390,11 +390,16 @@ Route::prefix('auth')->group(function (): void {
     // equivalent) under the `signup` key.
     Route::post('signup', [AuthController::class, 'signup'])->middleware('throttle:signup');
 
-    Route::post('login', [AuthController::class, 'login']);
-    Route::post('mfa/challenge', [AuthController::class, 'mfaChallenge']);
-    Route::post('password/request-reset', [AuthController::class, 'requestPasswordReset']);
-    Route::post('password/reset', [AuthController::class, 'resetPassword']);
-    Route::post('invitations/accept', [AuthController::class, 'acceptInvitation']);
+    // HOTFIX-CHECKLIST.md#c9 — login, password reset, MFA challenge
+    // and invitation acceptance are throttled to prevent brute-force
+    // and account enumeration. See AppServiceProvider::configureRateLimiters
+    // for the policy (5/min login, 3/h password-reset, 5/min MFA,
+    // 10/min invitation-accept).
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('mfa/challenge', [AuthController::class, 'mfaChallenge'])->middleware('throttle:mfa-challenge');
+    Route::post('password/request-reset', [AuthController::class, 'requestPasswordReset'])->middleware('throttle:password-reset');
+    Route::post('password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset');
+    Route::post('invitations/accept', [AuthController::class, 'acceptInvitation'])->middleware('throttle:invitation-accept');
 });
 
 // Authenticated sub-routes for /auth/* (refresh/me/logout/mfa).

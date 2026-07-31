@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Purchasing;
 
+use App\Http\Requests\Concerns\RequiresEstablishmentRole;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * HOTFIX-CHECKLIST.md#c9 — RBAC enforced (manager + purchasing agent).
+ *
+ * Recording a supplier invoice is the entry point for accounts
+ * payable. Both the manager and the purchasing-agent role can post.
+ */
 final class CreateSupplierInvoiceRequest extends FormRequest
 {
+    use RequiresEstablishmentRole;
+
     public function authorize(): bool
     {
-        return true;
+        return $this->authorizeWithRoles(['manager', 'purchasing_agent']);
     }
 
     public function rules(): array

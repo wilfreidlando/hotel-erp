@@ -32,9 +32,21 @@ class PlatformSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->seedAdmin();
-        $this->seedPlans();
-        $this->seedSecondTenant();
+        // HOTFIX Sprint A2 — bypass RLS for the whole PlatformSeeder run.
+        // `groups` table is keyed on current_group_id (no establishment),
+        // so the standard `tenancy.disabled` toggle is not enough.
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("SET app.bypass_rls = 'true'");
+        }
+        try {
+            $this->seedAdmin();
+            $this->seedPlans();
+            $this->seedSecondTenant();
+        } finally {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("RESET app.bypass_rls");
+            }
+        }
     }
 
     private function seedAdmin(): void

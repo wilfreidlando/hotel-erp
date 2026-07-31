@@ -31,6 +31,16 @@ final class UuidV7
         return Str::uuid7()->toString();
     }
 
+    /**
+     * Alias for fresh() — older call sites in models and factories
+     * use generate(). Kept for backward compat (87+ occurrences).
+     * Prefer fresh() in new code.
+     */
+    public static function generate(): string
+    {
+        return self::fresh();
+    }
+
     public static function isValid(string $candidate): bool
     {
         if (! Uuid::isValid($candidate)) {

@@ -63,5 +63,39 @@ final class AppServiceProvider extends ServiceProvider
         RateLimiter::for('signup', function (Request $request): array {
             return [Limit::perHour(10)->by($request->ip())];
         });
+
+        // HOTFIX-CHECKLIST.md#c9 — login attempts.
+        // Keyed by (email, IP) so a brute-force from one IP can't lock
+        // out a legit user from another IP, but a credential-stuffing
+        // attack from a botnet is throttled per email.
+        // 5/min is the industry standard (OWASP Authentication Best
+        // Practices §4.2 — Account Lockout).
+        RateLimiter::for('login', function (Request $request): array {
+            $email = (string) $request->input('email', '');
+            $key = $email !== '' ? $email . '|' . $request->ip() : $request->ip();
+            return [Limit::perMinute(5)->by($key)];
+        });
+
+        // Password reset — abuse vector for email bombing and account
+        // enumeration. 3/hour per IP is enough for legitimate users
+        // who clicked the wrong link.
+        RateLimiter::for('password-reset', function (Request $request): array {
+            return [Limit::perHour(3)->by($request->ip())];
+        });
+
+        // Invitation acceptance — protected because the token is in
+        // the URL. A leaked link can be brute-forced at the route
+        // level; 10/min per IP gives legitimate users a buffer.
+        RateLimiter::for('invitation-accept', function (Request $request): array {
+            return [Limit::perMinute(10)->by($request->ip())];
+        });
+
+        // MFA challenge — same as login, prevents brute-force on
+        // the 6-digit TOTP. TOTP itself has rate limiting built in
+        // (RFC 6238 §5.2 — drifting window) but we add a coarse
+        // layer at the HTTP boundary too.
+        RateLimiter::for('mfa-challenge', function (Request $request): array {
+            return [Limit::perMinute(5)->by($request->ip())];
+        });
     }
 }

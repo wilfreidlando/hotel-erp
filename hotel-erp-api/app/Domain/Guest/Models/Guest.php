@@ -25,9 +25,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *                                See Vol.1 §Module 24 — Parcours 4.
  *
  * GDPR:
- *   PII fields are encrypted at rest (`id_document_encrypted`).
- *   Right-to-be-forgotten = `softDelete()` + a scheduled anonymisation
- *   cron that scrubs PII but keeps the stay aggregate for accounting.
+ *   PII fields are encrypted at rest (`id_document_encrypted`,
+ *   `bank_details_encrypted`). The `encrypted` cast uses Laravel's
+ *   Crypt facade (AES-256-CBC) with the APP_KEY as the key — see
+ *   config/app.php for the cipher. Right-to-be-forgotten =
+ *   `softDelete()` + a scheduled anonymisation cron that scrubs PII
+ *   but keeps the stay aggregate for accounting (Sprint D3).
  */
 class Guest extends Model
 {
@@ -50,19 +53,29 @@ class Guest extends Model
         'nationality', 'language', 'birth_date', 'vip_status',
         'blacklist_status', 'blacklist_reason', 'blacklist_since',
         'blacklist_authorized_by', 'id_document_encrypted',
-        'id_document_last4', 'marketing_consent', 'data_processing_consent',
+        'id_document_last4', 'bank_details_encrypted',
+        'marketing_consent', 'data_processing_consent',
         'consent_updated_at',
     ];
 
-    protected $hidden = ['id_document_encrypted'];
+    protected $hidden = ['id_document_encrypted', 'bank_details_encrypted'];
 
-    protected $casts = [
-        'birth_date' => 'date',
-        'consent_updated_at' => 'datetime',
-        'blacklist_since' => 'datetime',
-        'marketing_consent' => 'boolean',
-        'data_processing_consent' => 'boolean',
-    ];
+    protected function casts(): array
+    {
+        return [
+            'birth_date' => 'date',
+            'consent_updated_at' => 'datetime',
+            'blacklist_since' => 'datetime',
+            'marketing_consent' => 'boolean',
+            'data_processing_consent' => 'boolean',
+            // HOTFIX-CHECKLIST.md#c9 — GDPR: PII columns are encrypted
+            // at rest via Laravel's `encrypted` cast (AES-256-CBC,
+            // key derived from APP_KEY). Decryption is transparent
+            // when reading via Eloquent.
+            'id_document_encrypted' => 'encrypted',
+            'bank_details_encrypted' => 'encrypted',
+        ];
+    }
 
     public function uniqueIds(): array
     {

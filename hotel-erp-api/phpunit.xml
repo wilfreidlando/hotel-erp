@@ -28,7 +28,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing" force="true"/>
-        <env name="APP_KEY" value="base64:kL1m2n3o4p5q6r7s8t9u0v1w2x3y4z5a6b7c8d9e0f="/>
+        <env name="APP_KEY" value="base64:9+s90QvB+xyhtoChbviawB/eudajT02wb6R2l8w4HcE="/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_STORE" value="array"/>
