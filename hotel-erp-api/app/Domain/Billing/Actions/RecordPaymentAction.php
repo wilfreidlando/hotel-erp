@@ -42,13 +42,21 @@ final class RecordPaymentAction extends BaseAction
                 }
             }
 
-            // Exactly one target required.
+            // Target check: at least one of (folio_id, invoice_id) is
+            // required UNLESS `kind === STANDALONE_CASH` (direct sale
+            // settled in cash without a folio — HOTFIX-CHECKLIST.md#c3.1).
             $hasFolio = $input->folio_id !== null;
             $hasInvoice = $input->invoice_id !== null;
             if ($hasFolio === $hasInvoice) {
-                throw new \InvalidArgumentException(
-                    'A payment must target exactly one of folio_id or invoice_id.',
-                );
+                // Both null or both set — the former is allowed only
+                // for STANDALONE_CASH (POS direct / walk-in).
+                if ($input->kind !== 'STANDALONE_CASH') {
+                    throw new \InvalidArgumentException(
+                        'A payment must target exactly one of folio_id or invoice_id '
+                        .'(set kind=STANDALONE_CASH to skip both).',
+                    );
+                }
+                // STANDALONE_CASH — both null is expected.
             }
 
             $payment = Payment::create([
@@ -88,7 +96,7 @@ final class RecordPaymentAction extends BaseAction
                 }
             }
 
-            $this->emit(new PaymentRecorded($payment));
+            $this->emit(new PaymentRecorded($payment, $payment->establishment_id));
 
             return $payment;
         });

@@ -62,7 +62,11 @@ final class TakeGuaranteeAction extends BaseAction
                 'guarantee_type' => $guaranteeType === self::TYPE_NONE ? null : $guaranteeType,
                 'guarantee_reference' => $guaranteeType === self::TYPE_NONE ? null : $guaranteeReference,
                 'guarantee_taken_at' => $guaranteeType === self::TYPE_NONE ? null : now(),
-                'status' => $newStatus ?? $current,
+                // Cast `status` expects an enum (see Reservation::$casts),
+                // so we pass the enum directly. Without the explicit
+                // cast, the column is written as the enum's string
+                // value via Eloquent's enum cast.
+                'status' => $newStatus !== null ? $newStatus->value : $current->value,
             ]);
 
             $fresh = $reservation->fresh();

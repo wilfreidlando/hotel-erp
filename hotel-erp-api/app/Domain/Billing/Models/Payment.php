@@ -67,6 +67,17 @@ class Payment extends Model
     public const KIND_PARTIAL = 'PARTIAL';        // partial settlement before full invoice
     public const KIND_REFUND = 'REFUND';
     public const KIND_ADJUSTMENT = 'ADJUSTMENT';  // manual write-up / write-down
+    public const KIND_STANDALONE_CASH = 'STANDALONE_CASH'; // Sprint A3 — HOTFIX-CHECKLIST.md#c3.1. POS direct/walk-in without folio.
+
+    /** @var array<string> */
+    public const KINDS = [
+        self::KIND_SETTLEMENT,
+        self::KIND_DEPOSIT,
+        self::KIND_PARTIAL,
+        self::KIND_REFUND,
+        self::KIND_ADJUSTMENT,
+        self::KIND_STANDALONE_CASH,
+    ];
 
     protected $table = 'payments';
 

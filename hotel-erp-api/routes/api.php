@@ -429,6 +429,9 @@ Route::middleware(['auth:sanctum'])->prefix('pos')->group(function (): void {
     Route::post('sales/{id}/lines', [PosController::class, 'addLine']);
     Route::post('sales/{id}/lines/{lineId}/send-to-kitchen', [PosController::class, 'sendLineToKitchen']);
     Route::post('sales/{id}/lines/{lineId}/void', [PosController::class, 'voidLine']);
+    // Sprint A3 — HOTFIX-CHECKLIST.md#c3.3. Marks a `ready` line
+    // directly as `served` (complement to `bumpKitchenLine`).
+    Route::post('sales/{id}/lines/{lineId}/serve', [PosController::class, 'markLineServed']);
     Route::post('sales/{id}/adjustments', [PosController::class, 'applyAdjustment']);
     Route::post('sales/{id}/settle', [PosController::class, 'settle']);
     Route::post('sales/{id}/transfer-to-folio', [PosController::class, 'transferToFolio']);

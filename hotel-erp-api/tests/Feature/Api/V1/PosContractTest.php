@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api\V1;
+
+use App\Domain\Billing\Actions\RecordPaymentAction;
+use App\Domain\Billing\Actions\Inputs\CreatePaymentInput;
+use App\Domain\Billing\Models\Payment;
+use App\Domain\Establishment\Models\Establishment;
+use App\Domain\Establishment\Models\Group;
+use App\Domain\Identity\Models\User;
+use App\Domain\Pos\Models\PosSale;
+use App\Domain\Pos\Models\PosSaleLine;
+use App\Domain\Pos\Models\PosTable;
+use App\Domain\Pos\Models\PosItem;
+use Database\Factories\Domain\Pos\Models\PosItemFactory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * HOTFIX-CHECKLIST.md#c3 — POS contract bugs.
+ *
+ * Bug 1: SettlePosSaleAction direct-channel needs STANDALONE_CASH
+ *        because no folio is open for direct cash sales.
+ * Bug 2: SettleModal enum must include all 7 backend methods.
+ * Bug 3: sendLinesToKitchen / markLineServed routes must work.
+ */
+final class PosContractTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    private Establishment $est;
+
+    private PosTable $table;
+
+    private PosItem $item;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \DB::statement("SET app.bypass_rls = 'true'");
+
+        $group = Group::factory()->create();
+        $this->est = Establishment::factory()->create(['group_id' => $group->id]);
+        $this->user = User::factory()->create();
+
+        // Attach the user to the establishment so TenancyContext can
+        // resolve the scope (mid-required for pos routes).
+        \DB::table('user_establishment')->insert([
+            'user_id' => $this->user->id,
+            'establishment_id' => $this->est->id,
+            'role' => 'manager',
+            'active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->table = PosTable::factory()->create([
+            'establishment_id' => $this->est->id,
+            'status' => PosTable::STATUS_FREE,
+        ]);
+
+        $this->item = PosItemFactory::new()->create([
+            'establishment_id' => $this->est->id,
+            'price' => 10.0,
+            'tax_id' => null,
+        ]);
+    }
+
+    // ─── Bug 1 — STANDALONE_CASH ─────────────────────────────────────────
+
+    public function test_record_payment_accepts_standalone_cash_without_folio_or_invoice(): void
+    {
+        // Sprint A3 — C3.1: a POS direct sale settled in cash doesn't
+        // have an open folio. We allow `folio_id` AND `invoice_id` both
+        // null when `kind === STANDALONE_CASH`.
+        $action = app(RecordPaymentAction::class);
+        $payment = $action->execute(new CreatePaymentInput(
+            establishment_id: $this->est->id,
+            method: 'CASH',
+            amount: '25.00',
+            currency: 'EUR',
+            folio_id: null,
+            invoice_id: null,
+            kind: 'STANDALONE_CASH',
+            provider_reference: null,
+        ));
+
+        $this->assertSame('STANDALONE_CASH', $payment->kind);
+        $this->assertSame('25.00', (string) $payment->amount);
+        $this->assertNull($payment->folio_id);
+        $this->assertNull($payment->invoice_id);
+    }
+
+    public function test_record_payment_rejects_missing_target_when_kind_is_not_standalone(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('A payment must target exactly one');
+
+        app(RecordPaymentAction::class)->execute(new CreatePaymentInput(
+            establishment_id: $this->est->id,
+            method: 'CASH',
+            amount: '10.00',
+            currency: 'EUR',
+            folio_id: null,
+            invoice_id: null,
+            kind: 'SETTLEMENT', // not STANDALONE_CASH → must fail
+        ));
+    }
+
+    public function test_payment_kind_constants_include_standalone_cash(): void
+    {
+        $this->assertContains('STANDALONE_CASH', Payment::KINDS);
+    }
+
+    // ─── Bug 3 — markLineServed ──────────────────────────────────────────
+
+    public function test_mark_line_served_endpoint_transitions_ready_line_to_served(): void
+    {
+        $sale = $this->makeOpenSale('R-20260731-0001');
+        $line = $this->makeSaleLine($sale->id, PosSaleLine::STATUS_READY, 2.0, 20.0);
+
+        $response = $this->postJson("/api/v1/pos/sales/{$sale->id}/lines/{$line->id}/serve", [], [
+            'Authorization' => 'Bearer ' . $this->login(),
+        ]);
+        $response->assertOk();
+
+        $line->refresh();
+        $this->assertSame(PosSaleLine::STATUS_SERVED, $line->status);
+    }
+
+    public function test_send_line_to_kitchen_endpoint_advances_draft_line(): void
+    {
+        $sale = $this->makeOpenSale('R-20260731-0002');
+        $line = $this->makeSaleLine($sale->id, PosSaleLine::STATUS_DRAFT, 1.0, 10.0);
+
+        $response = $this->postJson("/api/v1/pos/sales/{$sale->id}/lines/{$line->id}/send-to-kitchen", [], [
+            'Authorization' => 'Bearer ' . $this->login(),
+        ]);
+        $response->assertOk();
+
+        $line->refresh();
+        $this->assertSame(PosSaleLine::STATUS_SENT, $line->status);
+    }
+
+    private function makeOpenSale(string $number): PosSale
+    {
+        $sale = new PosSale();
+        $sale->id = (string) \Illuminate\Support\Str::uuid();
+        $sale->establishment_id = $this->est->id;
+        $sale->number = $number;
+        $sale->channel = PosSale::CHANNEL_DIRECT;
+        $sale->status = PosSale::STATUS_OPEN;
+        $sale->currency = 'EUR';
+        $sale->opened_at = now();
+        $sale->server_user_id = $this->user->id;
+        $sale->subtotal = 0;
+        $sale->tax_total = 0;
+        $sale->total = 0;
+        $sale->paid_amount = 0;
+        $sale->save();
+
+        return $sale;
+    }
+
+    private function makeSaleLine(string $saleId, string $status, float $qty, float $lineTotal): PosSaleLine
+    {
+        $line = new PosSaleLine();
+        $line->id = (string) \Illuminate\Support\Str::uuid();
+        $line->sale_id = $saleId;
+        $line->item_id = $this->item->id;
+        $line->item_name = $this->item->name;
+        $line->quantity = $qty;
+        $line->unit_price = 10.0;
+        $line->amount = $lineTotal;
+        $line->tax_rate = 0;
+        $line->tax_amount = 0;
+        $line->discount_amount = 0;
+        $line->status = $status;
+        $line->sort_order = 0;
+        $line->save();
+
+        return $line;
+    }
+
+    private function login(): string
+    {
+        // Issue a token directly via the model to avoid Sanctum state.
+        return $this->user->createToken('test')->plainTextToken;
+    }
+}

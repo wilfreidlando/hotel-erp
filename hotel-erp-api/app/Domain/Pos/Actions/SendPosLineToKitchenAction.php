@@ -23,7 +23,11 @@ final class SendPosLineToKitchenAction extends BaseAction
             $line = PosSaleLine::findOrFail($lineId);
             $line->transitionTo(PosSaleLine::STATUS_SENT, $actorId);
 
-            $this->emit(new PosSaleLineSentToKitchen($line, $line->sale_id));
+            // Resolve establishment_id from the parent sale (pos_sale_lines
+// doesn't denormalise it — it's reachable via sale_id).
+$sale = $line->sale ?? \App\Domain\Pos\Models\PosSale::find($line->sale_id);
+$establishmentId = $sale?->establishment_id ?? '';
+$this->emit(new PosSaleLineSentToKitchen($line, $line->sale_id, $establishmentId));
 
             return $line->fresh();
         });

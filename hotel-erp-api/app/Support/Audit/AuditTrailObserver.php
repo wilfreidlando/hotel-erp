@@ -33,7 +33,24 @@ final class AuditTrailObserver
 
         $old = $model->getOriginal();
         $new = $model->getAttributes();
-        $changed = array_diff_assoc($new, $old);
+        // Sprint A3 — HOTFIX: filter out enum cast values that compare
+        // as different instances (PHP `===` semantics) but are the
+        // same value. `array_diff_assoc` uses `===` which fails for
+        // separate enum instances of the same value (cf. PHP enum
+        // semantics). Without this filter, every UPDATE writes the
+        // enum to the diff and downstream stringification fails.
+        $changed = [];
+        foreach ($new as $key => $newValue) {
+            $oldValue = $old[$key] ?? null;
+            if ($oldValue instanceof \BackedEnum && $newValue instanceof \BackedEnum) {
+                if ($oldValue->value === $newValue->value) {
+                    continue;
+                }
+            } elseif ($oldValue === $newValue) {
+                continue;
+            }
+            $changed[$key] = $newValue;
+        }
 
         if (empty($changed)) {
             return;

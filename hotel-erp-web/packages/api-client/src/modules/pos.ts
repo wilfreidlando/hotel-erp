@@ -119,15 +119,39 @@ export class PosClient {
       body: JSON.stringify({ reason }),
     });
   }
-  public async sendLinesToKitchen(saleId: UUID): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${saleId}/send`, {
-      method: "POST",
-    });
+  // Sprint A3 — HOTFIX-CHECKLIST.md#c3.3. The backend exposes only
+// `POST /pos/sales/{saleId}/lines/{lineId}/send-to-kitchen` (line-by-line).
+// There is no bulk endpoint. The caller iterates over the draft lines.
+public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<PosSale>> {
+    return this.http.fetchJson<ApiResponse<PosSale>>(
+      `/pos/sales/${saleId}/lines/${lineId}/send-to-kitchen`,
+      { method: "POST" },
+    );
   }
-  public async markLineServed(lineId: UUID): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/lines/${lineId}/serve`, {
-      method: "POST",
-    });
+
+  /**
+   * Convenience helper: send every line of the sale to the kitchen.
+   * Equivalent to the legacy `sendLinesToKitchen(saleId)` which 404'd
+   * because no bulk endpoint exists on the backend.
+   */
+  public async sendAllLinesToKitchen(
+    saleId: UUID,
+    lines: Array<{ id: UUID; status: string }>,
+  ): Promise<PosSale[]> {
+    const drafts = lines.filter((l) => l.status === "draft");
+    const results: PosSale[] = [];
+    for (const line of drafts) {
+      const r = await this.sendLineToKitchen(saleId, line.id);
+      results.push(r.data);
+    }
+    return results;
+  }
+
+  public async markLineServed(saleId: UUID, lineId: UUID): Promise<ApiResponse<PosSale>> {
+    return this.http.fetchJson<ApiResponse<PosSale>>(
+      `/pos/sales/${saleId}/lines/${lineId}/serve`,
+      { method: "POST" },
+    );
   }
   public async settleSale(input: SettlePosSaleInput): Promise<ApiResponse<PosSale>> {
     return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${input.sale_id}/settle`, {

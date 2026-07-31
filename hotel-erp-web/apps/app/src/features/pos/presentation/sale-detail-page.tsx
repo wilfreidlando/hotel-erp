@@ -92,15 +92,23 @@ export function SaleDetailPage() {
       const draftLines = sale.data.lines.filter(
         (l) => l.status === "draft",
       );
-      for (const line of draftLines) {
-        await client.pos.sendLinesToKitchen(saleId);
-      }
+      // Sprint A3 — HOTFIX-CHECKLIST.md#c3.3. The backend exposes only
+      // the per-line endpoint; we iterate over drafts and call the
+      // single-line API. The legacy bulk endpoint 404'd.
+      await client.pos.sendAllLinesToKitchen(saleId, draftLines);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["pos-sale", saleId] }),
   });
 
+  // Sprint A3 — HOTFIX-CHECKLIST.md#c3.2. Align with the 7 backend methods.
   const settle = useMutation({
-    mutationFn: async (payments: Array<{ method: "CASH" | "CARD" | "OTHER"; amount: string }>) => {
+    mutationFn: async (
+      payments: Array<{
+        method: "CASH" | "CARD" | "BANK_TRANSFER" | "CHECK" | "CITY_LEDGER" | "VOUCHER" | "ONLINE_GATEWAY";
+        amount: string;
+        provider_reference?: string;
+      }>,
+    ) => {
       const client = createApiClient({ session });
       await client.pos.settleSale({ sale_id: saleId, payments });
     },
@@ -590,27 +598,46 @@ function SettleModal({
   balance: string;
   currency: string;
   onClose: () => void;
-  onSettle: (payments: Array<{ method: "CASH" | "CARD" | "OTHER"; amount: string }>) => void;
+  onSettle: (payments: Array<{
+    method: "CASH" | "CARD" | "BANK_TRANSFER" | "CHECK" | "CITY_LEDGER" | "VOUCHER" | "ONLINE_GATEWAY";
+    amount: string;
+    provider_reference?: string;
+  }>) => void;
 }) {
-  const [method, setMethod] = React.useState<"CASH" | "CARD" | "OTHER">("CASH");
+  // Sprint A3 — HOTFIX-CHECKLIST.md#c3.2.
+  // The backend SettlePosSaleRequest accepts 7 methods. We align the
+  // frontend to match (no more "OTHER" placeholder). BANK_TRANSFER and
+  // CHECK are uncommon for direct/walk-in cash sales but the
+  // backend allows them — UI is graceful and consistent.
+  const METHODS = [
+    { value: "CASH", label: "Espèces" },
+    { value: "CARD", label: "Carte" },
+    { value: "BANK_TRANSFER", label: "Virement" },
+    { value: "CHECK", label: "Chèque" },
+    { value: "VOUCHER", label: "Bon" },
+    { value: "CITY_LEDGER", label: "Compte ville" },
+    { value: "ONLINE_GATEWAY", label: "En ligne" },
+  ] as const;
+  type Method = (typeof METHODS)[number]["value"];
+  const [method, setMethod] = React.useState<Method>("CASH");
   return (
     <Modal title="Encaisser la vente" onClose={onClose}>
       <p className="mb-4 text-sm text-ink-700">
         Montant à encaisser : <strong>{formatCurrency(balance, currency)}</strong>
       </p>
-      <div className="flex gap-2">
-        {(["CASH", "CARD", "OTHER"] as const).map((m) => (
+      <div className="grid grid-cols-3 gap-2">
+        {METHODS.map((m) => (
           <button
-            key={m}
+            key={m.value}
             type="button"
-            onClick={() => setMethod(m)}
-            className={`flex-1 rounded-md border px-3 py-2 text-sm font-medium ${
-              method === m
+            onClick={() => setMethod(m.value)}
+            className={`rounded-md border px-3 py-2 text-sm font-medium ${
+              method === m.value
                 ? "border-gold-500 bg-gold-50 text-ink-900"
                 : "border-ink-200 text-ink-700"
             }`}
           >
-            {m === "CASH" ? "Espèces" : m === "CARD" ? "Carte" : "Autre"}
+            {m.label}
           </button>
         ))}
       </div>

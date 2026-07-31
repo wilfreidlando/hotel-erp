@@ -131,6 +131,24 @@ final class PosController extends Controller
         return (new PosSaleResource(PosSale::with('lines', 'adjustments')->findOrFail($saleId)->fresh()))->response();
     }
 
+    /**
+     * Sprint A3 — HOTFIX-CHECKLIST.md#c3.3.
+     * Mark a line as SERVED. Complementary to `bumpKitchenLine`
+     * (`/pos/kitchen/tickets/{lineId}/bump`) which advances one step
+     * at a time; this endpoint jumps a `ready` line directly to
+     * `served` when the server confirms hand-off to the guest.
+     */
+    public function markLineServed(string $saleId, string $lineId, Request $request): JsonResponse
+    {
+        $line = PosSaleLine::findOrFail($lineId);
+        $line->transitionTo(
+            PosSaleLine::STATUS_SERVED,
+            $request->user()->getAuthIdentifier(),
+            $request->input('reason'),
+        );
+        return (new PosSaleResource(PosSale::with('lines', 'adjustments')->findOrFail($saleId)->fresh()))->response();
+    }
+
     public function applyAdjustment(ApplyPosAdjustmentRequest $request, ApplyPosAdjustmentAction $action, string $saleId): JsonResponse
     {
         $data = array_merge($request->validated(), ['sale_id' => $saleId]);

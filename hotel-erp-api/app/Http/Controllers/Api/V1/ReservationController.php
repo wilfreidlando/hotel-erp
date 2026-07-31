@@ -144,7 +144,24 @@ final class ReservationController extends Controller
     public function extend(Request $request, string $id, ExtendStayAction $action): JsonResponse
     {
         $reservation = Reservation::findOrFail($id);
-        $nights = (int) $request->input('additional_nights', 1);
+        // Sprint A3 — HOTFIX-CHECKLIST.md#c4.2.
+        // Canonical field is `additional_nights` (the backend pushes
+        // check_out_date forward by N nights). We accept either
+        // `additional_nights` (preferred) or `new_check_out_date`
+        // (legacy/awkward) for backward-compat. If the caller sent a
+        // date string we compute the delta server-side.
+        $additionalNights = $request->input('additional_nights');
+        if ($additionalNights === null && $request->has('new_check_out_date')) {
+            $newCheckout = \Carbon\CarbonImmutable::parse($request->input('new_check_out_date'));
+            // Carbon's `diffInDays($a, $b)` returns the absolute
+            // difference by default; passing `false` makes it
+            // signed (positive if $a > $b, negative if $a < $b).
+            // Since $newCheckout is the future and we want the
+            // count of nights to ADD, we want abs($new - $current).
+            $delta = (int) $reservation->check_out_date->diffInDays($newCheckout, true);
+            $additionalNights = max(1, $delta);
+        }
+        $nights = max(1, (int) ($additionalNights ?? 1));
         $updated = $action->execute($reservation, $nights, (string) $request->user()?->getAuthIdentifier());
 
         return (new ReservationResource($updated))->response();
@@ -153,9 +170,29 @@ final class ReservationController extends Controller
     public function transfer(Request $request, string $id, TransferRoomAction $action): JsonResponse
     {
         $reservation = Reservation::findOrFail($id);
-        $newRoomId = (string) $request->input('new_room_id');
+        // Sprint A3 — HOTFIX-CHECKLIST.md#c4.1.
+        // The frontend sends `to_room_id` (semantically clearer); the
+        // legacy backend expected `new_room_id`. We accept both for
+        // backward-compat and prefer `to_room_id`.
+        $toRoomId = $request->input('to_room_id') ?? $request->input('new_room_id');
+        if ($toRoomId === null || $toRoomId === '') {
+            return response()->json([
+                'data' => null,
+                'errors' => [[
+                    'code' => 'VALIDATION_FAILED',
+                    'message' => 'The to_room_id field is required.',
+                    'field' => 'to_room_id',
+                ]],
+                'meta' => [
+                    'request_id' => $request->headers->get(
+                        'X-Request-Id',
+                        (string) \Illuminate\Support\Str::ulid(),
+                    ),
+                ],
+            ], \Symfony\Component\HttpFoundation\Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
         $reason = $request->input('reason');
-        $updated = $action->execute($reservation, $newRoomId, (string) $request->user()?->getAuthIdentifier(), $reason);
+        $updated = $action->execute($reservation, (string) $toRoomId, (string) $request->user()?->getAuthIdentifier(), $reason);
 
         return (new ReservationResource($updated->load('lines')))->response();
     }
@@ -163,9 +200,40 @@ final class ReservationController extends Controller
     public function takeGuarantee(Request $request, string $id, TakeGuaranteeAction $action): JsonResponse
     {
         $reservation = Reservation::findOrFail($id);
-        $type = (string) $request->input('guarantee_type');
+        // Sprint A3 — HOTFIX-CHECKLIST.md#c4.3.
+        // Canonical fields are `guarantee_type` (CARD/DEPOSIT/AGENCY)
+        // and `guarantee_reference` (the opaque token / slip number).
+        // For backward-compat we also accept `amount` + `provider_reference`
+        // (legacy) — if those are sent without the canonical fields, we
+        // synthesise a DEPOSIT kind with `provider_reference`.
+        $type = $request->input('guarantee_type');
         $reference = $request->input('guarantee_reference');
-        $updated = $action->execute($reservation, $type, $reference, (string) $request->user()?->getAuthIdentifier());
+        if ($type === null && $request->has('provider_reference')) {
+            $type = TakeGuaranteeAction::TYPE_DEPOSIT;
+            $reference = $request->input('provider_reference');
+        }
+        if ($type === null || $type === '') {
+            return response()->json([
+                'data' => null,
+                'errors' => [[
+                    'code' => 'VALIDATION_FAILED',
+                    'message' => 'The guarantee_type field is required (CARD|DEPOSIT|AGENCY).',
+                    'field' => 'guarantee_type',
+                ]],
+                'meta' => [
+                    'request_id' => $request->headers->get(
+                        'X-Request-Id',
+                        (string) \Illuminate\Support\Str::ulid(),
+                    ),
+                ],
+            ], \Symfony\Component\HttpFoundation\Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        $updated = $action->execute(
+            $reservation,
+            (string) $type,
+            $reference !== null ? (string) $reference : null,
+            (string) $request->user()?->getAuthIdentifier(),
+        );
 
         return (new ReservationResource($updated))->response();
     }
