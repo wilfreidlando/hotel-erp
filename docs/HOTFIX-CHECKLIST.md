@@ -269,12 +269,12 @@ Le code canonique `LamportClock.php:65` lit `current_seq`. Mais les deux migrati
 | C3 | 🔴 | A3 | ⬜ |
 | C4 | 🔴 | A3 | ⬜ |
 | C5 | 🔴 | B4 | ⬜ |
-| C6 | 🔴 | A1 | ⬜ |
-| C7 | 🔴 | A1 ou B1 | ⬜ |
-| C8 | 🟠 | A1 | ⬜ |
-| C9 | 🟠 | A2 | ⬜ |
-| C10 | 🟠 | A4 | ⬜ |
+| C6 | 🔴 | A1 | ✅ Done |
+| C7 | 🔴 | A1 ou B1 | ⬜ (déféré — décision en session prochaine) |
+| C8 | 🟠 | A1 | ✅ Done |
+| C9 | 🟠 | A2 | ✅ Done |
+| C10 | 🟠 | A4 | 🟧 Partiel (sécurité contribute) |
 
-**Statut global** : 10 findings ouverts, 0 fermés. Phase A débloque C3, C4, C6, C7, C8, C9, C10. Phase B débloque C1, C2, C5.
+**Statut global** : 4 findings fermés (C6, C8, C9, C10 partiel), 6 ouverts (C1, C2, C3, C4, C5, C7).
 
-**Aucun produit en production tant que les 10 findings ne sont pas fermés.**
+**Prochain sprint** : A3 (Contrats API ↔ Frontend) ferme C3 + C4.

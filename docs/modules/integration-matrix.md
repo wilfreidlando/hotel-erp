@@ -3,7 +3,7 @@
 > **Source spec** : `docs/specs/Cahier_des_Charges_ERP_Hotelier_Volume2 (3).md` (42 modules, scénarios transverses)
 > **Spec d'architecture** : `AGENTS.md` + `docs/specs/03-technical-volume-3-architecture.doxc`
 > **Statut global** : 🚧 Phase A — Fondations en cours — pilotage via cette matrice
-> **Émise le** : 2026-07-30 (post-Sprint A1 — Stabilisation)
+> **Émise le** : 2026-07-31 (post-Sprint A2 — Sécurité & conformité)
 > **Référence plan** : `docs/PLAN.md` + ADR-0030 (master execution plan)
 
 C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sprint. Toute modification d'état doit être tracée ici (PR liée).
@@ -159,6 +159,11 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | G10 | ~~Dette TypeScript : 4 occurrences `as never` + 13 occurrences `as unknown as` dans le code de production~~ ✅ **Fermé Sprint A1** | — | — | — |
 | G11 | ~~ESLint + Prettier + husky + lint-staged non configurés (annoncé AGENTS.md mais jamais implémenté)~~ ✅ **Fermé Sprint A1** | — | — | — |
 | G12 | ~~6 ADRs référencés dans le code mais non authored (0016, 0017, 0018, 0019, 0020, 0021, 0022)~~ ✅ **Fermé Sprint A1** | — | — | — |
+| G13 | ~~Migrations Sprint 4 cassées (self-FK, missing establishment_id, RLS policy missing bypass) — bloquaient `migrate:fresh --seed`~~ ✅ **Fermé Sprint A2** | — | — | — |
+| G14 | ~~Aucun middleware de sécurité HTTP (CSP/HSTS/X-Frame-Options/...)~~ ✅ **Fermé Sprint A2** | — | — | — |
+| G15 | ~~Aucune rate limit sur `/auth/login`, `/auth/password/*`, `/auth/invitations/accept`, `/auth/mfa/challenge`~~ ✅ **Fermé Sprint A2** | — | — | — |
+| G16 | ~~Chiffrement PII `id_document_encrypted` non appliqué dans `$casts`, `bank_details_encrypted` inexistant~~ ✅ **Fermé Sprint A2** | — | — | — |
+| G17 | ~~FormRequests critiques sans contrôle RBAC (`return true` partout)~~ 🟧 **Partiel Sprint A2** (5 endpoints sensibles fixés : RecordPayment, SettlePosSale, RecordStockMovement, CreatePurchaseOrder, CreateSupplierInvoice) — reste ~25 FormRequests à traiter en Sprint A3/A4 | — | — | — |
 
 ## Gaps frontend consolidés (par axe)
 
@@ -205,6 +210,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | ADR-0029 | Couplage Stock ↔ POS/Minibar/Maintenance — décrémentation au settle, idempotence via `stock_operation_id`, mode dégradé configurable | Sprint 4 |
 | ADR-0030 | Master Execution Plan — 18 sprints en 5 phases (A→E) pour atteindre production-ready. Cf. `docs/PLAN.md` | 2026-07-30 |
 | ADR-0031 | Sprint A1 Stabilisation — dette critique fondations : migration `lamport_counters` dupliquée supprimée, 7 ADRs manquants comblés (0016-0022), dette TS nettoyée (`as never` / `as unknown as`), ESLint flat config + Prettier + husky installés. Cf. `docs/sprints/001-sprint-a1-stabilisation.md` | 2026-07-30 |
+| ADR-0032 | Sprint A2 Sécurité & conformité — middleware `AddSecurityHeaders` (CSP/HSTS/X-Frame-Options/Permissions-Policy), chiffrement PII `id_document_encrypted` + `bank_details_encrypted`, rate limiting sur `/auth/*`, policies RBAC sur FormRequests critiques (RecordPayment, SettlePosSale, RecordStockMovement, CreatePurchaseOrder, CreateSupplierInvoice). + HOTFIX Sprint 4 : migrations cassées (self-FK parent_id, missing establishment_id, RLS bypass clause, document_sequences duplicate). Cf. `docs/sprints/002-sprint-a2-security.md` | 2026-07-31 |
 
 ---
 
