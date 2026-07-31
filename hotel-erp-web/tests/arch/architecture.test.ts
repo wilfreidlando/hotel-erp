@@ -85,4 +85,49 @@ describe("Architecture rules", () => {
       `presentation/ files must import hooks, not api-client directly. Offenders: ${offenders.join(", ")}`,
     ).toEqual([]);
   });
+
+  it("No `as unknown as` casts in production code", async () => {
+    // `as unknown as` is the JavaScript equivalent of an "I give up"
+    // cast — it bypasses the type system twice. It hides real bugs.
+    // Allowed only in test files, type definitions, and the legacy
+    // `components/offline/hooks.ts` shim (kept until PowerSync
+    // repositories cover reservations/maintenance/housekeeping — see
+    // Sprint B4).
+    const files = await readAppTsxFiles();
+    const offenders: string[] = [];
+    for (const file of files) {
+      const rel = path.relative(appRoot, file);
+      if (rel.includes("__tests__") || rel.includes(".test.") || rel.includes(".spec.")) continue;
+      if (rel.includes("components/offline/hooks.ts")) continue;
+      const content = await readFile(file, "utf8");
+      if (/^[^/*\n]*\bas\s+unknown\s+as\b/m.test(content)) {
+        offenders.push(file);
+      }
+    }
+    expect(
+      offenders,
+      `\`as unknown as\` is banned in production code. Offenders: ${offenders.join(", ")}`,
+    ).toEqual([]);
+  });
+
+  it("No `as never` casts in production code", async () => {
+    // `as never` is even worse than `as unknown as` — it lies to the
+    // compiler that the value is of an uninhabited type. Always a sign
+    // that the type contract is wrong.
+    const files = await readAppTsxFiles();
+    const offenders: string[] = [];
+    for (const file of files) {
+      const rel = path.relative(appRoot, file);
+      if (rel.includes("__tests__") || rel.includes(".test.") || rel.includes(".spec.")) continue;
+      if (rel.includes("components/offline/hooks.ts")) continue;
+      const content = await readFile(file, "utf8");
+      if (/^[^/*\n]*\bas\s+never\b/m.test(content)) {
+        offenders.push(file);
+      }
+    }
+    expect(
+      offenders,
+      `\`as never\` is banned in production code. Offenders: ${offenders.join(", ")}`,
+    ).toEqual([]);
+  });
 });

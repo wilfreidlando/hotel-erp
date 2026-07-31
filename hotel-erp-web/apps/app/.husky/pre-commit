@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# Pre-commit hook — runs ESLint + Prettier on staged files via lint-staged.
+# ADR-0018 — frontend quality gate.
+cd "$(git rev-parse --show-toplevel)"
+pnpm exec lint-staged

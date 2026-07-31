@@ -189,12 +189,31 @@ function Limit({ label, value }: { label: string; value: string }) {
 
 // ─── Comparison table ──────────────────────────────────────────────────────
 
-const ROWS: { label: string; key: keyof PublicPlan | "trial_days" }[] = [
+const ROWS: { label: string; key: PlanLimitKey }[] = [
   { label: "Hôtels inclus", key: "max_establishments" },
   { label: "Chambres / hôtel", key: "max_rooms_per_establishment" },
   { label: "Utilisateurs inclus", key: "max_users" },
   { label: "Jours d'essai", key: "trial_days" },
 ];
+
+type PlanLimitKey =
+  | "max_establishments"
+  | "max_rooms_per_establishment"
+  | "max_users"
+  | "trial_days";
+
+function readPlanLimit(plan: PublicPlan, key: PlanLimitKey): number | null {
+  switch (key) {
+    case "max_establishments":
+      return plan.max_establishments;
+    case "max_rooms_per_establishment":
+      return plan.max_rooms_per_establishment;
+    case "max_users":
+      return plan.max_users;
+    case "trial_days":
+      return plan.trial_days;
+  }
+}
 
 function ComparisonTable({ plans }: { plans: PublicPlan[] }) {
   return (
@@ -225,9 +244,9 @@ function ComparisonTable({ plans }: { plans: PublicPlan[] }) {
             <tr key={row.key}>
               <td className="px-5 py-3 text-ink-700">{row.label}</td>
               {plans.map((p) => {
-                const raw = (p as never)[row.key] as number;
+                const raw = readPlanLimit(p, row.key);
                 const display =
-                  raw === null || raw === undefined
+                  raw === null
                     ? "—"
                     : raw >= 9999
                       ? "∞"

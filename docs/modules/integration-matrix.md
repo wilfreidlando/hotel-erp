@@ -2,8 +2,9 @@
 
 > **Source spec** : `docs/specs/Cahier_des_Charges_ERP_Hotelier_Volume2 (3).md` (42 modules, scénarios transverses)
 > **Spec d'architecture** : `AGENTS.md` + `docs/specs/03-technical-volume-3-architecture.doxc`
-> **Statut global** : 🚧 Phase 1+ en cours — pilotage via cette matrice
-> **Émise le** : 2026-07-17 (audit post-Axe 0)
+> **Statut global** : 🚧 Phase A — Fondations en cours — pilotage via cette matrice
+> **Émise le** : 2026-07-30 (post-Sprint A1 — Stabilisation)
+> **Référence plan** : `docs/PLAN.md` + ADR-0030 (master execution plan)
 
 C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sprint. Toute modification d'état doit être tracée ici (PR liée).
 
@@ -145,7 +146,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 ## Gaps backend consolidés (build requis en premier)
 
 | # | Endpoint manquant | Module | Effort | Bloquant pour |
-| --- | --- | --- | --- | --- |
+|---|---|---|---|---|
 | G1 | `POST /maintenance-tickets/{id}/start|resolve|cancel` + `POST /sync/maintenance-tickets` | M16 | 1 j | UI maintenance transitions |
 | G2 | `GET\|POST /groups`, `/brands`, `/establishments` cross-tenant + `/platform/subscriptions` | M7 | 1 j | Super Admin onboarding |
 | G3 | `BuildingsController` / `WingsController` / `FloorsController` + migrations | M1 | 1.5 j | UI structure physique |
@@ -154,6 +155,10 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | G6 | Endpoints M6 manquants : `currencies` (CRUD), `rate-periods`, `document-templates`, `email-templates`, `sms-templates`, `workflows` (+ `/evaluate`), `role-thresholds` | M6 | 1 j | UI Configuration complète |
 | G7 | `NotificationController` (`/notifications` list + `/read`) | M41 | 0.5 j | Centre de notifications |
 | G8 | Backoffice `scope` middleware sur controllers hors scope > plateformes admin | M7 | 0.5 j | Cross-tenant routes |
+| G9 | ~~Migration `lamport_counters` dupliquée (`2026_07_30_000005`) avec schéma incompatible~~ ✅ **Fermé Sprint A1** | — | — | — |
+| G10 | ~~Dette TypeScript : 4 occurrences `as never` + 13 occurrences `as unknown as` dans le code de production~~ ✅ **Fermé Sprint A1** | — | — | — |
+| G11 | ~~ESLint + Prettier + husky + lint-staged non configurés (annoncé AGENTS.md mais jamais implémenté)~~ ✅ **Fermé Sprint A1** | — | — | — |
+| G12 | ~~6 ADRs référencés dans le code mais non authored (0016, 0017, 0018, 0019, 0020, 0021, 0022)~~ ✅ **Fermé Sprint A1** | — | — | — |
 
 ## Gaps frontend consolidés (par axe)
 
@@ -198,26 +203,44 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | ADR-0027 | Bounded context Inventory (M34) — modèle multi-magasins, ségrégation BAR ↔ KITCHEN, `stock_movements` comme journal append-only | Sprint 4 |
 | ADR-0028 | Module Achats (M33) — cycle validation + rapprochement 3-way, intégration Inventory auto via PURCHASE_RECEIPT | Sprint 4 |
 | ADR-0029 | Couplage Stock ↔ POS/Minibar/Maintenance — décrémentation au settle, idempotence via `stock_operation_id`, mode dégradé configurable | Sprint 4 |
+| ADR-0030 | Master Execution Plan — 18 sprints en 5 phases (A→E) pour atteindre production-ready. Cf. `docs/PLAN.md` | 2026-07-30 |
+| ADR-0031 | Sprint A1 Stabilisation — dette critique fondations : migration `lamport_counters` dupliquée supprimée, 7 ADRs manquants comblés (0016-0022), dette TS nettoyée (`as never` / `as unknown as`), ESLint flat config + Prettier + husky installés. Cf. `docs/sprints/001-sprint-a1-stabilisation.md` | 2026-07-30 |
 
 ---
 
 ## Prochaines actions opérationnelles
 
-| Sprint | Focus | Effort |
-| --- | --- | --- |
-| Sprint 0 (matrice) | **Cette PR** | ✅ 1 j |
-| Sprint 1 | A1 (Identity rôles/invitations/audit) + A2 (Configuration sub-resources) | 5 j |
-| Sprint 2 | A3 (CRM/CDP) + A4 (Check-in split-billing) + A5 (POS KDS) + A6 (Intégrations credentials) | 6 j |
-| Sprint 3 | B1 (Maintenance transitions) + B2 (Buildings/Wings/Floors) + B3 (Channels) + B7 (Notifications centre) | 4 j |
-| Sprint 4 | C1 (Housekeeping) + C2 (Stocks) + C3 (Achats) | 10 j |
-| Sprint 5 | C4 (Comptabilité) + C5 (Facturation split-billing) + C6 (Caisse écart) | 7 j |
-| Sprint 6 | C7 (Agences) + C8 (Sales CRM) | 6 j |
-| Sprint 7 | C9 (Réclamations) + C10 (Réputation) + C11 (Fidélité) | 6 j |
-| Sprint 8 | C12 (Notifications) + C13 (RH) + C14 (Sécurité physique) | 8 j |
-| Sprint 9 | C15 (RSE) + C16 (Marketing automation) + C17 (Documents) + C18 (BI) | 13 j |
-| Sprint 10 | D3 + D4 (transversal tests) + hardening + pilote | 8 j |
+> **Référence plan d'exécution** : `docs/PLAN.md` + `docs/sprints/README.md` (18 sprints en 5 phases A→E).
+> Le découpage ci-dessous est obsolète — reportez-vous au nouveau plan.
 
-**Total : ~73 jours-homme** pour livraison CDC Vol. 2 bout-en-bout.
+| Sprint | Focus | Effort |
+|---|---|---|
+| Sprint 0 (matrice) | Cette PR (matrice initiale) | ✅ 1 j |
+| **Phase A — Fondations** | | |
+| Sprint A1 (Stabilisation) | ✅ **Cette livraison** : migration lamport, dette TS, ESLint/Prettier/husky, 7 ADRs | ✅ 3 j |
+| Sprint A2 (Sécurité) | Headers CSP/HSTS, chiffrement PII, rate limiting | 3 j |
+| Sprint A3 (Contrats API/Front) | Fix 3 input drifts + 3 contract bugs POS | 5 j |
+| Sprint A4 (Base de tests) | Arch tests Pest + coverage gate + E2E Playwright | 5 j |
+| **Phase B — E2E workflows** | | |
+| Sprint B1 (Folio + check-in/out) | Création module Folio manquant + endpoints check-in/check-out | 5 j |
+| Sprint B2 (Pricing persistance) | CreateReservationAction persiste le prix calculé | 3 j |
+| Sprint B3 (Invoice + PDF) | Browsershot, templates PDF, split-billing | 5 j |
+| Sprint B4 (Réception terminal réelle) | Réécriture page placeholder + PowerSync repos | 5 j |
+| **Phase C — Modules manquants** | | |
+| Sprint C1 (M41 Notifications) | NotificationController + listeners + UI centre | 5 j |
+| Sprint C2 (M10 Distribution) | Channel manager OTA | 8 j |
+| Sprint C3 (M1 Buildings) | Buildings/Wings/Floors | 5 j |
+| Sprint C4 (M32 Comptabilité) | Plan comptable, journal, FEC | 10 j |
+| Sprint C5 (M25+M26) | Préférences + Fidélité | 7 j |
+| Sprint C6 (M27+M28+M40) | Réputation + Réclamations + BI | 15 j |
+| **Phase D — Transversal** | | |
+| Sprint D1 (i18n) | 4 langues (FR/EN/ES/AR + RTL) | 5 j |
+| Sprint D2 (Observabilité) | Sentry backend + frontend | 5 j |
+| Sprint D3 (RGPD) | Oubli + export + retention | 4 j |
+| **Phase E — Production** | | |
+| Sprint E1 (Production readiness) | Load tests + audit sécu externe + pilote | 10 j |
+
+**Total : ~108 jours-homme** pour livraison complète + production-ready.
 
 ## Méthode de mise à jour
 
