@@ -180,6 +180,41 @@ export class ReservationsClient {
     });
   }
 
+  // ---- Check-in / check-out (Sprint B1 — HOTFIX-CHECKLIST#c1) ----
+
+  /**
+   * Open the folio + assign the room + transition the reservation
+   * to CHECKED_IN. Idempotent: re-calling on a CHECKED_IN reservation
+   * is a no-op (returns the current state).
+   */
+  public async checkIn(
+    id: string,
+    input: { room_id: string; idempotency_key?: string },
+  ): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(
+      `/reservations/${id}/check-in`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  /**
+   * Close the folio (balance must be 0) + mark the room VACANT_DIRTY
+   * + transition the reservation to CHECKED_OUT.
+   *
+   * The caller is expected to post any outstanding payments to the
+   * folio BEFORE calling this endpoint — otherwise the backend throws
+   * FolioNotBalancedException and the action rolls back.
+   */
+  public async checkOut(
+    id: string,
+    input: { idempotency_key?: string } = {},
+  ): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(
+      `/reservations/${id}/check-out`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
   // ---- Guests (M24) ----------------------------------------------------
   /**
    * Search for an existing guest by email / phone / name. Used by the

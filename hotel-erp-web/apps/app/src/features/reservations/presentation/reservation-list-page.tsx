@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CalendarCheck, Plus } from "lucide-react";
+import { CalendarCheck, LogIn, LogOut, Plus } from "lucide-react";
 import {
   PageHeader,
   Button,
@@ -13,7 +13,10 @@ import {
   useToast,
 } from "@/presentation/primitives";
 import { useReservationList } from "./use-reservations";
-import type { Reservation, ReservationStatus } from "@hotel-erp/domain-types";
+import { useRoomList } from "@/features/rooms/presentation/use-room-list";
+import { CheckInSheet } from "@/features/check-in/presentation/check-in-sheet";
+import { CheckOutSheet } from "@/features/check-in/presentation/check-out-sheet";
+import type { Reservation, ReservationStatus, Room } from "@hotel-erp/domain-types";
 import { RESERVATION_STATUS_LABEL } from "@hotel-erp/domain-types";
 
 const STATUS_VARIANT: Record<ReservationStatus, "neutral" | "info" | "warning" | "success" | "danger" | "gold" | "muted"> = {
@@ -33,7 +36,15 @@ export function ReservationListPage() {
     status: (statusFilter as ReservationStatus) || undefined,
     per_page: 50,
   });
+  const { data: roomsData } = useRoomList({ per_page: 200 });
   const toast = useToast();
+
+  // Sprint B1 — check-in / check-out sheet state. Only one sheet is
+  // open at a time. We hold the selected reservation id separately
+  // from the status filter so the user can open the sheet from any
+  // filtered view.
+  const [checkInFor, setCheckInFor] = React.useState<Reservation | null>(null);
+  const [checkOutFor, setCheckOutFor] = React.useState<Reservation | null>(null);
 
   React.useEffect(() => {
     if (error) toast.error(error.message);
@@ -42,6 +53,11 @@ export function ReservationListPage() {
   if (isLoading) return <PageSpinner label="Chargement des réservations…" />;
 
   const items = data?.data ?? [];
+
+  const allRooms: Room[] = (roomsData?.data ?? []) as Room[];
+  const assignableRooms = allRooms.filter(
+    (r) => r.status === "vacant_clean" || r.status === "vacant_inspected",
+  );
 
   return (
     <div className="space-y-8">
@@ -155,10 +171,63 @@ export function ReservationListPage() {
                 </Badge>
               ),
             },
+            {
+              key: "actions",
+              header: "Actions",
+              align: "right",
+              cell: (r) => {
+                const canCheckIn =
+                  r.status === "CONFIRMED" || r.status === "GUARANTEED";
+                const canCheckOut = r.status === "CHECKED_IN";
+                if (!canCheckIn && !canCheckOut) return null;
+                return (
+                  <div className="flex justify-end gap-1">
+                    {canCheckIn && (
+                      <button
+                        type="button"
+                        title="Check-in"
+                        onClick={() => setCheckInFor(r)}
+                        className="rounded-md p-1.5 text-ink-500 transition-colors hover:bg-gold-50 hover:text-gold-700"
+                      >
+                        <LogIn className="h-4 w-4" />
+                      </button>
+                    )}
+                    {canCheckOut && (
+                      <button
+                        type="button"
+                        title="Check-out"
+                        onClick={() => setCheckOutFor(r)}
+                        className="rounded-md p-1.5 text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900"
+                      >
+                        <LogOut className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                );
+              },
+            },
           ]}
           rows={items}
         />
       )}
+
+      {checkInFor && (
+        <CheckInSheet
+          reservationId={checkInFor.id}
+          availableRooms={assignableRooms}
+          onClose={() => setCheckInFor(null)}
+          onSuccess={() => setCheckInFor(null)}
+        />
+      )}
+
+      {checkOutFor && (
+        <CheckOutSheet
+          reservationId={checkOutFor.id}
+          onClose={() => setCheckOutFor(null)}
+          onSuccess={() => setCheckOutFor(null)}
+        />
+      )}
     </div>
   );
+}
 }
