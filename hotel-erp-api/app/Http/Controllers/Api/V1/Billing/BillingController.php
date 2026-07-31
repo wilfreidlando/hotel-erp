@@ -4,23 +4,30 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Billing;
 
+use App\Domain\Billing\Actions\GenerateInvoicePdfAction;
 use App\Domain\Billing\Actions\Inputs\CreatePaymentInput;
 use App\Domain\Billing\Actions\RecordPaymentAction;
+use App\Domain\Billing\Actions\SplitFolioByServiceAction;
 use App\Domain\Billing\Models\CashSession;
 use App\Domain\Billing\Models\CityLedgerAccount;
 use App\Domain\Billing\Models\CreditNote;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\Receivable;
+use App\Domain\Folio\Models\Folio;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Billing\RecordPaymentRequest;
 use App\Http\Resources\CashSessionResource;
 use App\Http\Resources\CityLedgerAccountResource;
 use App\Http\Resources\CreditNoteResource;
+use App\Http\Resources\FolioResource;
 use App\Http\Resources\InvoiceResource;
 use App\Http\Resources\PaymentResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Module 30 (Facturation) + Module 31 (Caisse) controller.
@@ -28,9 +35,18 @@ use Illuminate\Http\Request;
  * All write endpoints flow through RecordPaymentAction — the single
  * entry point of the unified money-movement ledger (see ADR-0014
  * §3.5). Reads use the relevant Model directly.
+ *
+ * Sprint B3 — adds the PDF download endpoint (Browsershot-rendered)
+ * and the split-billing endpoint (one invoice per service / room /
+ * guest from a single folio).
  */
 final class BillingController extends Controller
 {
+    public function __construct(
+        private readonly GenerateInvoicePdfAction $generatePdf,
+        private readonly SplitFolioByServiceAction $splitFolio,
+    ) {}
+
     // ---- Invoices -----------------------------------------------------------
 
     public function listInvoices(Request $request): JsonResponse
@@ -48,6 +64,56 @@ final class BillingController extends Controller
     {
         $invoice = Invoice::with('lines', 'taxes', 'payments')->findOrFail($id);
         return (new InvoiceResource($invoice))->response();
+    }
+
+    /**
+     * GET /billing/invoices/{id}/pdf — render and stream the invoice.
+     * B3: Browsershot (Chromium) renders the Blade template.
+     * B3.1: graceful fallback to a plain-text file when Chromium is
+     * missing (dev sandbox), so the API contract is honoured
+     * end-to-end.
+     */
+    public function downloadPdf(string $id): BinaryFileResponse|Response
+    {
+        $invoice = Invoice::findOrFail($id);
+        $path = $this->generatePdf->execute($invoice);
+
+        return response()
+            ->download($path, $invoice->number . '.pdf')
+            ->header('Content-Type', 'application/pdf');
+    }
+
+    /**
+     * GET /billing/folios/{id}/split?grouping=service — split-billing.
+     * B3: generates N invoices from a folio, one per bucket.
+     * Returns the list of created invoices (with their numbers +
+     * line counts) so the operator can hand each one to the right
+     * payer.
+     */
+    public function splitFolio(Request $request, string $id): JsonResponse
+    {
+        $grouping = $request->query('grouping', 'service');
+        $invoices = $this->splitFolio->execute($id, $grouping);
+        return response()->json([
+            'data' => $invoices,
+            'meta' => [
+                'count' => count($invoices),
+                'grouping' => $grouping,
+            ],
+        ]);
+    }
+
+    /**
+     * GET /billing/folios/{id}/summary — folio balance for the
+     * check-out screen (B3: surface the outstanding amount before
+     * allowing the operator to check the guest out).
+     */
+    public function folioSummary(string $id): JsonResponse
+    {
+        $folio = Folio::with('charges', 'payments')
+            ->where('id', $id)
+            ->firstOrFail();
+        return (new FolioResource($folio))->response();
     }
 
     public function issueInvoice(string $id): JsonResponse

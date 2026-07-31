@@ -464,8 +464,12 @@ Route::middleware(['auth:sanctum'])->prefix('pos')->group(function (): void {
 Route::middleware(['auth:sanctum'])->prefix('billing')->group(function (): void {
     Route::get('invoices', [BillingController::class, 'listInvoices']);
     Route::get('invoices/{id}', [BillingController::class, 'getInvoice']);
+    // Sprint B3 — PDF download (Browsershot-rendered).
+    Route::get('invoices/{id}/pdf', [BillingController::class, 'downloadPdf']);
     Route::post('invoices/{id}/issue', [BillingController::class, 'issueInvoice']);
-
+    // Sprint B3 — split-billing + folio summary.
+    Route::get('folios/{id}/split', [BillingController::class, 'splitFolio']);
+    Route::get('folios/{id}/summary', [BillingController::class, 'folioSummary']);
     Route::get('payments', [BillingController::class, 'listPayments']);
     Route::post('payments', [BillingController::class, 'recordPayment']);
     Route::post('payments/{id}/refund', [BillingController::class, 'refundPayment']);

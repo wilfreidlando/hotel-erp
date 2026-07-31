@@ -36,6 +36,13 @@ final readonly class CreateInvoiceInput
         public string|null $notes = null,
         /** @var array<int, array{source?: string|null, source_id?: string|null, description: string, quantity: float, unit_price: float, tax_rate: float, service_date?: string|null}> */
         public array $lines = [],
+        // Sprint B3 — document-number overrides from the caller. The
+        // back-office auto-creates the DocumentSequence row on first
+        // use; advanced callers (e.g. test fixtures, batch imports)
+        // can pass these to override the per-establishment default.
+        public ?string $number_prefix = null,
+        public ?int $number_padding = null,
+        public ?string $number_reset = null,
     ) {}
 
     public static function fromArray(array $data): self
@@ -57,6 +64,9 @@ final readonly class CreateInvoiceInput
             city_ledger_account_id: $data['city_ledger_account_id'] ?? null,
             notes: $data['notes'] ?? null,
             lines: $data['lines'] ?? [],
+            number_prefix: $data['number_prefix'] ?? null,
+            number_padding: isset($data['number_padding']) ? (int) $data['number_padding'] : null,
+            number_reset: $data['number_reset'] ?? null,
         );
     }
 }

@@ -9,13 +9,22 @@ use App\Domain\Billing\Events\InvoiceCreated;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\InvoiceLine;
 use App\Domain\Billing\Models\InvoiceTax;
+use App\Domain\Configuration\Actions\NextDocumentNumberAction;
+use App\Domain\Configuration\Models\DocumentSequence;
 use App\Domain\Support\BaseAction;
 use Illuminate\Support\Carbon;
 
 /**
  * Create a formal invoice.
  *
- * - Generates a sequential per-establishment invoice number.
+ * Sprint B3 — HOTFIX-CHECKLIST.md#c1: invoice numbering now goes
+ * through {@see NextDocumentNumberAction} (Configuration module) so
+ * the per-establishment sequence is consistent with quotes, contracts,
+ * and credit notes (Vol.1 §Module 6: "Numérotation personnalisable
+ * des documents"). We no longer hand-roll a per-year count.
+ *
+ * - Generates a sequential per-establishment invoice number via
+ *   Configuration.DocumentSequence (Vol.1 §Module 6).
  * - Snapshots line prices, descriptions, taxes at issue time.
  * - Auto-aggregates tax lines by (rate, inclusive) for the printable receipt.
  *
@@ -25,18 +34,25 @@ use Illuminate\Support\Carbon;
  */
 final class CreateInvoiceAction extends BaseAction
 {
+    public function __construct(
+        private readonly NextDocumentNumberAction $nextNumber,
+    ) {}
+
     public function execute(CreateInvoiceInput $input): Invoice
     {
         return $this->transaction(function () use ($input): Invoice {
-            // Generate sequential invoice number per establishment per year.
-            $year = (int) Carbon::now()->format('Y');
-            $countYear = Invoice::query()
-                ->where('establishment_id', $input->establishment_id)
-                ->whereYear('created_at', $year)
-                ->withTrashed()
-                ->count();
-            $sequence = str_pad((string) ($countYear + 1), 6, '0', STR_PAD_LEFT);
-            $number = sprintf('F-%d-%s', $year, $sequence);
+            // Sprint B3 — Configuration-driven document sequence.
+            // Per Vol.1 §Module 6, the operator can customize the
+            // prefix / padding / reset strategy from the back-office.
+            // We pass through the input overrides if any (advanced
+            // callers — e.g. yearly reset test fixtures).
+            $number = $this->nextNumber->execute(
+                establishmentId: $input->establishment_id,
+                documentType: DocumentSequence::TYPE_INVOICE,
+                prefixOverride: $input->number_prefix ?? null,
+                paddingOverride: $input->number_padding ?? null,
+                resetOverride: $input->number_reset ?? null,
+            );
 
             $invoice = Invoice::create([
                 'number' => $number,

@@ -1,6 +1,6 @@
 # Sprint C2 — M10 Distribution multicanale
 
-> **Phase** : C (Modules manquants)
+> **Phase** : C (Modules manquants) Pas Urgent ni bloquand on saute passe a C3
 > **Effort** : 8 jours-homme
 > **Module CDC** : M10 (Distribution multicanale / Channel Manager)
 > **Dépendances** : A ✅, B ✅ (a besoin de rate plans stables)
