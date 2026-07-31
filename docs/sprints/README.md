@@ -13,7 +13,7 @@ But : éliminer la dette bloquante, établir la gouvernance code, durcir la séc
 
 | # | Sprint | Effort | Status | Fichier |
 |---|---|---|---|---|
-| A1 | Stabilisation | 3 j | ✅ Done (PR en cours) | [`001-sprint-a1-stabilisation.md`](./001-sprint-a1-stabilisation.md) |
+| A1 | Stabilisation | 3 j | ✅ Done (A1.2 deferred décision prise) | [`001-sprint-a1-stabilisation.md`](./001-sprint-a1-stabilisation.md) |
 | A2 | Sécurité & conformité | 3 j | ✅ Done | [`002-sprint-a2-security.md`](./002-sprint-a2-security.md) |
 | A3 | Contrat API ↔ Frontend | 5 j | ✅ Done | [`003-sprint-a3-contracts.md`](./003-sprint-a3-contracts.md) |
 | A4 | Base de tests | 5 j | ⬜ | [`004-sprint-a4-tests-foundation.md`](./004-sprint-a4-tests-foundation.md) |

@@ -105,15 +105,20 @@ Refs: HOTFIX-CHECKLIST.md#c6
 
 ---
 
-### A1.2 — Corriger `GenerateDailyHousekeepingPlanAction` (2 h) — ⏸️ DÉFERÉ
+### A1.2 — Corriger `GenerateDailyHousekeepingPlanAction` (2 h) — ✅ RÉSOLU
 
 **Finding** : C7 (HOTFIX-CHECKLIST)
 
-**Status** : ⚠️ DÉFERÉ — décision à prendre en session de revue (3 options, à arbitrer avec l'humain).
+**Status** : ✅ **RÉSOLU** (commit `391dea2` du 2026-07-31).
 
-**Options** :
-- (a) Ajouter colonne `checked_out_at` (nullable timestamp) à `reservations` via nouvelle migration + écriture future côté Check-out action (Module 14 — Sprint B1).
-- (b) Réécrire la requête pour utiliser `reservation_lines.check_out_date` (déjà existant).
+**Décision utilisateur** : option **(b)** — utiliser `reservation_lines.check_out_date` (déjà existant, schéma canonique des départs par chambre).
+
+**Implémentation** : `app/Domain/Housekeeping/Actions/GenerateDailyHousekeepingPlanAction.php`. La requête lit maintenant `ReservationLine` (qui porte `room_id` et `check_out_date`), filtre `room_id IS NOT NULL` et exclut les réservations/lignes CANCELLED + NO_SHOW.
+
+**Tests** : `tests/Unit\Domain\Housekeeping\GenerateDailyHousekeepingPlanActionTest.php` — **9 tests verts** (génération multi-chambre, isolation par établissement, exclusion cancelled/no-show, idempotence).
+
+**Options évaluées et écartées** :
+- (a) Ajouter colonne `checked_out_at` à `reservations` via nouvelle migration + écriture future côté Check-out action (Module 14 — Sprint B1).
 - (c) Utiliser une autre source (e.g. `room_status_history` ou `payments.occurred_at`).
 
 **Action pour cette session** : NE PAS modifier le code. À l'ouverture de la session suivante, demander à l'humain de trancher entre (a), (b), ou (c), puis appliquer le fix et le test.

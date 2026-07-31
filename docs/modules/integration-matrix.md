@@ -3,7 +3,7 @@
 > **Source spec** : `docs/specs/Cahier_des_Charges_ERP_Hotelier_Volume2 (3).md` (42 modules, scénarios transverses)
 > **Spec d'architecture** : `AGENTS.md` + `docs/specs/03-technical-volume-3-architecture.doxc`
 > **Statut global** : 🚧 Phase A — Fondations en cours — pilotage via cette matrice
-> **Émise le** : 2026-07-31 (post-Sprint A3 — Contrats API ↔ Frontend)
+> **Émise le** : 2026-07-31 (post-Sprint A1.2 — décision `reservation_lines.check_out_date`)
 > **Référence plan** : `docs/PLAN.md` + ADR-0030 (master execution plan)
 
 C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sprint. Toute modification d'état doit être tracée ici (PR liée).
@@ -169,6 +169,7 @@ C'est l'unique source de vérité opérationnelle pour le pilotage sprint-par-sp
 | G20 | ~~`audit_logs` casse sur update d'enum (Array diff sur enum instances)~~ ✅ **Fermé Sprint A3** | — | — | — |
 | G21 | ~~`pos_sale_lines` / `pos_sale_adjustments` sans `deleted_at` (SoftDeletes cassé)~~ ✅ **Fermé Sprint A3** | — | — | — |
 | G22 | ~~Event `PaymentRecorded` inexistant (RecordPaymentAction référence une classe fantôme)~~ ✅ **Fermé Sprint A3** | — | — | — |
+| G23 | ~~`GenerateDailyHousekeepingPlanAction` lit `Reservation::checked_out_at` (colonne inexistante)~~ ✅ **Fermé Sprint A1.2** (décision `reservation_lines.check_out_date`) | — | — | — |
 
 ## Gaps frontend consolidés (par axe)
 

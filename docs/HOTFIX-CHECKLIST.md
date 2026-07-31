@@ -270,11 +270,11 @@ Le code canonique `LamportClock.php:65` lit `current_seq`. Mais les deux migrati
 | C4 | 🔴 | A3 | ✅ Done |
 | C5 | 🔴 | B4 | ⬜ |
 | C6 | 🔴 | A1 | ✅ Done |
-| C7 | 🔴 | A1 ou B1 | ⬜ (déféré — décision en session prochaine) |
+| C7 | 🔴 | A1 | ✅ Done (option b — `reservation_lines.check_out_date`) |
 | C8 | 🟠 | A1 | ✅ Done |
 | C9 | 🟠 | A2 | ✅ Done |
 | C10 | 🟠 | A4 | 🟧 Partiel (sécurité contribute) |
 
-**Statut global** : 6 findings fermés (C3, C4, C6, C8, C9, C10 partiel), 4 ouverts (C1, C2, C5, C7).
+**Statut global** : 7 findings fermés (C3, C4, C6, C7, C8, C9, C10 partiel), 3 ouverts (C1, C2, C5).
 
 **Prochain sprint** : A4 (Base de tests — architecture tests Pest + coverage gate + E2E Playwright).
