@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
 use App\Domain\Reservation\Events\StayExtended;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationStatus;
@@ -13,18 +14,23 @@ use Carbon\CarbonImmutable;
 /**
  * Module 9 — Extend a reservation's stay.
  *
+ * Sprint B2 — HOTFIX-CHECKLIST.md#c2.
+ *
  * Pushes the check_out_date forward by `additional_nights`. New total
  * nights and a new Lamport seq are recomputed. The corresponding
  * {@see ReservationLine} for the last day is updated to match.
  *
- * Pricing of the extension nights is recomputed lazily: the next
- * quote or folio consolidation re-evaluates the stay via
- * {@see \App\Domain\Rate\Actions\CalculateRateAction}. We do NOT
- * raise the price here to keep the API fast and the action single-
- * responsibility.
+ * **Pricing is now re-quoted on extension** (Sprint B2) so the
+ * reservation's `total_amount` and the line's `line_total` reflect
+ * the new nights. The caller does NOT need to re-quote themselves.
  */
 final class ExtendStayAction extends BaseAction
 {
+    public function __construct(
+        private readonly QuoteReservationAction $quote,
+        private readonly PersistReservationPricingAction $persistPricing,
+    ) {}
+
     public function execute(
         Reservation $reservation,
         int $additionalNights,
@@ -61,6 +67,20 @@ final class ExtendStayAction extends BaseAction
                     'nights' => $lastLine->nights + $additionalNights,
                 ]);
             }
+
+            // Sprint B2 — re-quote and persist the new price. The
+            // rate engine sees the new dates and recomputes the
+            // nightly breakdown (including any seasonal uplift on the
+            // extension nights).
+            $quote = $this->quote->execute(new QuoteRequestInput(
+                rate_plan_id: $reservation->rate_plan_id,
+                room_category_id: $reservation->room_category_id,
+                check_in_date: $reservation->check_in_date,
+                check_out_date: $newCheckout,
+                adults: $reservation->adults,
+                children: $reservation->children,
+            ));
+            $this->persistPricing->apply($reservation->fresh(), $quote);
 
             $fresh = $reservation->fresh('lines');
 

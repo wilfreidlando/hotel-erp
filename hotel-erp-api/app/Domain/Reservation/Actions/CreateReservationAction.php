@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Reservation\Actions;
 
 use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
+use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
 use App\Domain\Reservation\Events\ReservationCreated;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationLine;
@@ -15,7 +16,16 @@ use App\Support\Lamport\LamportClock;
 /**
  * Module 9 — Create a reservation.
  *
- * Responsibilities:
+ * Sprint B2 — HOTFIX-CHECKLIST.md#c2: pricing is now persisted.
+ *  - At create time, we call {@see QuoteReservationAction} to compute
+ *    the canonical price (per-night breakdown + taxes) and then
+ *    {@see PersistReservationPricingAction} to apply it.
+ *  - The reservation's `total_amount` / `tax_amount` columns are the
+ *    authoritative accounting truth.
+ *  - The line's `nightly_rate` and `line_total` are the
+ *    granular detail for the folio.
+ *
+ * Other responsibilities:
  *   - Idempotency: when an `idempotency_key` is provided, dedupe
  *     within the tenant and return the previously-created row.
  *   - Master/line bootstrapping: create the master row and one
@@ -35,6 +45,8 @@ final class CreateReservationAction extends BaseAction
 {
     public function __construct(
         private readonly LamportClock $lamportClock,
+        private readonly QuoteReservationAction $quote,
+        private readonly PersistReservationPricingAction $persistPricing,
     ) {}
 
     public function execute(CreateReservationInput $input): Reservation
@@ -61,6 +73,19 @@ final class CreateReservationAction extends BaseAction
 
             $nights = max(1, (int) $input->check_in_date->diffInDays($input->check_out_date));
             $lamportSeq = $this->lamportClock->next($establishmentId, 'reservations');
+
+            // Sprint B2 — compute the canonical price BEFORE persisting.
+            // If the rate engine raises (e.g. RatePlanNotFoundException),
+            // the whole transaction rolls back and the caller gets a
+            // clean 4xx response with the stable error code.
+            $quoteResult = $this->quote->execute(new QuoteRequestInput(
+                rate_plan_id: $input->rate_plan_id,
+                room_category_id: $input->room_category_id,
+                check_in_date: $input->check_in_date,
+                check_out_date: $input->check_out_date,
+                adults: $input->adults,
+                children: $input->children,
+            ));
 
             $reservation = Reservation::create([
                 'establishment_id' => $establishmentId,
@@ -92,6 +117,9 @@ final class CreateReservationAction extends BaseAction
                 'synced_at' => $input->created_offline ? null : now(),
                 'lamport_seq' => max($lamportSeq, $input->lamport_seq),
                 'idempotency_key' => $input->idempotency_key,
+                // Sprint B2 — the price is set by the persist step
+                // below (it must reflect the same quote the caller
+                // already saw).
                 'total_amount' => 0,
                 'tax_amount' => 0,
             ]);
@@ -118,6 +146,10 @@ final class CreateReservationAction extends BaseAction
                 'synced_at' => $input->created_offline ? null : now(),
                 'lamport_seq' => max($lamportSeq, $input->lamport_seq),
             ]);
+
+            // Sprint B2 — now that the row + line exist, apply the
+            // computed price to them. Uses the same transaction.
+            $this->persistPricing->apply($reservation->fresh(), $quoteResult);
 
             $this->emit(new ReservationCreated(
                 reservation: $reservation->fresh('lines'),
