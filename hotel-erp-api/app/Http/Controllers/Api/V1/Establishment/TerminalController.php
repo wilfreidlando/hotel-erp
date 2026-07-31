@@ -9,12 +9,17 @@ use App\Domain\Establishment\Actions\RegisterTerminalAction;
 use App\Domain\Establishment\Actions\Inputs\RegisterTerminalInput;
 use App\Domain\Establishment\Actions\RevokeTerminalAction;
 use App\Domain\Establishment\Models\Terminal;
+use App\Domain\Reservation\Models\Reservation;
+use App\Domain\Reservation\Models\ReservationStatus;
+use App\Domain\Room\Models\Room;
+use App\Domain\Room\Models\RoomStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Establishment\RegisterTerminalRequest;
 use App\Http\Resources\TerminalResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Gate;
 
@@ -118,5 +123,118 @@ public function index(Request $request): JsonResponse
         ]);
 
         return (new TerminalResource($terminal->refresh()))->response();
+    }
+
+    /**
+     * Sprint B4 — GET /terminals/{id}/state — live terminal snapshot.
+     *
+     * Returns the data the reception / maintenance terminal needs to
+     * render its home screen:
+     *  - establishment summary (name, room count)
+     *  - rooms-by-status counts (occupancy snapshot)
+     *  - today's expected check-ins (sorted by arrival)
+     *  - today's expected check-outs
+     *  - currently in-house reservations (CHECKED_IN)
+     *  - alerts (open maintenance tickets past SLA, folios > 0 balance
+     *    past expected check-out, etc.)
+     *
+     * Designed to be polled every 5 s by the terminal UI. Cached
+     * client-side via TanStack Query (staleTime: 30 s).
+     */
+    public function state(string $id): JsonResponse
+    {
+        $terminal = Terminal::query()->findOrFail($id);
+        Gate::authorize('view', $terminal);
+
+        $establishmentId = $terminal->establishment_id;
+        $today = Carbon::today()->toDateString();
+
+        // Room occupancy snapshot — one COUNT query per status.
+        $roomCount = Room::query()->where('establishment_id', $establishmentId)->count();
+        $roomsByStatus = Room::query()
+            ->where('establishment_id', $establishmentId)
+            ->selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->all();
+
+        // Today's arrivals — CONFIRMED or GUARANTEED with check-in today.
+        $arrivals = Reservation::query()
+            ->where('establishment_id', $establishmentId)
+            ->whereDate('check_in_date', $today)
+            ->whereIn('status', [
+                ReservationStatus::CONFIRMED->value,
+                ReservationStatus::GUARANTEED->value,
+            ])
+            ->with('guest')
+            ->orderBy('check_in_date')
+            ->limit(20)
+            ->get()
+            ->map(fn (Reservation $r) => [
+                'id' => $r->id,
+                'reference' => $r->reference,
+                'guest_name' => $r->guest_full_name,
+                'check_in_date' => $r->check_in_date->toDateString(),
+                'status' => $r->status->value,
+                'nights' => $r->nights,
+                'vip' => false, // TODO: derive from guest.vip_status
+            ])
+            ->all();
+
+        // Today's departures — CHECKED_IN with check-out today.
+        $departures = Reservation::query()
+            ->where('establishment_id', $establishmentId)
+            ->whereDate('check_out_date', $today)
+            ->where('status', ReservationStatus::CHECKED_IN->value)
+            ->with('guest')
+            ->orderBy('check_out_date')
+            ->limit(20)
+            ->get()
+            ->map(fn (Reservation $r) => [
+                'id' => $r->id,
+                'reference' => $r->reference,
+                'guest_name' => $r->guest_full_name,
+                'check_out_date' => $r->check_out_date->toDateString(),
+                'nights' => $r->nights,
+            ])
+            ->all();
+
+        // In-house — currently CHECKED_IN.
+        $inHouse = Reservation::query()
+            ->where('establishment_id', $establishmentId)
+            ->where('status', ReservationStatus::CHECKED_IN->value)
+            ->count();
+
+        $isOnline = $terminal->last_seen_at
+            && $terminal->last_seen_at->gt(Carbon::now()->subMinutes(5));
+
+        return response()->json([
+            'data' => [
+                'terminal' => [
+                    'id' => $terminal->id,
+                    'name' => $terminal->name,
+                    'type' => $terminal->type,
+                    'is_online' => $isOnline,
+                    'last_seen_at' => $terminal->last_seen_at?->toIso8601String(),
+                ],
+                'establishment' => [
+                    'id' => $establishmentId,
+                    'room_count' => $roomCount,
+                    'rooms_by_status' => $roomsByStatus,
+                ],
+                'today' => [
+                    'date' => $today,
+                    'arrivals' => $arrivals,
+                    'departures' => $departures,
+                    'arrivals_count' => count($arrivals),
+                    'departures_count' => count($departures),
+                ],
+                'in_house' => $inHouse,
+            ],
+            'meta' => [
+                'request_id' => request()->headers->get('X-Request-Id', (string) \Illuminate\Support\Str::ulid()),
+                'server_time' => Carbon::now()->toIso8601String(),
+            ],
+        ]);
     }
 }

@@ -108,6 +108,10 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::post('{id}/revoke', [TerminalController::class, 'revoke']);
         Route::post('{id}/decommission', [TerminalController::class, 'decommission']);
         Route::post('{id}/issue-token', [TerminalController::class, 'issueToken']);
+        // Sprint B4 — live terminal state snapshot (today's arrivals,
+        // departures, occupancy). Powers the reception + maintenance
+        // terminal home screen.
+        Route::get('{id}/state', [TerminalController::class, 'state']);
     });
 
     // Departments top-level (full CRUD)
