@@ -34,6 +34,7 @@ import { VendorClient } from "./modules/vendor";
 import { SupportClient } from "./modules/support";
 import { InventoryClient } from "./modules/inventory";
 import { PurchasingClient } from "./modules/purchasing";
+import { NotificationsClient } from "./modules/notifications";
 
 export { ApiError, HttpClient } from "./http-client";
 
@@ -67,6 +68,7 @@ export class HotelErpClient {
   // Operational pivot
   public readonly reservations: ReservationsClient;
   public readonly checkIn: CheckInClient;
+  public readonly notifications: NotificationsClient;
 
   public constructor(opts: HttpClientOptions = {}) {
     this.http = new HttpClient(opts);
@@ -94,6 +96,7 @@ export class HotelErpClient {
     this.purchasing = new PurchasingClient(this.http);
     this.reservations = new ReservationsClient(this.http);
     this.checkIn = new CheckInClient(this.http);
+    this.notifications = new NotificationsClient(this.http);
   }
 
   /** Shortcut: rotate the bearer token. */
