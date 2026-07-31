@@ -266,8 +266,8 @@ Le code canonique `LamportClock.php:65` lit `current_seq`. Mais les deux migrati
 |---|---|---|---|
 | C1 | 🔴 | B1 | ⬜ |
 | C2 | 🔴 | B2 | ⬜ |
-| C3 | 🔴 | A3 | ⬜ |
-| C4 | 🔴 | A3 | ⬜ |
+| C3 | 🔴 | A3 | ✅ Done |
+| C4 | 🔴 | A3 | ✅ Done |
 | C5 | 🔴 | B4 | ⬜ |
 | C6 | 🔴 | A1 | ✅ Done |
 | C7 | 🔴 | A1 ou B1 | ⬜ (déféré — décision en session prochaine) |
@@ -275,6 +275,6 @@ Le code canonique `LamportClock.php:65` lit `current_seq`. Mais les deux migrati
 | C9 | 🟠 | A2 | ✅ Done |
 | C10 | 🟠 | A4 | 🟧 Partiel (sécurité contribute) |
 
-**Statut global** : 4 findings fermés (C6, C8, C9, C10 partiel), 6 ouverts (C1, C2, C3, C4, C5, C7).
+**Statut global** : 6 findings fermés (C3, C4, C6, C8, C9, C10 partiel), 4 ouverts (C1, C2, C5, C7).
 
-**Prochain sprint** : A3 (Contrats API ↔ Frontend) ferme C3 + C4.
+**Prochain sprint** : A4 (Base de tests — architecture tests Pest + coverage gate + E2E Playwright).
