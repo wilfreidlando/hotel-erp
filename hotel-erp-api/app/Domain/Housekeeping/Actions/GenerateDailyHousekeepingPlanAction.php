@@ -8,7 +8,7 @@ use App\Domain\Housekeeping\Events\HousekeepingDailyPlanGenerated;
 use App\Domain\Housekeeping\Models\HousekeepingTask;
 use App\Domain\Housekeeping\Models\HousekeepingTaskStatus;
 use App\Domain\Housekeeping\Models\HousekeepingTaskType;
-use App\Domain\Reservation\Models\Reservation;
+use App\Domain\Reservation\Models\ReservationLine;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use App\Domain\Support\BaseAction;
@@ -27,6 +27,15 @@ use Illuminate\Support\Collection;
  * extend this to consider arrivals, agent availability, deep-clean
  * cadence, etc.
  *
+ * HOTFIX-CHECKLIST.md#c7 (Sprint A1.2 deferred) — the original
+ * implementation read `Reservation::checked_out_at` (a column that
+ * does not exist — was added later in Sprint B1 / check-out flow).
+ * Per the user's decision, we instead use `ReservationLine::check_out_date`
+ * which is the actual stored departure date per line. This is the
+ * authoritative "guest leaves today" signal — see also the CHECKED_OUT
+ * status check below (a cancelled reservation has lines with
+ * `status='CANCELLED'` or never existed).
+ *
  * No-ops gracefully when there's nothing to plan (returns an empty
  * collection + still emits the event for the audit trail).
  */
@@ -36,10 +45,20 @@ final class GenerateDailyHousekeepingPlanAction extends BaseAction
     {
         $date ??= Carbon::today();
 
-        $checkedOutRoomIds = Reservation::query()
-            ->where('establishment_id', $establishmentId)
-            ->whereDate('checked_out_at', $date)
-            ->pluck('room_id')
+        // A "checked-out today" room is identified by a reservation_line
+        // whose `check_out_date` = $date AND whose parent reservation is
+        // NOT cancelled/no-show (we filter status='CANCELLED' lines out
+        // by joining the parent reservation). The `room_id IS NOT NULL`
+        // filter excludes pre-assigned-only lines (the guest hasn't
+        // arrived yet, so no actual departure happened).
+        $checkedOutRoomIds = ReservationLine::query()
+            ->where('reservation_lines.establishment_id', $establishmentId)
+            ->whereDate('reservation_lines.check_out_date', $date)
+            ->whereNotNull('reservation_lines.room_id')
+            ->whereNotIn('reservation_lines.status', ['CANCELLED', 'NO_SHOW'])
+            ->join('reservations', 'reservation_lines.reservation_id', '=', 'reservations.id')
+            ->whereNotIn('reservations.status', ['CANCELLED', 'NO_SHOW', 'DRAFT'])
+            ->pluck('reservation_lines.room_id')
             ->unique();
 
         if ($checkedOutRoomIds->isEmpty()) {
