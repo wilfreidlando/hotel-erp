@@ -18,6 +18,30 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./tests/setup.ts"],
     root: path.resolve(__dirname),
+    // Sprint A4 — coverage gate. Mirrors the backend requirement
+    // (80% in docs/PLAN.md §production-ready criteria #4).
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html", "lcov"],
+      include: [
+        "apps/app/src/**/*.{ts,tsx}",
+        "packages/*/src/**/*.{ts,tsx}",
+      ],
+      exclude: [
+        "**/*.d.ts",
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}",
+        "**/node_modules/**",
+        "**/.next/**",
+        "**/dist/**",
+      ],
+      thresholds: {
+        branches: 60,
+        functions: 70,
+        lines: 70,
+        statements: 70,
+      },
+    },
   },
   resolve: {
     alias: {

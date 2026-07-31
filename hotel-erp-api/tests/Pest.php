@@ -7,6 +7,13 @@ use Tests\TestCase;
 uses(TestCase::class)->in('Feature', 'Unit');
 
 /*
+| Architecture tests run as a dedicated suite — they don't extend
+| TestCase (they're pure static analysis). We register the directory
+| here so `vendor/bin/pest --arch` picks them up.
+*/
+uses()->in('Architecture');
+
+/*
 |--------------------------------------------------------------------------
 | Pest hooks
 |--------------------------------------------------------------------------

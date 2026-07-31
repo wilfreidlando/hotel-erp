@@ -56,7 +56,7 @@ jobs:
         with:
           php-version: "8.3"
           extensions: pdo_pgsql, intl, zip, bcmath, pcntl, redis
-          coverage: none
+          coverage: xdebug
 
       - name: Cache Composer
         uses: actions/cache@v4
@@ -71,11 +71,31 @@ jobs:
       - name: Copy .env
         run: cp .env.example .env
 
+      - name: Generate APP_KEY
+        # phpunit.xml ships a 32-byte key; we generate a fresh one for
+        # runtime config to avoid clashing with the test key.
+        run: php artisan key:generate --force
+
       - name: Lint (Pint)
         run: vendor/bin/pint --test
 
       - name: Static analysis (PHPStan level 9)
         run: vendor/bin/phpstan analyse --memory-limit=512M --no-progress
 
-      - name: Run tests (Pest)
-        run: vendor/bin/pest --compact
+      - name: Architecture tests (Pest)
+        # Enforces strict_types, no DB facade in controllers, no as any,
+        # etc. Runs as a separate suite so a violation blocks the PR
+        # even if regular tests pass.
+        run: vendor/bin/pest tests/Architecture --compact
+
+      - name: Run tests (Pest) with coverage gate
+        # --min=80 enforces the 80% coverage threshold from
+        # docs/PLAN.md (production-ready criteria #3). PRs that
+        # reduce coverage below the threshold are rejected.
+        run: |
+          if [ -z "${{ secrets.CODECOV_TOKEN }}" ]; then
+            echo "No Codecov token — running without external upload."
+            vendor/bin/pest --parallel --coverage --min=80
+          else
+            vendor/bin/pest --parallel --coverage --min=80 --coverage-clover=coverage.xml
+          fi
