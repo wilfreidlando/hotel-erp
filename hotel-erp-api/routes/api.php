@@ -185,7 +185,9 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
 
         // SMS templates
         Route::get('sms-templates', [SmsTemplateController::class, 'index']);
+        Route::post('sms-templates', [SmsTemplateController::class, 'store']);
         Route::get('sms-templates/{id}', [SmsTemplateController::class, 'show']);
+        Route::patch('sms-templates/{id}', [SmsTemplateController::class, 'update']);
         Route::delete('sms-templates/{id}', [SmsTemplateController::class, 'destroy']);
 
         // Workflow definitions
