@@ -293,6 +293,11 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\Reservation\Events\GuestCheckedIn::class,
             \App\Listeners\Notifications\NotifyOnCheckInCompleted::class,
         );
+        // Sprint C5 — M26 Loyalty: credit points on check-in.
+        EventFacade::listen(
+            \App\Domain\Reservation\Events\GuestCheckedIn::class,
+            \App\Domain\Guest\Actions\CreditLoyaltyPointsAction::class,
+        );
         EventFacade::listen(
             \App\Domain\Folio\Events\FolioClosed::class,
             \App\Listeners\Notifications\NotifyOnFolioClosed::class,

@@ -573,6 +573,16 @@ Route::middleware(['auth:sanctum'])->prefix('purchasing')->group(function (): vo
     Route::post('purchase-orders/{id}/send', [PurchasingController::class, 'sendPurchaseOrder']);
     Route::post('purchase-orders/{id}/cancel', [PurchasingController::class, 'cancelPurchaseOrder']);
 
+    // Sprint C5 — M25 (Preferences) + M26 (Loyalty).
+    Route::middleware(['auth:sanctum'])->group(function (): void {
+        Route::get('guests/{id}/preferences', [\App\Http\Controllers\Api\V1\Guest\GuestPreferenceAndLoyaltyController::class, 'listPreferences']);
+        Route::post('guests/{id}/preferences', [\App\Http\Controllers\Api\V1\Guest\GuestPreferenceAndLoyaltyController::class, 'upsertPreference']);
+        Route::delete('guests/{id}/preferences/{key}', [\App\Http\Controllers\Api\V1\Guest\GuestPreferenceAndLoyaltyController::class, 'deletePreference']);
+        Route::get('guests/{id}/loyalty', [\App\Http\Controllers\Api\V1\Guest\GuestPreferenceAndLoyaltyController::class, 'loyaltyProfile']);
+        Route::post('loyalty/redeem', [\App\Http\Controllers\Api\V1\Guest\GuestPreferenceAndLoyaltyController::class, 'redeem']);
+        Route::get('loyalty/tiers', [\App\Http\Controllers\Api\V1\Guest\GuestPreferenceAndLoyaltyController::class, 'tiers']);
+    });
+
     // Goods receipts
     Route::get('goods-receipts', [PurchasingController::class, 'listGoodsReceipts']);
     Route::post('goods-receipts', [PurchasingController::class, 'createGoodsReceipt']);
