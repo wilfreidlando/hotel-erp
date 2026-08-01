@@ -199,6 +199,12 @@ class DomainServiceProvider extends ServiceProvider
         SpaService::class,
         Subscription::class,
         Plan::class,
+        // HOTFIX-CHECKLIST Sprint HF1 T10: these models use
+        // ObservesAuditable but were missing from the list, so no
+        // audit row was written on create/update/delete.
+        \App\Domain\Folio\Models\Folio::class,
+        \App\Domain\Folio\Models\FolioCharge::class,
+        \App\Domain\Reservation\Models\ReservationLine::class,
     ];
 
     public function register(): void
