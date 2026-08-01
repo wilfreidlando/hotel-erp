@@ -7,11 +7,17 @@ namespace App\Domain\Pos\Events;
 use App\Domain\Pos\Models\PosSale;
 use App\Domain\Support\DomainEvent;
 
-final readonly class PosSaleTransferredToFolio implements DomainEvent
+/**
+ * HOTFIX-CHECKLIST Sprint HF1 T1:
+ *   Was `implements DomainEvent` (DomainEvent is abstract).
+ */
+final class PosSaleTransferredToFolio extends DomainEvent
 {
     public function __construct(
-        public PosSale $sale,
-        public string $folioId,
-        public string $actorId,
-    ) {}
+        public readonly PosSale $sale,
+        public readonly string $folioId,
+        public readonly string $actorId,
+    ) {
+        parent::__construct(establishmentId: $sale->establishment_id);
+    }
 }
