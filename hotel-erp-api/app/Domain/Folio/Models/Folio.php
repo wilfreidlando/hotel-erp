@@ -53,6 +53,7 @@ class Folio extends Model
         'opened_at', 'opened_by_user_id',
         'closed_at', 'closed_by_user_id',
         'lamport_seq', 'created_offline', 'terminal_id', 'synced_at',
+        'idempotency_key',
     ];
 
     protected $casts = [

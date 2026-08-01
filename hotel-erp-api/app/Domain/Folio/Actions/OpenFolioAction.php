@@ -32,6 +32,19 @@ final class OpenFolioAction extends BaseAction
     public function execute(OpenFolioInput $input): Folio
     {
         return $this->transaction(function () use ($input): Folio {
+            // HOTFIX-CHECKLIST Sprint HF1 T11: idempotency_key takes
+            // precedence over (establishment_id, reservation_id) so a
+            // network retry with the same key never creates a duplicate.
+            if ($input->idempotency_key !== null && $input->idempotency_key !== '') {
+                $byKey = Folio::query()
+                    ->where('idempotency_key', $input->idempotency_key)
+                    ->where('establishment_id', $input->establishment_id)
+                    ->first();
+                if ($byKey !== null) {
+                    return $byKey;
+                }
+            }
+
             $existing = Folio::query()
                 ->where('establishment_id', $input->establishment_id)
                 ->where('reservation_id', $input->reservation_id)
@@ -58,6 +71,7 @@ final class OpenFolioAction extends BaseAction
                 'created_offline' => $input->created_offline,
                 'terminal_id' => $input->terminal_id,
                 'synced_at' => $input->created_offline ? null : now(),
+                'idempotency_key' => $input->idempotency_key,
             ]);
 
             $this->emit(new FolioOpened(
