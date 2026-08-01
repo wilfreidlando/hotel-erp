@@ -17,6 +17,6 @@ final class StockOutOfStock extends DomainEvent
         public readonly StockItem $item,
         public readonly StockWarehouse $warehouse,
     ) {
-        parent::__construct();
+        parent::__construct(establishmentId: $item->establishment_id);
     }
 }

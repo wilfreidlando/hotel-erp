@@ -13,6 +13,6 @@ final class StockTransferCompleted extends DomainEvent
         public readonly StockTransfer $transfer,
         public readonly string $actorUserId,
     ) {
-        parent::__construct();
+        parent::__construct(establishmentId: $transfer->establishment_id);
     }
 }

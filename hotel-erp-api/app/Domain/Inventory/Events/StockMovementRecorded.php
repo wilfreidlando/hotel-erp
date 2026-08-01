@@ -23,7 +23,7 @@ final class StockMovementRecorded extends DomainEvent
         public readonly StockMovement $movement,
         public readonly string $actorUserId,
     ) {
-        parent::__construct();
+        parent::__construct(establishmentId: $this->movement->establishment_id);
     }
 
     public function type(): StockMovementType

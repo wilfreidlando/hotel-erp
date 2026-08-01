@@ -18,6 +18,6 @@ final class InventoryCountValidated extends DomainEvent
         public readonly string $actorUserId,
         public readonly float $totalVarianceCost,
     ) {
-        parent::__construct();
+        parent::__construct(establishmentId: $count->establishment_id);
     }
 }

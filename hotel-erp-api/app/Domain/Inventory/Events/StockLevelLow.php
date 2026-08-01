@@ -20,6 +20,6 @@ final class StockLevelLow extends DomainEvent
         public readonly float $currentQty,
         public readonly float $minStock,
     ) {
-        parent::__construct();
+        parent::__construct(establishmentId: $item->establishment_id);
     }
 }

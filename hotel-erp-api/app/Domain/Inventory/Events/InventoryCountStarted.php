@@ -13,6 +13,6 @@ final class InventoryCountStarted extends DomainEvent
         public readonly StockInventoryCount $count,
         public readonly string $actorUserId,
     ) {
-        parent::__construct();
+        parent::__construct(establishmentId: $count->establishment_id);
     }
 }
