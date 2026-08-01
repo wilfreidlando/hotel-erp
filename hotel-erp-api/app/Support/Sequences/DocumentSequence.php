@@ -5,35 +5,42 @@ declare(strict_types=1);
 namespace App\Support\Sequences;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
- * Atomic, race-free sequence number generator.
+ * Atomic, race-free sequence number generator (per-day reset).
  *
- * Replaces the unsafe `count() + 1` pattern that caused duplicate
- * PO/PR/GR/transfer numbers under concurrent requests. Each
- * sequence key gets its own row in `document_sequences`; the
- * counter is incremented inside a `lockForUpdate()` transaction.
+ * Used by Purchasing, Inventory and POS for documents that need a
+ * daily reset (PO-YYYYMMDD-000123, R-YYYYMMDD-000001, etc.).
+ *
+ * Coexists with `App\Domain\Configuration\Models\DocumentSequence`
+ * which handles yearly/continuous counters for invoices and
+ * registration cards. Both target the same underlying table
+ * `document_sequences`:
+ *   - legacy access: (establishment_id, document_type, date_key)
+ *     → daily counter, `current_value` column
+ *   - modern access: (establishment_id, document_type) where
+ *     date_key IS NULL → yearly counter, `last_value` column
+ *
+ * Bootstrap: the daily columns were added by migration
+ * `2026_08_01_000010_extend_document_sequences_for_daily_reset.php`.
  *
  * Usage:
- *   $num = DocumentSequence::next('purchase_order', $establishmentId);
- *
- * Bootstrap: the table is created by the migration shipped in this
- * commit. A default row is inserted on first call if the row
- * doesn't exist for the given key (idempotent via ON CONFLICT).
+ *   $num = DocumentSequence::next('purchase_order', $establishmentId, 'PO-'.now()->format('Ymd').'-', now()->format('Ymd'));
  */
 final class DocumentSequence
 {
     /**
-     * Return the next value of the sequence for the given key.
+     * Return the next value of the per-day sequence for the given key.
      *
      * @param  string $type  E.g. 'purchase_order', 'purchase_request',
      *                       'goods_receipt', 'stock_transfer',
      *                       'inventory_count', 'pos_sale'.
      * @param  string $establishmentId  Tenant scope.
-     * @param  string $prefix  Optional prefix (e.g. 'PO-').
-     * @param  string|null $date  Date for the sequence (e.g. 'Ymd').
-     *                            If null, the counter is global
-     *                            (monotonically increasing).
+     * @param  string $prefix  E.g. 'PO-20260801-'.
+     * @param  string|null $date  Date key in 'Ymd' format. If null,
+     *                            the counter is global (monotonically
+     *                            increasing) — not recommended.
      * @return string  The new formatted reference.
      */
     public static function next(
@@ -42,41 +49,30 @@ final class DocumentSequence
         string $prefix = '',
         ?string $date = null,
     ): string {
-        // The lock key is scoped to the establishment + type + date.
-        // We use an advisory lock (PostgreSQL) so we don't need a
-        // dedicated table — pg_advisory_xact_lock is released at
-        // transaction end.
-        $lockKey = crc32($establishmentId . '|' . $type . '|' . ($date ?? 'all'));
-        $datePart = $date ? substr($date, 0, 8) : null;
+        $lockKey = crc32($establishmentId.'|'.$type.'|'.($date ?? 'all'));
+        $datePart = $date !== null ? substr($date, 0, 8) : null;
 
         return DB::transaction(function () use ($type, $establishmentId, $prefix, $datePart, $lockKey): string {
-            // Acquire the advisory lock for this sequence.
             DB::statement('SELECT pg_advisory_xact_lock(?)', [$lockKey]);
 
-            // Look up the current value (FOR UPDATE — defensive
-            // even with the advisory lock, in case someone switches
-            // DB engines).
             $row = DB::table('document_sequences')
                 ->where('establishment_id', $establishmentId)
-                ->where('type', $type)
+                ->where('document_type', $type)
                 ->where('date_key', $datePart)
                 ->lockForUpdate()
                 ->first();
 
             if ($row === null) {
-                // Idempotent insert via ON CONFLICT DO NOTHING. If
-                // a parallel request inserted between our SELECT
-                // and INSERT, we keep the existing row.
                 DB::statement(
                     'INSERT INTO document_sequences
-                       (id, establishment_id, type, date_key, current_value, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, 0, NOW(), NOW())
-                     ON CONFLICT (establishment_id, type, date_key) DO NOTHING',
-                    [Uuid::v4(), $establishmentId, $type, $datePart],
+                       (id, establishment_id, document_type, date_key, current_value, last_value, last_year, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, 0, 0, 0, NOW(), NOW())
+                     ON CONFLICT (establishment_id, document_type, date_key) DO NOTHING',
+                    [Str::uuid()->toString(), $establishmentId, $type, $datePart],
                 );
                 $row = DB::table('document_sequences')
                     ->where('establishment_id', $establishmentId)
-                    ->where('type', $type)
+                    ->where('document_type', $type)
                     ->where('date_key', $datePart)
                     ->lockForUpdate()
                     ->first();
@@ -87,7 +83,7 @@ final class DocumentSequence
                 ->where('id', $row->id)
                 ->update(['current_value' => $next, 'updated_at' => now()]);
 
-            return $prefix . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
+            return $prefix.str_pad((string) $next, 6, '0', STR_PAD_LEFT);
         });
     }
 }
