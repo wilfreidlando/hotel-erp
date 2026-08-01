@@ -686,7 +686,7 @@ Route::middleware(['auth:sanctum'])->prefix('support')->group(function (): void 
     Route::post('tickets/{id}/messages', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'reply']);
 });
 
-// Sprint C4 — M32 (Comptabilité).
+    // Sprint C4 — M32 (Comptabilité).
 Route::middleware(['auth:sanctum'])->prefix('accounting')->group(function (): void {
     Route::get('chart-of-accounts', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'chartOfAccounts']);
     Route::get('general-ledger', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'generalLedger']);
@@ -695,6 +695,30 @@ Route::middleware(['auth:sanctum'])->prefix('accounting')->group(function (): vo
     Route::post('entries', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'postEntry']);
     Route::post('lettrage/{accountCode}', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'lettrage']);
     Route::get('export/fec', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'exportFec']);
+});
+
+// Sprint C6 — M27 Réputation.
+Route::middleware(['auth:sanctum'])->prefix('reviews')->group(function (): void {
+    Route::get('/', [\App\Http\Controllers\Api\V1\Reputation\ReviewController::class, 'index']);
+    Route::post('/', [\App\Http\Controllers\Api\V1\Reputation\ReviewController::class, 'store']);
+    Route::get('aggregate', [\App\Http\Controllers\Api\V1\Reputation\ReviewController::class, 'aggregate']);
+    Route::post('{id}/respond', [\App\Http\Controllers\Api\V1\Reputation\ReviewController::class, 'respond']);
+});
+
+// Sprint C6 — M28 Réclamations.
+Route::middleware(['auth:sanctum'])->prefix('complaints')->group(function (): void {
+    Route::get('/', [\App\Http\Controllers\Api\V1\Complaint\ComplaintController::class, 'index']);
+    Route::post('/', [\App\Http\Controllers\Api\V1\Complaint\ComplaintController::class, 'store']);
+    Route::patch('{id}/status', [\App\Http\Controllers\Api\V1\Complaint\ComplaintController::class, 'transition']);
+    Route::post('{id}/assign', [\App\Http\Controllers\Api\V1\Complaint\ComplaintController::class, 'assign']);
+    Route::post('{id}/resolve', [\App\Http\Controllers\Api\V1\Complaint\ComplaintController::class, 'resolve']);
+});
+
+// Sprint C6 — M40 BI.
+Route::middleware(['auth:sanctum'])->prefix('bi')->group(function (): void {
+    Route::get('kpis', [\App\Http\Controllers\Api\V1\Bi\BiController::class, 'kpis']);
+    Route::post('kpis/run', [\App\Http\Controllers\Api\V1\Bi\BiController::class, 'runSnapshot']);
+    Route::get('reports/revenue-breakdown', [\App\Http\Controllers\Api\V1\Bi\BiController::class, 'revenueBreakdown']);
 });
 
 // Sprint C1 — M41 Notification center.
