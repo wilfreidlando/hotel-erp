@@ -27,9 +27,26 @@ use Carbon\CarbonImmutable;
  * This action is read-only — it never writes. It is invoked by the
  * public quote endpoint AND by {@see CreateReservationAction} to
  * price the stay at booking time.
+ *
+ * HOTFIX-CHECKLIST Sprint HF1ter CONF-T6:
+ *   Tax application is now filtered by `applies_to`. Previously every
+ *   active tax was applied to the full subtotal, double-counting
+ *   `tourist_tax` (which only applies to `room_rate`). The action now
+ *   groups taxes by scope and applies each to its proper base:
+ *     - `room_rate`   → nights subtotal
+ *     - `food`        → food extras subtotal (0 for room-only quote)
+ *     - `beverage`    → beverage extras subtotal
+ *     - `extra`       → extras subtotal
+ *     - `total` (default) → full subtotal
  */
 final class QuoteReservationAction extends BaseAction
 {
+    public const APPLIES_TO_ROOM_RATE = 'room_rate';
+    public const APPLIES_TO_FOOD = 'food';
+    public const APPLIES_TO_BEVERAGE = 'beverage';
+    public const APPLIES_TO_EXTRA = 'extra';
+    public const APPLIES_TO_TOTAL = 'total';
+
     public function __construct(
         private readonly CalculateRateAction $calculateRate,
     ) {}
@@ -65,15 +82,24 @@ final class QuoteReservationAction extends BaseAction
 
         $currency = $nights[0]['currency'] ?? $plan->currency;
 
-        $subtotal = '0.00';
+        $nightsSubtotal = '0.00';
         foreach ($nights as $row) {
-            $subtotal = bcadd($subtotal, (string) $row['price'], 2);
+            $nightsSubtotal = bcadd($nightsSubtotal, (string) $row['price'], 2);
         }
 
-        // Active taxes for the establishment. Inclusive vs exclusive
-        // is honoured at the response level (display) — both add up
-        // to the grand total so the booking engine can render the
-        // same envelope for both kinds.
+        // Extras breakdown (food / beverage / other) — future use, V1
+        // returns 0 since the quote endpoint doesn't carry extras.
+        $foodSubtotal = '0.00';
+        $beverageSubtotal = '0.00';
+        $extrasSubtotal = '0.00';
+
+        $subtotal = bcadd(
+            bcadd(bcadd($nightsSubtotal, $foodSubtotal, 2), $beverageSubtotal, 2),
+            $extrasSubtotal,
+            2,
+        );
+
+        // Active taxes for the establishment, filtered by effective date.
         $taxes = Tax::query()
             ->where('status', Tax::STATUS_ACTIVE)
             ->get()
@@ -81,8 +107,18 @@ final class QuoteReservationAction extends BaseAction
 
         $taxLines = [];
         $taxTotal = '0.00';
+
         foreach ($taxes as $tax) {
-            $amount = bcmul($subtotal, (string) $tax->rate, 2);
+            $base = $this->resolveBaseForTax(
+                $tax->applies_to,
+                $nightsSubtotal,
+                $foodSubtotal,
+                $beverageSubtotal,
+                $extrasSubtotal,
+                $subtotal,
+            );
+
+            $amount = bcmul($base, (string) $tax->rate, 2);
             $taxTotal = bcadd($taxTotal, $amount, 2);
             $taxLines[] = [
                 'id' => $tax->id,
@@ -91,8 +127,9 @@ final class QuoteReservationAction extends BaseAction
                 'type' => $tax->type,
                 'rate' => (string) $tax->rate,
                 'amount' => $amount,
+                'base' => $base,
                 'is_inclusive' => $tax->is_inclusive,
-                'applies_to' => $tax->applies_to,
+                'applies_to' => $tax->applies_to ?? self::APPLIES_TO_TOTAL,
             ];
         }
 
@@ -114,6 +151,26 @@ final class QuoteReservationAction extends BaseAction
             'tax_total' => $taxTotal,
             'grand_total' => $grand,
         ];
+    }
+
+    /**
+     * Resolve the tax base string by `applies_to` scope.
+     */
+    private function resolveBaseForTax(
+        ?string $appliesTo,
+        string $nightsSubtotal,
+        string $foodSubtotal,
+        string $beverageSubtotal,
+        string $extrasSubtotal,
+        string $totalSubtotal,
+    ): string {
+        return match ($appliesTo) {
+            self::APPLIES_TO_ROOM_RATE => $nightsSubtotal,
+            self::APPLIES_TO_FOOD => $foodSubtotal,
+            self::APPLIES_TO_BEVERAGE => $beverageSubtotal,
+            self::APPLIES_TO_EXTRA => $extrasSubtotal,
+            default => $totalSubtotal,
+        };
     }
 
     /**
