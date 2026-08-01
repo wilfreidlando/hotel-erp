@@ -55,6 +55,7 @@ enum ErrorCode: string
     // --- Reservations ---
     case RESERVATION_UNAVAILABLE = 'RESERVATION_UNAVAILABLE';
     case RESERVATION_NOT_MODIFIABLE = 'RESERVATION_NOT_MODIFIABLE';
+    case INVALID_TRANSITION = 'INVALID_TRANSITION';
 
     // --- Folio / payments ---
     case PAYMENT_FAILED = 'PAYMENT_FAILED';
@@ -100,6 +101,7 @@ enum ErrorCode: string
             self::SYNC_REJECTED => 409,
             self::RESERVATION_UNAVAILABLE => 409,
             self::RESERVATION_NOT_MODIFIABLE => 409,
+            self::INVALID_TRANSITION => 409,
             self::PAYMENT_FAILED => 402,
             self::FOLIO_CLOSED => 409,
             self::FOLIO_NOT_BALANCED => 409,

@@ -216,6 +216,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 \App\Domain\Room\Exceptions\RoomNotAssignableException::class => ErrorCode::ROOM_NOT_ASSIGNABLE,
                 // Reservation
                 \App\Domain\Reservation\Exceptions\GuaranteeRequiredException::class => ErrorCode::GUARANTEE_REQUIRED,
+                \App\Domain\Reservation\Exceptions\InvalidReservationTransitionException::class => ErrorCode::INVALID_TRANSITION,
                 // POS
                 \App\Domain\Pos\Exceptions\InvalidLineTransitionException::class => ErrorCode::POS_LINE_INVALID_TRANSITION,
             ];

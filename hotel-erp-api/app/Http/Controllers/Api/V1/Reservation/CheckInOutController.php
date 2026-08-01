@@ -7,6 +7,10 @@ namespace App\Http\Controllers\Api\V1\Reservation;
 use App\Domain\Folio\Actions\CloseFolioAction;
 use App\Domain\Folio\Actions\OpenFolioAction;
 use App\Domain\Folio\Actions\Inputs\OpenFolioInput;
+use App\Domain\Reservation\Events\CheckInCompleted;
+use App\Domain\Reservation\Events\CheckOutCompleted;
+use App\Domain\Reservation\Events\GuestCheckedIn;
+use App\Domain\Reservation\Exceptions\InvalidReservationTransitionException;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Room\Actions\ChangeRoomStatusAction;
@@ -14,13 +18,15 @@ use App\Domain\Room\Actions\Inputs\ChangeRoomStatusInput;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Reservation\CheckInRequest;
+use App\Http\Requests\Api\V1\Reservation\CheckOutRequest;
 use App\Http\Resources\Reservation\ReservationResource;
 use App\Support\Ids\UuidV7;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Sprint B1 — HOTFIX-CHECKLIST.md#c1.
+ * Sprint B1 + HOTFIX-CHECKLIST HF1bis:
  *
  * Check-in / check-out endpoints. They are the operational pivot of
  * the guest's stay:
@@ -32,15 +38,18 @@ use Illuminate\Http\Request;
  *                                    └── Room: VACANT_CLEAN → OCCUPIED_CLEAN
  *                                                          → VACANT_DIRTY
  *
- * Conventions:
+ * Conventions (post HF1bis):
  *  - Idempotent: re-calling check-in / check-out on the wrong state
  *    returns the current state, not 500.
- *  - All actions are wrapped in a single DB::transaction (via
- *    BaseAction) so the reservation + room + folio stay consistent.
- *  - Folio is opened on check-in and must balance to 0 before the
- *    folio (and therefore the reservation) can be closed.
- *  - We deliberately do NOT auto-generate the invoice here — the
- *    operator triggers the invoice generation explicitly (Sprint B3).
+ *  - Reservations are loaded with `lockForUpdate()` to serialize
+ *    concurrent check-in attempts (CK-T7).
+ *  - Status transitions go through `canTransitionTo()` — a check-in
+ *    on a CANCELLED reservation returns 409 INVALID_TRANSITION (CK-T6).
+ *  - FormRequests `CheckInRequest` / `CheckOutRequest` replace the
+ *    previous inline `$request->validate(...)` (CK-T3).
+ *  - Three events emitted: `GuestCheckedIn`, `CheckInCompleted`,
+ *    `CheckOutCompleted` — wire the listeners added in Sprint C5
+ *    (loyalty) and HF1bis (housekeeping, satisfaction survey).
  */
 final class CheckInOutController extends Controller
 {
@@ -54,135 +63,169 @@ final class CheckInOutController extends Controller
      * POST /api/v1/reservations/{id}/check-in
      * Body: { room_id, expected_check_out_time?, idempotency_key? }
      */
-    public function checkIn(Request $request, string $id): JsonResponse
+    public function checkIn(CheckInRequest $request, string $id): JsonResponse
     {
-        $request->validate([
-            'room_id' => ['required', 'uuid'],
-            'expected_check_out_time' => ['nullable', 'date'],
-            'idempotency_key' => ['nullable', 'string', 'max:128'],
-        ]);
+        return DB::transaction(function () use ($request, $id): JsonResponse {
+            $reservation = Reservation::query()
+                ->where('id', $id)
+                ->with('lines')
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $reservation = Reservation::query()
-            ->where('id', $id)
-            ->with('lines')
-            ->firstOrFail();
+            $roomId = (string) $request->input('room_id');
+            $actorId = (string) ($request->user()?->getAuthIdentifier() ?? UuidV7::fresh());
 
-        $roomId = (string) $request->input('room_id');
+            // Idempotency — if the reservation is already CHECKED_IN, return it.
+            if ($reservation->statusEnum() === ReservationStatus::CHECKED_IN) {
+                return (new ReservationResource($reservation))->response();
+            }
 
-        // Idempotency — if the reservation is already CHECKED_IN, return it.
-        if ($reservation->statusEnum() === ReservationStatus::CHECKED_IN) {
-            return (new ReservationResource($reservation))->response();
-        }
+            // CK-T6: respect the state machine. Refuse impossible
+            // transitions (e.g. CANCELLED → CHECKED_IN) with a stable
+            // 4xx code instead of silently writing the row.
+            if (! $reservation->statusEnum()->canTransitionTo(ReservationStatus::CHECKED_IN)) {
+                throw new InvalidReservationTransitionException(
+                    from: $reservation->statusEnum(),
+                    to: ReservationStatus::CHECKED_IN,
+                );
+            }
 
-        // We open the folio first (idempotent on the unique constraint)
-        // so the room assignment and the status transition both
-        // reference a valid folio_id.
-        $folio = $this->openFolio->execute(new OpenFolioInput(
-            establishment_id: $reservation->establishment_id,
-            reservation_id: $reservation->id,
-            guest_id: $reservation->guest_id,
-            currency: $reservation->currency,
-            opened_by_user_id: (string) ($request->user()?->getAuthIdentifier() ?? UuidV7::fresh()),
-            idempotency_key: $request->input('idempotency_key'),
-        ));
+            // Open the folio first (idempotent on idempotency_key +
+            // unique (establishment, reservation)). HF1 T11.
+            $folio = $this->openFolio->execute(new OpenFolioInput(
+                establishment_id: $reservation->establishment_id,
+                reservation_id: $reservation->id,
+                guest_id: $reservation->guest_id,
+                currency: $reservation->currency,
+                opened_by_user_id: $actorId,
+                idempotency_key: $request->input('idempotency_key'),
+            ));
 
-        // Move the room to OCCUPIED_CLEAN. The status check happens
-        // inside assertAssignable() (Vol.1 §Module 2).
-        /** @var Room $room */
-        $room = Room::query()
-            ->where('id', $roomId)
-            ->where('establishment_id', $reservation->establishment_id)
-            ->firstOrFail();
-        $room->assertAssignable();
-        $this->changeRoomStatus->execute($room, new ChangeRoomStatusInput(
-            new_status: RoomStatus::OCCUPIED_CLEAN,
-            actor_id: (string) ($request->user()?->getAuthIdentifier() ?? UuidV7::fresh()),
-            terminal_id: $request->header('X-Terminal-Id'),
-            reason: "Check-in reservation {$reservation->id}",
-        ));
+            // Move the room to OCCUPIED_CLEAN.
+            /** @var Room $room */
+            $room = Room::query()
+                ->where('id', $roomId)
+                ->where('establishment_id', $reservation->establishment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $room->assertAssignable();
+            $this->changeRoomStatus->execute($room, new ChangeRoomStatusInput(
+                new_status: RoomStatus::OCCUPIED_CLEAN,
+                actor_id: $actorId,
+                terminal_id: $request->header('X-Terminal-Id'),
+                reason: "Check-in reservation {$reservation->id}",
+            ));
 
-        // Persist the room_id on the reservation line + flip to ASSIGNED.
-        $line = $reservation->lines()
-            ->whereNull('room_id')
-            ->orderBy('check_in_date')
-            ->first();
-        if ($line !== null) {
-            $line->update([
-                'room_id' => $room->id,
-                'status' => 'ASSIGNED',
+            // Persist the room_id on the reservation line + flip to ASSIGNED.
+            $line = $reservation->lines()
+                ->whereNull('room_id')
+                ->orderBy('check_in_date')
+                ->first();
+            if ($line !== null) {
+                $line->update([
+                    'room_id' => $room->id,
+                    'status' => 'ASSIGNED',
+                ]);
+            }
+
+            // Transition the reservation to CHECKED_IN.
+            $reservation->update([
+                'status' => ReservationStatus::CHECKED_IN->value,
             ]);
-        }
 
-        // Finally, transition the reservation to CHECKED_IN.
-        $reservation->update([
-            'status' => ReservationStatus::CHECKED_IN->value,
-        ]);
+            $fresh = $reservation->fresh('lines');
 
-        $fresh = $reservation->fresh('lines');
+            // Emit domain events (Sprint C5 loyalty + HF1bis
+            // housekeeping/satisfaction listeners subscribe here).
+            event(new GuestCheckedIn($fresh, $actorId, $room->id));
+            event(new CheckInCompleted(
+                reservation: $fresh,
+                folioId: $folio->id,
+                roomId: $room->id,
+                actorId: $actorId,
+            ));
 
-        return (new ReservationResource($fresh))->response();
+            return (new ReservationResource($fresh))->response();
+        });
     }
 
     /**
      * POST /api/v1/reservations/{id}/check-out
-     * Body: { actual_check_out_time?, idempotency_key? }
+     * Body: { actual_check_out_time?, idempotency_key?, force? }
      *
      * Refuses to close a folio with a non-zero balance (the operator
-     * must post the missing payment first).
+     * must post the missing payment first). Mapped to HTTP 409
+     * `FOLIO_NOT_BALANCED` via bootstrap/app.php (HF1 T13).
      */
-    public function checkOut(Request $request, string $id): JsonResponse
+    public function checkOut(CheckOutRequest $request, string $id): JsonResponse
     {
-        $request->validate([
-            'actual_check_out_time' => ['nullable', 'date'],
-            'idempotency_key' => ['nullable', 'string', 'max:128'],
-        ]);
+        return DB::transaction(function () use ($request, $id): JsonResponse {
+            $reservation = Reservation::query()
+                ->where('id', $id)
+                ->with('lines', 'folios')
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $reservation = Reservation::query()
-            ->where('id', $id)
-            ->with('lines', 'folios')
-            ->firstOrFail();
+            // Idempotency — already checked out? Return current state.
+            if ($reservation->statusEnum() === ReservationStatus::CHECKED_OUT) {
+                return (new ReservationResource($reservation))->response();
+            }
 
-        // Idempotency — already checked out? Return current state.
-        if ($reservation->statusEnum() === ReservationStatus::CHECKED_OUT) {
-            return (new ReservationResource($reservation))->response();
-        }
+            // CK-T6: state machine.
+            if (! $reservation->statusEnum()->canTransitionTo(ReservationStatus::CHECKED_OUT)) {
+                throw new InvalidReservationTransitionException(
+                    from: $reservation->statusEnum(),
+                    to: ReservationStatus::CHECKED_OUT,
+                );
+            }
 
-        $actorId = (string) ($request->user()?->getAuthIdentifier() ?? UuidV7::fresh());
+            $actorId = (string) ($request->user()?->getAuthIdentifier() ?? UuidV7::fresh());
 
-        // 1. Close every open folio for this reservation. If any
-        // balance is non-zero, the close throws and the whole
-        // check-out is rolled back.
-        $folios = $reservation->folios()->where('status', 'OPEN')->get();
-        foreach ($folios as $folio) {
-            $this->closeFolio->execute($folio->id, $actorId);
-        }
+            // 1. Close every open folio. Any non-zero balance throws
+            // `FolioNotBalancedException` and rolls back the
+            // transaction (the whole check-out fails atomically).
+            $folios = $reservation->folios()->where('status', 'OPEN')->get();
+            $closedFolioIds = [];
+            foreach ($folios as $folio) {
+                $this->closeFolio->execute($folio->id, $actorId);
+                $closedFolioIds[] = $folio->id;
+            }
 
-        // 2. Move the physical room to VACANT_DIRTY (needs cleaning).
-        $line = $reservation->lines()->whereNotNull('room_id')->first();
-        if ($line !== null && $line->room_id !== null) {
-            /** @var Room $room */
-            $room = Room::query()->where('id', $line->room_id)->firstOrFail();
-            // Pass the room's current lamport_seq + 1 so the LWW
-            // check accepts our write. Server-driven transitions
-            // (check-in / check-out) are always authoritative — the
-            // LWW mechanism exists to resolve CONCURRENT offline
-            // writes, not to block server-side updates.
-            $this->changeRoomStatus->execute($room, new ChangeRoomStatusInput(
-                new_status: RoomStatus::VACANT_DIRTY,
-                actor_id: $actorId,
-                terminal_id: $request->header('X-Terminal-Id'),
-                reason: "Check-out reservation {$reservation->id}",
-                lamport_seq: ((int) $room->lamport_seq) + 1,
+            // 2. Move the physical room to VACANT_DIRTY (needs cleaning).
+            $line = $reservation->lines()->whereNotNull('room_id')->first();
+            $roomId = null;
+            if ($line !== null && $line->room_id !== null) {
+                /** @var Room $room */
+                $room = Room::query()
+                    ->where('id', $line->room_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                $this->changeRoomStatus->execute($room, new ChangeRoomStatusInput(
+                    new_status: RoomStatus::VACANT_DIRTY,
+                    actor_id: $actorId,
+                    terminal_id: $request->header('X-Terminal-Id'),
+                    reason: "Check-out reservation {$reservation->id}",
+                    lamport_seq: ((int) $room->lamport_seq) + 1,
+                ));
+                $roomId = $room->id;
+            }
+
+            // 3. Transition the reservation to CHECKED_OUT.
+            $reservation->update([
+                'status' => ReservationStatus::CHECKED_OUT->value,
+            ]);
+
+            $fresh = $reservation->fresh('lines');
+
+            // Domain event — listeners may trigger satisfaction
+            // survey, guest profile history update, etc. (Sprint M2).
+            event(new CheckOutCompleted(
+                reservation: $fresh,
+                closedFolioIds: $closedFolioIds,
+                actorId: $actorId,
             ));
-        }
 
-        // 3. Transition the reservation to CHECKED_OUT.
-        $reservation->update([
-            'status' => ReservationStatus::CHECKED_OUT->value,
-        ]);
-
-        $fresh = $reservation->fresh('lines');
-
-        return (new ReservationResource($fresh))->response();
+            return (new ReservationResource($fresh))->response();
+        });
     }
 }
