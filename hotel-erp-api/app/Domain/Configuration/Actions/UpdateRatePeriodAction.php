@@ -35,6 +35,7 @@ final class UpdateRatePeriodAction extends BaseAction
                 entityId: $ratePeriod->id,
                 action: 'updated',
                 actorId: $input->actor_id,
+                establishmentId: $ratePeriod->establishment_id,
             ));
 
             return $ratePeriod;

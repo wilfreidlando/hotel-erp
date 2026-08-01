@@ -38,6 +38,7 @@ final class UpdateEmailTemplateAction extends BaseAction
                 entityId: $template->id,
                 action: 'updated',
                 actorId: $input->actor_id,
+                establishmentId: $template->establishment_id,
             ));
 
             return $template;

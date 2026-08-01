@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Configuration\Services;
 
 use App\Domain\Configuration\Models\Tax;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 
 /**
  * Tax snapshot helper — every line item that involves tax must snapshot
@@ -20,14 +21,25 @@ use App\Domain\Configuration\Models\Tax;
  *   // Then on the line itself:
  *   'tax_id'    => $tax?->id,
  *   'tax_rate'  => $rateSnapshot,                       // frozen
+ *
+ * HOTFIX-CHECKLIST Sprint HF1ter CONF-T13:
+ *   resolveFor() now reads from a tagged cache (Redis tags supported)
+ *   and is invalidated by InvalidateConfigurationCacheListener on
+ *   every ConfigurationChanged event. Snapshot semantics for line
+ *   items remain unchanged: the cached value is only used to resolve
+ *   which tax applies; the snapshot itself is written as a string
+ *   to the line so future rate changes do not retroactively affect
+ *   historical lines.
  */
 final class TaxResolver
 {
+    private const CACHE_TTL_SECONDS = 3600;
+
     /**
      * Return the canonical Tax for a line item.
      *
      * Resolution priority:
-     *   1. `tax_id` (FK, preferred)
+     *   1. `tax_id` (FK, preferred) — read-through cache by id
      *   2. legacy `tax_rate` already set on the item (kept for compatibility)
      *   3. null (no tax)
      */
@@ -35,14 +47,51 @@ final class TaxResolver
     {
         // FK-based lookup.
         if (! empty($item->tax_id)) {
-            /** @var Tax|null $tax */
-            $tax = Tax::find($item->tax_id);
+            $tax = self::findCached((string) $item->tax_id);
             if ($tax !== null) {
                 return $tax;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Read-through cache: load the Tax by id, optionally from cache.
+     */
+    public static function findCached(string $taxId): ?Tax
+    {
+        $cache = app(CacheRepository::class);
+        $key = sprintf('tax:%s', $taxId);
+
+        $cached = null;
+        if (method_exists($cache, 'tags')) {
+            try {
+                $cached = $cache->tags('config:tax')->get($key);
+            } catch (\Throwable) {
+                $cached = null;
+            }
+        }
+
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        /** @var Tax|null $tax */
+        $tax = Tax::find($taxId);
+        if ($tax === null) {
+            return null;
+        }
+
+        if (method_exists($cache, 'tags')) {
+            try {
+                $cache->tags('config:tax')->put($key, $tax, self::CACHE_TTL_SECONDS);
+            } catch (\Throwable) {
+                // Cache failure is non-fatal.
+            }
+        }
+
+        return $tax;
     }
 
     /**

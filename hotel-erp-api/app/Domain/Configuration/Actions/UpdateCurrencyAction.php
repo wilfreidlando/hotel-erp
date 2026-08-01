@@ -36,6 +36,7 @@ final class UpdateCurrencyAction extends BaseAction
                 entityId: $currency->id,
                 action: 'updated',
                 actorId: $input->actor_id,
+                establishmentId: $currency->establishment_id,
             ));
 
             return $currency;

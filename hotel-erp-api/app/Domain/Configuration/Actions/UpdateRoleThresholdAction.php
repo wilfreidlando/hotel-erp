@@ -37,6 +37,7 @@ final class UpdateRoleThresholdAction extends BaseAction
                 entityId: $threshold->id,
                 action: 'updated',
                 actorId: $input->actor_id,
+                establishmentId: $threshold->establishment_id,
             ));
 
             return $threshold;

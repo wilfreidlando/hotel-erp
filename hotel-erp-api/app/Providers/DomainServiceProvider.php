@@ -315,5 +315,13 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\Establishment\Events\EstablishmentCreated::class,
             \App\Listeners\Configuration\SeedDefaultConfigurationOnEstablishmentCreated::class,
         );
+
+        // HF1ter CONF-T13 — Cache invalidation when any configuration
+        // entity changes. Drives the Tag-based Redis cache used by
+        // TaxResolver and other readers.
+        EventFacade::listen(
+            \App\Domain\Configuration\Events\ConfigurationChanged::class,
+            \App\Listeners\Configuration\InvalidateConfigurationCacheListener::class,
+        );
     }
 }

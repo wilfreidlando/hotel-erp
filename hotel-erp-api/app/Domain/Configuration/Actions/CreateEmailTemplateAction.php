@@ -37,6 +37,7 @@ final class CreateEmailTemplateAction extends BaseAction
                 entityId: $template->id,
                 action: 'created',
                 actorId: $input->actor_id,
+                establishmentId: $input->establishment_id,
             ));
 
             return $template;
