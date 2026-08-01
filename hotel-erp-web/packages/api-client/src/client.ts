@@ -37,6 +37,7 @@ import { PurchasingClient } from "./modules/purchasing";
 import { NotificationsClient } from "./modules/notifications";
 import { GuestPreferenceAndLoyaltyClient } from "./modules/guest-preferences-loyalty";
 import { StructureClient } from "./modules/structure";
+import { AccountingClient } from "./modules/accounting";
 
 export { ApiError, HttpClient } from "./http-client";
 
@@ -73,6 +74,7 @@ export class HotelErpClient {
   public readonly notifications: NotificationsClient;
   public readonly guestPreferencesLoyalty: GuestPreferenceAndLoyaltyClient;
   public readonly structure: StructureClient;
+  public readonly accounting: AccountingClient;
 
   public constructor(opts: HttpClientOptions = {}) {
     this.http = new HttpClient(opts);
@@ -103,6 +105,7 @@ export class HotelErpClient {
     this.notifications = new NotificationsClient(this.http);
     this.guestPreferencesLoyalty = new GuestPreferenceAndLoyaltyClient(this.http);
     this.structure = new StructureClient(this.http);
+    this.accounting = new AccountingClient(this.http);
   }
 
   /** Shortcut: rotate the bearer token. */
