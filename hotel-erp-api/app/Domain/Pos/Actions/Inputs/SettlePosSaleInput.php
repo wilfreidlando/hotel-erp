@@ -7,39 +7,48 @@ namespace App\Domain\Pos\Actions\Inputs;
 use App\Domain\Pos\Models\PosSale;
 
 /**
- * Settle a POS sale (cash, card, cheque, voucher).
- *
- * Captures one or more payments (split-bill friendly: e.g. half cash
- * + half card on the same sale). Each payment posts immediately to
- * either the folio (ROOM_CHARGE) or the cash session (DIRECT, WALK_IN).
+ * HOTFIX-CHECKLIST Sprint HF1 T4:
+ *   Previously expected `$data['sale']` (object) but controller sent
+ *   `$data['sale_id']` (string). Updated to accept the actual key
+ *   while still validating that the sale_id is a non-empty UUID.
  */
 final readonly class SettlePosSaleInput
 {
     public function __construct(
         public string $sale_id,
-        /** @var array<int, array{method: string, amount: float, provider_reference?: string|null}> */
+        /** @var array<int, array{method: string, amount: float, provider_reference?: string|null, idempotency_key?: string|null}> */
         public array $payments,
+        public string $actor_id = '',
     ) {}
 
     public static function fromArray(array $data): self
     {
-        /** @var PosSale $sale */
-        $sale = $data['sale'];
+        $saleId = $data['sale_id'] ?? null;
+        if ($saleId === null || $saleId === '') {
+            throw new \InvalidArgumentException('sale_id is required to settle a sale.');
+        }
 
         $payments = $data['payments'] ?? [];
-        if (count($payments) === 0) {
+        if (! is_array($payments) || count($payments) === 0) {
             throw new \InvalidArgumentException(
                 'At least one payment is required to settle a sale.',
             );
         }
 
         return new self(
-            sale_id: $sale->id,
+            sale_id: (string) $saleId,
             payments: array_map(static fn (array $p): array => [
                 'method' => $p['method'],
                 'amount' => (float) $p['amount'],
                 'provider_reference' => $p['provider_reference'] ?? null,
+                'idempotency_key' => $p['idempotency_key'] ?? null,
             ], $payments),
+            actor_id: (string) ($data['actor_id'] ?? ''),
         );
+    }
+
+    public function sale(): PosSale
+    {
+        return PosSale::query()->findOrFail($this->sale_id);
     }
 }

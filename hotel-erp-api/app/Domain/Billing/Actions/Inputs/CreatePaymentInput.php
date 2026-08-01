@@ -44,11 +44,18 @@ final readonly class CreatePaymentInput
 
     public static function fromArray(array $data): self
     {
-        /** @var Establishment $est */
-        $est = $data['establishment'];
+        // HOTFIX-CHECKLIST Sprint HF1 T4:
+        // Previously expected `$data['establishment']` (object) but the
+        // FormRequest sends `$data['establishment_id']` (string). Accept
+        // either form so existing call sites don't break.
+        $establishmentId = $data['establishment_id']
+            ?? (isset($data['establishment']) ? $data['establishment']->id : null);
+        if ($establishmentId === null || $establishmentId === '') {
+            throw new \InvalidArgumentException('establishment_id is required.');
+        }
 
         return new self(
-            establishment_id: $est->id,
+            establishment_id: (string) $establishmentId,
             method: $data['method'],
             amount: (string) $data['amount'],
             currency: $data['currency'] ?? 'EUR',
