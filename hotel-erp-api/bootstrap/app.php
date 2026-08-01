@@ -196,7 +196,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], Response::HTTP_CONFLICT);
             }
 
-            // Inventory + Purchasing exceptions.
+            // Inventory + Purchasing + Folio + Reservation exceptions.
+            // HOTFIX-CHECKLIST Sprint HF1 T13: added Folio, Room,
+            // Reservation, POS line-transition mappings. Previously
+            // these exceptions fell through to the INTERNAL_ERROR 500
+            // fallback.
             $domainErrorMap = [
                 InsufficientStockException::class => ErrorCode::INSUFFICIENT_STOCK,
                 StockItemNotFoundInWarehouseException::class => ErrorCode::STOCK_ITEM_NOT_FOUND_IN_WAREHOUSE,
@@ -205,6 +209,15 @@ return Application::configure(basePath: dirname(__DIR__))
                 StockTransferKindViolationException::class => ErrorCode::STOCK_TRANSFER_KIND_VIOLATION,
                 ThreeWayMatchFailedException::class => ErrorCode::THREE_WAY_MATCH_FAILED,
                 PurchaseOrderImmutableException::class => ErrorCode::PURCHASE_ORDER_IMMUTABLE,
+                // Folio
+                \App\Domain\Folio\Exceptions\FolioNotBalancedException::class => ErrorCode::FOLIO_NOT_BALANCED,
+                \App\Domain\Folio\Exceptions\FolioAlreadyClosedException::class => ErrorCode::FOLIO_ALREADY_CLOSED,
+                // Room
+                \App\Domain\Room\Exceptions\RoomNotAssignableException::class => ErrorCode::ROOM_NOT_ASSIGNABLE,
+                // Reservation
+                \App\Domain\Reservation\Exceptions\GuaranteeRequiredException::class => ErrorCode::GUARANTEE_REQUIRED,
+                // POS
+                \App\Domain\Pos\Exceptions\InvalidLineTransitionException::class => ErrorCode::POS_LINE_INVALID_TRANSITION,
             ];
             foreach ($domainErrorMap as $exceptionClass => $errorCode) {
                 if ($e instanceof $exceptionClass) {

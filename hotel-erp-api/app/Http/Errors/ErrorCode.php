@@ -59,7 +59,10 @@ enum ErrorCode: string
     // --- Folio / payments ---
     case PAYMENT_FAILED = 'PAYMENT_FAILED';
     case FOLIO_CLOSED = 'FOLIO_CLOSED';
+    case FOLIO_NOT_BALANCED = 'FOLIO_NOT_BALANCED';
+    case FOLIO_ALREADY_CLOSED = 'FOLIO_ALREADY_CLOSED';
     case INSUFFICIENT_GUARANTEE = 'INSUFFICIENT_GUARANTEE';
+    case GUARANTEE_REQUIRED = 'GUARANTEE_REQUIRED';
 
     // --- Integrations ---
     case INTEGRATION_CONNECTION_FAILED = 'INTEGRATION_CONNECTION_FAILED';
@@ -79,6 +82,10 @@ enum ErrorCode: string
     case PURCHASE_ORDER_IMMUTABLE = 'PURCHASE_ORDER_IMMUTABLE';
     case SUPPLIER_DUPLICATE = 'SUPPLIER_DUPLICATE';
 
+    // --- Room / POS (HOTFIX Sprint HF1 T13) ---
+    case ROOM_NOT_ASSIGNABLE = 'ROOM_NOT_ASSIGNABLE';
+    case POS_LINE_INVALID_TRANSITION = 'POS_LINE_INVALID_TRANSITION';
+
     public function httpStatus(): int
     {
         return match ($this) {
@@ -95,7 +102,10 @@ enum ErrorCode: string
             self::RESERVATION_NOT_MODIFIABLE => 409,
             self::PAYMENT_FAILED => 402,
             self::FOLIO_CLOSED => 409,
+            self::FOLIO_NOT_BALANCED => 409,
+            self::FOLIO_ALREADY_CLOSED => 409,
             self::INSUFFICIENT_GUARANTEE => 402,
+            self::GUARANTEE_REQUIRED => 422,
             self::INTEGRATION_CONNECTION_FAILED => 502,
             self::INTEGRATION_NOT_FOUND => 404,
             self::INTEGRATION_TYPE_NOT_SUPPORTED => 422,
@@ -114,6 +124,8 @@ enum ErrorCode: string
             self::THREE_WAY_MATCH_FAILED => 409,
             self::PURCHASE_ORDER_IMMUTABLE => 409,
             self::SUPPLIER_DUPLICATE => 409,
+            self::ROOM_NOT_ASSIGNABLE => 422,
+            self::POS_LINE_INVALID_TRANSITION => 409,
         };
     }
 }
