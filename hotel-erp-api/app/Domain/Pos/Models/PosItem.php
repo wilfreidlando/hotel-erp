@@ -48,7 +48,7 @@ class PosItem extends Model
 
     protected $fillable = [
         'establishment_id', 'sku', 'name', 'description', 'kind', 'station',
-        'price', 'tax_rate', 'tax_id', 'allergens', 'is_active',
+        'price', 'tax_rate', 'tax_id', 'stock_item_id', 'allergens', 'is_active',
         'available_from', 'available_until',
     ];
 
