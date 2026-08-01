@@ -298,6 +298,11 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\Reservation\Events\GuestCheckedIn::class,
             \App\Domain\Guest\Actions\CreditLoyaltyPointsAction::class,
         );
+        // Sprint C4 — M32 Accounting: invoice issued → double-entry posting.
+        EventFacade::listen(
+            \App\Domain\Billing\Events\InvoiceIssued::class,
+            \App\Listeners\Accounting\PostInvoiceAccountingEntry::class,
+        );
         EventFacade::listen(
             \App\Domain\Folio\Events\FolioClosed::class,
             \App\Listeners\Notifications\NotifyOnFolioClosed::class,

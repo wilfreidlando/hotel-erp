@@ -50,6 +50,9 @@ class DatabaseSeeder extends Seeder
             $this->call(DefaultWarehouseSeeder::class);
             // Sample stock catalog + supplier directory.
             $this->call(InventoryPurchasingDemoSeeder::class);
+            // Sprint C4 — M32 (Comptabilité): PCG + journals.
+            $this->call(ChartOfAccountsSeeder::class);
+            $this->call(AccountingJournalSeeder::class);
         });
     }
 

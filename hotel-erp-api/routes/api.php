@@ -678,12 +678,23 @@ Route::middleware(['auth:sanctum', 'vendor:super_admin'])
         Route::delete('{id}', [\App\Http\Controllers\Api\V1\Platform\PlatformTeamController::class, 'destroy']);
     });
 
-// Customer support — owner-facing (Sprint 6B-3).
+    // Customer support — owner-facing (Sprint 6B-3).
 Route::middleware(['auth:sanctum'])->prefix('support')->group(function (): void {
     Route::get('tickets', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'index']);
     Route::post('tickets', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'store']);
     Route::get('tickets/{id}', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'show']);
     Route::post('tickets/{id}/messages', [\App\Http\Controllers\Api\V1\Support\SupportTicketController::class, 'reply']);
+});
+
+// Sprint C4 — M32 (Comptabilité).
+Route::middleware(['auth:sanctum'])->prefix('accounting')->group(function (): void {
+    Route::get('chart-of-accounts', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'chartOfAccounts']);
+    Route::get('general-ledger', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'generalLedger']);
+    Route::get('trial-balance', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'trialBalance']);
+    Route::get('journal/{id}', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'showJournal']);
+    Route::post('entries', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'postEntry']);
+    Route::post('lettrage/{accountCode}', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'lettrage']);
+    Route::get('export/fec', [\App\Http\Controllers\Api\V1\Accounting\AccountingController::class, 'exportFec']);
 });
 
 // Sprint C1 — M41 Notification center.
