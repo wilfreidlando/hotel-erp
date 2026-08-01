@@ -10,9 +10,12 @@ use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\InvoiceLine;
 use App\Domain\Billing\Models\InvoiceTax;
 use App\Domain\Configuration\Actions\NextDocumentNumberAction;
+use App\Domain\Configuration\Models\Currency;
 use App\Domain\Configuration\Models\DocumentSequence;
+use App\Domain\Configuration\Models\Tax;
 use App\Domain\Support\BaseAction;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Create a formal invoice.
@@ -23,10 +26,17 @@ use Illuminate\Support\Carbon;
  * and credit notes (Vol.1 §Module 6: "Numérotation personnalisable
  * des documents"). We no longer hand-roll a per-year count.
  *
+ * HOTFIX-CHECKLIST Sprint HF1ter CONF-T4 / CONF-T5:
+ *   - Currency is resolved from Currency.is_base for the establishment,
+ *     falling back to Establishment.currency, then EUR with a warning.
+ *   - Tax code/label is read from the Tax model instead of being
+ *     hardcoded to "TVA" — supports all configured Tax codes (VAT,
+ *     tourist_tax, service_charge, local).
+ *
  * - Generates a sequential per-establishment invoice number via
  *   Configuration.DocumentSequence (Vol.1 §Module 6).
  * - Snapshots line prices, descriptions, taxes at issue time.
- * - Auto-aggregates tax lines by (rate, inclusive) for the printable receipt.
+ * - Auto-aggregates tax lines by (tax_id, rate, inclusive) for the printable receipt.
  *
  * Lines can be:
  *   1. Auto-pulled from the folio (when `folio_id` + `scope` is given).
@@ -54,6 +64,8 @@ final class CreateInvoiceAction extends BaseAction
                 resetOverride: $input->number_reset ?? null,
             );
 
+            $currency = $this->resolveCurrency($input->establishment_id, $input->currency ?? null);
+
             $invoice = Invoice::create([
                 'number' => $number,
                 'establishment_id' => $input->establishment_id,
@@ -65,7 +77,7 @@ final class CreateInvoiceAction extends BaseAction
                 'folio_id' => $input->folio_id,
                 'reservation_id' => $input->reservation_id,
                 'scope' => $input->scope,
-                'currency' => 'EUR',
+                'currency' => $currency,
                 'subtotal' => 0,
                 'tax_total' => 0,
                 'total' => 0,
@@ -98,27 +110,48 @@ final class CreateInvoiceAction extends BaseAction
                     'amount' => $amount,
                     'tax_rate' => $lineData['tax_rate'] ?? 0,
                     'tax_amount' => $taxAmount,
+                    'tax_id' => $lineData['tax_id'] ?? null,
                     'tax_breakdown' => null,
                     'service_date' => $lineData['service_date'] ?? null,
                     'sort_order' => $sortOrder,
                 ]);
 
-                // Aggregate tax by rate.
-                $rate = (string) ($lineData['tax_rate'] ?? 0);
+                // Aggregate tax by tax_id (when present) or rate (legacy).
+                $taxKey = $lineData['tax_id'] ?? 'rate:'.(string) ($lineData['tax_rate'] ?? 0);
                 if ($taxAmount > 0) {
-                    $taxAggregates[$rate] ??= ['base' => 0, 'amount' => 0, 'inclusive' => false];
-                    $taxAggregates[$rate]['base'] += $amount;
-                    $taxAggregates[$rate]['amount'] += $taxAmount;
+                    $taxAggregates[$taxKey] ??= [
+                        'tax_id' => $lineData['tax_id'] ?? null,
+                        'tax_rate' => (string) ($lineData['tax_rate'] ?? 0),
+                        'base' => 0,
+                        'amount' => 0,
+                        'inclusive' => (bool) ($lineData['tax_inclusive'] ?? false),
+                    ];
+                    $taxAggregates[$taxKey]['base'] += $amount;
+                    $taxAggregates[$taxKey]['amount'] += $taxAmount;
                 }
             }
 
-            // Persist tax aggregate rows.
-            foreach ($taxAggregates as $rate => $agg) {
+            // Persist tax aggregate rows — read code/label from Tax model
+            // when a tax_id is available (HF1ter CONF-T5).
+            foreach ($taxAggregates as $agg) {
+                $taxCode = 'TAX';
+                $taxLabel = sprintf('Tax %s%%', number_format((float) $agg['tax_rate'] * 100, 2));
+                $taxId = $agg['tax_id'] ?? null;
+
+                if ($taxId !== null) {
+                    $tax = Tax::find($taxId);
+                    if ($tax !== null) {
+                        $taxCode = $tax->code;
+                        $taxLabel = $tax->name;
+                    }
+                }
+
                 InvoiceTax::create([
                     'invoice_id' => $invoice->id,
-                    'tax_code' => 'TVA',
-                    'tax_label' => sprintf('TVA %s%%', number_format((float) $rate * 100, 2)),
-                    'rate' => $rate,
+                    'tax_id' => $taxId,
+                    'tax_code' => $taxCode,
+                    'tax_label' => $taxLabel,
+                    'rate' => $agg['tax_rate'],
                     'base' => $agg['base'],
                     'amount' => $agg['amount'],
                     'is_inclusive' => $agg['inclusive'],
@@ -131,6 +164,53 @@ final class CreateInvoiceAction extends BaseAction
 
             return $invoice->fresh();
         });
+    }
+
+    /**
+     * HF1ter CONF-T4 — resolve the invoice currency.
+     *
+     * Priority:
+     *   1. Explicit `currency` input (must exist in Currency for this tenant).
+     *   2. Active base Currency row for the establishment.
+     *   3. Establishment.currency column (set at creation).
+     *   4. Fallback to 'EUR' with a warning log.
+     */
+    private function resolveCurrency(string $establishmentId, ?string $inputCurrency): string
+    {
+        if ($inputCurrency !== null && $inputCurrency !== '') {
+            $exists = Currency::query()
+                ->where('establishment_id', $establishmentId)
+                ->where('code', $inputCurrency)
+                ->where('status', Currency::STATUS_ACTIVE)
+                ->exists();
+            if ($exists) {
+                return $inputCurrency;
+            }
+        }
+
+        $base = Currency::query()
+            ->where('establishment_id', $establishmentId)
+            ->where('is_base', true)
+            ->where('status', Currency::STATUS_ACTIVE)
+            ->value('code');
+
+        if ($base !== null && $base !== '') {
+            return $base;
+        }
+
+        $establishmentCurrency = \App\Domain\Establishment\Models\Establishment::query()
+            ->where('id', $establishmentId)
+            ->value('currency');
+
+        if ($establishmentCurrency !== null && $establishmentCurrency !== '') {
+            return $establishmentCurrency;
+        }
+
+        Log::warning('CreateInvoiceAction: no currency resolved, falling back to EUR', [
+            'establishment_id' => $establishmentId,
+        ]);
+
+        return 'EUR';
     }
 
     /**
