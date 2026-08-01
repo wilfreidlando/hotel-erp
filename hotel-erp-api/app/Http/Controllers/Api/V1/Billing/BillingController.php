@@ -8,6 +8,7 @@ use App\Domain\Billing\Actions\GenerateInvoicePdfAction;
 use App\Domain\Billing\Actions\Inputs\CreatePaymentInput;
 use App\Domain\Billing\Actions\RecordPaymentAction;
 use App\Domain\Billing\Actions\SplitFolioByServiceAction;
+use App\Domain\Billing\Events\InvoiceIssued;
 use App\Domain\Billing\Models\CashSession;
 use App\Domain\Billing\Models\CityLedgerAccount;
 use App\Domain\Billing\Models\CreditNote;
@@ -129,7 +130,13 @@ final class BillingController extends Controller
             'status' => Invoice::STATUS_ISSUED,
             'issued_at' => now(),
         ]);
-        return (new InvoiceResource($invoice->fresh()->load('lines', 'taxes')))->response();
+        $invoice = $invoice->fresh()->load('lines', 'taxes');
+
+        // HF1 T3 — emit InvoiceIssued so the accounting listener and any
+        // notification/audit listener react.
+        event(new InvoiceIssued($invoice, (string) ($request->user()?->getAuthIdentifier() ?? '')));
+
+        return (new InvoiceResource($invoice))->response();
     }
 
     // ---- Payments (unified ledger) ------------------------------------------
