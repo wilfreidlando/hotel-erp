@@ -307,5 +307,13 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\Folio\Events\FolioClosed::class,
             \App\Listeners\Notifications\NotifyOnFolioClosed::class,
         );
+
+        // HF1ter CONF-T11 — Default configuration seeder on new
+        // establishment. Idempotent: re-running does not overwrite
+        // operator-tuned values.
+        EventFacade::listen(
+            \App\Domain\Establishment\Events\EstablishmentCreated::class,
+            \App\Listeners\Configuration\SeedDefaultConfigurationOnEstablishmentCreated::class,
+        );
     }
 }
