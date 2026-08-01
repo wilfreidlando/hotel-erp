@@ -1,0 +1,372 @@
+"use client";
+
+/**
+ * Guest detail screen (back-office) — Sprint C5 hookup.
+ *
+ * Renders the guest's profile + preferences + loyalty side-by-side.
+ * Sprint C6 will replace the preferences list with an inferred-vs-
+ * declared editor (M25).
+ */
+import * as React from "react";
+import { useParams } from "next/navigation";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { createApiClient } from "@hotel-erp/auth";
+import { useSessionContext } from "@/application/session/session-provider";
+import {
+  Card, CardHeader, CardTitle, CardContent, CardDescription,
+  PageHeader, Button, Badge, Input, Select, DataTable, PageSpinner, useToast,
+} from "@/presentation/primitives";
+import {
+  Heart, Trash2, Plus, Award, Sparkles, ChevronRight, AlertCircle,
+} from "lucide-react";
+import type {
+  GuestPreferenceDTO,
+  LoyaltyProfileDTO,
+  LoyaltyTierDTO,
+  PreferenceOrigin,
+} from "@hotel-erp/api-client/modules/guest-preferences-loyalty";
+
+const TIER_VARIANT: Record<LoyaltyTierDTO["code"], "info" | "warning" | "success" | "gold" | "danger"> = {
+  BRONZE: "info",
+  SILVER: "info",
+  GOLD: "gold",
+  PLATINUM: "success",
+  DIAMOND: "success",
+};
+
+const TIER_LABEL: Record<LoyaltyTierDTO["code"], string> = {
+  BRONZE: "Bronze",
+  SILVER: "Silver",
+  GOLD: "Gold",
+  PLATINUM: "Platinum",
+  DIAMOND: "Diamond",
+};
+
+export default function GuestDetailPage() {
+  const params = useParams<{ id: string }>();
+  const guestId = params?.id ?? "";
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+
+  const prefs = useQuery({
+    queryKey: ["guest-preferences", guestId],
+    enabled: !!session && !!guestId,
+    queryFn: async (): Promise<GuestPreferenceDTO[]> => {
+      if (!session) return [];
+      const client = createApiClient({ session });
+      const res = await client.guestPreferencesLoyalty.listPreferences(guestId);
+      return res.data ?? [];
+    },
+  });
+
+  const loyalty = useQuery({
+    queryKey: ["guest-loyalty", guestId],
+    enabled: !!session && !!guestId,
+    queryFn: async (): Promise<LoyaltyProfileDTO | null> => {
+      if (!session) return null;
+      const client = createApiClient({ session });
+      const res = await client.guestPreferencesLoyalty.loyaltyProfile(guestId);
+      return res.data;
+    },
+  });
+
+  const upsertPref = useMutation({
+    mutationFn: async (input: { category: string; key: string; value: string; origin?: PreferenceOrigin }) => {
+      if (!session) throw new Error("not authenticated");
+      const client = createApiClient({ session });
+      return client.guestPreferencesLoyalty.upsertPreference(guestId, input);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["guest-preferences", guestId] });
+      toast.success("Préférence enregistrée.");
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const deletePref = useMutation({
+    mutationFn: async (key: string) => {
+      if (!session) throw new Error("not authenticated");
+      const client = createApiClient({ session });
+      return client.guestPreferencesLoyalty.deletePreference(guestId, key);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["guest-preferences", guestId] });
+      toast.success("Préférence supprimée.");
+    },
+  });
+
+  const redeemPoints = useMutation({
+    mutationFn: async (input: { points: number; reason: string }) => {
+      if (!session) throw new Error("not authenticated");
+      const client = createApiClient({ session });
+      return client.guestPreferencesLoyalty.redeem({
+        guest_id: guestId,
+        points: input.points,
+        reason: input.reason,
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["guest-loyalty", guestId] });
+      toast.success("Points échangés.");
+    },
+  });
+
+  if (prefs.isLoading || loyalty.isLoading) {
+    return <PageSpinner label="Chargement du profil client…" />;
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        kicker="Module 24"
+        title={`Client ${guestId.slice(0, 8)}…`}
+        description="Préférences déclaratives / inférées + programme de fidélité."
+        actions={
+          <Badge variant="gold">
+            <Sparkles className="mr-1 h-3 w-3" /> M25 + M26
+          </Badge>
+        }
+      />
+
+      {/* ─── Loyalty ─── */}
+      {loyalty.data && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Award className="h-4 w-4 text-gold-600" />
+              Programme de fidélité
+            </CardTitle>
+            <CardDescription>
+              {loyalty.data.program?.name ?? "Aucun programme configuré"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <Stat
+                label="Solde"
+                value={loyalty.data.points_balance}
+                accent="gold"
+              />
+              <Stat
+                label="Tier"
+                value={TIER_LABEL[loyalty.data.tier]}
+                accent={TIER_VARIANT[loyalty.data.tier]}
+              />
+              <Stat
+                label="Taux"
+                value={
+                  loyalty.data.program
+                    ? `${loyalty.data.program.points_per_euro} pts/€`
+                    : "—"
+                }
+              />
+            </div>
+
+            {loyalty.data.program && loyalty.data.points_balance > 0 && (
+              <div className="mt-6 rounded-md border border-ink-100 bg-canvas-subtle/30 p-4">
+                <p className="text-xs font-medium uppercase tracking-wider text-ink-500">
+                  Échanger des points
+                </p>
+                <RedeemForm
+                  onSubmit={(points, reason) =>
+                    redeemPoints.mutate({ points, reason })
+                  }
+                  pending={redeemPoints.isPending}
+                />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ─── Preferences ─── */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Heart className="h-4 w-4 text-ruby-600" />
+            Préférences
+          </CardTitle>
+          <CardDescription>
+            Déclarées par le client (DECLARED) ou déduites de l'historique (OBSERVED / INFERRED).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <UpsertForm
+            onSubmit={(input) => upsertPref.mutate(input)}
+            pending={upsertPref.isPending}
+          />
+          {prefs.data && prefs.data.length > 0 && (
+            <DataTable
+              className="mt-4"
+              rowKey={(p) => p.id}
+              columns={[
+                {
+                  key: "category",
+                  header: "Catégorie",
+                  cell: (p) => <Badge>{p.category}</Badge>,
+                },
+                {
+                  key: "key",
+                  header: "Clé",
+                  cell: (p) => <code className="font-mono text-xs">{p.key}</code>,
+                },
+                {
+                  key: "value",
+                  header: "Valeur",
+                  cell: (p) => <span className="text-sm">{p.value}</span>,
+                },
+                {
+                  key: "origin",
+                  header: "Origine",
+                  cell: (p) => (
+                    <Badge variant={p.origin === "DECLARED" ? "success" : "muted"}>
+                      {p.origin}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: "actions",
+                  header: "",
+                  align: "right",
+                  cell: (p) => (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => deletePref.mutate(p.key)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  ),
+                },
+              ]}
+              rows={prefs.data}
+            />
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  accent,
+}: {
+  label: string;
+  value: string | number;
+  accent?: "gold" | "info" | "warning" | "success";
+}) {
+  return (
+    <div>
+      <p className="text-xs font-medium uppercase tracking-wider text-ink-500">
+        {label}
+      </p>
+      <p
+        className={`mt-1 font-display text-xl ${
+          accent === "gold" ? "text-gold-700" : "text-ink-900"
+        }`}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function UpsertForm({
+  onSubmit,
+  pending,
+}: {
+  onSubmit: (input: { category: string; key: string; value: string; origin: PreferenceOrigin }) => void;
+  pending: boolean;
+}) {
+  const [category, setCategory] = React.useState("DIETARY");
+  const [key, setKey] = React.useState("");
+  const [value, setValue] = React.useState("");
+  const [origin, setOrigin] = React.useState<PreferenceOrigin>("DECLARED");
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (key && value) onSubmit({ category, key, value, origin });
+      }}
+      className="grid grid-cols-1 gap-3 sm:grid-cols-4"
+    >
+      <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full">
+        {["DIETARY", "PILLOW", "BEDDING", "ROOM_TEMPERATURE", "SMOKING", "ACCESSIBILITY", "FLOOR", "TRANSPORT", "COMMUNICATION", "OTHER"].map((c) => (
+          <option key={c} value={c}>{c}</option>
+        ))}
+      </Select>
+      <Input
+        placeholder="Clé (ex. PILLOW_TYPE)"
+        value={key}
+        onChange={(e) => setKey(e.target.value)}
+      />
+      <Input
+        placeholder="Valeur (ex. firm)"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <Select
+        value={origin}
+        onChange={(e) => setOrigin(e.target.value as PreferenceOrigin)}
+        className="w-full"
+      >
+        <option value="DECLARED">DECLARED</option>
+        <option value="OBSERVED">OBSERVED</option>
+        <option value="INFERRED">INFERRED</option>
+      </Select>
+      <Button
+        type="submit"
+        variant="primary"
+        size="sm"
+        isLoading={pending}
+        disabled={!key || !value}
+        className="sm:col-span-4 sm:w-fit"
+      >
+        <Plus className="mr-1 h-3.5 w-3.5" />
+        Enregistrer la préférence
+      </Button>
+    </form>
+  );
+}
+
+function RedeemForm({
+  onSubmit,
+  pending,
+}: {
+  onSubmit: (points: number, reason: string) => void;
+  pending: boolean;
+}) {
+  const [points, setPoints] = React.useState<number>(100);
+  const [reason, setReason] = React.useState<string>("Discount on next stay");
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (points > 0) onSubmit(points, reason);
+      }}
+      className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3"
+    >
+      <Input
+        type="number"
+        min={1}
+        value={points}
+        onChange={(e) => setPoints(Number(e.target.value))}
+      />
+      <Input value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Button
+        type="submit"
+        variant="outline"
+        size="sm"
+        isLoading={pending}
+        disabled={points < 1}
+      >
+        Échanger
+      </Button>
+    </form>
+  );
+}
