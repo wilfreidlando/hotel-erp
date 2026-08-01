@@ -20,7 +20,6 @@ use App\Http\Controllers\Controller;
 use App\Support\Tenancy\Contracts\TenancyContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 /**
  * Vol.1 §Module 6 — Configuration & Paramétrage avancé.
@@ -243,7 +242,7 @@ final class PolicyController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('policies.write', $establishmentId);
+        $this->authorize('policies.write', $establishmentId, $type);
         [$modelClass, $rules] = $this->resolveType($type);
         $data = $request->validate($rules);
         $data['establishment_id'] = $establishmentId;
@@ -261,7 +260,7 @@ final class PolicyController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('policies.read', $establishmentId);
+        $this->authorize('policies.read', $establishmentId, $type);
         [$modelClass] = $this->resolveType($type);
         $row = $this->findScoped($modelClass, $id, $tenancy);
         return response()->json(['data' => $row]);
@@ -276,7 +275,7 @@ final class PolicyController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('policies.write', $establishmentId);
+        $this->authorize('policies.write', $establishmentId, $type);
         [$modelClass, $rules] = $this->resolveType($type);
         $row = $this->findScoped($modelClass, $id, $tenancy);
         $data = $request->validate($rules);
@@ -293,7 +292,7 @@ final class PolicyController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('policies.write', $establishmentId);
+        $this->authorize('policies.delete', $establishmentId, $type);
         [$modelClass] = $this->resolveType($type);
         $row = $this->findScoped($modelClass, $id, $tenancy);
         $row->delete();
@@ -335,8 +334,22 @@ final class PolicyController extends Controller
      * The policies are registered by the DomainServiceProvider on the
      * `policies` ability. Platform admins always pass; everyone else
      * needs the matching permission slug.
+     *
+     * HOTFIX-CHECKLIST Sprint HF1ter CONF-T3:
+     *   Permission slug is now derived from the actual policy type, so a
+     *   user with only `configuration.policy.cancellation.write` can
+     *   edit cancellation policies but not pets. Previously every write
+     *   ability was mapped to `configuration.tax.manage` regardless of
+     *   the entity being edited.
+     *
+     * @param  string $ability          One of: policies.read, policies.write,
+     *                                  policies.delete.
+     * @param  string $establishmentId  Tenant scope.
+     * @param  string|null $policyType  The slug of the policy being
+     *                                  acted on (e.g. 'cancellation',
+     *                                  'pets'). Required for writes.
      */
-    private function authorize(string $ability, string $establishmentId): void
+    private function authorize(string $ability, string $establishmentId, ?string $policyType = null): void
     {
         $user = auth()->user();
         if ($user === null) {
@@ -347,13 +360,7 @@ final class PolicyController extends Controller
             return;
         }
 
-        // Map the high-level "policies.read" / "policies.write" abilities
-        // to the corresponding permission slug on the establishment.
-        $permission = match ($ability) {
-            'policies.read' => 'configuration.view',
-            'policies.write' => 'configuration.tax.manage',
-            default => $ability,
-        };
+        $permission = $this->resolvePermission($ability, $policyType);
 
         if (! $user->hasPermissionOnEstablishment($permission, $establishmentId)) {
             abort(403, sprintf(
@@ -361,6 +368,33 @@ final class PolicyController extends Controller
                 $permission,
             ));
         }
+    }
+
+    private function resolvePermission(string $ability, ?string $policyType): string
+    {
+        // Generic abilities — read across all policies, manage all.
+        if ($ability === 'policies.read') {
+            return 'configuration.view';
+        }
+        if ($ability === 'policies.manage_all') {
+            return 'configuration.policy.manage';
+        }
+
+        // Type-scoped abilities — require the type to derive the slug.
+        if ($policyType === null) {
+            abort(422, sprintf(
+                'Ability "%s" requires a policy type to derive the permission slug.',
+                $ability,
+            ));
+        }
+
+        $operation = match ($ability) {
+            'policies.write' => 'write',
+            'policies.delete' => 'delete',
+            default => abort(422, sprintf('Unknown policy ability: %s', $ability)),
+        };
+
+        return sprintf('configuration.policy.%s.%s', $policyType, $operation);
     }
 
     /**
