@@ -100,6 +100,22 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         // Terminals nested under an establishment
         Route::get('{establishmentId}/terminals', [TerminalController::class, 'index']);
         Route::post('{establishmentId}/terminals', [TerminalController::class, 'register']);
+
+        // Sprint C3 — M1 (Buildings / Wings / Floors).
+        // Hierarchical tree used by the cartography view + the room
+        // assignment flow (operator picks a floor, the room rack only
+        // shows rooms on that floor).
+        Route::middleware(['auth:sanctum'])->prefix('{establishmentId}/structure')->group(function (): void {
+            Route::get('buildings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listBuildings']);
+            Route::post('buildings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createBuilding']);
+            Route::patch('buildings/{id}', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'updateBuilding']);
+            Route::delete('buildings/{id}', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'deleteBuilding']);
+            Route::get('buildings/{buildingId}/wings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listWings']);
+            Route::post('buildings/{buildingId}/wings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createWing']);
+            Route::get('buildings/{buildingId}/floors', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listFloors']);
+            Route::post('buildings/{buildingId}/floors', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createFloor']);
+            Route::get('cartography', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'cartography']);
+        });
     });
 
     // Top-level terminals routes (PowerSync + revoke + decommission)
