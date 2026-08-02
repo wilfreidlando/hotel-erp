@@ -57,6 +57,22 @@ export const queryKeys = {
     receivables: (p?: Record<string, unknown>) => ["billing", "receivables", p ?? {}] as const,
     cityLedger: (p?: Record<string, unknown>) => ["billing", "city-ledger", p ?? {}] as const,
   },
+  folios: {
+    all: ["folios"] as const,
+    list: (p?: Record<string, unknown>) => ["folios", "list", p ?? {}] as const,
+    detail: (id: string) => ["folios", "detail", id] as const,
+    byReservation: (reservationId: string) =>
+      ["folios", "reservation", reservationId] as const,
+    audit: (id: string) => ["folios", "audit", id] as const,
+  },
+  notifications: {
+    all: ["notifications"] as const,
+    list: (p?: Record<string, unknown>) => ["notifications", "list", p ?? {}] as const,
+    unreadCount: () => ["notifications", "unread-count"] as const,
+  },
+  surveys: {
+    public: (token: string) => ["surveys", "public", token] as const,
+  },
   pos: {
     all: ["pos"] as const,
     tables: (p?: Record<string, unknown>) => ["pos", "tables", p ?? {}] as const,
