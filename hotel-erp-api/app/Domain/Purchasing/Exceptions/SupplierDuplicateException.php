@@ -9,9 +9,9 @@ use RuntimeException;
 
 class SupplierDuplicateException extends RuntimeException
 {
-    public function __construct(public readonly string $code)
+    public function __construct(public readonly string $supplierCode)
     {
-        parent::__construct("Supplier code '{$code}' already exists in this establishment.");
+        parent::__construct("Supplier code '{$supplierCode}' already exists in this establishment.");
     }
 
     public function errorCode(): ErrorCode
