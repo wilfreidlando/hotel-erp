@@ -27,8 +27,12 @@ use App\Domain\Pos\Models\PosTable;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Pos\AddPosLineRequest;
 use App\Http\Requests\Api\V1\Pos\ApplyPosAdjustmentRequest;
+use App\Http\Requests\Api\V1\Pos\CreatePosItemRequest;
+use App\Http\Requests\Api\V1\Pos\CreatePosTableRequest;
 use App\Http\Requests\Api\V1\Pos\OpenPosSaleRequest;
 use App\Http\Requests\Api\V1\Pos\SettlePosSaleRequest;
+use App\Http\Requests\Api\V1\Pos\UpdatePosItemRequest;
+use App\Http\Requests\Api\V1\Pos\UpdatePosTableRequest;
 use App\Http\Resources\PosItemResource;
 use App\Http\Resources\PosSaleResource;
 use App\Http\Resources\PosTableResource;
@@ -55,13 +59,13 @@ final class PosController extends Controller
         return PosTableResource::collection($tables)->response();
     }
 
-    public function createTable(Request $request): JsonResponse
+    public function createTable(CreatePosTableRequest $request): JsonResponse
     {
         $table = PosTable::create($request->validated());
         return (new PosTableResource($table))->response()->setStatusCode(201);
     }
 
-    public function updateTable(Request $request, string $id): JsonResponse
+    public function updateTable(UpdatePosTableRequest $request, string $id): JsonResponse
     {
         $table = PosTable::findOrFail($id);
         $table->update($request->validated());
@@ -80,13 +84,13 @@ final class PosController extends Controller
         return PosItemResource::collection($items)->response();
     }
 
-    public function createItem(Request $request): JsonResponse
+    public function createItem(CreatePosItemRequest $request): JsonResponse
     {
         $item = PosItem::create($request->validated());
         return (new PosItemResource($item))->response()->setStatusCode(201);
     }
 
-    public function updateItem(Request $request, string $id): JsonResponse
+    public function updateItem(UpdatePosItemRequest $request, string $id): JsonResponse
     {
         $item = PosItem::findOrFail($id);
         $item->update($request->validated());

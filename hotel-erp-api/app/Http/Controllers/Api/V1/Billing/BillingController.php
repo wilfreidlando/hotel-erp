@@ -17,7 +17,9 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\Receivable;
 use App\Domain\Folio\Models\Folio;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Billing\CreateCityLedgerRequest;
 use App\Http\Requests\Api\V1\Billing\RecordPaymentRequest;
+use App\Http\Requests\Api\V1\Billing\UpdateCityLedgerRequest;
 use App\Http\Resources\CashSessionResource;
 use App\Http\Resources\CityLedgerAccountResource;
 use App\Http\Resources\CreditNoteResource;
@@ -244,13 +246,13 @@ final class BillingController extends Controller
         return CityLedgerAccountResource::collection($rows)->response();
     }
 
-    public function createCityLedger(Request $request): JsonResponse
+    public function createCityLedger(CreateCityLedgerRequest $request): JsonResponse
     {
         $row = CityLedgerAccount::create($request->validated());
         return (new CityLedgerAccountResource($row))->response()->setStatusCode(201);
     }
 
-    public function updateCityLedger(Request $request, string $id): JsonResponse
+    public function updateCityLedger(UpdateCityLedgerRequest $request, string $id): JsonResponse
     {
         $row = CityLedgerAccount::findOrFail($id);
         $row->update($request->validated());
