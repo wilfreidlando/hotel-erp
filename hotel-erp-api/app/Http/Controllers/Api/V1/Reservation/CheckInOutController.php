@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Reservation;
 use App\Domain\Folio\Actions\CloseFolioAction;
 use App\Domain\Folio\Actions\OpenFolioAction;
 use App\Domain\Folio\Actions\Inputs\OpenFolioInput;
+use App\Domain\Billing\Actions\ConsolidateFolioIntoInvoiceAction;
 use App\Domain\Reservation\Actions\PostNightlyRoomChargeAction;
 use App\Domain\Reservation\Events\CheckInCompleted;
 use App\Domain\Reservation\Events\CheckOutCompleted;
@@ -60,6 +61,7 @@ final class CheckInOutController extends Controller
         private readonly CloseFolioAction $closeFolio,
         private readonly ChangeRoomStatusAction $changeRoomStatus,
         private readonly PostNightlyRoomChargeAction $postNightlyCharge,
+        private readonly ConsolidateFolioIntoInvoiceAction $consolidateInvoice,
     ) {}
 
     /**
@@ -226,6 +228,11 @@ final class CheckInOutController extends Controller
             ]);
 
             $fresh = $reservation->fresh('lines');
+
+            // Sprint M2-T4 — Auto-generate the consolidated stay invoice
+            // (draft state). The operator can review then explicitly
+            // issue it via POST /billing/invoices/{id}/issue.
+            $this->consolidateInvoice->execute($fresh);
 
             // Domain event — listeners may trigger satisfaction
             // survey, guest profile history update, etc. (Sprint M2).
