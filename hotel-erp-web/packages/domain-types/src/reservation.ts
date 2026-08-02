@@ -54,6 +54,26 @@ export const RESERVATION_STATUS_COLOR: Record<ReservationStatus, string> = {
   NO_SHOW: "#BE123C",
 };
 
+/**
+ * Sprint F5-T5 — UI Badge variant per reservation status. Mirrors the
+ * shadcn/ui Badge `variant` prop. Backend-only statuses (e.g. ARCHIVED)
+ * would need to be added to both the type and the label/color/variant
+ * records below.
+ */
+export const RESERVATION_STATUS_VARIANT: Record<
+  ReservationStatus,
+  "muted" | "info" | "warning" | "success" | "neutral" | "danger" | "gold"
+> = {
+  DRAFT: "muted",
+  PENDING: "warning",
+  CONFIRMED: "info",
+  GUARANTEED: "success",
+  CHECKED_IN: "success",
+  CHECKED_OUT: "neutral",
+  CANCELLED: "danger",
+  NO_SHOW: "danger",
+};
+
 export type ReservationSource =
   | "DIRECT"
   | "PHONE"

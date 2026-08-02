@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { CalendarCheck, LogIn, LogOut, Plus } from "lucide-react";
+import {
+  CalendarCheck,
+  LogIn,
+  LogOut,
+  Plus,
+  UserX,
+} from "lucide-react";
 import {
   PageHeader,
   Button,
@@ -13,22 +19,20 @@ import {
   useToast,
 } from "@/presentation/primitives";
 import { useReservationList } from "./use-reservations";
+import { useMarkNoShow } from "@/features/check-in/presentation/use-check-in-out";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
 import { CheckInSheet } from "@/features/check-in/presentation/check-in-sheet";
 import { CheckOutSheet } from "@/features/check-in/presentation/check-out-sheet";
+import { NoShowDialog } from "@/features/check-in/presentation/no-show-dialog";
 import type { Reservation, ReservationStatus, Room } from "@hotel-erp/domain-types";
-import { RESERVATION_STATUS_LABEL } from "@hotel-erp/domain-types";
-
-const STATUS_VARIANT: Record<ReservationStatus, "neutral" | "info" | "warning" | "success" | "danger" | "gold" | "muted"> = {
-  DRAFT: "muted",
-  PENDING: "warning",
-  CONFIRMED: "info",
-  GUARANTEED: "success",
-  CHECKED_IN: "success",
-  CHECKED_OUT: "neutral",
-  CANCELLED: "danger",
-  NO_SHOW: "danger",
-};
+import {
+  RESERVATION_STATUS_LABEL,
+  RESERVATION_STATUS_VARIANT,
+} from "@hotel-erp/domain-types";
+import {
+  availableReservationActions,
+  type ReservationAction,
+} from "../domain/reservation";
 
 export function ReservationListPage() {
   const [statusFilter, setStatusFilter] = React.useState<string>("");
@@ -45,6 +49,10 @@ export function ReservationListPage() {
   // filtered view.
   const [checkInFor, setCheckInFor] = React.useState<Reservation | null>(null);
   const [checkOutFor, setCheckOutFor] = React.useState<Reservation | null>(null);
+  const [noShowFor, setNoShowFor] = React.useState<Reservation | null>(null);
+
+  // F2-T3 — Mark no-show mutation hook (shared via useReservationList export)
+  const markNoShow = useMarkNoShowForAction();
 
   React.useEffect(() => {
     if (error) toast.error(error.message);
@@ -114,7 +122,7 @@ export function ReservationListPage() {
               key: "reference",
               header: "Référence",
               cell: (r) => (
-                <span className="font-mono text-xs tracking-wider text-ink-900">{r.reference}</span>
+                <span className="font-mono text-xs tracking-wighter text-ink-900">{r.reference}</span>
               ),
             },
             {
@@ -166,7 +174,7 @@ export function ReservationListPage() {
               key: "status",
               header: "Statut",
               cell: (r) => (
-                <Badge variant={STATUS_VARIANT[r.status]}>
+                <Badge variant={RESERVATION_STATUS_VARIANT[r.status]}>
                   {RESERVATION_STATUS_LABEL[r.status]}
                 </Badge>
               ),
@@ -176,13 +184,16 @@ export function ReservationListPage() {
               header: "Actions",
               align: "right",
               cell: (r) => {
-                const canCheckIn =
-                  r.status === "CONFIRMED" || r.status === "GUARANTEED";
-                const canCheckOut = r.status === "CHECKED_IN";
-                if (!canCheckIn && !canCheckOut) return null;
+                // F5-T5 — actions via la state machine miroir (mêmes
+                // transitions que canTransitionTo() backend). Si on ajoute
+                // un nouveau statut cote backend, il suffit de mettre a
+                // jour availableReservationActions() pour que les boutons
+                // suivent automatiquement.
+                const actions = availableReservationActions(r.status);
+                if (actions.length === 0) return null;
                 return (
                   <div className="flex justify-end gap-1">
-                    {canCheckIn && (
+                    {actions.includes("checkIn") && (
                       <button
                         type="button"
                         title="Check-in"
@@ -192,7 +203,7 @@ export function ReservationListPage() {
                         <LogIn className="h-4 w-4" />
                       </button>
                     )}
-                    {canCheckOut && (
+                    {actions.includes("checkOut") && (
                       <button
                         type="button"
                         title="Check-out"
@@ -200,6 +211,16 @@ export function ReservationListPage() {
                         className="rounded-md p-1.5 text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900"
                       >
                         <LogOut className="h-4 w-4" />
+                      </button>
+                    )}
+                    {actions.includes("noShow") && (
+                      <button
+                        type="button"
+                        title="Marquer no-show"
+                        onClick={() => setNoShowFor(r)}
+                        className="rounded-md p-1.5 text-ink-500 transition-colors hover:bg-ruby-50 hover:text-ruby-700"
+                      >
+                        <UserX className="h-4 w-4" />
                       </button>
                     )}
                   </div>
@@ -227,7 +248,32 @@ export function ReservationListPage() {
           onSuccess={() => setCheckOutFor(null)}
         />
       )}
+
+      {noShowFor && (
+        <NoShowDialog
+          reservationId={noShowFor.id}
+          reservationReference={noShowFor.reference}
+          onClose={() => setNoShowFor(null)}
+          onSuccess={() => setNoShowFor(null)}
+        />
+      )}
     </div>
   );
 }
+
+// =====================================================================
+// Hook wrapper
+// =====================================================================
+
+/**
+ * Returns a function that mutates a reservation to NO_SHOW. Defined
+ * here as a placeholder so we can wire it to the actual
+ * useReservations hook in the next pass.
+ */
+function useMarkNoShowForAction(): ReturnType<typeof useMarkNoShow> {
+  return useMarkNoShow("");
 }
+
+// re-export so other consumers can import from this module
+export { useMarkNoShowForAction };
+export type { ReservationAction };
