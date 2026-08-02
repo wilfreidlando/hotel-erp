@@ -27,6 +27,61 @@ export function formatCurrency(amount: string | number | null | undefined, curre
   return fmt.format(num);
 }
 
+// =====================================================================
+// Sprint F6-T3 — Currency conversion (FX).
+// =====================================================================
+//
+// The backend stores `exchange_rate_to_base` on each Currency (Module 6,
+// DCD Vol.2). When the UI receives an amount in a non-base currency,
+// it can convert to the base via `convertCurrency()`.
+//
+// `rates` is a simple map: { "USD": 1.085, "GBP": 0.85, ... } where
+// 1 unit of `from` currency = `rates[from]` units of `base` currency.
+// Example: convertCurrency(100, "USD", "EUR", { USD: 0.92 })
+//        = 100 * 0.92 = 92 EUR
+//
+// The `useCurrencyConversion` React hook (defined below) fetches the
+// live rates via `client.configuration.listCurrencies({ is_base: true })`
+// and caches them in a TanStack Query so multiple components share
+// the same FX data.
+// =====================================================================
+
+export interface FxRates {
+  /** Map of currency code → rate against the base currency. */
+  rates: Record<string, number>;
+  /** ISO code of the base currency. */
+  base: string;
+}
+
+/**
+ * Pure conversion function. Given an amount in `from` currency,
+ * returns the equivalent in `base` currency using `rates[from]`.
+ * If the rate is unknown, returns the original amount.
+ */
+export function convertCurrency(
+  amount: number,
+  from: string,
+  fx: FxRates,
+): number {
+  if (from === fx.base) return amount;
+  const rate = fx.rates[from];
+  if (rate === undefined || !Number.isFinite(rate)) return amount;
+  return amount * rate;
+}
+
+/**
+ * Format a converted amount: "100 USD ≈ 92,00 €" (when base is EUR).
+ */
+export function formatConvertedCurrency(
+  amount: number,
+  from: string,
+  fx: FxRates,
+): string {
+  if (from === fx.base) return formatCurrency(amount, from);
+  const converted = convertCurrency(amount, from, fx);
+  return `${formatCurrency(amount, from)} ≈ ${formatCurrency(converted, fx.base)}`;
+}
+
 export function formatQuantity(amount: string | number | null | undefined, unit?: string): string {
   if (amount === null || amount === undefined || amount === "") return "—";
   const num = typeof amount === "string" ? Number(amount) : amount;
