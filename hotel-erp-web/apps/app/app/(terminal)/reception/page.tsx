@@ -44,6 +44,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { useEstablishmentStore } from "@hotel-erp/state";
 import { queryKeys } from "@hotel-erp/query";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
+import { useReservationsRepository } from "@/application/providers/repository-provider";
 import type { Room, Reservation } from "@hotel-erp/domain-types";
 
 interface ArrivalDTO {
@@ -135,6 +136,8 @@ export default function ReceptionPage() {
     },
   );
 
+  const reservationsRepo = useReservationsRepository();
+
   const stateQuery = useQuery({
     queryKey: terminalId
       ? queryKeys.terminals?.state?.(terminalId) ?? ["terminals", "state", terminalId]
@@ -158,6 +161,34 @@ export default function ReceptionPage() {
     },
   });
 
+  // F1-T3 — fetch today's arrivals + departures through the
+  // repository (PowerSync when offline, HTTP otherwise). This is the
+  // primary data source for the lists below; the terminal-state endpoint
+  // is only used for counts.
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const arrivalsQuery = useQuery({
+    queryKey: [...queryKeys.reservations.list({ establishment_id: activeEstablishmentId ?? undefined, status: "CONFIRMED" })],
+    enabled: !!activeEstablishmentId,
+    queryFn: async () => {
+      if (!activeEstablishmentId) return { items: [], nextCursor: null };
+      return reservationsRepo.list({
+        filter: { establishment_id: activeEstablishmentId, status: "CONFIRMED" },
+        limit: 50,
+      });
+    },
+  });
+  const departuresQuery = useQuery({
+    queryKey: [...queryKeys.reservations.list({ establishment_id: activeEstablishmentId ?? undefined, status: "CHECKED_IN" })],
+    enabled: !!activeEstablishmentId,
+    queryFn: async () => {
+      if (!activeEstablishmentId) return { items: [], nextCursor: null };
+      return reservationsRepo.list({
+        filter: { establishment_id: activeEstablishmentId, status: "CHECKED_IN" },
+        limit: 50,
+      });
+    },
+  });
+
   const data = stateQuery.data?.data;
   const roomsByStatus = data?.establishment.rooms_by_status ?? {};
   const totalRooms = data?.establishment.room_count ?? 0;
@@ -167,9 +198,13 @@ export default function ReceptionPage() {
     (roomsByStatus["vacant_clean"] ?? 0) +
     (roomsByStatus["vacant_dirty"] ?? 0) +
     (roomsByStatus["vacant_inspected"] ?? 0);
-  const arrivals = data?.today.arrivals ?? [];
 
-  if (stateQuery.isLoading) {
+  // Use repository data when available (offline-friendly), fall back to
+  // terminal-state endpoint.
+  const arrivals = arrivalsQuery.data?.items ?? data?.today.arrivals ?? [];
+  const departures = departuresQuery.data?.items ?? data?.today.departures ?? [];
+
+  if (stateQuery.isLoading || arrivalsQuery.isLoading || departuresQuery.isLoading) {
     return <PageSpinner label="Connexion au serveur…" />;
   }
 
@@ -281,10 +316,10 @@ export default function ReceptionPage() {
               {arrivals.map((a) => (
                 <Arrival
                   key={a.id}
-                  name={a.guest_name}
+                  name={"guest_name" in a ? a.guest_name : a.guest_full_name}
                   reference={a.reference}
                   nights={a.nights}
-                  vip={a.vip}
+                  vip={"vip" in a ? a.vip : false}
                 />
               ))}
             </CardContent>
