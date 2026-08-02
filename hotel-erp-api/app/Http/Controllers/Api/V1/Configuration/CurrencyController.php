@@ -19,9 +19,12 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * HOTFIX-CHECKLIST Sprint HF1ter CONF-T10:
- *   Migrated store() to FormRequest. Update is left for the next
- *   sprint slot (Sprint spare) — not blocking since the validation
- *   rules overlap and the controller-side handling is correct.
+ *   Both store() and update() now use FormRequests. The validation
+ *   rules overlap but FormRequests give us:
+ *     - typed 422 errors via bootstrap/app.php mapping
+ *     - strict ISO 4217 (size:3) for currency codes
+ *     - decimal_places bounded [0..6]
+ *     - symbol_position enum check
  */
 final class CurrencyController extends ConfigurationController
 {
@@ -54,15 +57,15 @@ final class CurrencyController extends ConfigurationController
         return (new CurrencyResource($action->execute($input)))->response()->setStatusCode(201);
     }
 
-    public function update(Request $request, string $id, UpdateCurrencyAction $action): JsonResponse
+    public function update(UpdateCurrencyRequest $request, string $id, UpdateCurrencyAction $action): JsonResponse
     {
         $currency = Currency::findOrFail($id);
         Gate::authorize('updateCurrency', $currency);
 
         $input = UpdateCurrencyInput::from(array_merge(
-            $request->all(),
+            $request->validated(),
             [
-                'actor_id' => (string) ($request->user()?->getAuthIdentifier() ?? ''),
+                'actor_id' => $request->actorId() ?? '',
             ],
         ));
 
