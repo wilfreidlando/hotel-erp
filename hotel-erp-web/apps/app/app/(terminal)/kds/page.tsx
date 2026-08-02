@@ -9,6 +9,8 @@ import {
 } from "@/presentation/primitives";
 import { ChefHat, Bell, Clock, CheckCircle2, Flame } from "lucide-react";
 import { formatDuration } from "@/presentation/formatters";
+import { useReverbChannel } from "@/application/realtime/reverb-provider";
+import { queryKeys } from "@hotel-erp/query";
 
 interface KitchenTicket {
   id: string;
@@ -42,6 +44,24 @@ export function KitchenDisplayPage() {
   const [station, setStation] = useState<string>("");
   const qc = useQueryClient();
 
+  // F4-T5 — subscribe to Reverb for kitchen line events. Primary
+  // updates are event-driven; the 30s refetchInterval is a fallback
+  // for missed events (e.g. when the WS is briefly disconnected).
+  useReverbChannel(
+    establishmentId ? `private-establishment.${establishmentId}` : null,
+    {
+      "kitchen.line.bumped": () => {
+        qc.invalidateQueries({ queryKey: ["kds", establishmentId, station] });
+      },
+      "kitchen.line.served": () => {
+        qc.invalidateQueries({ queryKey: ["kds", establishmentId, station] });
+      },
+      "kitchen.line.prepared": () => {
+        qc.invalidateQueries({ queryKey: ["kds", establishmentId, station] });
+      },
+    },
+  );
+
   const tickets = useQuery<KitchenTicket[]>({
     queryKey: ["kds", establishmentId, station],
     queryFn: async () => {
@@ -50,7 +70,7 @@ export function KitchenDisplayPage() {
       return res.data;
     },
     enabled: !!session,
-    refetchInterval: 5_000,
+    refetchInterval: 30_000, // F4-T5 — fallback only; primary updates via Reverb
   });
 
   const bump = useMutation({

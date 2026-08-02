@@ -2,10 +2,13 @@
 
 import * as React from "react";
 import { Bell, Search, ChevronRight, Globe, Sun, Moon } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@hotel-erp/utils";
 import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
+import { useEstablishmentStore } from "@hotel-erp/state";
+import { useReverbChannel } from "@/application/realtime/reverb-provider";
+import { queryKeys } from "@hotel-erp/query";
 import type { NotificationDTO } from "@hotel-erp/api-client/modules/notifications";
 
 export interface TopbarProps {
@@ -141,18 +144,32 @@ function IconButton({
 }
 
 /**
- * Sprint C1 — M41 Notification bell (Sprint C1).
- * Polls /notifications/unread-count every 10 s and renders the
- * unread badge in the topbar. Click opens /notifications (full
- * centre). Polling is cheap (single COUNT) and the server already
- * has an RLS-scoped index on (establishment_id, user_id, read_at).
+ * Sprint C1 + F4-T5 — M41 Notification bell.
+ * Primary updates are driven by the `notification.new` Reverb event;
+ * polling falls back to 30s (was 10s) for missed events.
  */
 function NotificationBell() {
   const { session } = useSessionContext();
+  const establishmentId = useEstablishmentStore((s) => s.activeEstablishmentId);
+  const qc = useQueryClient();
+
+  // F4-T5 — Reverb: invalidate unread-count on every notification event.
+  useReverbChannel(
+    establishmentId ? `private-establishment.${establishmentId}` : null,
+    {
+      "notification.new": () => {
+        qc.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount() });
+      },
+      "notification.read": () => {
+        qc.invalidateQueries({ queryKey: queryKeys.notifications.unreadCount() });
+      },
+    },
+  );
+
   const count = useQuery({
     enabled: !!session,
-    refetchInterval: 10_000,
-    queryKey: ["notifications", "unread-count", session?.user?.id ?? "anon"],
+    refetchInterval: 30_000, // F4-T5 — fallback only
+    queryKey: queryKeys.notifications.unreadCount(),
     queryFn: async (): Promise<number> => {
       if (!session) return 0;
       const client = createApiClient({ session });

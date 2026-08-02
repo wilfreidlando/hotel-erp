@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   AddPosLineInput,
@@ -267,6 +268,20 @@ export function useTransferPosSaleToFolio() {
 
 export function useKitchenTickets(station?: string) {
   const { session } = useSessionContext();
+  const qc = useQueryClient();
+  // F4-T5 — primary updates via Reverb (kitchen.line.* events), polling
+  // is the fallback. 5s is wasteful — drop to 30s and trust the events.
+  useReverbChannel(`private-establishment.*`, {
+    "kitchen.line.bumped": () => {
+      qc.invalidateQueries({ queryKey: ["pos", "kitchen", station ?? "all"] });
+    },
+    "kitchen.line.prepared": () => {
+      qc.invalidateQueries({ queryKey: ["pos", "kitchen", station ?? "all"] });
+    },
+    "kitchen.line.served": () => {
+      qc.invalidateQueries({ queryKey: ["pos", "kitchen", station ?? "all"] });
+    },
+  });
   return useQuery<KitchenTicket[]>({
     queryKey: ["pos", "kitchen", station ?? "all"],
     queryFn: async () => {
@@ -274,7 +289,7 @@ export function useKitchenTickets(station?: string) {
       return client.pos.listKitchenTickets(station);
     },
     enabled: !!session,
-    refetchInterval: 5_000,
+    refetchInterval: 30_000, // F4-T5 — fallback only; primary updates via Reverb
   });
 }
 
