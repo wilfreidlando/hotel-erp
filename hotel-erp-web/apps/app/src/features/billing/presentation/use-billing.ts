@@ -163,7 +163,11 @@ export function useCreatePayment() {
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: queryKeys.billing.payments() });
       if (data.invoice_id) qc.invalidateQueries({ queryKey: ["billing", "invoice", data.invoice_id] });
-      if (data.folio_id) qc.invalidateQueries({ queryKey: ["billing", "receivables"] });
+      // F2-T2 — invalidate folio queries so the updated balance appears
+      if (data.folio_id) {
+        qc.invalidateQueries({ queryKey: queryKeys.folios.all });
+        qc.invalidateQueries({ queryKey: ["billing", "receivables"] });
+      }
       toast.success(`Paiement de ${data.amount} ${data.currency} enregistré.`);
     },
     onError: (err) => toast.error(err.message),
