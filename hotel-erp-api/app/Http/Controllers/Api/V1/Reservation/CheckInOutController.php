@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Reservation;
 use App\Domain\Folio\Actions\CloseFolioAction;
 use App\Domain\Folio\Actions\OpenFolioAction;
 use App\Domain\Folio\Actions\Inputs\OpenFolioInput;
+use App\Domain\Reservation\Actions\PostNightlyRoomChargeAction;
 use App\Domain\Reservation\Events\CheckInCompleted;
 use App\Domain\Reservation\Events\CheckOutCompleted;
 use App\Domain\Reservation\Events\GuestCheckedIn;
@@ -22,6 +23,7 @@ use App\Http\Requests\Api\V1\Reservation\CheckInRequest;
 use App\Http\Requests\Api\V1\Reservation\CheckOutRequest;
 use App\Http\Resources\Reservation\ReservationResource;
 use App\Support\Ids\UuidV7;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -57,6 +59,7 @@ final class CheckInOutController extends Controller
         private readonly OpenFolioAction $openFolio,
         private readonly CloseFolioAction $closeFolio,
         private readonly ChangeRoomStatusAction $changeRoomStatus,
+        private readonly PostNightlyRoomChargeAction $postNightlyCharge,
     ) {}
 
     /**
@@ -134,6 +137,13 @@ final class CheckInOutController extends Controller
             ]);
 
             $fresh = $reservation->fresh('lines');
+
+            // Sprint M2 — Post the FIRST night + tourist tax upfront
+            // (M2-T2). Subsequent nights are posted by the night audit
+            // job (M2-T1). Idempotent.
+            if ($line !== null) {
+                $this->postNightlyCharge->execute($line, CarbonImmutable::today(), $actorId);
+            }
 
             // Emit domain events (Sprint C5 loyalty + HF1bis
             // housekeeping/satisfaction listeners subscribe here).

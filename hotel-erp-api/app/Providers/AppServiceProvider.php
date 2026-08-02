@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Console\Commands\RunNightAudit;
 use App\Support\Lamport\LamportClock;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Redis\Connection;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\Request;
@@ -23,6 +25,7 @@ use Illuminate\Support\ServiceProvider;
  *   - Register the {@see \App\Support\Tenancy\Contracts\TenancyContext}
  *     binding (done in {@see DomainServiceProvider}).
  *   - Lazy singleton for {@see LamportClock} (ADR-0004).
+ *   - Console schedule (night audit, retry queues, etc.).
  */
 final class AppServiceProvider extends ServiceProvider
 {
@@ -47,10 +50,40 @@ final class AppServiceProvider extends ServiceProvider
         // attackers can't bypass with a single spoofed email.
         $this->configureRateLimiters();
 
+        // Register the console schedule.
+        $this->registerSchedule();
+
         // No domain models are wired here in Phase 0.A. The audit
         // observer registration is in DomainServiceProvider so that
         // the cross-cutting team can curate the AUDITED_MODELS list
         // when adding new domains.
+    }
+
+    /**
+     * Register scheduled tasks. Hotel-local time defaults to the
+     * APP_TIMEZONE env (typically 'Europe/Paris' for FR establishments);
+     * the command internally uses CarbonImmutable::today() against that
+     * timezone so multi-timezone chains behave correctly.
+     */
+    private function registerSchedule(): void
+    {
+        $this->app->booted(function (): void {
+            /** @var Schedule $schedule */
+            $schedule = $this->app->make(Schedule::class);
+
+            // Sprint M2 — Night audit.
+            // Runs once per day at 02:00 to post the room charge of the
+            // previous night for every CHECKED_IN reservation. The action
+            // is idempotent on (reservation_line_id, date) so re-running
+            // is safe. withoutOverlapping ensures a single execution even
+            // if the previous run is still in flight.
+            $schedule->command(RunNightAudit::class)
+                ->dailyAt('02:00')
+                ->name('night-audit')
+                ->withoutOverlapping(60) // 60-min lock to prevent concurrent runs
+                ->onOneServer()
+                ->runInBackground();
+        });
     }
 
     private function configureRateLimiters(): void
