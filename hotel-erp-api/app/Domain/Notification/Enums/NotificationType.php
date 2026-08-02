@@ -27,6 +27,10 @@ enum NotificationType: string
     case GUARANTEE_FAILED = 'GUARANTEE_FAILED';
     case SUPPORT_TICKET_REPLY = 'SUPPORT_TICKET_REPLY';
     case INVITATION_RECEIVED = 'INVITATION_RECEIVED';
+    case CHECK_OUT_SURVEY_REQUEST = 'CHECK_OUT_SURVEY_REQUEST'; // Sprint M2-T8
+    case NO_SHOW_PENALTY_POSTED = 'NO_SHOW_PENALTY_POSTED'; // Sprint M2-T6
+    case EARLY_CHECKIN_FEE_POSTED = 'EARLY_CHECKIN_FEE_POSTED'; // Sprint M2-T5
+    case LATE_CHECKOUT_FEE_POSTED = 'LATE_CHECKOUT_FEE_POSTED'; // Sprint M2-T5
 
     public function label(): string
     {
@@ -48,6 +52,10 @@ enum NotificationType: string
             self::GUARANTEE_FAILED => 'Garantie refusée',
             self::SUPPORT_TICKET_REPLY => 'Réponse support',
             self::INVITATION_RECEIVED => 'Invitation reçue',
+            self::CHECK_OUT_SURVEY_REQUEST => 'Sondage satisfaction',
+            self::NO_SHOW_PENALTY_POSTED => 'Pénalité no-show appliquée',
+            self::EARLY_CHECKIN_FEE_POSTED => 'Supplément early check-in',
+            self::LATE_CHECKOUT_FEE_POSTED => 'Supplément late check-out',
         };
     }
 }

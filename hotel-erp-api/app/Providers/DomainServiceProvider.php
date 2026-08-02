@@ -314,6 +314,18 @@ class DomainServiceProvider extends ServiceProvider
             \App\Listeners\Notifications\NotifyOnFolioClosed::class,
         );
 
+        // Sprint M2-T7 — welcome email/SMS to the guest on check-in.
+        EventFacade::listen(
+            \App\Domain\Reservation\Events\GuestCheckedIn::class,
+            \App\Listeners\Notifications\SendGuestWelcomeOnCheckIn::class,
+        );
+
+        // Sprint M2-T8 — satisfaction survey trigger on check-out.
+        EventFacade::listen(
+            \App\Domain\Reservation\Events\CheckOutCompleted::class,
+            \App\Listeners\Notifications\NotifyOnCheckOutCompleted::class,
+        );
+
         // HF1ter CONF-T11 — Default configuration seeder on new
         // establishment. Idempotent: re-running does not overwrite
         // operator-tuned values.
