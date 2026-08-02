@@ -10,13 +10,20 @@ use App\Domain\Configuration\Actions\Inputs\CreateTaxInput;
 use App\Domain\Configuration\Actions\UpdateTaxAction;
 use App\Domain\Configuration\Actions\Inputs\UpdateTaxInput;
 use App\Domain\Configuration\Models\Tax;
+use App\Http\Requests\Api\V1\Configuration\CreateTaxRequest;
+use App\Http\Requests\Api\V1\Configuration\UpdateTaxRequest;
 use App\Http\Resources\Configuration\TaxResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * @less-than-30-lines
+ * HOTFIX-CHECKLIST Sprint HF1ter CONF-T10:
+ *   Migrated store() and update() to FormRequests (was using Request
+ *   + merge() directly). The other endpoints (index/show/destroy)
+ *   do not require FormRequest because they don't validate payload.
+ *
+ * @less-than-30-lines-per-method
  */
 final class TaxController extends ConfigurationController
 {
@@ -33,26 +40,30 @@ final class TaxController extends ConfigurationController
         return (new TaxResource(Tax::findOrFail($id)))->response();
     }
 
-    public function store(Request $request, CreateTaxAction $action): JsonResponse
+    public function store(CreateTaxRequest $request, CreateTaxAction $action): JsonResponse
     {
-        Gate::authorize('createTax', [Tax::class, $request->header('X-Establishment-Id')]);
+        Gate::authorize('createTax', [Tax::class, $request->establishmentId()]);
 
-        $input = CreateTaxInput::from($request->merge([
-            'establishment_id' => $request->header('X-Establishment-Id'),
-            'actor_id' => (string) $request->user()->getKey(),
-        ])->all());
+        $input = CreateTaxInput::from(array_merge(
+            $request->validated(),
+            [
+                'establishment_id' => $request->establishmentId(),
+                'actor_id' => $request->actorId() ?? '',
+            ],
+        ));
 
         return (new TaxResource($action->execute($input)))->response()->setStatusCode(201);
     }
 
-    public function update(Request $request, string $id, UpdateTaxAction $action): JsonResponse
+    public function update(UpdateTaxRequest $request, string $id, UpdateTaxAction $action): JsonResponse
     {
         $tax = Tax::findOrFail($id);
         Gate::authorize('updateTax', $tax);
 
-        $input = UpdateTaxInput::from($request->merge([
-            'actor_id' => (string) $request->user()->getKey(),
-        ])->all());
+        $input = UpdateTaxInput::from(array_merge(
+            $request->validated(),
+            ['actor_id' => $request->actorId() ?? ''],
+        ));
 
         return (new TaxResource($action->execute($tax, $input)))->response();
     }
