@@ -21,6 +21,7 @@ import {
   EmailTemplatesTab,
   WhatsAppTemplatesTab,
 } from "./components/configuration-tabs";
+import { WorkflowsTab } from "./components/workflows-tab";
 
 /**
  * Module 6 — Configuration hub.
@@ -64,6 +65,7 @@ export default function ConfigurationPage() {
           <TabsTrigger value="thresholds">Seuils</TabsTrigger>
           <TabsTrigger value="taxes">Taxes</TabsTrigger>
           <TabsTrigger value="payments">Paiements</TabsTrigger>
+          <TabsTrigger value="workflows">Workflows</TabsTrigger>
         </TabsList>
 
         <TabsContent value="policies" className="mt-6">
@@ -99,6 +101,9 @@ export default function ConfigurationPage() {
         </TabsContent>
         <TabsContent value="payments" className="mt-6">
           <PaymentMethodsTab />
+        </TabsContent>
+        <TabsContent value="workflows" className="mt-6">
+          <WorkflowsTab />
         </TabsContent>
       </Tabs>
     </div>
