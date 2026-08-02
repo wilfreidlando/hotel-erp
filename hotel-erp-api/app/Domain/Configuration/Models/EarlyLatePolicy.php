@@ -62,4 +62,60 @@ class EarlyLatePolicy extends Model
         'late_checkout_fee_percent' => 'decimal:2',
         'is_active' => 'boolean',
     ];
+
+    /**
+     * Resolve the early-check-in fee for a given arrival hour.
+     *
+     * Returns 0 within the grace period or after the standard time,
+     * otherwise a flat fee or a percent-based surcharge on the nightly
+     * rate. Caller passes the nightly rate in cents for the percent
+     * calculation.
+     *
+     * @param  int   $arrivalHour    0-23, the hour the guest arrives
+     * @param  int   $nightlyRateCents The first-night rate in cents
+     * @return int  Fee in cents (>= 0)
+     */
+    public function computeEarlyCheckinFeeCents(int $arrivalHour, int $nightlyRateCents): int
+    {
+        $standardHour = (int) substr($this->standard_checkin_time, 0, 2);
+        if ($arrivalHour >= $standardHour) {
+            return 0; // on time or after standard
+        }
+        $hoursEarly = $standardHour - $arrivalHour;
+        if ($hoursEarly <= $this->early_checkin_grace_hours) {
+            return 0;
+        }
+        if ((float) $this->early_checkin_fee > 0) {
+            return (int) round(((float) $this->early_checkin_fee) * 100);
+        }
+        // Fallback: percent of nightly rate
+        $cents = (int) round($nightlyRateCents * ((float) $this->late_checkout_fee_percent / 100));
+        return $cents;
+    }
+
+    /**
+     * Resolve the late-check-out fee for a given departure hour.
+     *
+     * @param  int   $departureHour  0-23, the hour the guest leaves
+     * @param  int   $nightlyRateCents Reference rate in cents for percent calc
+     * @return int  Fee in cents (>= 0)
+     */
+    public function computeLateCheckoutFeeCents(int $departureHour, int $nightlyRateCents): int
+    {
+        $standardHour = (int) substr($this->standard_checkout_time, 0, 2);
+        if ($departureHour <= $standardHour) {
+            return 0;
+        }
+        $hoursLate = $departureHour - $standardHour;
+        if ($hoursLate <= $this->late_checkout_grace_hours) {
+            return 0;
+        }
+        if ((float) $this->late_checkout_fee_per_hour > 0) {
+            return $hoursLate * (int) round(((float) $this->late_checkout_fee_per_hour) * 100);
+        }
+        if ((float) $this->late_checkout_fee_percent > 0) {
+            return (int) round($nightlyRateCents * ((float) $this->late_checkout_fee_percent / 100));
+        }
+        return 0;
+    }
 }

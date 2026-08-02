@@ -8,6 +8,10 @@ use App\Domain\Folio\Actions\CloseFolioAction;
 use App\Domain\Folio\Actions\OpenFolioAction;
 use App\Domain\Folio\Actions\Inputs\OpenFolioInput;
 use App\Domain\Billing\Actions\ConsolidateFolioIntoInvoiceAction;
+use App\Domain\Configuration\Models\EarlyLatePolicy;
+use App\Domain\Folio\Actions\Inputs\PostChargeInput;
+use App\Domain\Folio\Actions\PostChargeAction;
+use App\Domain\Folio\Enums\FolioChargeSource;
 use App\Domain\Reservation\Actions\PostNightlyRoomChargeAction;
 use App\Domain\Reservation\Events\CheckInCompleted;
 use App\Domain\Reservation\Events\CheckOutCompleted;
@@ -62,6 +66,7 @@ final class CheckInOutController extends Controller
         private readonly ChangeRoomStatusAction $changeRoomStatus,
         private readonly PostNightlyRoomChargeAction $postNightlyCharge,
         private readonly ConsolidateFolioIntoInvoiceAction $consolidateInvoice,
+        private readonly PostChargeAction $postCharge,
     ) {}
 
     /**
@@ -145,6 +150,34 @@ final class CheckInOutController extends Controller
             // job (M2-T1). Idempotent.
             if ($line !== null) {
                 $this->postNightlyCharge->execute($line, CarbonImmutable::today(), $actorId);
+
+                // M2-T5 — Early check-in fee, if the guest arrives
+                // before the standard time (modulo grace period).
+                $earlyFee = EarlyLatePolicy::query()
+                    ->where('establishment_id', $reservation->establishment_id)
+                    ->where('is_active', true)
+                    ->first();
+                if ($earlyFee !== null) {
+                    $arrivalHour = (int) now()->format('G');
+                    $nightlyCents = (int) round(((float) $line->nightly_rate) * 100);
+                    $feeCents = $earlyFee->computeEarlyCheckinFeeCents($arrivalHour, $nightlyCents);
+                    if ($feeCents > 0) {
+                        $this->postCharge->execute(new PostChargeInput(
+                            folio_id: $folio->id,
+                            description: sprintf(
+                                'Supplément early check-in (%dh, politique %s)',
+                                $arrivalHour,
+                                $earlyFee->code,
+                            ),
+                            unit_price_cents: $feeCents,
+                            quantity: 1,
+                            source: FolioChargeSource::MANUAL,
+                            source_reference: 'early-checkin',
+                            source_refs: ['reservation_line_id' => $line->id],
+                            posted_by_user_id: $actorId,
+                        ));
+                    }
+                }
             }
 
             // Emit domain events (Sprint C5 loyalty + HF1bis
@@ -201,6 +234,49 @@ final class CheckInOutController extends Controller
             foreach ($folios as $folio) {
                 $this->closeFolio->execute($folio->id, $actorId);
                 $closedFolioIds[] = $folio->id;
+            }
+
+            // M2-T5 — Late check-out fee, posted BEFORE the invoice
+            // consolidation so it appears on the folio breakdown.
+            $line = $reservation->lines()->whereNotNull('room_id')->first();
+            if ($line !== null) {
+                $latePolicy = EarlyLatePolicy::query()
+                    ->where('establishment_id', $reservation->establishment_id)
+                    ->where('is_active', true)
+                    ->first();
+                if ($latePolicy !== null) {
+                    $departureHour = (int) now()->format('G');
+                    $nightlyCents = (int) round(((float) $line->nightly_rate) * 100);
+                    $feeCents = $latePolicy->computeLateCheckoutFeeCents($departureHour, $nightlyCents);
+                    if ($feeCents > 0) {
+                        // We need to re-open the just-closed folio
+                        // temporarily so the charge can be posted, then
+                        // close again. This is a no-op if the folio
+                        // remained open (e.g. only one folio).
+                        $folioForLateCharge = $reservation->folios()->where('id', $closedFolioIds[0])->first();
+                        if ($folioForLateCharge !== null && $folioForLateCharge->status === \App\Domain\Folio\Enums\FolioStatus::CLOSED) {
+                            $folioForLateCharge->update(['status' => \App\Domain\Folio\Enums\FolioStatus::OPEN->value]);
+                        }
+                        $this->postCharge->execute(new PostChargeInput(
+                            folio_id: $folioForLateCharge?->id ?? $closedFolioIds[0],
+                            description: sprintf(
+                                'Supplément late check-out (%dh, politique %s)',
+                                $departureHour,
+                                $latePolicy->code,
+                            ),
+                            unit_price_cents: $feeCents,
+                            quantity: 1,
+                            source: FolioChargeSource::MANUAL,
+                            source_reference: 'late-checkout',
+                            source_refs: ['reservation_line_id' => $line->id],
+                            posted_by_user_id: $actorId,
+                        ));
+                        // Re-close + re-check balance.
+                        if ($folioForLateCharge !== null) {
+                            $this->closeFolio->execute($folioForLateCharge->id, $actorId);
+                        }
+                    }
+                }
             }
 
             // 2. Move the physical room to VACANT_DIRTY (needs cleaning).
