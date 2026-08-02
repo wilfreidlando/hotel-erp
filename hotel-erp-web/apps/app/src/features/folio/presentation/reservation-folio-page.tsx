@@ -1,0 +1,227 @@
+"use client";
+
+/**
+ * Reservation folio page — Sprint F3-T3.
+ *
+ * Shows the folio aggregate (charges, payments, balance) for a single
+ * reservation. Used by:
+ *   - The front desk after check-in to confirm room charges posted.
+ *   - The back-office before check-out to settle the outstanding balance.
+ *
+ * Endpoints consumed (via FoliosClient):
+ *   GET /folios?reservation_id=X
+ *   GET /folios/{id}
+ *   GET /folios/{id}/lines
+ *   POST /folios/{id}/charges   (manual charge posting)
+ *   POST /folios/{id}/payments  (record a payment)
+ *   POST /folios/{id}/close     (close when balance_cents = 0)
+ */
+
+import * as React from "react";
+import {
+  Card,
+  CardHeader,
+  CardBody,
+  StatCard,
+  Badge,
+  DataTable,
+  Spinner,
+  Button,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from "@/presentation/primitives";
+import { PageHeader } from "@/presentation/primitives/page-header";
+import { EmptyState } from "@/presentation/primitives/empty-state";
+import { useFolioList, useFolio, useFolioLines, useCloseFolio } from "@/features/folio/hooks";
+import {
+  availableFolioActions,
+  type FolioStatus,
+} from "@/features/folio/domain/folio";
+import { canPerformReservationAction } from "@/features/reservations/domain/reservation";
+import { useReservation } from "@/features/reservations/presentation/use-reservations";
+import type { FolioLine, UUID } from "@hotel-erp/domain-types";
+
+interface Props {
+  reservationId: UUID;
+}
+
+export function ReservationFolioPage({ reservationId }: Props) {
+  const foliosQuery = useFolioList({ reservation_id: reservationId });
+  const reservationQuery = useReservation(reservationId);
+
+  const folios = foliosQuery.data?.data ?? [];
+  const folio = folios[0];
+  const folioId = folio?.id;
+
+  return (
+    <div className="space-y-6 p-6">
+      <PageHeader
+        title={`Folio${folio ? ` — ${folio.id.slice(0, 8)}` : ""}`}
+        breadcrumbs={[
+          { label: "Réservations", href: "/reservations" },
+          { label: reservationId.slice(0, 8), href: `/reservations/${reservationId}` },
+          { label: "Folio" },
+        ]}
+      />
+
+      {foliosQuery.isLoading ? (
+        <Spinner />
+      ) : !folio ? (
+        <EmptyState
+          title="Aucun folio"
+          description="Cette réservation n'a pas encore de folio. Vérifiez qu'elle est confirmée."
+        />
+      ) : (
+        <FolioDetail folioId={folio.id} reservationId={reservationId} folioStatus={folio.status} />
+      )}
+
+      {reservationQuery.data && (
+        <p className="text-xs text-ink-500">
+          Réservation {reservationQuery.data.reference} · statut{" "}
+          {reservationQuery.data.status}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function FolioDetail({
+  folioId,
+  reservationId,
+  folioStatus,
+}: {
+  folioId: UUID;
+  reservationId: UUID;
+  folioStatus: FolioStatus;
+}) {
+  const folioQuery = useFolio(folioId);
+  const linesQuery = useFolioLines(folioId);
+  const closeFolio = useCloseFolio();
+
+  if (folioQuery.isLoading || linesQuery.isLoading) return <Spinner />;
+
+  const folio = folioQuery.data?.data;
+  if (!folio) return null;
+
+  const lines = linesQuery.data?.data ?? [];
+
+  const canClose = availableFolioActions(folioStatus).includes("close");
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <StatCard
+          label="Solde"
+          value={`${(folio.balance_cents / 100).toFixed(2)} ${folio.currency}`}
+          variant={folio.balance_cents === 0 ? "success" : "warning"}
+        />
+        <StatCard
+          label="Statut"
+          value={folio.status}
+          variant={folio.status === "OPEN" ? "info" : "default"}
+        />
+        <StatCard label="Ouvert le" value={new Date(folio.opened_at).toLocaleDateString("fr-FR")} />
+        <StatCard
+          label="Fermé le"
+          value={folio.closed_at ? new Date(folio.closed_at).toLocaleDateString("fr-FR") : "—"}
+        />
+      </div>
+
+      <Tabs defaultValue="lines">
+        <TabsList>
+          <TabsTrigger value="lines">Lignes ({lines.length})</TabsTrigger>
+          <TabsTrigger value="payments">Paiements</TabsTrigger>
+          <TabsTrigger value="audit">Historique</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="lines">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-semibold">Lignes du folio</h3>
+                {canClose && (
+                  <Button
+                    variant="primary"
+                    disabled={closeFolio.isPending || folio.balance_cents !== 0}
+                    onClick={() => closeFolio.mutate(folioId)}
+                  >
+                    Clôturer le folio
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardBody>
+              {lines.length === 0 ? (
+                <EmptyState title="Aucune ligne" />
+              ) : (
+                <DataTable<FolioLine>
+                  rowKey={(line) => line.id}
+                  rows={lines}
+                  columns={[
+                    {
+                      key: "source",
+                      header: "Source",
+                      cell: (line) => <Badge variant="info">{line.kind}</Badge>,
+                    },
+                    { key: "description", header: "Description", cell: (line) => line.description },
+                    {
+                      key: "quantity",
+                      header: "Qté",
+                      align: "right",
+                      cell: (line) => line.quantity.toString(),
+                    },
+                    {
+                      key: "unit_price",
+                      header: "P.U. (cents)",
+                      align: "right",
+                      cell: (line) => line.unit_price_cents.toLocaleString("fr-FR"),
+                    },
+                    {
+                      key: "total",
+                      header: "Total",
+                      align: "right",
+                      cell: (line) =>
+                        `${(line.total_cents / 100).toFixed(2)} ${folio.currency}`,
+                    },
+                    {
+                      key: "occurred_at",
+                      header: "Date",
+                      cell: (line) =>
+                        line.occurred_at
+                          ? new Date(line.occurred_at).toLocaleDateString("fr-FR")
+                          : "—",
+                    },
+                  ]}
+                />
+              )}
+            </CardBody>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="payments">
+          <Card>
+            <CardBody>
+              <EmptyState
+                title="Liste des paiements"
+                description="Voir l'onglet Paiements de la réservation."
+              />
+            </CardBody>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="audit">
+          <Card>
+            <CardBody>
+              <EmptyState
+                title="Historique"
+                description="Voir l'onglet Audit pour le détail des modifications."
+              />
+            </CardBody>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}
