@@ -11,6 +11,7 @@ import { PageSpinner } from "@/presentation/primitives";
 import { BrandProvider } from "@/application/branding/brand-provider";
 import { useSessionContext } from "@/application/session/session-provider";
 import { setActiveEstablishment } from "@hotel-erp/state";
+import { ReverbProvider } from "@/application/realtime/reverb-provider";
 
 /**
  * Premium backoffice shell.
@@ -30,7 +31,9 @@ import { setActiveEstablishment } from "@hotel-erp/state";
 export function BackofficeLayout({ children }: { children: React.ReactNode }) {
   return (
     <BrandProvider>
-      <BackofficeShell>{children}</BackofficeShell>
+      <ReverbProvider>
+        <BackofficeShell>{children}</BackofficeShell>
+      </ReverbProvider>
     </BrandProvider>
   );
 }

@@ -16,7 +16,7 @@
  * navigate offline.
  */
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Card,
   CardContent,
@@ -43,6 +43,7 @@ import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useEstablishmentStore } from "@hotel-erp/state";
 import { queryKeys } from "@hotel-erp/query";
+import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import type { Room, Reservation } from "@hotel-erp/domain-types";
 
 interface ArrivalDTO {
@@ -113,12 +114,33 @@ export default function ReceptionPage() {
     };
   }, [session, activeEstablishmentId, toast]);
 
+  // F4-T3 — Reverb real-time: room.status.changed and reservation.created
+  // invalidate the relevant queries so the dashboard updates without
+  // polling. Reverb is event-driven; we keep the 30s refetchInterval
+  // as a fallback for missed events.
+  const qc = useQueryClient();
+  useReverbChannel(
+    activeEstablishmentId ? `private-establishment.${activeEstablishmentId}` : null,
+    {
+      "room.status.changed": () => {
+        qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
+        qc.invalidateQueries({ queryKey: queryKeys.terminals.all });
+      },
+      "reservation.created": () => {
+        qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
+      },
+      "check.in.completed": () => {
+        qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
+      },
+    },
+  );
+
   const stateQuery = useQuery({
     queryKey: terminalId
       ? queryKeys.terminals?.state?.(terminalId) ?? ["terminals", "state", terminalId]
-      : ["terminals", "state", "pending"],
-    enabled: !!terminalId,
-    refetchInterval: 5_000,
+: ["terminals", "state", "pending"],
+      enabled: !!terminalId,
+    refetchInterval: 30_000, // F4-T5 — fallback only; primary updates via Reverb
     queryFn: async (): Promise<TerminalStateDTO | null> => {
       if (!terminalId) return null;
       const client = createApiClient({ session });
