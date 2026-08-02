@@ -5,9 +5,13 @@
  *
  * Tabs:
  *   - Vue d'ensemble: dates, client, status, total
- *   - Folio: lien direct vers /reservations/[id]/folio
+ *   - Folio: mini-récap (solde + 5 dernières lignes) + lien vers page
+ *     complète
  *   - Historique: AuditTimeline (audit_logs filtered par reservation_id)
- *   - Paiements: à brancher (Sprint spare)
+ *   - Paiements: liste des Payment lies au folio de la reservation
+ *
+ * Sprint F3-T4 — wired up real data (folio recap + payments list).
+ * Uses TanStack Query against the folios + billing clients.
  */
 
 import * as React from "react";
@@ -29,7 +33,13 @@ import {
 import { PageHeader } from "@/presentation/primitives/page-header";
 import { useReservation } from "@/features/reservations/presentation/use-reservations";
 import { AuditTimeline } from "@/features/audit/presentation/audit-timeline";
+import { useFolioList, useFolio } from "@/features/folio/hooks";
+import { usePaymentList } from "@/features/billing/presentation/use-billing";
+import { useQuery } from "@tanstack/react-query";
+import { useSessionContext } from "@/application/session/session-provider";
+import { createApiClient } from "@hotel-erp/auth";
 import { RESERVATION_STATUS_LABEL, RESERVATION_STATUS_VARIANT } from "@hotel-erp/domain-types";
+import { formatCurrency } from "@/presentation/formatters";
 
 interface Props {
   reservationId: string;
@@ -37,6 +47,9 @@ interface Props {
 
 export function ReservationDetailPage({ reservationId }: Props) {
   const reservationQuery = useReservation(reservationId);
+  const foliosQuery = useFolioList({ reservation_id: reservationId });
+  const folio = foliosQuery.data?.data?.[0];
+  const folioId = folio?.id;
 
   if (reservationQuery.isLoading) return <Spinner />;
   if (!reservationQuery.data) {
@@ -108,7 +121,7 @@ export function ReservationDetailPage({ reservationId }: Props) {
                 <Field label="Email" value={r.guest?.email ?? "—"} />
                 <Field label="Adultes" value={String(r.adults ?? 1)} />
                 <Field label="Enfants" value={String(r.children ?? 0)} />
-                <Field label="Total" value={`${r.total_amount ?? 0} ${r.currency}`} />
+                <Field label="Total" value={formatCurrency(r.total_amount ?? 0, r.currency)} />
                 <Field label="Référence" value={r.reference} />
                 {r.notes && (
                   <Field label="Notes" value={r.notes} className="sm:col-span-2" />
@@ -119,16 +132,7 @@ export function ReservationDetailPage({ reservationId }: Props) {
         </TabsContent>
 
         <TabsContent value="folio">
-          <Card>
-            <CardBody className="flex flex-col items-center justify-center gap-3 py-12">
-              <p className="text-sm text-ink-600">
-                Voir le détail des charges et le solde du folio associé à cette réservation.
-              </p>
-              <Link href={`/reservations/${r.id}/folio`}>
-                <Button variant="primary">Ouvrir le folio</Button>
-              </Link>
-            </CardBody>
-          </Card>
+          <FolioRecap folioId={folioId} />
         </TabsContent>
 
         <TabsContent value="history">
@@ -136,17 +140,183 @@ export function ReservationDetailPage({ reservationId }: Props) {
         </TabsContent>
 
         <TabsContent value="payments">
-          <Card>
-            <CardBody>
-              <EmptyState
-                title="Paiements"
-                description="À brancher — Sprint spare (F2-T2 + F3-T7)."
-              />
-            </CardBody>
-          </Card>
+          <ReservationPayments folioId={folioId} />
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+// =====================================================================
+// Folio recap (inline on the reservation detail page)
+// =====================================================================
+
+function FolioRecap({ folioId }: { folioId: string | undefined }) {
+  const folioQuery = useFolio(folioId);
+
+  if (!folioId) {
+    return (
+      <Card>
+        <CardBody>
+          <EmptyState
+            title="Aucun folio"
+            description="Cette réservation n'a pas encore de folio (vérifier qu'elle est CONFIRMED)."
+          />
+        </CardBody>
+      </Card>
+    );
+  }
+
+  if (folioQuery.isLoading) return <Spinner />;
+
+  const folio = folioQuery.data?.data;
+  if (!folio) {
+    return (
+      <Card>
+        <CardBody>
+          <EmptyState title="Folio introuvable" />
+        </CardBody>
+      </Card>
+    );
+  }
+
+  const balance = folio.balance_cents / 100;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-semibold">Folio — récapitulatif</h3>
+          <Link href={`/reservations/${folio.reservation_id}/folio`}>
+            <Button variant="outline">Voir le détail</Button>
+          </Link>
+        </div>
+      </CardHeader>
+      <CardBody>
+        <div className="grid grid-cols-3 gap-3">
+          <StatCard
+            label="Solde"
+            value={formatCurrency(balance, folio.currency)}
+            variant={balance === 0 ? "success" : "warning"}
+          />
+          <StatCard label="Statut" value={folio.status} />
+          <StatCard
+            label="Ouvert le"
+            value={folio.opened_at ? new Date(folio.opened_at).toLocaleDateString("fr-FR") : "—"}
+          />
+        </div>
+        {folio.lines && folio.lines.length > 0 && (
+          <div className="mt-4">
+            <h4 className="mb-2 text-sm font-medium text-ink-700">
+              Dernières lignes ({Math.min(5, folio.lines.length)})
+            </h4>
+            <ul className="space-y-1 text-sm">
+              {folio.lines.slice(0, 5).map((line) => (
+                <li
+                  key={line.id}
+                  className="flex items-center justify-between border-b border-ink-100 pb-1"
+                >
+                  <div className="flex items-center gap-2">
+                    <Badge variant="info">{line.kind}</Badge>
+                    <span className="text-ink-700">{line.description}</span>
+                  </div>
+                  <span className="font-mono text-xs tabular-nums text-ink-900">
+                    {formatCurrency(line.total_cents / 100, folio.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+// =====================================================================
+// Payments list (Sprint F3-T4 — finally wired up)
+// =====================================================================
+
+function ReservationPayments({ folioId }: { folioId: string | undefined }) {
+  const { session } = useSessionContext();
+  const paymentsQuery = useQuery({
+    queryKey: ["billing", "payments", { folio_id: folioId, per_page: 50 }],
+    queryFn: async () => {
+      if (!session || !folioId) return { data: [], meta: undefined };
+      const client = createApiClient({ session });
+      return client.billing.listPayments({ folio_id: folioId, per_page: 50 });
+    },
+    enabled: !!session && !!folioId,
+  });
+
+  if (!folioId) {
+    return (
+      <Card>
+        <CardBody>
+          <EmptyState
+            title="Aucun paiement"
+            description="Pas de folio associé — les paiements seront visibles dès l'ouverture du folio."
+          />
+        </CardBody>
+      </Card>
+    );
+  }
+
+  if (paymentsQuery.isLoading) return <Spinner />;
+
+  const items = paymentsQuery.data?.data ?? [];
+
+  return (
+    <Card>
+      <CardHeader>
+        <h3 className="text-base font-semibold">
+          Paiements ({items.length})
+        </h3>
+      </CardHeader>
+      <CardBody>
+        {items.length === 0 ? (
+          <EmptyState
+            title="Aucun paiement"
+            description="Aucun paiement enregistré pour le moment."
+          />
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-ink-200 text-left text-xs uppercase tracking-wider text-ink-500">
+                <th className="py-2">Date</th>
+                <th className="py-2">Méthode</th>
+                <th className="py-2">Référence</th>
+                <th className="py-2 text-right">Montant</th>
+                <th className="py-2 text-right">Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((p) => (
+                <tr key={p.id} className="border-b border-ink-100">
+                  <td className="py-2 font-mono text-xs tabular-nums">
+                    {new Date(p.received_at).toLocaleDateString("fr-FR")}
+                  </td>
+                  <td className="py-2">
+                    <Badge variant="info">{p.method}</Badge>
+                  </td>
+                  <td className="py-2 text-xs text-ink-600">
+                    {p.provider_reference ?? "—"}
+                  </td>
+                  <td className="py-2 text-right font-mono text-sm tabular-nums text-ink-900">
+                    {formatCurrency(p.amount, p.currency)}
+                  </td>
+                  <td className="py-2 text-right">
+                    <Badge variant={p.status === "POSTED" ? "success" : "warning"}>
+                      {p.status}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </CardBody>
+    </Card>
   );
 }
 
