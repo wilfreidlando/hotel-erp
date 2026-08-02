@@ -1,6 +1,10 @@
 /**
  * HTTP implementation of `ReservationsRepository`.
  * Talks to /api/v1/reservations/* via `client.reservations.*`.
+ *
+ * Sprint F1-T2 — added checkIn / checkOut / markNoShow implementations
+ * that delegate directly to the backend (no offline queue needed for
+ * backoffice mode).
  */
 import type {
   ApiResponse,
@@ -10,7 +14,12 @@ import type {
 } from "@hotel-erp/domain-types";
 import type { HotelErpClient } from "@hotel-erp/api-client";
 import type { Paginated, Query } from "../core/repository";
-import type { ReservationsRepository } from "./reservations.repository";
+import type {
+  ReservationsRepository,
+  CheckInArgs,
+  CheckOutArgs,
+  MarkNoShowArgs,
+} from "./reservations.repository";
 
 export class HttpReservationsRepository implements ReservationsRepository {
   constructor(private readonly client: HotelErpClient) {}
@@ -37,5 +46,30 @@ export class HttpReservationsRepository implements ReservationsRepository {
     throw new Error(
       "HttpReservationsRepository.watch is not supported — use PowerSyncReservationsRepository",
     );
+  }
+
+  async checkIn(args: CheckInArgs): Promise<Reservation> {
+    const res = await this.client.reservations.checkIn(args.id, {
+      room_id: args.room_id,
+      expected_check_out_time: args.expected_check_out_time,
+      idempotency_key: args.idempotency_key,
+    });
+    return res.data;
+  }
+
+  async checkOut(args: CheckOutArgs): Promise<Reservation> {
+    const res = await this.client.reservations.checkOut(args.id, {
+      idempotency_key: args.idempotency_key,
+      notes: args.notes,
+    });
+    return res.data;
+  }
+
+  async markNoShow(args: MarkNoShowArgs): Promise<Reservation> {
+    const res = await this.client.reservations.markNoShow(args.id, {
+      reason: args.reason,
+      idempotency_key: args.idempotency_key,
+    });
+    return res.data;
   }
 }
