@@ -18,11 +18,25 @@ use Spatie\Browsershot\Browsershot;
  * Pre-requisites in the Docker image: `apt-get install -y chromium` (see
  * Dockerfile). Local dev: `npm i -g puppeteer` and set
  * `PUPPETEER_EXECUTABLE_PATH` in the .env.
+ *
+ * HOTFIX-CHECKLIST Sprint HF1 T8:
+ *   Reload the Invoice with its lines, taxes, and establishment
+ *   relationships before rendering so the Blade template has the data
+ *   it expects. Previously the action received an Invoice that was
+ *   not eager-loaded and the template crashed on
+ *   `$invoice->lines`, `$invoice->taxes`, `$invoice->establishment`.
  */
 final class GenerateInvoicePdfAction extends BaseAction
 {
     public function execute(Invoice $invoice): string
     {
+        $invoice = $invoice->fresh([
+            'lines',
+            'taxes',
+            'establishment',
+            'reservation',
+        ]) ?? $invoice;
+
         $directory = storage_path('app/pdfs/' . substr($invoice->id, 0, 2));
         if (! is_dir($directory)) {
             mkdir($directory, 0755, true);
@@ -57,21 +71,24 @@ final class GenerateInvoicePdfAction extends BaseAction
         $lines = '';
         foreach ($invoice->lines ?? [] as $line) {
             $lines .= sprintf(
-                "  - %s x %s @ %s €  =  %s €\n",
+                "  - %s x %s @ %s %s  =  %s %s\n",
                 $line->description ?? '?',
                 $line->quantity ?? 1,
-                number_format((float) ($line->unit_price_ht ?? 0), 2, '.', ' '),
-                number_format((float) ($line->total_ht ?? 0), 2, '.', ' '),
+                number_format((float) ($line->unit_price ?? 0), 2, '.', ' '),
+                $invoice->currency ?? 'EUR',
+                number_format((float) ($line->amount ?? 0), 2, '.', ' '),
+                $invoice->currency ?? 'EUR',
             );
         }
         return sprintf(
-            "Facture %s\nDate d'émission : %s\nÉtablissement : %s\nClient : %s\n\nLignes :\n%s\nTotal : %s €\n",
+            "Facture %s\nDate d'émission : %s\nÉtablissement : %s\nClient : %s\n\nLignes :\n%s\nTotal : %s %s\n",
             $invoice->number,
             $invoice->issued_at ?? '?',
-            $invoice->establishment_id,
+            $invoice->establishment?->name ?? $invoice->establishment_id ?? '?',
             $invoice->customer_name ?? '?',
             $lines,
-            number_format((float) ($invoice->total ?? $invoice->total_amount ?? 0), 2, '.', ' '),
+            number_format((float) ($invoice->total ?? 0), 2, '.', ' '),
+            $invoice->currency ?? 'EUR',
         );
     }
 }

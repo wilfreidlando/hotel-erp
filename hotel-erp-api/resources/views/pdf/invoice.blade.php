@@ -105,6 +105,15 @@
             display: flex;
             justify-content: space-between;
         }
+        /* HOTFIX Sprint HF1 T8: legal mentions footer (Code de commerce
+           art. L441-3 — French mandatory invoice mentions). */
+        .legal {
+            margin-top: 16px;
+            font-size: 8pt;
+            color: #6b7280;
+            line-height: 1.4;
+        }
+        .legal p { margin: 2px 0; }
     </style>
 </head>
 <body>
@@ -113,14 +122,14 @@
         <div>
             <div class="brand">HOTEL ERP</div>
             <div style="font-size: 9pt; color: #6b7280; margin-top: 4px;">
-                {{ $invoice->establishment?->name ?? config('app.name') }}
+                {{ $invoice->establishment?->legal_name ?? $invoice->establishment?->name ?? config('app.name') }}
             </div>
         </div>
         <div class="meta">
             <strong>Facture n° {{ $invoice->number }}</strong>
-            Émise le {{ \Carbon\Carbon::parse($invoice->issued_at ?? now())->format('d/m/Y') }}<br>
-            @if($invoice->due_date)
-                Échéance {{ \Carbon\Carbon::parse($invoice->due_date)->format('d/m/Y') }}<br>
+            Émise le {{ \Carbon\Carbon::parse($invoice->issued_at ?? $invoice->created_at ?? now())->format('d/m/Y') }}<br>
+            @if($invoice->due_at)
+                Échéance {{ \Carbon\Carbon::parse($invoice->due_at)->format('d/m/Y') }}<br>
             @endif
             @if($invoice->status)
                 <span class="badge badge-{{ $invoice->status }}">{{ $invoice->status }}</span>
@@ -133,15 +142,15 @@
     <div class="doc-info">
         <div class="left">
             <strong style="display: block; margin-bottom: 4px;">Facturé à</strong>
-            {{ $invoice->guest?->first_name }} {{ $invoice->guest?->last_name }}<br>
-            @if($invoice->guest?->email){{ $invoice->guest->email }}<br>@endif
-            @if($invoice->guest?->phone){{ $invoice->guest->phone }}@endif
+            {{ $invoice->customer_name }}<br>
+            @if($invoice->customer_address){{ $invoice->customer_address }}<br>@endif
+            @if($invoice->customer_tax_id)<small>TVA intra: {{ $invoice->customer_tax_id }}</small>@endif
         </div>
         <div class="right">
             <strong style="display: block; margin-bottom: 4px;">Référence séjour</strong>
             {{ $invoice->reservation?->reference }}<br>
-            Arrivée {{ \Carbon\Carbon::parse($invoice->reservation?->check_in_date)->format('d/m/Y') }}<br>
-            Départ {{ \Carbon\Carbon::parse($invoice->reservation?->check_out_date)->format('d/m/Y') }}
+            Arrivée {{ optional($invoice->reservation)->check_in_date?->format('d/m/Y') }}<br>
+            Départ {{ optional($invoice->reservation)->check_out_date?->format('d/m/Y') }}
         </div>
     </div>
 
@@ -150,8 +159,8 @@
             <tr>
                 <th style="width: 50%;">Description</th>
                 <th style="width: 12%;" class="amount">Qté</th>
-                <th style="width: 18%;" class="amount">P.U. HT</th>
-                <th style="width: 20%;" class="amount">Total HT</th>
+                <th style="width: 18%;" class="amount">P.U.</th>
+                <th style="width: 20%;" class="amount">Total</th>
             </tr>
         </thead>
         <tbody>
@@ -159,8 +168,8 @@
                 <tr>
                     <td>{{ $line->description }}</td>
                     <td class="amount">{{ $line->quantity }}</td>
-                    <td class="amount">{{ number_format((float) $line->unit_price_ht, 2, ',', ' ') }} €</td>
-                    <td class="amount">{{ number_format((float) $line->total_ht, 2, ',', ' ') }} €</td>
+                    <td class="amount">{{ number_format((float) $line->unit_price, 2, ',', ' ') }} {{ $invoice->currency }}</td>
+                    <td class="amount">{{ number_format((float) $line->amount, 2, ',', ' ') }} {{ $invoice->currency }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -169,22 +178,69 @@
     <div class="totals">
         <div class="row">
             <div class="label">Sous-total HT</div>
-            <div class="value">{{ number_format((float) ($invoice->subtotal_ht ?? $invoice->subtotal), 2, ',', ' ') }} €</div>
+            <div class="value">{{ number_format((float) ($invoice->subtotal ?? 0), 2, ',', ' ') }} {{ $invoice->currency }}</div>
         </div>
         <div class="row">
             <div class="label">TVA</div>
-            <div class="value">{{ number_format((float) ($invoice->tax_total ?? 0), 2, ',', ' ') }} €</div>
+            <div class="value">{{ number_format((float) ($invoice->tax_total ?? 0), 2, ',', ' ') }} {{ $invoice->currency }}</div>
         </div>
         <div class="row grand">
             <div class="label">Total TTC</div>
-            <div class="value">{{ number_format((float) ($invoice->total ?? $invoice->total_amount), 2, ',', ' ') }} €</div>
+            <div class="value">{{ number_format((float) ($invoice->total ?? 0), 2, ',', ' ') }} {{ $invoice->currency }}</div>
         </div>
+        @if(($invoice->paid_amount ?? 0) > 0)
+            <div class="row">
+                <div class="label">Réglé</div>
+                <div class="value">{{ number_format((float) $invoice->paid_amount, 2, ',', ' ') }} {{ $invoice->currency }}</div>
+            </div>
+            <div class="row grand">
+                <div class="label">Solde dû</div>
+                <div class="value">{{ number_format((float) $invoice->balance, 2, ',', ' ') }} {{ $invoice->currency }}</div>
+            </div>
+        @endif
+    </div>
+
+    @if($invoice->taxes && $invoice->taxes->count())
+    <div style="margin-top: 16px;">
+        <strong style="font-size: 9pt;">Détail des taxes</strong>
+        <table>
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Libellé</th>
+                    <th class="amount">Taux</th>
+                    <th class="amount">Base</th>
+                    <th class="amount">Montant</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($invoice->taxes as $tax)
+                    <tr>
+                        <td>{{ $tax->tax_code }}</td>
+                        <td>{{ $tax->tax_label }}</td>
+                        <td class="amount">{{ number_format((float) $tax->rate * 100, 2, ',', ' ') }}%</td>
+                        <td class="amount">{{ number_format((float) $tax->base, 2, ',', ' ') }} {{ $invoice->currency }}</td>
+                        <td class="amount">{{ number_format((float) $tax->amount, 2, ',', ' ') }} {{ $invoice->currency }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    @endif
+
+    <div class="legal">
+        @if($invoice->establishment)
+            <p><strong>{{ $invoice->establishment->legal_name ?? $invoice->establishment->name }}</strong>
+                @if($invoice->establishment->tax_id) — N° TVA: {{ $invoice->establishment->tax_id }}@endif
+            </p>
+        @endif
+        <p>Conditions de paiement: payable à réception. En cas de retard, pénalités de 3 fois le taux d'intérêt légal et indemnité forfaitaire de recouvrement de 40€ (art. L441-3 et D441-5 du Code de commerce).</p>
+        <p>Pas d'escompte pour règlement anticipé. Aucun acompte ne constitue un droit acquis à une remise.</p>
     </div>
 
     <footer>
         <div>
             {{ $invoice->establishment?->name ?? config('app.name') }}
-            @if($invoice->establishment?->tax_id) — TVA {{ $invoice->establishment->tax_id }}@endif
         </div>
         <div>Page générée le {{ now()->format('d/m/Y H:i') }}</div>
     </footer>
