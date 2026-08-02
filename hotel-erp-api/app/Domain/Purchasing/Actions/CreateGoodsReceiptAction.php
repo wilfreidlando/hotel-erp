@@ -113,7 +113,7 @@ final class CreateGoodsReceiptAction extends BaseAction
                         source_type: 'purchase_order_receipt',
                         source_id: $receipt->id,
                         reason: "Receipt {$receiptNumber} for PO {$po->number}",
-                        stock_operation_id: 'gr-' . $receipt->id . '-' . $poLine->id,
+                        stock_operation_id: UuidV7::generate(), // HF1 T9 — real UUID instead of 'gr-{uuid}-{uuid}'
                         actor_user_id: $actorUserId,
                         lot_reference: $line['lot_reference'] ?? null,
                         expiry_date: isset($line['expiry_date']) ? new \DateTimeImmutable($line['expiry_date']) : null,

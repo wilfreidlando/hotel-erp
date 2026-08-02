@@ -121,7 +121,7 @@ final class CreateStockTransferAction extends BaseAction
                     source_type: 'stock_transfer',
                     source_id: $transfer->id,
                     reason: $input->reason ?? "Transfer {$reference}",
-                    stock_operation_id: $opBase . '-OUT',
+                    stock_operation_id: UuidV7::generate(), // HF1 T9 — real UUID per line
                     actor_user_id: $actorUserId,
                     lot_reference: $line['lot_reference'] ?? null,
                 ));
@@ -137,7 +137,7 @@ final class CreateStockTransferAction extends BaseAction
                     source_type: 'stock_transfer',
                     source_id: $transfer->id,
                     reason: $input->reason ?? "Transfer {$reference}",
-                    stock_operation_id: $opBase . '-IN',
+                    stock_operation_id: UuidV7::generate(), // HF1 T9 — distinct UUID
                     actor_user_id: $actorUserId,
                     lot_reference: $line['lot_reference'] ?? null,
                 ));
