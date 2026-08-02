@@ -38,7 +38,7 @@ const STATUS_LABELS: Record<string, string> = {
  */
 export function KitchenDisplayPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const [station, setStation] = useState<string>("");
   const qc = useQueryClient();
 
