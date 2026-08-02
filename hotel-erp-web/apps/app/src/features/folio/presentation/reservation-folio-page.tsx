@@ -35,6 +35,7 @@ import {
 import { PageHeader } from "@/presentation/primitives/page-header";
 import { EmptyState } from "@/presentation/primitives/empty-state";
 import { useFolioList, useFolio, useFolioLines, useCloseFolio } from "@/features/folio/hooks";
+import { AuditTimeline } from "@/features/audit/presentation/audit-timeline";
 import {
   availableFolioActions,
   type FolioStatus,
@@ -212,14 +213,7 @@ function FolioDetail({
         </TabsContent>
 
         <TabsContent value="audit">
-          <Card>
-            <CardBody>
-              <EmptyState
-                title="Historique"
-                description="Voir l'onglet Audit pour le détail des modifications."
-              />
-            </CardBody>
-          </Card>
+          <AuditTimeline entity="folio" entityId={folioId} />
         </TabsContent>
       </Tabs>
     </>
