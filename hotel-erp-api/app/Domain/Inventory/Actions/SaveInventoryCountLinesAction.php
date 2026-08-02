@@ -58,6 +58,7 @@ final class SaveInventoryCountLinesAction extends BaseAction
                     ],
                     [
                         'id' => UuidV7::generate(),
+                        'establishment_id' => $session->establishment_id, // HF1 T7
                         'theoretical_qty' => $theoretical,
                         'counted_qty' => $counted,
                         'variance_qty' => $variance,

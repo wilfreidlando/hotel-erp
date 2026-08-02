@@ -102,6 +102,7 @@ final class CreateStockTransferAction extends BaseAction
 
                 StockTransferLine::create([
                     'id' => UuidV7::generate(),
+                    'establishment_id' => $input->establishment_id, // HF1 T7
                     'transfer_id' => $transfer->id,
                     'stock_item_id' => $line['stock_item_id'],
                     'quantity' => $qty,

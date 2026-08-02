@@ -6,6 +6,7 @@ namespace App\Domain\Inventory\Models;
 
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Ids\UuidV7;
+use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Variance = counted - theoretical. On validation, the variance
  * drives an INVENTORY_ADJUSTMENT movement.
  *
+ * HOTFIX-CHECKLIST Sprint HF1 T7:
+ *   Added `establishment_id` to fillable + BelongsToTenant trait.
+ *
  * @property string $id
+ * @property string $establishment_id
  * @property string $count_id
  * @property string $stock_item_id
  * @property string $theoretical_qty
@@ -30,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class StockInventoryCountLine extends Model
 {
+    use BelongsToTenant;
     use HasFactory;
     use HasUuids;
     use ObservesAuditable;
@@ -37,7 +43,8 @@ class StockInventoryCountLine extends Model
     protected $table = 'stock_inventory_count_lines';
 
     protected $fillable = [
-        'count_id', 'stock_item_id', 'theoretical_qty', 'counted_qty',
+        'establishment_id', 'count_id', 'stock_item_id',
+        'theoretical_qty', 'counted_qty',
         'variance_qty', 'unit_cost', 'variance_cost', 'justification',
         'lot_reference',
     ];
