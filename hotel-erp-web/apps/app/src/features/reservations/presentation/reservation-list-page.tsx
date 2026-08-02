@@ -21,8 +21,9 @@ import {
 import { useReservationList } from "./use-reservations";
 import { useMarkNoShow } from "@/features/check-in/presentation/use-check-in-out";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
+import { useFolioList } from "@/features/folio/hooks";
 import { CheckInSheet } from "@/features/check-in/presentation/check-in-sheet";
-import { CheckOutSheet } from "@/features/check-in/presentation/check-out-sheet";
+import { CheckOutFlow } from "@/features/check-in/presentation/check-out-flow";
 import { NoShowDialog } from "@/features/check-in/presentation/no-show-dialog";
 import type { Reservation, ReservationStatus, Room } from "@hotel-erp/domain-types";
 import {
@@ -242,7 +243,7 @@ export function ReservationListPage() {
       )}
 
       {checkOutFor && (
-        <CheckOutSheet
+        <CheckOutFlow
           reservationId={checkOutFor.id}
           onClose={() => setCheckOutFor(null)}
           onSuccess={() => setCheckOutFor(null)}
