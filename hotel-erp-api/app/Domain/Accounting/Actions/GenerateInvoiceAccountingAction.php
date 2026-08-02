@@ -18,6 +18,14 @@ use App\Domain\Billing\Events\InvoiceIssued;
  *
  * Idempotent on (invoice.id, source_module='M30_BILLING'): we look
  * up existing entries and return them without re-posting.
+ *
+ * HOTFIX-CHECKLIST Sprint HF1 T12:
+ *   - Reads real Invoice fields (`total`, `subtotal`, `tax_total`)
+ *     instead of the non-existent `total_amount` / `tax_amount`.
+ *   - Converts decimal amounts to integer cents before posting to the
+ *     double-entry ledger (`decimal_cents = amount * 100`).
+ *   - Guards against issued_at being null on freshly-created
+ *     invoices by falling back to now().
  */
 final class GenerateInvoiceAccountingAction extends BaseAction
 {
@@ -40,11 +48,20 @@ final class GenerateInvoiceAccountingAction extends BaseAction
                 return null;
             }
 
-            $totalTtc = (int) $invoice->total_amount;
-            $totalHt = (int) ($totalTtc - (int) $invoice->tax_amount);
-            $totalTva = (int) $invoice->tax_amount;
-            if ($totalTtc <= 0) {
+            // HF1 T12: read real Invoice fields, convert to integer cents.
+            $totalTtcCents = (int) round(((float) $invoice->total) * 100);
+            $totalHtCents = (int) round(((float) $invoice->subtotal) * 100);
+            $totalTvaCents = (int) round(((float) $invoice->tax_total) * 100);
+
+            if ($totalTtcCents <= 0) {
                 return null;
+            }
+
+            // Reconciliation check: HT + TVA must equal TTC. If the
+            // snapshot is inconsistent (e.g. legacy invoice with
+            // tax_amount field), recompute TVA from the diff.
+            if ($totalHtCents + $totalTvaCents !== $totalTtcCents) {
+                $totalTvaCents = $totalTtcCents - $totalHtCents;
             }
 
             // Find or auto-create the standard PCG accounts.
@@ -52,31 +69,33 @@ final class GenerateInvoiceAccountingAction extends BaseAction
             $this->ensureAccount($invoice->establishment_id, '706', 'Ventes de marchandises');
             $this->ensureAccount($invoice->establishment_id, '4457', 'TVA collectée');
 
+            $issuedAt = $invoice->issued_at ?? now();
+
             return $this->post->execute([
                 'establishment_id' => $invoice->establishment_id,
-                'journal_code' => 'VE',
-                'fiscal_year' => (int) $invoice->issued_at?->format('Y') ?? (int) now()->format('Y'),
-                'fiscal_month' => (int) $invoice->issued_at?->format('n') ?? (int) now()->format('n'),
-                'entry_date' => $invoice->issued_at?->toDateString() ?? now()->toDateString(),
+                'journal_code' => JournalType::SALES->value,
+                'fiscal_year' => (int) $issuedAt->format('Y'),
+                'fiscal_month' => (int) $issuedAt->format('n'),
+                'entry_date' => $issuedAt->toDateString(),
                 'document_ref' => $invoice->number,
                 'lines' => [
                     [
                         'account_code' => '411',
-                        'debit_cents' => $totalTtc,
+                        'debit_cents' => $totalTtcCents,
                         'label' => sprintf('Client %s', $invoice->customer_name ?? $invoice->number),
                         'source_module' => 'M30_BILLING',
                         'source_id' => $invoice->id,
                     ],
                     [
                         'account_code' => '706',
-                        'credit_cents' => $totalHt,
+                        'credit_cents' => $totalHtCents,
                         'label' => sprintf('Vente %s', $invoice->number),
                         'source_module' => 'M30_BILLING',
                         'source_id' => $invoice->id,
                     ],
                     [
                         'account_code' => '4457',
-                        'credit_cents' => $totalTva,
+                        'credit_cents' => $totalTvaCents,
                         'label' => sprintf('TVA collectée %s', $invoice->number),
                         'source_module' => 'M30_BILLING',
                         'source_id' => $invoice->id,
