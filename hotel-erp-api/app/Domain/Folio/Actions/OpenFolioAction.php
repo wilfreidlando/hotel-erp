@@ -45,9 +45,11 @@ final class OpenFolioAction extends BaseAction
                 }
             }
 
+            $folioType = $input->folio_type ?? 'GUEST';
             $existing = Folio::query()
                 ->where('establishment_id', $input->establishment_id)
                 ->where('reservation_id', $input->reservation_id)
+                ->where('folio_type', $folioType)
                 ->first();
             if ($existing !== null) {
                 return $existing;
@@ -62,6 +64,8 @@ final class OpenFolioAction extends BaseAction
                 'establishment_id' => $input->establishment_id,
                 'reservation_id' => $input->reservation_id,
                 'guest_id' => $input->guest_id,
+                'folio_type' => $folioType,
+                'city_ledger_account_id' => $input->city_ledger_account_id ?? null,
                 'status' => FolioStatus::OPEN->value,
                 'currency' => $input->currency,
                 'balance_cents' => 0,

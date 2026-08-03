@@ -49,6 +49,7 @@ class Folio extends Model
 
     protected $fillable = [
         'establishment_id', 'reservation_id', 'guest_id',
+        'folio_type', 'city_ledger_account_id',
         'status', 'currency', 'balance_cents',
         'opened_at', 'opened_by_user_id',
         'closed_at', 'closed_by_user_id',
