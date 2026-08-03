@@ -148,3 +148,35 @@ export function useCancelReservation() {
     onError: (err) => toast.error(err.message),
   });
 }
+
+/**
+ * Sprint M3 — Transfer a reservation to a different room (rehousing).
+ * Wraps `client.reservations.transfer()`; invalidates both reservations
+ * and rooms queries so the desk sees the room status change immediately.
+ */
+export function useTransferRoom() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<
+    Reservation,
+    ApiError,
+    { reservationId: string; input: { to_room_id: string; reason?: string } }
+  >({
+    mutationFn: async ({ reservationId, input }) => {
+      if (!session) throw new Error("Non authentifié.");
+      const client = createApiClient({ session });
+      const res = await client.reservations.transfer(reservationId, {
+        to_room_id: input.to_room_id,
+        reason: input.reason ?? "",
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
+      qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
+      toast.success("Réservation transférée.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
