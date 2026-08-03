@@ -23,6 +23,8 @@ import {
   useSendReminder,
   useWriteOff,
 } from "./use-billing";
+import { formatCurrency } from "@/presentation/formatters";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 import { useEstablishmentId } from "@hotel-erp/state";
 import type { Invoice, InvoiceStatus, Receivable, CityLedgerAccount } from "@hotel-erp/domain-types";
 
@@ -89,6 +91,9 @@ export function BillingPage() {
 function InvoicesTab() {
   const establishmentId = useEstablishmentId();
   const { data, isLoading } = useInvoiceList({ establishment_id: establishmentId ?? undefined });
+  // F6-T3 — currency conversion: a USD invoice in an EUR-based
+  // establishment shows "X USD ≈ Y EUR" below the base amount.
+  const fx = useCurrencyConversion();
 
   if (isLoading) return <PageSpinner label="Chargement des factures…" />;
 
@@ -130,26 +135,39 @@ function InvoicesTab() {
               header: "Total",
               align: "right",
               cell: (i) => (
-                <span className="font-mono text-sm tabular-nums text-ink-900">
-                  {i.total} {i.currency}
-                </span>
+                <div className="font-mono text-sm tabular-nums text-ink-900">
+                  <div>{formatCurrency(i.total, i.currency)}</div>
+                  {i.currency !== fx.base && (
+                    <div className="text-xs text-ink-500">
+                      ≈ {fx.formatBase(Number(i.total))}
+                    </div>
+                  )}
+                </div>
               ),
             },
             {
               key: "balance",
               header: "Solde",
               align: "right",
-              cell: (i) => (
-                <span
-                  className={
-                    i.balance === "0.00" || i.balance === "0"
-                      ? "font-mono text-sm tabular-nums text-emerald-700"
-                      : "font-mono text-sm tabular-nums text-ruby-700"
-                  }
-                >
-                  {i.balance} {i.currency}
-                </span>
-              ),
+              cell: (i) => {
+                const isPaid = i.balance === "0.00" || i.balance === "0";
+                return (
+                  <div
+                    className={
+                      isPaid
+                        ? "font-mono text-sm tabular-nums text-emerald-700"
+                        : "font-mono text-sm tabular-nums text-ruby-700"
+                    }
+                  >
+                    <div>{formatCurrency(i.balance, i.currency)}</div>
+                    {!isPaid && i.currency !== fx.base && (
+                      <div className="text-xs text-ink-500">
+                        ≈ {fx.formatBase(Number(i.balance))}
+                      </div>
+                    )}
+                  </div>
+                );
+              },
             },
             {
               key: "issued",
