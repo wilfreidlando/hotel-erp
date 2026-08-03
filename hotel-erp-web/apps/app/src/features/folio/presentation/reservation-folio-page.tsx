@@ -35,6 +35,8 @@ import {
 import { PageHeader } from "@/presentation/primitives/page-header";
 import { EmptyState } from "@/presentation/primitives/empty-state";
 import { useFolioList, useFolio, useFolioLines, useCloseFolio } from "@/features/folio/hooks";
+import { PostChargeDialog } from "./post-charge-dialog";
+import { PaymentDialog as FolioPaymentDialog } from "@/features/check-in/presentation/payment-dialog";
 import { AuditTimeline } from "@/features/audit/presentation/audit-timeline";
 import {
   availableFolioActions,
@@ -101,6 +103,10 @@ function FolioDetail({
   const linesQuery = useFolioLines(folioId);
   const closeFolio = useCloseFolio();
 
+  // F5-T5 — sheet state for the 3 dialogs.
+  const [chargeDialogOpen, setChargeDialogOpen] = React.useState(false);
+  const [paymentDialogOpen, setPaymentDialogOpen] = React.useState(false);
+
   if (folioQuery.isLoading || linesQuery.isLoading) return <Spinner />;
 
   const folio = folioQuery.data?.data;
@@ -108,7 +114,11 @@ function FolioDetail({
 
   const lines = linesQuery.data?.data ?? [];
 
-  const canClose = availableFolioActions(folioStatus).includes("close");
+  // F5-T5 — state machine mirror: derive all button enablements from
+  // a single function. Backend transitions are encoded in
+  // FolioStatus on the Laravel side; this UI mirror follows.
+  const folioActions = availableFolioActions(folio.status);
+  const canClose = folioActions.includes("close");
 
   return (
     <>
@@ -140,17 +150,35 @@ function FolioDetail({
         <TabsContent value="lines">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-semibold">Lignes du folio</h3>
-                {canClose && (
-                  <Button
-                    variant="primary"
-                    disabled={closeFolio.isPending || folio.balance_cents !== 0}
-                    onClick={() => closeFolio.mutate(folioId)}
-                  >
-                    Clôturer le folio
-                  </Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {folioActions.includes("postCharge") && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setChargeDialogOpen(true)}
+                    >
+                      + Poster une charge
+                    </Button>
+                  )}
+                  {folioActions.includes("recordPayment") && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setPaymentDialogOpen(true)}
+                    >
+                      + Enregistrer un paiement
+                    </Button>
+                  )}
+                  {canClose && (
+                    <Button
+                      variant="primary"
+                      disabled={closeFolio.isPending || folio.balance_cents !== 0}
+                      onClick={() => closeFolio.mutate(folioId)}
+                    >
+                      Clôturer le folio
+                    </Button>
+                  )}
+                </div>
               </div>
             </CardHeader>
             <CardBody>
@@ -216,6 +244,21 @@ function FolioDetail({
           <AuditTimeline entity="folio" entityId={folioId} />
         </TabsContent>
       </Tabs>
+
+      {/* F5-T5 — manual operations driven by state machine mirror */}
+      {chargeDialogOpen && (
+        <PostChargeDialog
+          folioId={folioId}
+          open={chargeDialogOpen}
+          onClose={() => setChargeDialogOpen(false)}
+        />
+      )}
+      {paymentDialogOpen && (
+        <FolioPaymentDialog
+          folioId={folioId}
+          onClose={() => setPaymentDialogOpen(false)}
+        />
+      )}
     </>
   );
 }
