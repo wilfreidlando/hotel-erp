@@ -143,6 +143,8 @@ class DomainServiceProvider extends ServiceProvider
         WorkflowDefinition::class,
         WorkflowStep::class,
         WorkflowTransition::class,
+        \App\Domain\Configuration\Models\Executions\WorkflowExecution::class,
+        \App\Domain\Configuration\Models\Executions\WorkflowStepLog::class,
         Establishment::class,
         Terminal::class,
         Guest::class,
