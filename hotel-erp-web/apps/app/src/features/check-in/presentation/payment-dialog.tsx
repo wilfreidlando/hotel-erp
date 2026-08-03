@@ -1,22 +1,25 @@
 "use client";
 
 /**
- * PaymentDialog — Sprint F2-T2 (split).
+ * PaymentDialog — Sprint F2-T2 (split) + F5-T1 (Zod).
  *
  * Modal dédié à l'enregistrement d'un paiement sur un folio, avec :
  *   - méthodes de paiement (CASH, CARD, BANK_TRANSFER, CHECK, VOUCHER, ONLINE_GATEWAY)
  *   - montant pré-rempli avec le solde restant
  *   - référence optionnelle
- *   - liste des paiements déjà enregistrés (pour split-bill)
+ *   - liste des paiements déjà enregistrés (split-bill)
  *
- * Validation Zod via recordPaymentSchema. Consomme useRecordFolioPayment
- * (PowerSync offline-first) ou useCreatePayment (HTTP fallback).
+ * Validation Zod via react-hook-form + zodResolver (Sprint F5-T1).
+ * Consomme useRecordFolioPayment (PowerSync offline-first) ou
+ * useCreatePayment (HTTP fallback).
  *
  * Après paiement réussi, invalide `queryKeys.folios.detail(folioId)` et
  * notifie le parent via onPaid() avec le nouveau balance.
  */
 
 import * as React from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
   Button,
@@ -27,9 +30,8 @@ import {
   useToast,
 } from "@/presentation/primitives";
 import { Modal } from "@/presentation/primitives/sheet";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useSessionContext } from "@/application/session/session-provider";
-import { useQuery } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
 import { queryKeys } from "@hotel-erp/query";
 import {
@@ -49,7 +51,7 @@ const PAYMENT_METHODS = [
   { value: "ONLINE_GATEWAY", label: "Paiement en ligne" },
 ] as const;
 
-type PaymentMethod = (typeof PAYMENT_METHODS)[number]["value"];
+type PaymentFormValues = z.infer<typeof recordPaymentSchema>;
 
 interface Props {
   folioId: UUID;
@@ -80,21 +82,38 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
     enabled: !!session,
   });
 
-  // Local form state.
-  const [method, setMethod] = React.useState<PaymentMethod>("CARD");
-  const [amount, setAmount] = React.useState("");
-  const [reference, setReference] = React.useState("");
-  const [error, setError] = React.useState<string | null>(null);
-
   const folio = folioQuery.data?.data;
   const balanceCents = folio?.balance_cents ?? 0;
   const currency = folio?.currency ?? "EUR";
   const previousPayments = paymentsQuery.data?.data ?? [];
 
-  // Pre-fill the amount when the folio first loads.
+  // F5-T1 — react-hook-form + zodResolver.
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors, isSubmitting, isValid },
+  } = useForm<PaymentFormValues>({
+    resolver: zodResolver(recordPaymentSchema),
+    defaultValues: {
+      folio_id: folioId,
+      method: "CARD",
+      amount: 0,
+      currency,
+      provider_reference: undefined,
+    },
+    mode: "onChange",
+  });
+
+  const amount = watch("amount");
+
+  // Pre-fill the amount with the remaining balance when the folio loads.
   React.useEffect(() => {
-    if (folio && !amount && balanceCents > 0) {
-      setAmount((balanceCents / 100).toFixed(2));
+    if (folio && balanceCents > 0) {
+      setValue("amount", balanceCents / 100, { shouldValidate: true });
+      setValue("currency", currency, { shouldValidate: false });
+      setValue("folio_id", folioId, { shouldValidate: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folio?.id, balanceCents]);
@@ -103,43 +122,23 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
     (sum, p) => sum + Number(p.amount ?? 0),
     0,
   );
-  const recordedTotalCents = Math.round(recordedTotal * 100);
-  const remainingAfterRecorded = balanceCents - recordedTotalCents;
 
-  const submit = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    setError(null);
-    const parsed = recordPaymentSchema.safeParse({
-      folio_id: folioId,
-      method,
-      amount: parseFloat(amount || "0"),
-      currency,
-      provider_reference: reference || undefined,
-    });
-    if (!parsed.success) {
-      setError(parsed.error.errors[0]?.message ?? "Formulaire invalide.");
-      return;
-    }
-
+  const onSubmit = handleSubmit(async (values) => {
     try {
-      // F2-T2 — preferred path is the folio-specific endpoint
-      // (atomically updates balance_cents on the same row).
       let newBalanceCents = 0;
       if (folio) {
         const res = await recordFolioPayment.mutateAsync({
-          ...parsed.data,
-          amount: parsed.data.amount.toString(),
+          ...values,
+          amount: String(values.amount),
         });
         newBalanceCents = res.balance_cents;
       } else {
-        // Fallback: post via /billing/payments with folio_id.
         await createPayment.mutateAsync({
-          ...parsed.data,
-          amount: parsed.data.amount.toString(),
+          ...values,
+          amount: String(values.amount),
           folio_id: folioId,
           kind: "SETTLEMENT",
         });
-        // Re-fetch to get the updated balance.
         const refetched = await qc.fetchQuery({
           queryKey: queryKeys.folios.detail(folioId),
         });
@@ -152,20 +151,18 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
           ? "Folio soldé. Vous pouvez procéder au check-out."
           : `Paiement enregistré. Solde restant : ${formatCurrency(newBalanceCents / 100, currency)}`,
       );
-      setAmount("0");
-      setReference("");
 
       if (newBalanceCents <= 0) {
         onFullyPaid?.();
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erreur lors du paiement.");
+      toast.error(e instanceof Error ? e.message : "Erreur lors du paiement.");
     }
-  };
+  });
 
   return (
     <Modal title="Encaisser un paiement" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={onSubmit} className="space-y-4">
         <Card>
           <CardHeader>
             <p className="text-xs uppercase tracking-wider text-ink-500">
@@ -186,8 +183,7 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
             {previousPayments.length > 0 && (
               <p className="mt-1 text-xs text-ink-500">
                 {previousPayments.length} paiement(s) déjà enregistré(s)
-                pour un total de{" "}
-                {formatCurrency(recordedTotal, currency)}.
+                pour un total de {formatCurrency(recordedTotal, currency)}.
               </p>
             )}
           </CardHeader>
@@ -198,9 +194,10 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
                   Méthode
                 </span>
                 <select
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                  className="mt-1 w-full rounded-md border border-ink-200 bg-canvas px-3 py-2 text-sm"
+                  {...register("method")}
+                  className={`mt-1 w-full rounded-md border bg-canvas px-3 py-2 text-sm ${
+                    errors.method ? "border-ruby-300" : "border-ink-200"
+                  }`}
                 >
                   {PAYMENT_METHODS.map((m) => (
                     <option key={m.value} value={m.value}>
@@ -218,12 +215,17 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
                   step="0.01"
                   min="0"
                   max={balanceCents / 100}
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  {...register("amount", { valueAsNumber: true })}
+                  className={`mt-1 w-full rounded-md border bg-canvas px-3 py-2 text-sm ${
+                    errors.amount ? "border-ruby-300" : "border-ink-200"
+                  }`}
                   placeholder="0.00"
-                  className="mt-1 w-full rounded-md border border-ink-200 bg-canvas px-3 py-2 text-sm"
-                  required
                 />
+                {errors.amount && (
+                  <p className="mt-1 text-xs text-ruby-600">
+                    {errors.amount.message}
+                  </p>
+                )}
               </label>
               <label className="block sm:col-span-2">
                 <span className="text-xs uppercase tracking-wider text-ink-500">
@@ -231,19 +233,13 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
                 </span>
                 <input
                   type="text"
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
+                  {...register("provider_reference")}
                   placeholder="Ex: numéro d'autorisation CB, n° de chèque..."
                   maxLength={255}
                   className="mt-1 w-full rounded-md border border-ink-200 bg-canvas px-3 py-2 text-sm"
                 />
               </label>
             </div>
-            {error && (
-              <p className="text-xs text-ruby-600 bg-ruby-50 border border-ruby-200 rounded-md px-3 py-2">
-                {error}
-              </p>
-            )}
           </CardBody>
         </Card>
 
@@ -284,24 +280,19 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
         )}
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
             Annuler
           </Button>
           <Button
             type="submit"
             variant="primary"
-            disabled={
-              recordFolioPayment.isPending ||
-              createPayment.isPending ||
-              balanceCents === 0 ||
-              parseFloat(amount || "0") <= 0
-            }
+            disabled={isSubmitting || !isValid || balanceCents === 0 || (amount ?? 0) <= 0}
           >
-            {recordFolioPayment.isPending || createPayment.isPending
+            {isSubmitting
               ? "Enregistrement..."
               : balanceCents === 0
                 ? "Folio soldé"
-                : `Encaisser ${formatCurrency(parseFloat(amount || "0"), currency)}`}
+                : `Encaisser ${formatCurrency(amount ?? 0, currency)}`}
           </Button>
         </div>
       </form>

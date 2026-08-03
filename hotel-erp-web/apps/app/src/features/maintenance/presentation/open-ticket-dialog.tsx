@@ -1,20 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { Wrench, X } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Wrench } from "lucide-react";
 import {
   Button,
   Input,
   Textarea,
   Select,
-  Field,
   Sheet,
 } from "@/presentation/primitives";
 import { useOpenMaintenanceTicket } from "./use-maintenance-mutations";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
+import { createMaintenanceTicketSchema } from "../schemas/maintenance.schema";
 import {
   PRIORITY_LABELS,
-  PRIORITY_TONE,
 } from "../domain/maintenance";
 import { cn } from "@hotel-erp/utils";
 import type { MaintenancePriority } from "@hotel-erp/domain-types";
@@ -26,6 +28,8 @@ const PRIORITY_OPTIONS: MaintenancePriority[] = [
   "URGENT",
 ];
 
+type FormValues = z.infer<typeof createMaintenanceTicketSchema>;
+
 export interface OpenTicketDialogProps {
   open: boolean;
   onClose: () => void;
@@ -35,12 +39,13 @@ export interface OpenTicketDialogProps {
 /**
  * Modal for opening a maintenance ticket.
  *
- * Form fields mirror `OpenMaintenanceTicketRequest` rules:
+ * F5-T1 — react-hook-form + zodResolver for real-time validation.
+ * Mirrors `OpenMaintenanceTicketRequest` rules:
  *   room_id      required, uuid, fetched from the live rooms list
  *   title        required, 3..128 chars
- *   description  required, 5..2000 chars
+ *   description  required, 10..2000 chars (from Zod schema)
  *   priority     one of LOW/NORMAL/HIGH/URGENT (default NORMAL)
- *   category     optional, max 64 chars
+ *   category     one of the 8 maintenance categories
  *   assigned_to  optional, uuid (NOT exposed in UI — see backlog)
  */
 export function OpenTicketDialog({
@@ -52,163 +57,185 @@ export function OpenTicketDialog({
   const rooms = roomsResp?.data ?? [];
   const open_ = useOpenMaintenanceTicket();
 
-  const [roomId, setRoomId] = React.useState(defaultRoomId ?? "");
-  const [title, setTitle] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [priority, setPriority] = React.useState<MaintenancePriority>("NORMAL");
-  const [category, setCategory] = React.useState("");
-  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({
+    resolver: zodResolver(createMaintenanceTicketSchema),
+    defaultValues: {
+      room_id: defaultRoomId ?? "",
+      title: "",
+      description: "",
+      priority: "NORMAL",
+      category: "OTHER",
+    },
+    mode: "onChange",
+  });
 
+  // Sync defaultRoomId when it changes (e.g. opened from a specific room).
   React.useEffect(() => {
-    if (open) {
-      setRoomId(defaultRoomId ?? "");
-      setTitle("");
-      setDescription("");
-      setPriority("NORMAL");
-      setCategory("");
-      setErrors({});
-    }
-  }, [open, defaultRoomId]);
+    if (defaultRoomId) setValue("room_id", defaultRoomId);
+  }, [defaultRoomId, setValue]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const localErrors: Record<string, string> = {};
-    if (!roomId) localErrors.room_id = "Sélectionnez une chambre.";
-    if (title.trim().length < 3) {
-      localErrors.title = "Le titre doit contenir au moins 3 caractères.";
-    }
-    if (description.trim().length < 5) {
-      localErrors.description = "Décrivez la panne (5 caractères minimum).";
-    }
-    setErrors(localErrors);
-    if (Object.keys(localErrors).length > 0) return;
-
-    open_.mutate(
-      {
-        room_id: roomId,
-        title: title.trim(),
-        description: description.trim(),
-        priority,
-        category: category.trim() || null,
-      },
-      {
-        onSuccess: () => onClose(),
-      },
-    );
-  };
+  const onSubmit = handleSubmit(async (values) => {
+    await open_.mutateAsync({
+      room_id: values.room_id || null,
+      title: values.title,
+      description: values.description,
+      priority: values.priority,
+      category: values.category,
+    });
+    reset();
+    onClose();
+  });
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title="Ouvrir un ticket de maintenance"
-      description="La chambre sera bloquée automatiquement jusqu'à clôture."
-    >
-      <form onSubmit={submit} className="flex flex-col gap-5 px-6 pb-8 pt-6">
-        <Field label="Chambre concernée" required error={errors.room_id}>
-          <Select
-            value={roomId}
-            onChange={(e) => setRoomId(e.target.value)}
-            invalid={!!errors.room_id}
-          >
-            <option value="">— Sélectionner —</option>
-            {rooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                Chambre {r.number} · Étage {r.floor ?? "—"} · {r.status_label ?? r.status}
-              </option>
-            ))}
-          </Select>
-        </Field>
+    <Sheet open={open} onClose={onClose} side="right">
+      <form
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5 px-6 pb-8 pt-6"
+      >
+        <header className="flex items-center gap-3 border-b border-ink-100 pb-4">
+          <div className="grid h-10 w-10 place-items-center rounded-md bg-gold-50 text-gold-700">
+            <Wrench className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-lg text-ink-900">
+              Nouveau ticket maintenance
+            </h2>
+            <p className="text-xs text-ink-500">
+              Crée un ticket OPEN — le technicien le prendra en charge.
+            </p>
+          </div>
+        </header>
 
-        <Field
-          label="Titre de la panne"
-          required
-          error={errors.title}
-          hint="Court et explicite (ex. Fuite robinet salle de bain)"
-        >
-          <Input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Fuite robinet salle de bain"
-            invalid={!!errors.title}
-            maxLength={128}
-          />
-        </Field>
-
-        <Field
-          label="Description détaillée"
-          required
-          error={errors.description}
-          hint="Constat, heure d'observation, conséquences…"
-        >
-          <Textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={4}
-            placeholder="Le robinet fuit en continu depuis ce matin…"
-            invalid={!!errors.description}
-            maxLength={2000}
-          />
-        </Field>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Priorité" required>
+        <div className="space-y-4">
+          {/* Room */}
+          <label className="block">
+            <span className="text-xs uppercase tracking-wider text-ink-500">
+              Chambre
+            </span>
             <Select
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as MaintenancePriority)}
+              {...register("room_id")}
+              className={cn(
+                "mt-1 w-full",
+                errors.room_id && "border-ruby-300",
+              )}
             >
-              {PRIORITY_OPTIONS.map((p) => (
-                <option key={p} value={p}>
-                  {PRIORITY_LABELS[p]}
+              <option value="">— Sélectionner —</option>
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  Chambre {r.number} (étage {r.floor ?? "?"})
                 </option>
               ))}
             </Select>
-          </Field>
-          <Field label="Catégorie" optional>
-            <Input
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              placeholder="plumbing, electrical, hvac…"
-              maxLength={64}
-            />
-          </Field>
-        </div>
-
-        <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-900">
-          <span
-            className={cn(
-              "mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full",
-              PRIORITY_TONE[priority] === "danger" && "bg-ruby-500",
-              PRIORITY_TONE[priority] === "warning" && "bg-amber-500",
-              PRIORITY_TONE[priority] === "neutral" && "bg-ink-400",
-              PRIORITY_TONE[priority] === "muted" && "bg-ink-300",
+            {errors.room_id && (
+              <p className="mt-1 text-xs text-ruby-600">
+                {errors.room_id.message}
+              </p>
             )}
-            aria-hidden
-          />
-          <p>
-            Priorité <strong>{PRIORITY_LABELS[priority]}</strong> — SLA cible
-            respecté par le backend (URN : 1 h, HIGH : 4 h, NORM : 24 h, LOW : 72 h).
-          </p>
+          </label>
+
+          {/* Title */}
+          <label className="block">
+            <span className="text-xs uppercase tracking-wider text-ink-500">
+              Titre
+            </span>
+            <Input
+              {...register("title")}
+              maxLength={128}
+              className={cn("mt-1 w-full", errors.title && "border-ruby-300")}
+              placeholder="Ex: Fuite robinet salle de bain"
+            />
+            {errors.title && (
+              <p className="mt-1 text-xs text-ruby-600">
+                {errors.title.message}
+              </p>
+            )}
+          </label>
+
+          {/* Description */}
+          <label className="block">
+            <span className="text-xs uppercase tracking-wider text-ink-500">
+              Description
+            </span>
+            <Textarea
+              {...register("description")}
+              maxLength={2000}
+              rows={4}
+              className={cn(
+                "mt-1 w-full",
+                errors.description && "border-ruby-300",
+              )}
+              placeholder="Détails de la panne, observations, équipements impactés..."
+            />
+            {errors.description && (
+              <p className="mt-1 text-xs text-ruby-600">
+                {errors.description.message}
+              </p>
+            )}
+          </label>
+
+          {/* Priority + Category in 2 columns */}
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="text-xs uppercase tracking-wider text-ink-500">
+                Priorité
+              </span>
+              <Select
+                {...register("priority")}
+                className={cn(
+                  "mt-1 w-full",
+                  errors.priority && "border-ruby-300",
+                )}
+              >
+                {PRIORITY_OPTIONS.map((p) => (
+                  <option key={p} value={p}>
+                    {PRIORITY_LABELS[p]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="block">
+              <span className="text-xs uppercase tracking-wider text-ink-500">
+                Catégorie
+              </span>
+              <Select
+                {...register("category")}
+                className={cn(
+                  "mt-1 w-full",
+                  errors.category && "border-ruby-300",
+                )}
+              >
+                <option value="PLUMBING">Plomberie</option>
+                <option value="ELECTRICAL">Électricité</option>
+                <option value="HVAC">Climatisation / Chauffage</option>
+                <option value="FURNITURE">Mobilier</option>
+                <option value="APPLIANCE">Électroménager</option>
+                <option value="STRUCTURAL">Structure</option>
+                <option value="OTHER">Autre</option>
+              </Select>
+            </label>
+          </div>
         </div>
 
-        <div className="mt-2 flex items-center justify-end gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            leftIcon={<X className="h-4 w-4" />}
-            onClick={onClose}
-          >
+        <footer className="flex items-center justify-end gap-2 border-t border-ink-100 pt-4">
+          <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
             Annuler
           </Button>
           <Button
             type="submit"
             variant="primary"
-            isLoading={open_.isPending}
+            disabled={isSubmitting}
             leftIcon={<Wrench className="h-4 w-4" />}
           >
-            Ouvrir le ticket
+            {isSubmitting ? "Création..." : "Créer le ticket"}
           </Button>
-        </div>
+        </footer>
       </form>
     </Sheet>
   );
