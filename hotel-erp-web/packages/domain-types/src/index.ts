@@ -53,4 +53,5 @@ export * from "./integration";
 export * from "./inventory";
 export * from "./purchasing";
 export * from "./survey";
+export * from "./workflow-execution";
 export * from "./_compatibility";

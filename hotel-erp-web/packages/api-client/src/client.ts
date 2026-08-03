@@ -41,6 +41,7 @@ import { AccountingClient } from "./modules/accounting";
 import { ReputationComplaintBiClient } from "./modules/reputation-complaint-bi";
 import { FoliosClient } from "./modules/folios";
 import { SurveysClient } from "./modules/surveys";
+import { WorkflowExecutionsClient } from "./modules/workflow-executions";
 
 export { ApiError, HttpClient } from "./http-client";
 
@@ -81,6 +82,7 @@ export class HotelErpClient {
   public readonly reputationComplaintBi: ReputationComplaintBiClient;
   public readonly folios: FoliosClient;
   public readonly surveys: SurveysClient;
+  public readonly workflowExecutions: WorkflowExecutionsClient;
 
   public constructor(opts: HttpClientOptions = {}) {
     this.http = new HttpClient(opts);
@@ -115,6 +117,7 @@ export class HotelErpClient {
     this.reputationComplaintBi = new ReputationComplaintBiClient(this.http);
     this.folios = new FoliosClient(this.http);
     this.surveys = new SurveysClient(this.http);
+    this.workflowExecutions = new WorkflowExecutionsClient(this.http);
   }
 
   /** Shortcut: rotate the bearer token. */
