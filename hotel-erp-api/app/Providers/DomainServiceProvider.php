@@ -343,5 +343,41 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\Configuration\Events\ConfigurationChanged::class,
             \App\Listeners\Configuration\InvalidateConfigurationCacheListener::class,
         );
+
+        // Sprint M3 — workflow triggers. We dispatch a generic
+        // TriggerWorkflowOnModelEvent listener for each domain event
+        // that might feed a WorkflowDefinition. The listener matches
+        // (entity_type, trigger_event) and fires the corresponding
+        // WorkflowDefinition if its conditions match.
+        $modelEvents = [
+            \App\Domain\Reservation\Events\ReservationCreated::class => [
+                \App\Domain\Reservation\Models\Reservation::class,
+                'created',
+            ],
+            \App\Domain\Reservation\Events\RoomTransferred::class => [
+                \App\Domain\Reservation\Models\Reservation::class,
+                'transferred',
+            ],
+            \App\Domain\Billing\Events\InvoiceIssued::class => [
+                \App\Domain\Billing\Models\Invoice::class,
+                'issued',
+            ],
+            \App\Domain\Purchasing\Events\ThreeWayMatched::class => [
+                \App\Domain\Purchasing\Models\PurchaseOrder::class,
+                'three_way_matched',
+            ],
+        ];
+        foreach ($modelEvents as $eventClass => [$modelClass, $eventName]) {
+            EventFacade::listen($eventClass, function ($e) use ($modelClass, $eventName, $triggerWorkflow): void {
+                // Resolve the source entity from the event payload.
+                // Each event exposes a `reservation`/`invoice`/etc. property.
+                $entity = $e->reservation ?? $e->invoice ?? $e->purchaseOrder ?? $e->model ?? null;
+                if ($entity === null) {
+                    return;
+                }
+                $context = method_exists($entity, 'toArray') ? $entity->toArray() : [];
+                $triggerWorkflow->handle($modelClass, $eventName, $entity, $context);
+            });
+        }
     }
 }
