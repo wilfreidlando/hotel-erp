@@ -38,7 +38,7 @@ export function usePosTables(args?: ListPosTablesArgs) {
       return client.pos.listTables(args);
     },
     enabled: !!session,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000, // F4-T5 — fallback; primary updates via Reverb (table.status.changed)
   });
 }
 
@@ -107,7 +107,7 @@ export function usePosSales(args?: ListPosSalesArgs) {
       return client.pos.listSales(args);
     },
     enabled: !!session,
-    refetchInterval: 10_000, // multivente auto-refresh
+    refetchInterval: 30_000, // F4-T5 — fallback; primary updates via Reverb (pos.sale.created/settled)
   });
 }
 

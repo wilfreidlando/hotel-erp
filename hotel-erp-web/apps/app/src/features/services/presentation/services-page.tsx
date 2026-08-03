@@ -86,7 +86,7 @@ function RoomServiceTab({ establishmentId }: { establishmentId: string }) {
       return client.services.listRoomServiceOrders({ establishment_id: establishmentId });
     },
     enabled: !!session,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000, // F4-T5 — fallback; primary updates via Reverb (services.*)
   });
 
   if (items.isLoading || orders.isLoading) return <PageSpinner label="Chargement du room service…" />;

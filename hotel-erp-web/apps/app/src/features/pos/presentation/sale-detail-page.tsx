@@ -47,7 +47,7 @@ export function SaleDetailPage() {
       return res.data;
     },
     enabled: !!session && !!saleId,
-    refetchInterval: 8_000,
+    refetchInterval: 30_000, // F4-T5 — fallback; primary updates via Reverb (pos.sale.line.*)
   });
 
   const items = useQuery({
