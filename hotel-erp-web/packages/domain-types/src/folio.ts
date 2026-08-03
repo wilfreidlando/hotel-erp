@@ -22,6 +22,21 @@ import type { ISODateString, UUID } from "./common";
 
 export type FolioStatus = "OPEN" | "CLOSED" | "SUSPENDED";
 
+/**
+ * Sprint M3 — Multi-folios per reservation (DCD Vol.1 §Module 14).
+ * GUEST is the default; the others let a single reservation split
+ * charges across multiple payers (corporate via city ledger, group
+ * members, accompanying guests, etc.).
+ */
+export type FolioType = "GUEST" | "CITY" | "PERSONAL" | "GROUP";
+
+export const FOLIO_TYPE_LABEL: Record<FolioType, string> = {
+  GUEST: "Client",
+  CITY: "Entreprise / City ledger",
+  PERSONAL: "Personnel (accompagnant)",
+  GROUP: "Groupe",
+};
+
 export type FolioLineKind =
   | "ROOM" // nightly room charge
   | "FOOD_BEVERAGE" // POS, room service
@@ -92,6 +107,11 @@ export interface Folio {
   /** The reservation that opened this folio (one per folio in the
    *  common case; split groups may have multiple). */
   reservation_id: UUID;
+  /** Sprint M3 — discriminator for the four folio types
+   *  (GUEST / CITY / PERSONAL / GROUP). */
+  folio_type: FolioType;
+  /** Optional city_ledger_account_id when folio_type === "CITY". */
+  city_ledger_account_id: UUID | null;
   /** The reservation line that opened this folio (for master reservations). */
   reservation_line_id: UUID | null;
   /** The primary guest on the folio. */
