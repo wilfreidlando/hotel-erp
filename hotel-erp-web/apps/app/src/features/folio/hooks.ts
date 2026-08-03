@@ -9,15 +9,16 @@
  *   - recordFolioPayment : register a payment
  *   - closeFolio : close the folio (only if balance_cents = 0)
  *
- * The mutation hooks invalidate the folios + reservations + billing
- * queries so the UI re-renders after each operation.
+ * Sprint F1-T2 — switched from direct HTTP client to the
+ * `useFoliosRepository()` abstraction (ADR-0014 §3.5). In (backoffice)
+ * mode the repository wraps the HTTP client; in (terminal) mode it
+ * wraps PowerSync, so mutations are queued locally and replayed when
+ * the network comes back. Idempotency keys are generated automatically.
  */
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createApiClient } from "@hotel-erp/auth";
 import { mintIdempotencyKey } from "@hotel-erp/offline";
 import { useToast } from "@/presentation/primitives";
-import { useSessionContext } from "@/application/session/session-provider";
 import { queryKeys } from "@hotel-erp/query";
 import { ApiError } from "@hotel-erp/api-client";
 import type {
@@ -29,55 +30,59 @@ import type {
   RecordPaymentInput,
   UUID,
 } from "@hotel-erp/domain-types";
+import { useFoliosRepository } from "@/application/providers/repository-provider";
 
 export function useFolioList(args?: { reservation_id?: UUID; status?: Folio["status"] }) {
-  const { session } = useSessionContext();
+  const repo = useFoliosRepository();
   return useQuery<ApiResponse<Folio[]>>({
     queryKey: queryKeys.folios.list(args),
     queryFn: async () => {
-      const client = createApiClient({ session });
-      return client.folios.listFolios(args);
+      const result = await repo.list({
+        filter: { ...(args?.reservation_id ? { reservation_id: args.reservation_id } : {}), ...(args?.status ? { status: args.status } : {}) },
+      });
+      return { data: result.items };
     },
-    enabled: !!session,
   });
 }
 
 export function useFolio(id: UUID | undefined) {
-  const { session } = useSessionContext();
+  const repo = useFoliosRepository();
   return useQuery<ApiResponse<Folio> | null>({
     queryKey: queryKeys.folios.detail(id ?? ""),
     queryFn: async () => {
       if (!id) return null;
-      const client = createApiClient({ session });
-      return client.folios.getFolio(id);
+      const folio = await repo.findById(id);
+      return folio ? { data: folio } : null;
     },
-    enabled: !!session && !!id,
+    enabled: !!id,
   });
 }
 
 export function useFolioLines(folioId: UUID | undefined) {
-  const { session } = useSessionContext();
+  const repo = useFoliosRepository();
   return useQuery<ApiResponse<FolioLine[]>>{
     queryKey: queryKeys.folios.detail(folioId ?? "").concat(["lines"]),
     queryFn: async () => {
       if (!folioId) throw new Error("folioId required");
-      const client = createApiClient({ session });
-      return client.folios.getFolioLines(folioId);
+      const lines = await repo.listLines(folioId);
+      return { data: lines };
     },
-    enabled: !!session && !!folioId,
+    enabled: !!folioId,
   });
 }
 
 export function usePostFolioCharge(folioId: UUID) {
-  const { session } = useSessionContext();
+  const repo = useFoliosRepository();
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation<FolioLine, ApiError, PostChargeInput>({
     mutationFn: async (input) => {
-      const client = createApiClient({ session });
-      // F2-T1 — idempotency automatique
       const idempotencyKey = input.idempotency_key ?? mintIdempotencyKey();
-      return client.folios.postCharge(folioId, { ...input, idempotency_key: idempotencyKey });
+      return repo.postCharge({
+        ...input,
+        folio_id: folioId,
+        idempotency_key: idempotencyKey,
+      });
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: queryKeys.folios.detail(folioId) });
@@ -90,7 +95,7 @@ export function usePostFolioCharge(folioId: UUID) {
 }
 
 export function useRecordFolioPayment(folioId: UUID) {
-  const { session } = useSessionContext();
+  const repo = useFoliosRepository();
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation<
@@ -99,9 +104,12 @@ export function useRecordFolioPayment(folioId: UUID) {
     RecordPaymentInput
   >({
     mutationFn: async (input) => {
-      const client = createApiClient({ session });
       const idempotencyKey = input.idempotency_key ?? mintIdempotencyKey();
-      return client.folios.recordPayment(folioId, { ...input, idempotency_key: idempotencyKey });
+      return repo.recordPayment({
+        ...input,
+        folio_id: folioId,
+        idempotency_key: idempotencyKey,
+      });
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: queryKeys.folios.detail(folioId) });
@@ -116,15 +124,11 @@ export function useRecordFolioPayment(folioId: UUID) {
 }
 
 export function useCloseFolio() {
-  const { session } = useSessionContext();
+  const repo = useFoliosRepository();
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation<Folio, ApiError, UUID>({
-    mutationFn: async (id) => {
-      const client = createApiClient({ session });
-      const res = await client.folios.closeFolio(id);
-      return res.data;
-    },
+    mutationFn: async (id) => repo.close(id),
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: queryKeys.folios.all });
       qc.invalidateQueries({ queryKey: queryKeys.folios.detail(data.id) });
@@ -144,14 +148,21 @@ export function useCloseFolio() {
 }
 
 export function useFolioAudit(folioId: UUID | undefined) {
-  const { session } = useSessionContext();
+  const { session } = useSessionContextSafe();
   return useQuery<ApiResponse<AuditLogEntry[]> | null>({
     queryKey: queryKeys.folios.audit(folioId ?? ""),
     queryFn: async () => {
-      if (!folioId) return null;
+      if (!folioId || !session) return null;
       const client = createApiClient({ session });
       return client.folios.getFolioAudit(folioId);
     },
     enabled: !!session && !!folioId,
   });
+}
+
+// Audit needs the session for HTTP — keeping a small import shim here.
+import { useSessionContext } from "@/application/session/session-provider";
+import { createApiClient } from "@hotel-erp/auth";
+function useSessionContextSafe() {
+  return useSessionContext();
 }

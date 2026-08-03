@@ -27,3 +27,11 @@ export { PowerSyncReservationsRepository } from "./reservations/powersync-reserv
 export type { MaintenanceRepository } from "./maintenance/maintenance.repository";
 export { HttpMaintenanceRepository } from "./maintenance/http-maintenance.repository";
 export { PowerSyncMaintenanceRepository } from "./maintenance/powersync-maintenance.repository";
+
+// Sprint F1-T2 — Folios repository contract + HTTP/PowerSync impls
+// so the (terminal) UI can post charges / record payments / close
+// folios offline-first (cf. Sprint M2-T4 / F2-T2).
+export type { FoliosRepository } from "./folios/folios.repository";
+export { HttpFoliosRepository } from "./folios/http-folios.repository";
+export { PowerSyncFoliosRepository } from "./folios/powersync-folios.repository";
+export { availableFolioStatusActions } from "./folios/folios.repository";

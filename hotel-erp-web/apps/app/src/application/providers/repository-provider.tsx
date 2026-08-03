@@ -26,10 +26,13 @@ import {
   PowerSyncReservationsRepository,
   HttpMaintenanceRepository,
   PowerSyncMaintenanceRepository,
+  HttpFoliosRepository,
+  PowerSyncFoliosRepository,
   type RoomsRepository,
   type EstablishmentsRepository,
   type ReservationsRepository,
   type MaintenanceRepository,
+  type FoliosRepository,
 } from "@hotel-erp/repositories";
 import { useSessionContext } from "@/application/session/session-provider";
 import { getPowerSyncDb } from "@/application/offline/power-sync-db";
@@ -43,6 +46,7 @@ export interface RepositoryBundle {
   // Sprint F1-T2 — extensions
   reservations: ReservationsRepository;
   maintenance: MaintenanceRepository;
+  folios: FoliosRepository;
 }
 
 const RepositoryContext = React.createContext<RepositoryBundle | null>(null);
@@ -63,6 +67,10 @@ export function useReservationsRepository(): ReservationsRepository {
 
 export function useMaintenanceRepository(): MaintenanceRepository {
   return useRepositoryBundle().maintenance;
+}
+
+export function useFoliosRepository(): FoliosRepository {
+  return useRepositoryBundle().folios;
 }
 
 export function useEstablishmentsRepository(): EstablishmentsRepository {
@@ -95,6 +103,7 @@ export function RepositoryProvider({
         establishments: new HttpEstablishmentsRepository(client),
         reservations: new HttpReservationsRepository(client),
         maintenance: new HttpMaintenanceRepository(client),
+        folios: new HttpFoliosRepository(client),
       });
       return;
     }
@@ -109,6 +118,9 @@ export function RepositoryProvider({
             terminalId: terminalId ?? "unknown-terminal",
           }),
           maintenance: new PowerSyncMaintenanceRepository(db),
+          folios: new PowerSyncFoliosRepository(db, {
+            terminalId: terminalId ?? "unknown-terminal",
+          }),
         });
       } else {
         setTimeout(check, 100);
