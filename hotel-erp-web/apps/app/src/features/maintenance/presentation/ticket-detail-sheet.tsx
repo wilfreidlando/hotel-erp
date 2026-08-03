@@ -35,6 +35,7 @@ import {
 import { Badge } from "@/presentation/primitives";
 import { cn } from "@hotel-erp/utils";
 import type { MaintenanceTicket } from "@hotel-erp/domain-types";
+import { availableActions } from "../domain/maintenance";
 
 export interface TicketDetailSheetProps {
   ticketId: string | null;
@@ -97,10 +98,14 @@ export function TicketDetailSheet({
   }
 
   const isTerminal = isTerminalStatus(ticket.status);
-  const canStart = ticket.status === "OPEN";
-  const canResolve = ticket.status === "IN_PROGRESS";
-  const canClose = ticket.status === "RESOLVED";
-  const canCancel = !isTerminal;
+  // F5-T5 — use the state-machine mirror (single source of truth).
+  // Adding a new ticket status only requires updating availableActions()
+  // in domain/maintenance.ts; the buttons below follow automatically.
+  const actions = availableActions(ticket.status);
+  const canStart = actions.start;
+  const canResolve = actions.resolve;
+  const canClose = actions.close;
+  const canCancel = actions.cancel;
 
   const runMutation = () => {
     if (!ticket) return;
