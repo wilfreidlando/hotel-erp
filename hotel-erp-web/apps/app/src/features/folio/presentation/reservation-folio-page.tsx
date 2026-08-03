@@ -37,6 +37,7 @@ import { EmptyState } from "@/presentation/primitives/empty-state";
 import { useFolioList, useFolio, useFolioLines, useCloseFolio } from "@/features/folio/hooks";
 import { PostChargeDialog } from "./post-charge-dialog";
 import { PaymentDialog as FolioPaymentDialog } from "@/features/check-in/presentation/payment-dialog";
+import { FolioTypeSelector } from "./folio-type-selector";
 import { AuditTimeline } from "@/features/audit/presentation/audit-timeline";
 import {
   availableFolioActions,
@@ -106,6 +107,9 @@ function FolioDetail({
   // F5-T5 — sheet state for the 3 dialogs.
   const [chargeDialogOpen, setChargeDialogOpen] = React.useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = React.useState(false);
+  const [folioTypeOpen, setFolioTypeOpen] = React.useState(false);
+
+  const allFolios = useFolioList({ reservation_id: reservationId });
 
   if (folioQuery.isLoading || linesQuery.isLoading) return <Spinner />;
 
@@ -144,6 +148,7 @@ function FolioDetail({
         <TabsList>
           <TabsTrigger value="lines">Lignes ({lines.length})</TabsTrigger>
           <TabsTrigger value="payments">Paiements</TabsTrigger>
+          <TabsTrigger value="folios">Folios</TabsTrigger>
           <TabsTrigger value="audit">Historique</TabsTrigger>
         </TabsList>
 
@@ -233,9 +238,51 @@ function FolioDetail({
           <Card>
             <CardBody>
               <EmptyState
-                title="Liste des paiements"
+                title="Paiements"
                 description="Voir l'onglet Paiements de la réservation."
               />
+            </CardBody>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="folios">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-semibold">
+                  Folios liés ({allFolios.data?.data.length ?? 0})
+                </h3>
+                <Button
+                  variant="outline"
+                  onClick={() => setFolioTypeOpen(true)}
+                >
+                  + Ouvrir un folio supplémentaire
+                </Button>
+              </div>
+            </CardHeader>
+            <CardBody>
+              {(allFolios.data?.data ?? []).length === 0 ? (
+                <EmptyState title="Aucun folio" />
+              ) : (
+                <ul className="space-y-2">
+                  {(allFolios.data?.data ?? []).map((f) => (
+                    <li
+                      key={f.id}
+                      className="flex items-center justify-between rounded-md border border-ink-200 bg-canvas px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Badge variant="info">{f.folio_type}</Badge>
+                        <span className="text-xs text-ink-500">
+                          {f.status}
+                        </span>
+                      </div>
+                      <span className="font-mono text-xs tabular-nums">
+                        {(f.balance_cents / 100).toFixed(2)} {f.currency}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </CardBody>
           </Card>
         </TabsContent>
@@ -256,6 +303,17 @@ function FolioDetail({
       {paymentDialogOpen && (
         <FolioPaymentDialog
           folioId={folioId}
+          onClose={() => setPaymentDialogOpen(false)}
+        />
+      )}
+      {/* M3 — multi-folios */}
+      {folioTypeOpen && reservationId && (
+        <FolioTypeSelector
+          reservationId={reservationId}
+          open={folioTypeOpen}
+          onClose={() => setFolioTypeOpen(false)}
+        />
+      )}
           onClose={() => setPaymentDialogOpen(false)}
         />
       )}
