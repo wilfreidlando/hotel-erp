@@ -98,3 +98,13 @@ export const CardFooter = React.forwardRef<
   />
 ));
 CardFooter.displayName = "CardFooter";
+
+/**
+ * CardBody — back-compat alias for `CardContent`.
+ *
+ * Several feature pages were written against the `CardBody` name
+ * before the primitive was renamed to `CardContent`. Re-exporting
+ * keeps both working without touching every consumer.
+ */
+export const CardBody = CardContent;
+CardBody.displayName = "CardBody";

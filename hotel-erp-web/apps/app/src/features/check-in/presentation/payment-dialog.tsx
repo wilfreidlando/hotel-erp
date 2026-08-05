@@ -45,7 +45,7 @@ import {
 } from "@/features/billing/presentation/use-billing";
 import { useFolio, useRecordFolioPayment } from "@/features/folio/hooks";
 import { usePaymentMethods } from "@/features/configuration/hooks";
-import { recordPaymentSchema } from "../schemas/folio.schema";
+import { recordPaymentSchema } from "@/features/folio/schemas/folio.schema";
 import type { Payment, PaymentMethodType, UUID } from "@hotel-erp/domain-types";
 import { formatCurrency } from "@/presentation/formatters";
 

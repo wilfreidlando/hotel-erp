@@ -9,6 +9,16 @@ import { X } from "lucide-react";
  *
  * Slides in from the right by default. Backdrop is dimmed ivory,
  * content uses elevated shadow. Closes on Escape or backdrop click.
+ *
+ * Sub-components:
+ *   - SheetContent    : scrollable body wrapper
+ *   - SheetHeader     : top section with title + close button
+ *   - SheetTitle      : h2 title inside SheetHeader
+ *   - SheetDescription : paragraph below the title
+ *   - SheetFooter     : sticky bottom action bar
+ *
+ * The simple `title` / `description` props are kept for back-compat
+ * with consumers that don't need the full header layout.
  */
 export interface SheetProps {
   open: boolean;
@@ -81,6 +91,174 @@ export function Sheet({
         )}
         <div className="flex-1 overflow-y-auto">{children}</div>
       </aside>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sub-components — composable layout for the Sheet body.                     */
+/* -------------------------------------------------------------------------- */
+
+export function SheetContent({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("flex h-full flex-col", className)}>{children}</div>
+  );
+}
+
+export function SheetHeader({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-start justify-between border-b border-ink-100 px-6 py-5",
+        className,
+      )}
+    >
+      <div className="min-w-0 flex-1">{children}</div>
+      {/* Consumers are expected to render the close button themselves
+          (e.g. <SheetClose />) — kept out of the layout to allow custom
+          action rows. */}
+    </div>
+  );
+}
+
+export function SheetTitle({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <h2 className={cn("font-display text-2xl text-ink-900", className)}>
+      {children}
+    </h2>
+  );
+}
+
+export function SheetDescription({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <p className={cn("mt-1 text-sm text-ink-500", className)}>{children}</p>
+  );
+}
+
+export function SheetFooter({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "sticky bottom-0 flex items-center justify-end gap-2 border-t border-ink-100 bg-canvas px-6 py-4",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Modal — centered dialog (vs Sheet which is a side panel).                  */
+/* -------------------------------------------------------------------------- */
+
+export interface ModalProps {
+  open?: boolean;
+  title?: string;
+  onClose: () => void;
+  className?: string;
+  size?: "sm" | "md" | "lg" | "xl";
+  children: React.ReactNode;
+}
+
+const MODAL_SIZES: Record<NonNullable<ModalProps["size"]>, string> = {
+  sm: "max-w-sm",
+  md: "max-w-md",
+  lg: "max-w-lg",
+  xl: "max-w-xl",
+};
+
+/**
+ * Modal — centered overlay dialog.
+ *
+ * Backdrop dims the page and closes the modal on click. Escape also
+ * closes. The body is a centered card with rounded top corners and
+ * a close button (X) in the top-right.
+ *
+ * `open` defaults to `true` for ergonomic inline usage (most callers
+ * only mount this component when they want it visible).
+ */
+export function Modal({
+  open = true,
+  title,
+  onClose,
+  className,
+  size = "md",
+  children,
+}: ModalProps) {
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div
+        className="fixed inset-0 bg-ink-950/50 backdrop-blur-sm animate-fade-in"
+        onClick={onClose}
+        aria-hidden
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={cn(
+          "relative z-10 w-full rounded-lg bg-canvas shadow-overlay",
+          MODAL_SIZES[size],
+          className,
+        )}
+      >
+        {(title || true) && (
+          <header className="flex items-start justify-between border-b border-ink-100 px-6 py-4">
+            <h2 className="font-display text-xl text-ink-900">{title}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer"
+              className="rounded-md p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-900"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </header>
+        )}
+        <div className="max-h-[80vh] overflow-y-auto">{children}</div>
+      </div>
     </div>
   );
 }

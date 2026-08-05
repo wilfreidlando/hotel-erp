@@ -60,7 +60,7 @@ export function useFolio(id: UUID | undefined) {
 
 export function useFolioLines(folioId: UUID | undefined) {
   const repo = useFoliosRepository();
-  return useQuery<ApiResponse<FolioLine[]>>{
+  return useQuery<ApiResponse<FolioLine[]>>({
     queryKey: queryKeys.folios.detail(folioId ?? "").concat(["lines"]),
     queryFn: async () => {
       if (!folioId) throw new Error("folioId required");
