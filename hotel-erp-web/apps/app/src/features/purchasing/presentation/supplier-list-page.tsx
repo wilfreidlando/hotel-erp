@@ -12,7 +12,7 @@ import { Plus, Search, Mail, Phone, Building2 } from "lucide-react";
 
 export function SupplierListPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const suppliers = useSuppliers({ establishment_id: establishmentId });
   const [search, setSearch] = React.useState("");
 

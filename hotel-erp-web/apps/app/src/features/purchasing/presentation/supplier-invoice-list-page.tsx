@@ -15,7 +15,7 @@ import { Receipt, CheckCircle2, AlertCircle, Banknote, Play, CreditCard } from "
 
 export function SupplierInvoiceListPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const invoices = useSupplierInvoices({ establishment_id: establishmentId });
   const runMatch = useRunThreeWayMatch();
   const approve = useApproveSupplierInvoice();

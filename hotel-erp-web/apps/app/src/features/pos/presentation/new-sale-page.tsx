@@ -39,12 +39,12 @@ export function NewSalePage() {
 
   const open = useMutation({
     mutationFn: async () => {
-      if (!session?.currentEstablishmentId) {
+      if (!session?.establishmentId) {
         throw new Error("Aucun établissement actif.");
       }
       const client = createApiClient({ session });
       const res = await client.pos.openSale({
-        establishment_id: session.currentEstablishmentId,
+        establishment_id: session.establishmentId,
         table_id: tableId,
         covers,
         guest_name: guestName || null,

@@ -24,7 +24,7 @@ interface MinibarConsumption {
 
 export function MinibarPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const consumptions = useQuery({
     queryKey: ["minibar-consumptions", establishmentId],
     queryFn: async () => {

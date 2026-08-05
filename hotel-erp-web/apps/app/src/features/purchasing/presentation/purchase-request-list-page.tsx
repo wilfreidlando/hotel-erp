@@ -16,7 +16,7 @@ import { Plus, ScrollText } from "lucide-react";
 
 export function PurchaseRequestListPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const requests = usePurchaseRequests({ establishment_id: establishmentId });
   const approve = useApprovePurchaseRequest();
 

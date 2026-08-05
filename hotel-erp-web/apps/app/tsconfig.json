@@ -14,6 +14,7 @@
       "@/application/*": ["./src/application/*"],
       "@/features/*": ["./src/features/*"],
       "@hotel-erp/api-client": ["../../packages/api-client/src/index.ts"],
+      "@hotel-erp/api-client/*": ["../../packages/api-client/src/*"],
       "@hotel-erp/auth": ["../../packages/auth/src/index.ts"],
       "@hotel-erp/config": ["../../packages/config/src/index.ts"],
       "@hotel-erp/domain-types": ["../../packages/domain-types/src/index.ts"],

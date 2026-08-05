@@ -29,7 +29,7 @@ export function StockItemDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id as UUID;
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
 
   const item = useQuery<StockItem>({
     queryKey: ["stock-item", id],

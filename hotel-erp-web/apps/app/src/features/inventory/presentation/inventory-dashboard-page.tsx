@@ -24,7 +24,7 @@ import {
 
 export function InventoryDashboardPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const dashboard = useInventoryDashboard(establishmentId);
   const valuation = useInventoryValuation(establishmentId);
   const warehouses = useStockWarehouses({ establishment_id: establishmentId });

@@ -13,7 +13,7 @@ import { WAREHOUSE_KIND_LABELS } from "@/presentation/formatters";
 
 export function WarehouseListPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const warehouses = useStockWarehouses({ establishment_id: establishmentId });
 
   const grouped = (warehouses.data?.data ?? []).reduce<Record<string, typeof warehouses.data.data>>((acc, wh) => {

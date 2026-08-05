@@ -14,7 +14,7 @@ import { formatCurrency } from "@/presentation/formatters";
 
 export function NewSupplierInvoicePage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const router = useRouter();
   const create = useCreateSupplierInvoice();
   const suppliers = useSuppliersQuery({ establishment_id: establishmentId });

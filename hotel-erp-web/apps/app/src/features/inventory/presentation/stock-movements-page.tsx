@@ -26,7 +26,7 @@ import type {
 
 export function StockMovementsPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const [warehouseFilter, setWarehouseFilter] = React.useState<string>("");
   const [direction, setDirection] = React.useState<"all" | "in" | "out">("all");
 

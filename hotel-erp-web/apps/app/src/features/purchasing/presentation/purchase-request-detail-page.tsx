@@ -29,7 +29,7 @@ export function PurchaseRequestDetailPage() {
   const id = params?.id as UUID;
   const router = useRouter();
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
 
   const request = useQuery<PurchaseRequest>({
     queryKey: ["purchase-request", id],

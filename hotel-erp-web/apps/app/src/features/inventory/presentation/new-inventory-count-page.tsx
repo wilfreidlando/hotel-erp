@@ -16,7 +16,7 @@ import { WAREHOUSE_KIND_LABELS } from "@/presentation/formatters";
 
 export function NewInventoryCountPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const warehouses = useStockWarehouses({ establishment_id: establishmentId });
   const create = useCreateInventoryCount();
   const router = useRouter();

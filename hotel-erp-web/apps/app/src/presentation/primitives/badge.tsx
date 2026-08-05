@@ -3,16 +3,24 @@
 import * as React from "react";
 import { cn } from "@hotel-erp/utils";
 
-type Variant =
+/**
+ * Variant — open string union for forward compatibility.
+ *
+ * The renderer treats unknown variants as the default neutral style,
+ * so consumers can pass any string (e.g. workflow statuses from the
+ * backend) without breaking the build.
+ */
+export type Variant =
   | "neutral"
   | "success"
   | "warning"
   | "danger"
   | "info"
   | "gold"
-  | "muted";
+  | "muted"
+  | (string & {});
 
-const VARIANTS: Record<Variant, string> = {
+const VARIANTS: Record<string, string> = {
   neutral: "bg-ink-100 text-ink-700 ring-1 ring-inset ring-ink-200",
   success: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200",
   warning: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200",

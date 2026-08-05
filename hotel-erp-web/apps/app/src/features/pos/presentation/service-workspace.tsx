@@ -75,7 +75,7 @@ const SERVICE_META: Record<ServiceVariant, ServiceMeta> = {
 
 export function ServiceWorkspace({ variant }: ServiceWorkspaceProps) {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const meta = SERVICE_META[variant];
 
   const tables = useQuery({

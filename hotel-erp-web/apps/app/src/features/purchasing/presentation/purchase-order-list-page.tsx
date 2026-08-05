@@ -15,7 +15,7 @@ import { ShoppingCart, Plus, Send, CheckCircle2 } from "lucide-react";
 
 export function PurchaseOrderListPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const orders = usePurchaseOrders({ establishment_id: establishmentId });
   const approve = useApprovePurchaseOrder();
   const send = useSendPurchaseOrder();

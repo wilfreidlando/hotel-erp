@@ -12,7 +12,14 @@ import { cn } from "@hotel-erp/utils";
 export interface PageHeaderProps {
   kicker?: string;
   title: string;
+  subtitle?: string;
   description?: string;
+  /**
+   * Breadcrumb trail. Back-compat alias for the old `description`
+   * prop in some pages: an array of `{ label, href? }` is rendered as
+   * a small trail above the title.
+   */
+  breadcrumbs?: Array<{ label: string; href?: string }>;
   actions?: React.ReactNode;
   className?: string;
 }
@@ -20,7 +27,9 @@ export interface PageHeaderProps {
 export function PageHeader({
   kicker,
   title,
+  subtitle,
   description,
+  breadcrumbs,
   actions,
   className,
 }: PageHeaderProps) {
@@ -37,8 +46,30 @@ export function PageHeader({
             {kicker}
           </p>
         )}
+        {breadcrumbs && breadcrumbs.length > 0 && (
+          <nav
+            aria-label="Fil d'Ariane"
+            className="mb-2 flex flex-wrap items-center gap-1 text-micro text-ink-500"
+          >
+            {breadcrumbs.map((c, i) => (
+              <span key={`${c.label}-${i}`} className="flex items-center gap-1">
+                {i > 0 && <span className="text-ink-300">/</span>}
+                {c.href ? (
+                  <a href={c.href} className="hover:text-ink-900 hover:underline">
+                    {c.label}
+                  </a>
+                ) : (
+                  <span>{c.label}</span>
+                )}
+              </span>
+            ))}
+          </nav>
+        )}
         <h1 className="font-display text-display-md text-ink-900">{title}</h1>
-        {description && (
+        {subtitle && (
+          <p className="mt-2 text-sm text-ink-500">{subtitle}</p>
+        )}
+        {description && !subtitle && (
           <p className="mt-3 max-w-2xl text-sm text-ink-500 leading-relaxed">
             {description}
           </p>

@@ -314,9 +314,6 @@ function FolioDetail({
           onClose={() => setFolioTypeOpen(false)}
         />
       )}
-          onClose={() => setPaymentDialogOpen(false)}
-        />
-      )}
     </>
   );
 }

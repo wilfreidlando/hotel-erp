@@ -19,7 +19,7 @@ import type { UUID } from "@hotel-erp/domain-types";
 
 export function NewGoodsReceiptPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const router = useRouter();
   const create = useCreateGoodsReceipt();
 

@@ -60,7 +60,7 @@ const FALLBACK: BrandCharter = {
  */
 export function BrandProvider({ children, initialCharter = null }: BrandProviderProps) {
   const { session } = useSessionContext();
-  const establishmentId = (session?.currentEstablishmentId ?? "") as UUID | "";
+  const establishmentId = (session?.establishmentId ?? "") as UUID | "";
   const [refreshKey, setRefreshKey] = React.useState(0);
 
   const { data, isLoading, error } = useQuery<BrandCharter | null>({

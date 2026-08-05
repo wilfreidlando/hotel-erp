@@ -22,7 +22,7 @@ import type {
 
 export function StockItemListPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const [search, setSearch] = React.useState("");
   const [activeKind, setActiveKind] = React.useState<string | null>(null);
 

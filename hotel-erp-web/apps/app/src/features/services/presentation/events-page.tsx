@@ -43,7 +43,7 @@ const STATUS_LABELS: Record<string, string> = {
 export function EventsPage() {
   const { session } = useSessionContext();
   const events = useQuery({
-    queryKey: ["hotel-events", session?.currentEstablishmentId],
+    queryKey: ["hotel-events", session?.establishmentId],
     queryFn: async () => {
       const client = createApiClient({ session });
       const res = await client.services.listEvents();

@@ -20,7 +20,7 @@ import type { UUID } from "@hotel-erp/domain-types";
 
 export function NewTransferPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const warehouses = useStockWarehouses({ establishment_id: establishmentId });
   const items = useStockItems({ establishment_id: establishmentId });
   const create = useCreateStockTransfer();

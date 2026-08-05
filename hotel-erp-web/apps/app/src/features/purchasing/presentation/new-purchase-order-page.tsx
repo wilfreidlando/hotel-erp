@@ -23,7 +23,7 @@ interface LineRow {
 
 export function NewPurchaseOrderPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const router = useRouter();
   const create = useCreatePurchaseOrder();
   const suppliers = useSuppliersQuery({ establishment_id: establishmentId });

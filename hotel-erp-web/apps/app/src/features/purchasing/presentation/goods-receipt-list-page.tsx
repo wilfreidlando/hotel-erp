@@ -15,7 +15,7 @@ import { PackageOpen } from "lucide-react";
 
 export function GoodsReceiptListPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const receipts = useGoodsReceipts({ establishment_id: establishmentId });
 
   return (

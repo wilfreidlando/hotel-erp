@@ -19,6 +19,11 @@ export interface StatCardProps {
   hint?: string;
   delta?: string;
   trend?: "up" | "down" | "flat";
+  /**
+   * Variant name. Accepts any string for forward compatibility —
+   * the renderer treats unknown variants as the default neutral style.
+   */
+  variant?: string;
   icon?: React.ReactNode;
   className?: string;
 }
@@ -29,15 +34,32 @@ const TREND_STYLES = {
   flat: "text-ink-600 bg-ink-100 ring-ink-200",
 };
 
+const VARIANT_ACCENTS: Record<string, string> = {
+  // Subtle colour accents on the icon block.
+  success: "bg-emerald-50 text-emerald-700",
+  warning: "bg-amber-50 text-amber-700",
+  danger: "bg-ruby-50 text-ruby-700",
+  info: "bg-sky-50 text-sky-700",
+  gold: "bg-gold-50 text-gold-700",
+  neutral: "bg-canvas-subtle text-ink-500",
+  muted: "bg-canvas-subtle text-ink-500",
+};
+
 export function StatCard({
   label,
   value,
   hint,
   delta,
   trend,
+  variant,
   icon,
   className,
 }: StatCardProps) {
+  const iconAccent =
+    variant && VARIANT_ACCENTS[variant]
+      ? VARIANT_ACCENTS[variant]
+      : VARIANT_ACCENTS.neutral;
+
   return (
     <div
       className={cn(
@@ -72,9 +94,7 @@ export function StatCard({
           {hint && <p className="mt-2 text-xs text-ink-400">{hint}</p>}
         </div>
         {icon && (
-          <div className="ml-4 rounded-md bg-canvas-subtle p-2 text-ink-500">
-            {icon}
-          </div>
+          <div className={cn("ml-4 rounded-md p-2", iconAccent)}>{icon}</div>
         )}
       </div>
     </div>

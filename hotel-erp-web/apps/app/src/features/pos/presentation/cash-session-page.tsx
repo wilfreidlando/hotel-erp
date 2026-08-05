@@ -17,7 +17,7 @@ import type { CashSession as DomainCashSession, UUID } from "@hotel-erp/domain-t
 
 export function CashSessionPage() {
   const { session } = useSessionContext();
-  const establishmentId = (session?.currentEstablishmentId ?? "") as UUID | "";
+  const establishmentId = (session?.establishmentId ?? "") as UUID | "";
   const qc = useQueryClient();
   const toast = useToast();
 

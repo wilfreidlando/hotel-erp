@@ -12,7 +12,7 @@ import { Plus, Building2, Mail, Phone, FileText } from "lucide-react";
 
 export function NewSupplierPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const router = useRouter();
   const create = useCreateSupplier();
 

@@ -18,7 +18,7 @@ import {
 
 export function InventoryCountListPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const counts = useInventoryCounts(establishmentId);
 
   return (

@@ -15,7 +15,7 @@ import type { UUID } from "@hotel-erp/domain-types";
 
 export function TransferListPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const transfers = useStockTransfers(establishmentId);
 
   return (

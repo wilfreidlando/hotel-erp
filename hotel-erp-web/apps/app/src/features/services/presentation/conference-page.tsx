@@ -36,7 +36,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function ConferencePage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
 
   const bookings = useQuery({
     queryKey: ["conference-bookings", establishmentId],

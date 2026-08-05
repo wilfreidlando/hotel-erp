@@ -20,7 +20,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
-import { useEstablishmentStore } from "@hotel-erp/state";
+import { useEstablishmentId } from "@hotel-erp/state";
 import {
   convertCurrency,
   formatConvertedCurrency,
@@ -30,7 +30,7 @@ import {
 
 export function useCurrencyConversion() {
   const { session } = useSessionContext();
-  const establishmentId = useEstablishmentStore((s) => s.activeEstablishmentId);
+  const establishmentId = useEstablishmentId((s) => s.activeEstablishmentId);
 
   const query = useQuery({
     queryKey: ["configuration-currencies", establishmentId],

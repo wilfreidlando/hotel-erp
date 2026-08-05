@@ -21,7 +21,7 @@ export function SupplierDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id as UUID;
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
 
   const supplier = useQuery<Supplier>({
     queryKey: ["supplier", id],

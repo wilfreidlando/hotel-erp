@@ -24,7 +24,7 @@ import {
 
 export function PurchasingDashboardPage() {
   const { session } = useSessionContext();
-  const establishmentId = session?.currentEstablishmentId ?? "";
+  const establishmentId = session?.establishmentId ?? "";
   const dashboard = usePurchasingDashboard(establishmentId);
   const pendingPRs = usePurchaseRequests({ establishment_id: establishmentId, status: "PENDING_APPROVAL" });
   const openPOs = usePurchaseOrders({ establishment_id: establishmentId });

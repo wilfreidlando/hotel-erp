@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { WifiOff, Wifi, RefreshCw, Database } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import { useSessionContext } from "@/application/session/session-provider";
-import { useNetworkOnline, useEstablishmentStore } from "@hotel-erp/state";
+import { useNetworkOnline, useEstablishmentId } from "@hotel-erp/state";
 import { PageSpinner, Button, Badge } from "@/presentation/primitives";
 import { getPowerSyncDb } from "@/application/offline/power-sync-db";
 import { useToast } from "@/presentation/primitives/toast";
@@ -27,7 +27,7 @@ export function TerminalLayout({ children }: { children: React.ReactNode }) {
   const { session, hydrated, signOut } = useSessionContext();
   const router = useRouter();
   const online = useNetworkOnline();
-  const establishmentId = useEstablishmentStore((s) => s.activeEstablishmentId);
+  const establishmentId = useEstablishmentId((s) => s.activeEstablishmentId);
   const toast = useToast();
   const [now, setNow] = React.useState<string>("");
   const [syncing, setSyncing] = React.useState(false);
