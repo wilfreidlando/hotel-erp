@@ -41,7 +41,7 @@ import {
 } from "lucide-react";
 import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
-import { useEstablishmentStore } from "@hotel-erp/state";
+import { useEstablishmentId } from "@hotel-erp/state";
 import { queryKeys } from "@hotel-erp/query";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import { useReservationsRepository } from "@/application/providers/repository-provider";
@@ -84,7 +84,7 @@ interface TerminalStateDTO {
 
 export default function ReceptionPage() {
   const { session } = useSessionContext();
-  const activeEstablishmentId = useEstablishmentStore((s) => s.activeEstablishmentId);
+  const activeEstablishmentId = useEstablishmentId((s) => s.activeEstablishmentId);
   const toast = useToast();
 
   // In a real deployment, the terminal id is read from the device's

@@ -29,7 +29,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
-import { useEstablishmentStore } from "@hotel-erp/state";
+import { useEstablishmentId } from "@hotel-erp/state";
 
 interface WorkflowDef {
   id: string;
@@ -50,7 +50,7 @@ interface WorkflowDef {
 
 export function WorkflowsTab() {
   const { session } = useSessionContext();
-  const establishmentId = useEstablishmentStore((s) => s.activeEstablishmentId);
+  const establishmentId = useEstablishmentId((s) => s.activeEstablishmentId);
   const toast = useToast();
 
   const query = useQuery({
