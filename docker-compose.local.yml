@@ -1,0 +1,70 @@
+# =============================================================================
+# Hotel ERP — DEV LOCAL orchestrator (root)
+# =============================================================================
+# Ce compose à la racine fait DEUX choses :
+#   1. Démarre TOUT localement (api + web + leurs deps) en hot-reload
+#   2. Est le SEUL fichier à invoquer pour développer
+#
+# Pour déployer en PRODUCTION, chaque projet a son propre compose :
+#   - hotel-erp-api/docker-compose.yml      (api-fpm + worker + scheduler + reverb + db + cache)
+#   - hotel-erp-web/docker-compose.yml      (web uniquement, parle à l'api via NEXT_PUBLIC_API_BASE_URL)
+#
+# Usage (dev local sur la machine du développeur) :
+#   docker compose -f docker-compose.local.yml --env-file .env.local up -d --wait
+#   make -f Makefile.local local-logs
+#
+# URLs locales :
+#   - API Laravel  : http://localhost:8000
+#   - Web Next.js  : http://localhost:3000
+#   - MailHog UI   : http://localhost:8025
+#   - MinIO UI     : http://localhost:9001
+#   - Postgres     : localhost:5432
+#   - Redis        : localhost:6379
+# =============================================================================
+
+# Importe les services des deux projets. Chaque include apporte ses
+# propres variables d'env (env_file) et ses volumes nommés.
+include:
+  - path: ./hotel-erp-api/docker-compose.local.yml
+  - path: ./hotel-erp-web/docker-compose.local.yml
+
+services:
+
+  # ── MailHog (catch-all SMTP) ─────────────────────────────────────
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: cpf_local_mailhog
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    networks:
+      - hotel-erp-local
+
+  # ── MinIO (émulateur S3) ────────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: cpf_local_minio
+    restart: unless-stopped
+    env_file: .env.local
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data-local:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - hotel-erp-local
+
+volumes:
+  minio-data-local:
+
+networks:
+  hotel-erp-local:
+    name: hotel-erp-local

@@ -1,123 +1,158 @@
-# Hotel ERP — Local Dev Stack
+# Hotel ERP — Docker infrastructure
 
-Multi-tenant hotel management SaaS — Laravel 12 API + Next.js 15 back-office.
+> Multi-tenant, offline-first hotel management SaaS — production-grade
+> Docker Compose stack.
+> Architecture approach: **un compose par projet** (api + web sont
+> déployables indépendamment sur des serveurs différents) + un
+> orchestrateur `docker-compose.local.yml` à la racine pour le dev local.
 
-## Quick start
+| Architecture decisions | Operational runbooks |
+|------------------------|------------------------|
+| `docs/decisions/` (ADR-0001 → 0030) | `docs/operations/docker.md` |
+| `docs/architecture/` | `docs/operations/environment-variables.md` |
+| | `docs/operations/backup-restore.md` |
+| | `docs/operations/troubleshooting.md` |
+| | `docs/operations/security.md` |
 
-```bash
-# Windows
-.\up.bat
+## Quickstart
 
-# macOS / Linux / WSL
-./up.sh
-```
+### Prérequis
+- Docker Engine 24+ avec BuildKit activé
+- Docker Compose v2 (`docker compose`)
+- 8 Go RAM minimum (4 Go pour Docker Desktop)
 
-The launcher:
-1. Verifies Docker is up (auto-starts Docker Desktop on Windows/macOS if not).
-2. Builds any missing images (idempotent — re-runs are fast).
-3. Brings up the full stack: Postgres, Redis, MinIO, MailHog, API (Laravel + nginx + supervisord), Web (Next.js dev).
-4. Waits for all healthchecks (up to 5 min).
-5. Prints the access URLs.
-
-## Access URLs (after `up.bat` / `up.sh`)
-
-| Service            | URL                                       | Credentials                  |
-| ------------------ | ----------------------------------------- | ---------------------------- |
-| Back-office web    | http://localhost:3000                     | (login via seeded admin)     |
-| API (Laravel)      | http://localhost:8000                     | (Sanctum token)              |
-| API health         | http://localhost:8000/api/v1/health       | (public)                     |
-| Postgres           | localhost:5432                            | `postgres` / `postgres`      |
-| App DB user        | (DB: `hotel_erp`)                         | `app_user` / `app_user_password` |
-| Redis              | localhost:6379                            | (no auth, dev only)          |
-| MinIO console      | http://localhost:9001                     | `min-admin` / `min-admin-password` |
-| MailHog            | http://localhost:8025                     | (catch-all SMTP)             |
-
-## Useful commands
+### Premier démarrage (dev local)
 
 ```bash
-# Tail logs of all services
-.\up.bat --logs        # or ./up.sh --logs
+# 1. Copier le template d'env
+cp .env.local.example .env.local
 
-# Rebuild images (after editing Dockerfiles or package.json)
-.\up.bat --build
+# 2. Démarrer la stack complète (API + Web + infra)
+docker compose -f docker-compose.local.yml up -d --wait
 
-# Stop everything (keeps DB data)
-.\up.bat --down
+# 3. Vérifier la santé
+docker compose -f docker-compose.local.yml ps
+curl http://localhost:8000/up
 
-# NUCLEAR: stop + delete all volumes (DB data)
-.\up.bat --wipe
+# 4. Migrations + seeders (optionnel)
+docker compose -f docker-compose.local.yml exec cpf_local_api php artisan migrate --force
+docker compose -f docker-compose.local.yml exec cpf_local_api php artisan db:seed --force
 ```
+
+### URLs locales
+
+| Service | URL | Identifiants |
+|---------|-----|--------------|
+| **Web Next.js** | http://localhost:3000 | (auth via API) |
+| **API Laravel (health)** | http://localhost:8000/up | (public) |
+| **API (subscription plans)** | http://localhost:8000/api/v1/subscription/plans | (public) |
+| **MailHog UI** | http://localhost:8025 | (none) |
+| **MinIO Console** | http://localhost:9001 | dev_minio / dev_minio_password |
+| **PostgreSQL** | `localhost:5432` | postgres / dev_postgres |
+| **Redis** | `localhost:6379` | (none) |
+| **Reverb WebSocket** | ws://localhost:8081 | - |
 
 ## Architecture
 
 ```
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│  Next.js    │ -> │   Laravel   │ -> │  PostgreSQL │
-│  (web:3000) │    │  (api:8000) │    │  (pg:5432)  │
-└─────────────┘    └─────────────┘    └─────────────┘
-                       │      │
-                       v      v
-                  ┌─────┐  ┌──────┐
-                  │Redis│  │MinIO │
-                  │:6379│  │:9000 │
-                  └─────┘  └──────┘
+hotel-erp/
+├── docker-compose.local.yml      ← orchestrateur dev (combine API + Web + infra)
+├── .env.local                      ← secrets dev (gitignored)
+├── Makefile                        ← commandes ops (up/down/migrate/...)
+│
+├── hotel-erp-api/                 ← projet API autonome
+│   ├── Dockerfile                  ← image API (PHP 8.3-FPM, 2 stages)
+│   ├── docker-compose.yml           ← API standalone (server API prod)
+│   ├── docker-compose.local.yml     ← inclus dans l'orchestrateur
+│   ├── .env.prod.example            ← template prod
+│   ├── docker/                      ← php.ini, nginx, postgres, redis, entrypoint
+│   └── app/, config/, database/, ... (Laravel)
+│
+└── hotel-erp-web/                 ← projet Web autonome
+    ├── Dockerfile                  ← image Web (Node 20 / Next.js)
+    ├── docker-compose.yml           ← Web standalone (server web prod)
+    ├── docker-compose.local.yml     ← inclus dans l'orchestrateur
+    ├── .env.prod.example            ← template prod
+    └── apps/, packages/ ...         (Next.js monorepo)
 ```
 
-- **`web`** — Next.js 15 dev server (hot reload via Docker volume mount in dev).
-- **`api`** — Laravel 12 + PHP 8.3-fpm + nginx + supervisord (orchestrates php-fpm, horizon, reverb, scheduler).
-- **`postgres`** — PostgreSQL 16 with RLS (Row-Level Security) per ADR-0002.
-- **`redis`** — Cache, queues (Horizon), broadcasting (Reverb), Lamport counters (ADR-0004).
-- **`minio`** — S3-compatible object storage for documents, images, PDFs.
-- **`mailhog`** — Local SMTP catch-all for dev emails.
+## Topologie des services (dev local)
 
-## Troubleshooting
+```
+                        Réseau local (hotel-erp-local)
+   ┌────────────────────────────────────────────────────────────────┐
+   │                                                                │
+   │   ── Backend Laravel ──                                       │
+   │   cpf_local_api        (php artisan serve)  port 8000 → host    │
+   │   cpf_local_worker     (queue:work)        ─                   │
+   │   cpf_local_scheduler  (schedule:work)     ─                   │
+   │   cpf_local_reverb     (WebSocket)         port 8081 → host    │
+   │                                                                │
+   │   ── Frontend Next.js ──                                       │
+   │   cpf_local_web        (next dev)          port 3000 → host    │
+   │                                                                │
+   │   ── Infra ──                                                  │
+   │   cpf_local_postgres   (PostgreSQL 16)     port 5432 → host    │
+   │   cpf_local_redis      (Redis 7)           port 6379 → host    │
+   │   cpf_local_minio      (S3 émulateur)       ports 9000-9001      │
+   │   cpf_local_mailhog    (catch-all SMTP)    ports 1025, 8025    │
+   │                                                                │
+   └────────────────────────────────────────────────────────────────┘
+```
 
-### Docker Desktop is not running
+**Aucun port n'est publié sur le host loopback en production.** En dev,
+uniquement sur 127.0.0.1 (cf. `docker-compose.local.yml`).
 
-The launcher auto-starts Docker Desktop on Windows/macOS. If it fails:
-- **Windows**: Open `Docker Desktop` from the Start menu manually, wait for the icon to stop animating, then re-run `.\up.bat`.
-- **macOS**: Open `Docker Desktop` from Applications, wait for the menu bar icon to stop animating, then re-run `./up.sh`.
-- **Linux**: `sudo systemctl start docker`.
+## Choix techniques notables
 
-### Port already in use
+| Décision | Raison | Doc |
+|----------|--------|-----|
+| **Un compose par projet** (api + web) | Déploiement indépendant sur serveurs différents | [operations/docker.md](docs/operations/docker.md) |
+| **`php artisan serve` en dev** (pas PHP-FPM) | PHP-FPM a des problèmes de socket/permissions sur bind-mount Windows ; en prod le filesystem Linux natif résout ça | [operations/troubleshooting.md](docs/operations/troubleshooting.md) |
+| **`cpf_*` naming convention** | Héritée du projet de référence (Centre de Formation), évite les collisions entre stacks | - |
+| **Volumes minimaux** | postgres-data, redis-data, minio-data, vendor (anon), storage (anon) | [operations/docker.md](docs/operations/docker.md) |
+| **Aucun port publié en prod** | Le reverse proxy externe est le seul listener (cf. spec) | - |
+| **Pas de profil `dev` dans les composes** | La séparation dev/prod se fait par FICHIER (`.yml` différent) | - |
 
-If port 3000, 5432, 6379, 8000, 9000, or 8025 is already taken:
+## Commandes utiles (via Makefile)
+
 ```bash
-# Find what's using the port (Windows)
-netstat -ano | findstr :3000
-# Find what's using the port (macOS/Linux)
-lsof -i :3000
+# Lifecycle
+make up ENV=local          # start all
+make down ENV=local        # stop
+make build ENV=local       # rebuild images
+make logs ENV=local        # tail logs
+make ps ENV=local         # status
+
+# Laravel
+make migrate ENV=local    # run migrations
+make seed ENV=local       # run seeders
+make tinker ENV=local     # open tinker
+make shell ENV=local      # shell in container
+
+# Database
+make db-backup ENV=local  # pg_dump + retention
 ```
 
-Stop the conflicting process, or change the port in `docker-compose.yml`.
+## Documentation opérationnelle
 
-### Container keeps restarting
+- **[`docs/operations/docker.md`](docs/operations/docker.md)** — guide complet de déploiement
+- **[`docs/operations/environment-variables.md`](docs/operations/environment-variables.md)** — référence de chaque variable
+- **[`docs/operations/backup-restore.md`](docs/operations/backup-restore.md)** — runbook DRP
+- **[`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md)** — FAQ
+- **[`docs/operations/security.md`](docs/operations/security.md)** — baseline sécurité
 
-Check the logs:
-```bash
-docker compose logs --no-color hotel-erp-api
-docker compose logs --no-color hotel-erp-web
-```
+## Conventions de contribution
 
-Common causes:
-- **Port conflict** — see above.
-- **Out of memory** — Next.js dev compile needs ~2 GB. The web service is capped at 2 GB in `docker-compose.yml`. Bump `mem_limit` if you have RAM to spare.
-- **Stale `.next` cache** — `docker compose restart hotel-erp-web`.
+- **Branch names** : `feat/<scope>/<short-desc>`, `fix/<scope>/<short-desc>`
+- **Conventional commits** : `feat(api): …`, `fix(web): …`
+- **Changements Docker** :
+  - Pas de secrets dans les images (BuildKit `--mount=type=secret` si besoin)
+  - Même image utilisable en dev ET prod
+  - USER non-root (uid 1000/1001)
+  - Healthcheck exposé
+- **Voir `AGENTS.md`** pour les règles d'ingénierie complètes.
 
-### Reset everything
+## License
 
-```bash
-.\up.bat --wipe        # or ./up.sh --wipe
-```
-
-This deletes all volumes (Postgres data, Redis cache, MinIO buckets). Next `.\up.bat` rebuilds from scratch.
-
-## What's NOT in this dev stack
-
-- **PowerSync** (offline sync service) is intentionally disabled. The journeyapps/powersync-service Open Edition image only supports MongoDB or internal storage, not Postgres. Re-enabling PowerSync is a future task (Phase 1+).
-- **Production hardening** — supervisord + non-root user, separate Dockerfile for prod images, secrets management, etc. See `AGENTS.md` §Phase 0.C for the production roadmap.
-- **TLS** — dev stack uses HTTP only. Put a reverse proxy (Caddy, Traefik) in front for prod.
-
-## Module status
-
-See `AGENTS.md` and the audit reports in `C:\Users\GLC\.mavis\plans\plan_120499b4\` for the current Vol.1 module coverage (M1 establishments, M2 rooms, M3 categories, M4 auth, M5 integrations, M6 configuration, M7 subscriptions, M16 maintenance).
+Proprietary. © 2026 Hotel ERP.

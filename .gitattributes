@@ -1,0 +1,48 @@
+# =============================================================================
+# Git attributes — line endings + executable flag for shell scripts
+# =============================================================================
+# Ensures shell scripts keep LF line endings on Windows checkouts and are
+# marked as executable in git's index (so they keep +x after clone on
+# Linux/macOS even when authored on Windows).
+# =============================================================================
+
+# Default for everything: LF line endings (works cross-platform).
+* text=auto eol=lf
+
+# Shell scripts: LF + executable.
+*.sh        text eol=lf
+*.bash      text eol=lf
+
+# Docker / Compose: LF (don't ever commit CRLF).
+Dockerfile*  text eol=lf
+*.dockerfile text eol=lf
+*.yml        text eol=lf
+*.yaml       text eol=lf
+*.conf       text eol=lf
+
+# Markdown: LF (so previews are stable).
+*.md         text eol=lf
+
+# PHP: LF.
+*.php        text eol=lf
+
+# TS / JS: LF.
+*.ts         text eol=lf
+*.tsx        text eol=lf
+*.js         text eol=lf
+*.jsx        text eol=lf
+*.mjs        text eol=lf
+*.cjs        text eol=lf
+
+# SQL: LF.
+*.sql        text eol=lf
+
+# Binary blobs: keep as-is.
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.gif        binary
+*.ico        binary
+*.pdf        binary
+*.woff       binary
+*.woff2      binary

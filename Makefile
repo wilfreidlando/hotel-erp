@@ -1,246 +1,173 @@
 # =============================================================================
-# Hotel ERP — DevOps entry points
+# Hotel ERP — Makefile (ops orchestration)
 # =============================================================================
-# Single Makefile for the whole monorepo. Every command talks to the
-# docker-compose stack defined in ./docker-compose.yml.
-#
-# Quick reference:
-#   make help        # list every target with a one-line description
-#   make up          # boot the full stack (Postgres, Redis, MinIO, ...)
-#   make down        # stop the full stack (keeps volumes)
-#   make logs        # tail logs from every service
-#   make ps          # show container status
-#   make migrate     # run Laravel migrations
-#   make test        # run the API test suite (Pest)
-#   make shell-api   # open a bash shell in the Laravel container
-#   make fresh       # nuke + re-migrate + seed (dev only)
-#
-# Conventions:
-#   - The Laravel app always lives in the `hotel-erp-api` container.
-#   - The Next.js app always lives in the `hotel-erp-web` container.
-#   - Infra services (db, cache, sync, storage) are prefixed with `infra-`.
+# Approach identique au projet de référence (app-de-gestion-des-centres-
+# de-formation) : une cible par concept, switch d'env via `ENV=dev|prod`.
 # =============================================================================
 
-# Use bash for shell expansions (e.g. in `help`). On Windows you need Git Bash
-# or WSL. PowerShell users: just call docker compose directly, the Makefile is
-# a thin wrapper anyway.
-SHELL := /bin/bash
-.SHELLFLAGS := -eu -o pipefail -c
+ENV ?= prod
 
-# ---- Project metadata -------------------------------------------------------
-COMPOSE      ?= docker compose
-PROJECT_NAME := hotel-erp-dev
-
-# Container names — these are hard-coded in docker-compose.yml via
-# `container_name:`. Kept here as variables so the targets stay readable and
-# so a future rename only happens in one place.
-API_CTN   := hotel-erp-api
-WEB_CTN   := hotel-erp-web
-DB_CTN    := hotel-erp-postgres
-REDIS_CTN := hotel-erp-redis
-
-# ---- ANSI colours (only when stdout is a TTY) --------------------------------
-ifneq (,$(TERM))
-GREEN  := \033[32m
-YELLOW := \033[33m
-CYAN   := \033[36m
-RESET  := \033[0m
+# ── Validation ENV ────────────────────────────────────────────────
+ifeq ($(ENV),local)
+COMPOSE    = docker compose -f docker-compose.local.yml
+API        = cpf_local_api
+DB         = cpf_local_postgres
+WORKERS    = cpf_local_worker cpf_local_scheduler
+REVERB     = cpf_local_reverb
+WEB        = cpf_local_web
+BACKUP_DIR = ./backups/cpf-local
+else ifeq ($(ENV),dev)
+COMPOSE    = docker compose -f docker-compose.dev.yml
+API        = cpf_dev_api
+DB         = cpf_dev_postgres
+WORKERS    = cpf_dev_worker cpf_dev_scheduler
+REVERB     = cpf_dev_reverb
+WEB        = cpf_dev_web
+BACKUP_DIR = ./backups/cpf-dev
 else
-GREEN  :=
-YELLOW :=
-CYAN   :=
-RESET  :=
+COMPOSE    = docker compose
+API        = cpf_api
+DB         = cpf_postgres
+WORKERS    = cpf_worker cpf_scheduler
+REVERB     = cpf_reverb
+WEB        = cpf_web
+BACKUP_DIR = ./backups/cpf-prod
 endif
 
-define announce
-	@printf "$(CYAN)▶ $(1)$(RESET)\n"
-endef
+.PHONY: help up down build restart logs logs-api logs-web shell tinker artisan \
+        migrate migrate-fresh seed cache-clear cache-warm \
+        queue-restart queue-monitor db-backup deploy check-env \
+        dev-up dev-down dev-build dev-deploy dev-logs dev-shell dev-db-backup \
+        local-up local-down local-build local-logs local-shell local-db-backup
 
-.DEFAULT_GOAL := help
+help: ## Afficher l'aide
+	@echo "Usage: make <cible> [ENV=dev|prod]"
+	@echo "       ENV non spécifié = prod"
+	@echo ""
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+		| sort | awk 'BEGIN{FS=":.*?## "}; {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
 
-# =============================================================================
-# Help (default target)
-# =============================================================================
-.PHONY: help
-help: ## Show this help message
-	@printf "$(GREEN)Hotel ERP — available make targets$(RESET)\n\n"
-	@printf "Usage:\n  make <target>\n\nTargets:\n"
-	@awk 'BEGIN {FS = ":.*##"; printf ""} \
-		/^[a-zA-Z_-]+:.*?##/ { printf "  $(CYAN)%-15s$(RESET) %s\n", $$1, $$2 }' \
-		$(MAKEFILE_LIST)
+# ── Validation ENV (échoue sur valeur invalide) ───────────────────
+check-env:
+	@if [ "$(ENV)" != "local" ] && [ "$(ENV)" != "dev" ] && [ "$(ENV)" != "prod" ]; then \
+		echo "❌ ENV invalide: $(ENV). Valeurs acceptées: local, dev, prod"; \
+		exit 1; \
+	fi
 
-# =============================================================================
-# Stack lifecycle
-# =============================================================================
-.PHONY: up
-up: ## Start the full stack in detached mode
-	$(call announce,Booting stack $(PROJECT_NAME))
-	$(COMPOSE) up -d
-	@printf "$(GREEN)✓ Stack up. Run '$(YELLOW)make ps$(GREEN)' to check health.$(RESET)\n"
+# ── Docker ───────────────────────────────────────
+up: check-env ## Démarrer tous les conteneurs
+	$(COMPOSE) up -d --wait
 
-.PHONY: down
-down: ## Stop the full stack (keeps volumes)
-	$(call announce,Stopping stack)
+down: check-env ## Arrêter tous les conteneurs
 	$(COMPOSE) down
-	@printf "$(GREEN)✓ Stack stopped. Data volumes preserved.$(RESET)\n"
 
-.PHONY: down-v
-down-v: ## Stop the stack AND wipe volumes (DESTRUCTIVE)
-	$(call announce,Nuking stack and volumes)
-	$(COMPOSE) down -v
-	@printf "$(YELLOW)⚠ Stack stopped and volumes removed.$(RESET)\n"
+build: check-env ## Reconstruire l'image app
+	$(COMPOSE) build --pull --no-cache $(API)
 
-.PHONY: restart
-restart: ## Restart the full stack (down + up)
-	$(COMPOSE) restart
+restart: check-env ## Redémarrer app + workers
+	$(COMPOSE) restart $(API) $(WORKERS)
 
-.PHONY: build
-build: ## Build / rebuild the application images (api, web)
-	$(call announce,Building application images)
-	$(COMPOSE) build
+logs: check-env ## Voir les logs en temps réel
+	$(COMPOSE) logs -f --tail=100 $(API) $(WORKERS)
 
-.PHONY: build-no-cache
-build-no-cache: ## Build images from scratch (no cache)
-	$(COMPOSE) build --no-cache
+logs-api: check-env ## Logs API seulement
+	$(COMPOSE) logs -f --tail=100 $(API)
 
-.PHONY: pull
-pull: ## Pull the latest infra images
-	$(COMPOSE) pull
+logs-web: check-env ## Logs web seulement
+	$(COMPOSE) logs -f --tail=100 $(WEB)
 
-.PHONY: ps
-ps: ## Show container status + health
-	$(call announce,Container status)
-	$(COMPOSE) ps
+# ── Application ───────────────────────────────
+shell: check-env ## Ouvrir un shell dans le conteneur app
+	$(COMPOSE) exec $(API) bash
 
-# =============================================================================
-# Logs
-# =============================================================================
-.PHONY: logs
-logs: ## Tail logs from every service (Ctrl-C to exit)
-	$(COMPOSE) logs -f
+tinker: check-env ## Laravel Tinker
+	$(COMPOSE) exec $(API) php artisan tinker
 
-.PHONY: logs-api
-logs-api: ## Tail logs from the Laravel API container
-	$(COMPOSE) logs -f api
+artisan: check-env ## Exécuter une commande artisan (make artisan CMD="route:list")
+	$(COMPOSE) exec $(API) php artisan $(CMD)
 
-.PHONY: logs-web
-logs-web: ## Tail logs from the Next.js web container
-	$(COMPOSE) logs -f web
+# ── Cache ──────────────────────────────────────
+cache-clear: check-env ## Vider tous les caches Laravel
+	$(COMPOSE) exec $(API) php artisan optimize:clear
 
-.PHONY: logs-db
-logs-db: ## Tail logs from Postgres
-	$(COMPOSE) logs -f infra-postgres
+cache-warm: check-env ## Remettre les caches en place
+	$(COMPOSE) exec $(API) php artisan config:cache
+	$(COMPOSE) exec $(API) php artisan route:cache
+	$(COMPOSE) exec $(API) php artisan view:cache
+	$(COMPOSE) exec $(API) php artisan event:cache
 
-# =============================================================================
-# Laravel / API shortcuts
-# =============================================================================
-.PHONY: shell-api
-shell-api: ## Open an interactive bash shell in the Laravel API container
-	docker exec -it $(API_CTN) bash
+# ── Base de données ────────────────────────────
+migrate: check-env ## Lancer les migrations
+	$(COMPOSE) exec $(API) php artisan migrate --force
 
-.PHONY: shell-web
-shell-web: ## Open an interactive shell in the Next.js web container
-	docker exec -it $(WEB_CTN) sh
+migrate-fresh: check-env ## Reset + migrations + seeds (⚠ DÉTRUIT LES DONNÉES)
+	$(COMPOSE) exec $(API) php artisan migrate:fresh --seed --force
 
-.PHONY: migrate
-migrate: ## Run Laravel migrations (idempotent, safe in dev)
-	$(call announce,Running migrations)
-	docker exec -it $(API_CTN) php artisan migrate
+seed: check-env ## Lancer les seeders
+	$(COMPOSE) exec $(API) php artisan db:seed --force
 
-.PHONY: rollback
-rollback: ## Roll back the last Laravel migration batch
-	$(call announce,Rolling back last migration batch)
-	docker exec -it $(API_CTN) php artisan migrate:rollback
+db-backup: check-env ## Sauvegarder la base (rotation 7j)
+	@mkdir -p $(BACKUP_DIR)
+	$(COMPOSE) exec -T $(DB) sh -c \
+		'pg_dump -U"$$POSTGRES_SUPERUSER" "$$POSTGRES_DB" --no-owner --clean --if-exists' \
+		| gzip > $(BACKUP_DIR)/backup_$$(date +%Y%m%d_%H%M%S).sql.gz
+	@find $(BACKUP_DIR) -name "backup_*.sql.gz" -mtime +7 -delete
+	@echo "✅ Backup créé dans $(BACKUP_DIR)" && ls -lh $(BACKUP_DIR)/
 
-.PHONY: seed
-seed: ## Run the Laravel database seeders
-	$(call announce,Seeding database)
-	docker exec -it $(API_CTN) php artisan db:seed
+# ── Queues ─────────────────────────────────────
+queue-restart: check-env ## Redémarrer les workers de queue
+	$(COMPOSE) exec $(API) php artisan queue:restart
+	$(COMPOSE) restart $(WORKERS)
 
-.PHONY: fresh
-fresh: ## Wipe DB, re-migrate, and seed (DESTRUCTIVE — dev only)
-	$(call announce,Wiping + migrating + seeding)
-	docker exec -it $(API_CTN) php artisan migrate:fresh --seed
+queue-monitor: check-env ## Surveiller les queues
+	$(COMPOSE) exec $(API) php artisan queue:monitor redis:default,notifications,exports
 
-.PHONY: tinker
-tinker: ## Open a Laravel Tinker REPL
-	docker exec -it $(API_CTN) php artisan tinker
+# ── Déploiement ────────────────────────────────
+deploy: db-backup ## Déploiement complet (backup → build → rolling up)
+	$(COMPOSE) build --pull $(API)
+	$(COMPOSE) up -d --no-deps --wait $(API)
+	$(COMPOSE) up -d --no-deps $(WORKERS)
+	$(COMPOSE) up -d --no-deps $(REVERB)
+	$(COMPOSE) up -d --no-deps $(WEB)
+	@echo "✅ Déploiement $(ENV) terminé."
 
-.PHONY: test
-test: ## Run the Laravel / Pest test suite
-	$(call announce,Running test suite)
-	docker exec -it $(API_CTN) php artisan test
+# ── Raccourcis dev ─────────────────────────────
+dev-up: ## [DEV] Démarrer l'environnement dev
+	$(MAKE) up ENV=dev
 
-.PHONY: pint
-pint: ## Run Laravel Pint (PSR-12 auto-fix)
-	docker exec -it $(API_CTN) vendor/bin/pint
+dev-down: ## [DEV] Arrêter l'environnement dev
+	$(MAKE) down ENV=dev
 
-.PHONY: pint-test
-pint-test: ## Run Pint in --test mode (CI style, no fixes)
-	docker exec -it $(API_CTN) vendor/bin/pint --test
+dev-build: ## [DEV] Rebuild image dev
+	$(MAKE) build ENV=dev
 
-.PHONY: stan
-stan: ## Run PHPStan static analysis at level 9
-	docker exec -it $(API_CTN) vendor/bin/phpstan analyse --memory-limit=512M
+dev-deploy: ## [DEV] Déploiement dev (build → rolling up)
+	$(MAKE) deploy ENV=dev
 
-# =============================================================================
-# Composer / pnpm helpers (re-runs install in the right container)
-# =============================================================================
-.PHONY: composer-install
-composer-install: ## composer install in the API container
-	docker exec -it $(API_CTN) composer install
+dev-logs: ## [DEV] Logs dev en temps réel
+	$(MAKE) logs ENV=dev
 
-.PHONY: composer-update
-composer-update: ## composer update in the API container
-	docker exec -it $(API_CTN) composer update
+dev-shell: ## [DEV] Shell dans le conteneur app dev
+	$(MAKE) shell ENV=dev
 
-.PHONY: composer-audit
-composer-audit: ## composer audit (CVE scan)
-	docker exec -it $(API_CTN) composer audit
+dev-db-backup: ## [DEV] Sauvegarder la base dev
+	$(MAKE) db-backup ENV=dev
 
-.PHONY: pnpm-install
-pnpm-install: ## pnpm install in the web container
-	docker exec -it $(WEB_CTN) pnpm install
+# ── Raccourcis local (machine du dev) ──────────
+local-up: ## [LOCAL] Démarrer la stack locale
+	$(MAKE) up ENV=local
 
-# =============================================================================
-# Database utilities
-# =============================================================================
-.PHONY: psql
-psql: ## Open a psql shell on the Postgres container (DB: hotel_erp)
-	docker exec -it $(DB_CTN) psql -U postgres -d hotel_erp
+local-down: ## [LOCAL] Arrêter la stack locale
+	$(MAKE) down ENV=local
 
-.PHONY: redis-cli
-redis-cli: ## Open a redis-cli shell on the Redis container
-	docker exec -it $(REDIS_CTN) redis-cli
+local-build: ## [LOCAL] Rebuild images locales
+	$(MAKE) build ENV=local
 
-.PHONY: db-backup
-db-backup: ## Dump the hotel_erp database to ./backups/hotel_erp_<timestamp>.sql
-	$(call announce,Backing up database)
-	@mkdir -p backups
-	@docker exec $(DB_CTN) pg_dump -U postgres -d hotel_erp > backups/hotel_erp_$$(date +%Y%m%d_%H%M%S).sql
-	@printf "$(GREEN)✓ Backup written to ./backups/$(RESET)\n"
+local-logs: ## [LOCAL] Logs locaux en temps réel
+	$(MAKE) logs ENV=local
 
-.PHONY: db-restore
-db-restore: ## Restore the most recent backup: make db-restore FILE=backups/hotel_erp_xxx.sql
-	@test -n "$(FILE)" || (echo "Usage: make db-restore FILE=backups/xxx.sql" && exit 1)
-	$(call announce,Restoring $(FILE))
-	@cat $(FILE) | docker exec -i $(DB_CTN) psql -U postgres -d hotel_erp
-	@printf "$(GREEN)✓ Restore complete.$(RESET)\n"
+local-shell: ## [LOCAL] Shell dans le conteneur app local
+	$(MAKE) shell ENV=local
 
-# =============================================================================
-# House-keeping
-# =============================================================================
-.PHONY: prune
-prune: ## Remove dangling Docker images, networks, and build cache
-	docker image prune -f
-	docker network prune -f
-	docker builder prune -f
-
-.PHONY: clean
-clean: down ## Stop stack and remove project containers/networks (keeps volumes)
-	$(COMPOSE) rm -fsv
-
-.PHONY: nuke
-nuke: ## ⚠ DESTRUCTIVE: stop + remove containers, networks, volumes, and images
-	$(COMPOSE) down -v --rmi all --remove-orphans
-	@printf "$(YELLOW)⚠ Full nuke done — next 'make up' is a cold start.$(RESET)\n"
+local-db-backup: ## [LOCAL] Sauvegarder la base locale
+	$(MAKE) db-backup ENV=local

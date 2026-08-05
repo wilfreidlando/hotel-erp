@@ -1,0 +1,105 @@
+# =============================================================================
+# GitLab CI/CD — Hotel ERP
+# =============================================================================
+# Modèle identique au projet de référence : 2 stages (deploy-dev,
+# deploy-prod). Backup DB obligatoire avant tout déploiement prod.
+# =============================================================================
+
+stages:
+  - deploy-dev
+  - deploy-prod
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DEPLOY DEV — toutes les branches sauf main
+# ─────────────────────────────────────────────────────────────────────────────
+deploy-dev:
+  stage: deploy-dev
+  rules:
+    - if: '$CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH != null'
+      when: always
+    - when: manual
+  environment:
+    name: development
+    url: https://dev-hotel-erp.example.com
+  before_script:
+    - cd /opt/hotel-erp
+  script:
+    - echo "[DEV] Déploiement branche '$CI_COMMIT_BRANCH' — $CI_COMMIT_SHORT_SHA"
+    - git fetch origin
+    - git checkout -B "$CI_COMMIT_BRANCH" "origin/$CI_COMMIT_BRANCH"
+
+    # 1. Rebuild image dev
+    - docker compose -f docker-compose.dev.yml build --pull cpf_dev_api
+
+    # 2. Déploiement rolling (api → workers → web → webserver)
+    - docker compose -f docker-compose.dev.yml up -d --no-deps --wait cpf_dev_api
+    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_worker
+    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_scheduler
+    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_reverb
+    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_web
+    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_nginx
+
+    # 3. Healthcheck
+    - sleep 15
+    - curl --fail --max-time 20 http://127.0.0.1:8080/up
+        || (docker compose -f docker-compose.dev.yml logs --tail=100 cpf_dev_api && exit 1)
+
+    # 4. Nettoyage
+    - docker image prune -f
+
+    - echo "[DEV] ✅ Déployé $CI_COMMIT_SHORT_SHA"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DEPLOY PROD — uniquement sur merge/push vers main
+# Backup DB obligatoire avant tout déploiement
+# ─────────────────────────────────────────────────────────────────────────────
+deploy-prod:
+  stage: deploy-prod
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: always
+    - when: manual
+  environment:
+    name: production
+    url: https://api.example.com
+  before_script:
+    - cd /opt/hotel-erp
+  script:
+    - echo "[PROD] Déploiement $CI_COMMIT_SHORT_SHA — $(date '+%Y-%m-%d %H:%M:%S')"
+
+    # 1. Backup DB prod (bloquant — si échec on arrête tout)
+    - echo "[PROD] Backup base de données..."
+    - mkdir -p ./backups/cpf-prod
+    - docker compose exec -T cpf_postgres sh -c
+        'pg_dump -U"$POSTGRES_SUPERUSER" "$POSTGRES_DB" --no-owner --clean --if-exists'
+        | gzip > ./backups/cpf-prod/backup_$(date +%Y%m%d_%H%M%S).sql.gz
+        || (echo "[PROD] ❌ Backup échoué — déploiement annulé" && exit 1)
+    - find ./backups/cpf-prod -name "backup_*.sql.gz" -mtime +7 -delete
+    - echo "[PROD] Backups conservés:" && ls -lh ./backups/cpf-prod/
+
+    # 2. Récupérer le code main
+    - echo "[PROD] Pull du code..."
+    - git fetch origin main
+    - git reset --hard origin/main
+
+    # 3. Rebuild image prod
+    - echo "[PROD] Build image..."
+    - docker compose build --pull cpf_api
+
+    # 4. Déploiement rolling
+    - docker compose up -d --no-deps --wait cpf_api
+    - docker compose up -d --no-deps cpf_worker
+    - docker compose up -d --no-deps cpf_scheduler
+    - docker compose up -d --no-deps cpf_reverb
+    - docker compose up -d --no-deps cpf_web
+    - docker compose up -d --no-deps cpf_nginx
+
+    # 5. Healthcheck final
+    - sleep 15
+    - docker compose exec -T cpf_api php-fpm -t
+        || (docker compose logs --tail=100 cpf_api && exit 1)
+
+    # 6. Nettoyage
+    - docker image prune -f
+
+    - echo "[PROD] ✅ Déployé $CI_COMMIT_SHORT_SHA"

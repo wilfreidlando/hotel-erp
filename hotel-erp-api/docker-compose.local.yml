@@ -1,0 +1,180 @@
+# =============================================================================
+# Hotel ERP API — Local dev (inclus dans docker-compose.local.yml à la racine)
+# =============================================================================
+# Bind-mount total du code source. Hot-reload via :
+#   - modification du code → `docker compose restart api-fpm`
+#   - nouvelle dépendance Composer → `docker exec cpf_local_api composer require ...`
+# Storage partagé avec nginx + bind-mount sur le host pour inspection.
+#
+# Ce fichier est référencé par `../docker-compose.local.yml` via `include:`.
+# NE PAS lancer directement.
+# =============================================================================
+
+services:
+
+  cpf_local_postgres:
+    image: postgres:16-alpine
+    container_name: cpf_local_postgres
+    restart: unless-stopped
+    env_file: ../.env.local
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data-local:/var/lib/postgresql/data
+      - ./docker/postgres/conf:/etc/postgresql/conf.d:ro
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - hotel-erp-local
+
+  cpf_local_redis:
+    image: redis:7-alpine
+    container_name: cpf_local_redis
+    restart: unless-stopped
+    command: ["redis-server", "/etc/redis/redis.conf"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data-local:/data
+      - ./docker/redis/redis.conf:/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - hotel-erp-local
+
+  cpf_local_api:
+    # On utilise `php artisan serve` en dev local (Hot-reload PHP
+    # built-in server) au lieu de php-fpm. C'est plus simple, pas de
+    # problème de permission socket sur bind-mount Windows/Linux, et
+    # on garde le CMD `php-fpm` pour la prod (cf. Dockerfile ENTRYPOINT).
+    build:
+      context: ..
+      dockerfile: hotel-erp-api/Dockerfile
+      target: app
+    image: hotel-erp/api:local
+    container_name: cpf_local_api
+    restart: unless-stopped
+    env_file: ../.env.local
+    ports:
+      - "127.0.0.1:8000:8000"
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+    volumes:
+      # Code source bind-mount (hot-reload).
+      - ./:/app
+      - /app/vendor
+      - /app/storage
+      - ./storage/app:/app/storage/app
+      - ../.env.local:/app/.env:ro
+    depends_on:
+      cpf_local_postgres:
+        condition: service_healthy
+      cpf_local_redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - hotel-erp-local
+
+  cpf_local_nginx:
+    # Désactivé en dev : le container api sert directement sur :8000
+    # via php artisan serve. Le service nginx est conservé pour
+    # compatibilité mais ne fait rien.
+    image: nginx:alpine
+    container_name: cpf_local_nginx
+    restart: "no"
+    profiles: ["no-nginx"]
+    networks:
+      - hotel-erp-local
+
+  cpf_local_worker:
+    image: hotel-erp/api:local
+    container_name: cpf_local_worker
+    restart: unless-stopped
+    command:
+      - "php"
+      - "artisan"
+      - "queue:work"
+      - "redis"
+      - "--sleep=3"
+      - "--tries=3"
+      - "--max-time=3600"
+      - "--queue=default,notifications,exports"
+    env_file: ../.env.local
+    volumes:
+      - ./:/app
+      - /app/vendor
+      - /app/storage
+      - ./storage/app:/app/storage/app
+    depends_on:
+      cpf_local_api:
+        condition: service_healthy
+    networks:
+      - hotel-erp-local
+
+  cpf_local_scheduler:
+    image: hotel-erp/api:local
+    container_name: cpf_local_scheduler
+    restart: unless-stopped
+    command: ["sh", "-c", "while true; do php artisan schedule:run --no-interaction; sleep 60; done"]
+    env_file: ../.env.local
+    volumes:
+      - ./:/app
+      - /app/vendor
+      - /app/storage
+      - ./storage/app:/app/storage/app
+    depends_on:
+      cpf_local_api:
+        condition: service_healthy
+    networks:
+      - hotel-erp-local
+
+  cpf_local_reverb:
+    image: hotel-erp/api:local
+    container_name: cpf_local_reverb
+    restart: unless-stopped
+    command:
+      - "php"
+      - "artisan"
+      - "reverb:start"
+      - "--host=0.0.0.0"
+      - "--port=8081"
+      - "--no-interaction"
+    env_file: ../.env.local
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ./:/app
+      - /app/vendor
+      - /app/storage
+      - ./storage/app:/app/storage/app
+    depends_on:
+      cpf_local_api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -r \"fsockopen('127.0.0.1', 8081) && exit(0);\" 2>/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - hotel-erp-local
+
+volumes:
+  postgres-data-local:
+  redis-data-local:
+
+networks:
+  hotel-erp-local:
+    name: hotel-erp-local

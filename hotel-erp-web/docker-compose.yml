@@ -1,0 +1,57 @@
+# =============================================================================
+# Hotel ERP Web — Standalone stack (production-ready)
+# =============================================================================
+# Ce compose est AUTONOME : il ne contient QUE le frontend Next.js.
+# Il ne démarre PAS postgres/redis — il consomme l'API via une URL
+# externe configurée via NEXT_PUBLIC_API_BASE_URL.
+#
+# Architecture :
+#   - web   : Next.js (port 3000, exposé sur réseau Docker privé)
+#
+# L'API tourne sur un AUTRE serveur (cf. hotel-erp-api/docker-compose.yml).
+# Les deux stacks communiquent via le réseau externe `hotel-erp-net`
+# (partagé entre tous les VPS) OU via une URL publique.
+#
+# Usage :
+#   cp .env.prod.example .env && edit .env
+#   # NEXT_PUBLIC_API_BASE_URL=https://api.hotel-erp.example.com/api/v1
+#   # NEXT_PUBLIC_REVERB_HOST=api.hotel-erp.example.com
+#   docker compose up -d --wait
+#
+# Le reverse proxy externe (nginx-proxy, Traefik, Caddy) doit forwarder
+# le trafic HTTPS vers ce conteneur sur le port 3000.
+# =============================================================================
+
+services:
+
+  # ── Web (Next.js) ───────────────────────────────────────────────
+  web:
+    build:
+      context: ..
+      dockerfile: hotel-erp-web/Dockerfile
+      target: app
+    image: hotel-erp/web:latest
+    container_name: hotel-erp-web
+    restart: unless-stopped
+    env_file: .env
+    # En prod on reste en non-root (uid 1001 = nextjs).
+    # Le hot-reload est désactivé (pas de bind-mount, pas de CMD override).
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      hotel-erp-net:
+        aliases: [web, frontend, nextjs, hotel-erp-web]
+
+networks:
+  hotel-erp-net:
+    name: ${DOCKER_NETWORK:-hotel-erp-net}
+    external: true

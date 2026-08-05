@@ -1,0 +1,52 @@
+# =============================================================================
+# Hotel ERP Web — Local dev (inclus dans docker-compose.local.yml à la racine)
+# =============================================================================
+# Bind-mount total du code source. Hot-reload Next.js via :
+#   - modification du code → recompilation automatique (Turbopack)
+#   - nouvelle dépendance npm → `docker exec cpf_local_web npm install ...`
+#
+# Ce fichier est référencé par `../docker-compose.local.yml` via `include:`.
+# NE PAS lancer directement.
+#
+# NOTE : on tourne en root (uid 0) car les bind-mounts Windows/Linux
+# ont des uid incompatibles. Le non-root reste la valeur par défaut
+# pour dev (cf. Dockerfile) et prod (cf. ../docker-compose.yml).
+# =============================================================================
+
+services:
+
+  cpf_local_web:
+    build:
+      context: ..
+      dockerfile: hotel-erp-web/Dockerfile
+      target: app
+    image: hotel-erp/web:local
+    container_name: cpf_local_web
+    restart: unless-stopped
+    env_file: ../.env.local
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ../hotel-erp-web/apps/app:/app/apps/app
+      - ../hotel-erp-web/packages:/app/packages
+      - /app/apps/app/.next
+      - /app/node_modules
+    user: "0:0"
+    working_dir: /app/apps/app
+    command:
+      - "npx"
+      - "next"
+      - "dev"
+      - "--hostname"
+      - "0.0.0.0"
+      - "--port"
+      - "3000"
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+    networks:
+      - hotel-erp-local
+
+networks:
+  hotel-erp-local:
+    name: hotel-erp-local

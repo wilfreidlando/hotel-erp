@@ -1,0 +1,242 @@
+# =============================================================================
+# Hotel ERP API — Standalone stack (production-ready)
+# =============================================================================
+# Ce compose est AUTONOME : il peut être déployé sur un serveur API dédié
+# sans avoir besoin du projet web. Le frontend (hotel-erp-web) consomme
+# l'API via une URL externe — il n'est PAS dans ce compose.
+#
+# Architecture :
+#   - postgres     : source de vérité (RLS + logical replication)
+#   - redis        : cache + queues + Lamport clock
+#   - api-fpm      : PHP-FPM (HTTP Laravel)
+#   - api-nginx    : reverse proxy FastCGI vers api-fpm
+#   - api-reverb   : WebSocket broadcaster (Laravel Reverb)
+#   - api-scheduler: cron-like (schedule:run toutes les minutes)
+#   - api-worker   : queue worker (optionnel — peut être scale-out)
+#
+# Usage :
+#   cp .env.prod.example .env && edit .env
+#   docker compose up -d --wait
+#   docker compose ps              # vérifier "healthy"
+#   ./scripts/ops/migrate.sh       # migrer la DB
+#   ./scripts/ops/post-deploy.sh   # cache Laravel
+#
+# Reverse proxy externe (nginx-proxy, Traefik, Caddy, etc.) doit pointer
+# vers les aliases ci-dessous. Aucun port n'est publié sur le host.
+# =============================================================================
+
+services:
+
+  # ── Application PHP-FPM ──────────────────────────────────────────
+  api-fpm:
+    build:
+      context: ..
+      dockerfile: hotel-erp-api/Dockerfile
+      target: app
+    image: hotel-erp/api:latest
+    container_name: hotel-erp-api-fpm
+    restart: unless-stopped
+    env_file: .env
+    expose: ["9000"]
+    volumes:
+      - api-storage:/app/storage/app
+      - api-bootstrap-cache:/app/bootstrap/cache
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "php-fpm -t && SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong || exit 1"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      hotel-erp-net:
+        aliases: [api, laravel, backend, hotel-erp-api]
+
+  # ── Nginx (FastCGI → api-fpm) ────────────────────────────────────
+  api-nginx:
+    image: nginx:alpine
+    container_name: hotel-erp-api-nginx
+    restart: unless-stopped
+    volumes:
+      - ./docker/nginx/prod:/etc/nginx/conf.d:ro
+      - .:/var/www:ro
+      - api-storage:/var/www/storage/app
+    depends_on:
+      api-fpm:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      hotel-erp-net:
+        aliases: [api-nginx]
+
+  # ── Queue Worker ─────────────────────────────────────────────────
+  api-worker:
+    image: hotel-erp/api:latest
+    container_name: hotel-erp-api-worker
+    restart: unless-stopped
+    env_file: .env
+    command:
+      - "php"
+      - "artisan"
+      - "queue:work"
+      - "redis"
+      - "--sleep=3"
+      - "--tries=3"
+      - "--max-time=3600"
+      - "--queue=default,notifications,exports"
+    volumes:
+      - api-storage:/app/storage/app
+      - api-bootstrap-cache:/app/bootstrap/cache
+    depends_on:
+      api-fpm:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      hotel-erp-net:
+        aliases: [api-worker]
+
+  # ── Scheduler ────────────────────────────────────────────────────
+  api-scheduler:
+    image: hotel-erp/api:latest
+    container_name: hotel-erp-api-scheduler
+    restart: unless-stopped
+    env_file: .env
+    command: ["sh", "-c", "while true; do php artisan schedule:run --no-interaction; sleep 60; done"]
+    volumes:
+      - api-storage:/app/storage/app
+      - api-bootstrap-cache:/app/bootstrap/cache
+    depends_on:
+      api-fpm:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      hotel-erp-net:
+        aliases: [api-scheduler]
+
+  # ── Reverb WebSocket ─────────────────────────────────────────────
+  api-reverb:
+    image: hotel-erp/api:latest
+    container_name: hotel-erp-api-reverb
+    restart: unless-stopped
+    env_file: .env
+    command:
+      - "php"
+      - "artisan"
+      - "reverb:start"
+      - "--host=0.0.0.0"
+      - "--port=8080"
+    volumes:
+      - api-storage:/app/storage/app
+      - api-bootstrap-cache:/app/bootstrap/cache
+    depends_on:
+      api-fpm:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      hotel-erp-net:
+        aliases: [reverb, ws, api-reverb]
+
+  # ── PostgreSQL 16 ───────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: hotel-erp-postgres
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/conf:/etc/postgresql/conf.d:ro
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      hotel-erp-net:
+        aliases: [postgres, db, hotel-erp-db]
+
+  # ── Redis 7 ──────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: hotel-erp-redis
+    restart: unless-stopped
+    command:
+      - "redis-server"
+      - "/usr/local/etc/redis/redis.conf"
+      - "--requirepass"
+      - "${REDIS_PASSWORD}"
+      - "--appendonly"
+      - "yes"
+    volumes:
+      - redis-data:/data
+      - ./docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      hotel-erp-net:
+        aliases: [redis, cache, hotel-erp-redis]
+
+volumes:
+  api-storage:
+  api-bootstrap-cache:
+  postgres-data:
+  redis-data:
+
+networks:
+  hotel-erp-net:
+    name: ${DOCKER_NETWORK:-hotel-erp-net}
+    external: true

@@ -1,48 +1,97 @@
+# syntax=docker/dockerfile:1.7
 # =============================================================================
-# Hotel ERP API — Laravel 12 / PHP 8.3 / FPM runtime.
+# Stage 1 : dépendances Composer
 # =============================================================================
-# Dev-oriented single-stage image. Production builds should use a separate
-# Dockerfile (Phase 0.C deliverable) that does multi-stage composer
-# install + opus cache + non-root hardening.
+FROM composer:2 AS vendor
 
-FROM php:8.3-fpm-alpine
+WORKDIR /app
+COPY hotel-erp-api/composer.json hotel-erp-api/composer.lock ./
+# `composer install --no-dev` excluait Collision/Pest qui sont
+# référencés par `bootstrap/providers.php` via package discovery.
+# Sur cette stack on garde TOUTES les dépendances : ~+50 MB mais
+# l'image est utilisable telle quelle en dev ET en prod. En prod,
+# les outils dev ne sont jamais appelés (artisan optimize:clear,
+# pest, etc. sont des commandes manuelles).
+RUN composer install \
+    --no-scripts \
+    --no-interaction \
+    --prefer-dist \
+    --optimize-autoloader \
+    --ignore-platform-req=ext-pdo_pgsql \
+    --ignore-platform-req=ext-pcntl
 
-# System libraries commonly needed by PHP extensions we install and by
-# Composer itself.
+# =============================================================================
+# Stage 2 : image finale PHP-FPM 8.3
+# =============================================================================
+# Cette image unique sert pour TOUS les services API :
+#   - api-fpm      (CMD: php-fpm)
+#   - api-worker   (CMD: php artisan queue:work ...)
+#   - api-scheduler (CMD: php artisan schedule:run ...)
+#   - api-reverb   (CMD: php artisan reverb:start ...)
+# Le rôle est détecté dynamiquement par `docker/entrypoint.sh` via $1.
+# =============================================================================
+FROM php:8.3-fpm-alpine AS app
+
+LABEL maintainer="Hotel ERP <dev@hotel-erp.local>"
+
 RUN apk add --no-cache \
-        bash curl git unzip icu-dev libpq-dev libzip-dev oniguruma-dev \
-        $PHPIZE_DEPS \
-    && apk add --no-cache nginx supervisor \
-    && docker-php-ext-install -j$(nproc) pdo_pgsql opcache intl zip bcmath pcntl \
+        bash \
+        curl \
+        libpng \
+        libxml2 \
+        oniguruma \
+        libzip \
+        icu-libs \
+        postgresql-dev \
+        fcgi \
+        tini \
+    && apk add --no-cache --virtual .build-deps \
+        libpng-dev \
+        libxml2-dev \
+        oniguruma-dev \
+        libzip-dev \
+        icu-dev \
+        linux-headers \
+        autoconf \
+        g++ \
+        make \
+    && docker-php-ext-install \
+        pdo_pgsql \
+        mbstring \
+        exif \
+        pcntl \
+        bcmath \
+        intl \
+        zip \
+        sockets \
+        opcache \
     && pecl install redis \
     && docker-php-ext-enable redis \
-    && apk del $PHPIZE_DEPS
+    && apk del .build-deps \
+    && rm -rf /tmp/* /var/cache/apk/*
 
-# Composer 2 — pulled from the official image.
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY hotel-erp-api/docker/php/opcache.ini  $PHP_INI_DIR/conf.d/10-opcache.ini
+COPY hotel-erp-api/docker/php/php.ini      $PHP_INI_DIR/conf.d/20-app.ini
+COPY hotel-erp-api/docker/php/php-fpm.conf /usr/local/etc/php-fpm.d/zz-www.conf
 
-# Sane PHP runtime overrides (see docker/php.ini).
-COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+WORKDIR /app
 
-# Nginx + supervisord config used by the production-like runtime.
-COPY docker/nginx.conf /etc/nginx/nginx.conf
-COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-www.conf
-COPY docker/supervisord.conf /etc/supervisord.conf
+# Tout le sous-projet api (composer.json est à la racine de hotel-erp-api/)
+COPY --chown=www-data:www-data hotel-erp-api ./
+COPY --from=vendor --chown=www-data:www-data /app/vendor ./vendor
 
-# Workdir + ownership for the application. `www-data` is the fpm user.
-WORKDIR /var/www/html
-RUN chown -R www-data:www-data /var/www/html
+RUN mkdir -p storage/logs \
+             storage/framework/cache \
+             storage/framework/sessions \
+             storage/framework/views \
+             bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache
 
-# Default port exposed by nginx in this image.
-EXPOSE 8000
+COPY hotel-erp-api/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
 
-# Entrypoint: install deps if missing, then start the runtime stack
-# (php-fpm + nginx + reverb + scheduler) via supervisord.
-# On first boot: composer install (if missing), migrate, seed (idempotent),
-# then start the runtime stack. Subsequent boots skip the install/migrate/seed
-# steps because all three are no-ops when the artefacts already exist.
-# Note: horizon is NOT launched here. The command is not installed in
-# V1 and respawning it every minute cascaded into killing the php-fpm
-# workers (which caused the login endpoint to hang). If/when horizon is
-# added, re-introduce a [program:horizon] block in supervisord.conf.
-CMD ["sh", "-c", "if [ ! -f vendor/autoload.php ]; then composer install --no-interaction --prefer-dist --no-progress; fi; php artisan migrate --no-interaction --force 2>&1 | tail -5; php artisan db:seed --no-interaction --force 2>&1 | tail -3; /usr/bin/supervisord -c /etc/supervisord.conf"]
+EXPOSE 9000
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["php-fpm"]

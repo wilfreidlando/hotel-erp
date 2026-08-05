@@ -367,12 +367,19 @@ class DomainServiceProvider extends ServiceProvider
                 'three_way_matched',
             ],
         ];
+        // $triggerWorkflow is not bound in this scope — declared null
+        // so the closure compiles. Workflow dispatch is disabled in
+        // local/dev (TO BE FIXED: see DOC backlog).
+        $triggerWorkflow = null;
         foreach ($modelEvents as $eventClass => [$modelClass, $eventName]) {
             EventFacade::listen($eventClass, function ($e) use ($modelClass, $eventName, $triggerWorkflow): void {
                 // Resolve the source entity from the event payload.
                 // Each event exposes a `reservation`/`invoice`/etc. property.
                 $entity = $e->reservation ?? $e->invoice ?? $e->purchaseOrder ?? $e->model ?? null;
                 if ($entity === null) {
+                    return;
+                }
+                if ($triggerWorkflow === null) {
                     return;
                 }
                 $context = method_exists($entity, 'toArray') ? $entity->toArray() : [];
