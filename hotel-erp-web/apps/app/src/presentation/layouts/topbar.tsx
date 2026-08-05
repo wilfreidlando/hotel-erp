@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@hotel-erp/utils";
 import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
-import { useEstablishmentStore } from "@hotel-erp/state";
+import { useEstablishmentId } from "@hotel-erp/state";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import { queryKeys } from "@hotel-erp/query";
 import type { NotificationDTO } from "@hotel-erp/api-client/modules/notifications";
@@ -150,7 +150,7 @@ function IconButton({
  */
 function NotificationBell() {
   const { session } = useSessionContext();
-  const establishmentId = useEstablishmentStore((s) => s.activeEstablishmentId);
+  const establishmentId = useEstablishmentId();
   const qc = useQueryClient();
 
   // F4-T5 — Reverb: invalidate unread-count on every notification event.
