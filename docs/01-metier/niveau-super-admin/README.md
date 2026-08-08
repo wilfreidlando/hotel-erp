@@ -89,8 +89,9 @@ Tous de **famille C** au sens de la [classification des données](../../02-archi
 
 | # | Règle | Source |
 |---|---|---|
-| **SA-1** | L'éditeur **ne crée pas** les groupes clients. Un propriétaire crée lui-même son groupe et son premier établissement en libre-service, et devient de ce fait le premier responsable de groupe | [D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement) |
-| **SA-1bis** | Le rôle de l'éditeur à l'entrée se limite à **définir le catalogue des offres** et les conditions de la période d'essai. Il n'intervient ni dans la création du groupe, ni dans celle du premier établissement | D-023 |
+| **SA-1** | L'éditeur **ne crée pas** les groupes clients. Après accord commercial, il émet une **invitation** ; c'est le propriétaire qui crée lui-même son groupe et son premier établissement, et devient de ce fait le premier responsable de groupe | [D-024](../../00-vision/journal-decisions.md#d-024--lentrée-se-fait-sur-invitation-après-accord-commercial) |
+| **SA-1bis** | Le rôle de l'éditeur à l'entrée est de **qualifier** le prospect, de convenir de l'offre et d'**ouvrir l'accès**. Il n'intervient ni dans la création du groupe, ni dans celle du premier établissement | D-024 |
+| **SA-1ter** | Il n'existe **aucune page d'inscription publique**. Toute création de groupe procède d'une invitation valide, nominative, à durée limitée, révocable et à usage unique. L'invitation porte l'offre convenue | D-024 |
 | **SA-2** | La souscription est rattachée au **groupe**, jamais à un établissement | D-007 |
 | **SA-3** | La souscription porte un **quota d'établissements**. Un groupe ne peut créer au-delà de ce quota | D-007 |
 | **SA-4** | Un groupe peut démarrer par une **période d'essai gratuit à durée limitée** | Specs V1 M7, confirmé |
@@ -230,9 +231,9 @@ Il reste à fixer **contractuellement** une durée maximale et les modalités de
 
 J'ai posé SA-17 : jamais pour une opération critique — check-in, encaissement, facturation. Le blocage ne peut porter que sur des fonctions non critiques (envoi de notifications non essentielles, dépôt de nouveaux documents). Confirme, ou dis-moi où tu places la limite.
 
-### Q3 — Un abus du libre-service est-il possible ?
+### Q3 — Que devient une invitation non utilisée ?
 
-L'inscription en libre-service crée un groupe sans aucune vérification préalable. Faut-il une vérification d'identité ou de solvabilité avant la fin de la période d'essai, une limite au nombre de groupes créables depuis une même adresse, ou une revue des groupes en essai par l'éditeur ? Sujet mineur aujourd'hui, structurant dès que le produit sera visible publiquement.
+Une invitation est nominative, à durée limitée, révocable et à usage unique (SA-1ter). Reste à fixer sa durée de validité par défaut, ce qui se passe à son expiration (relance automatique, réémission manuelle, abandon), et si le prospect peut demander lui-même sa réémission. Sujet mineur, à préciser dans la fiche M7.
 
 ---
 

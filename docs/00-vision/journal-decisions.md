@@ -378,6 +378,39 @@ Les établissements au-delà du premier sont créés par le responsable de group
 
 ---
 
+### D-024 — L'entrée se fait sur invitation, après accord commercial
+
+**Statut** : Acté — **corrige** [D-023](#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement) sur le seul point du mode d'accès
+
+**Contexte** — D-023 avait retenu une inscription en libre-service ouverte, sur la foi du parcours présent dans le code. Le porteur produit a corrigé : **il n'y a pas, ou plus, d'inscription en libre-service**. L'entrée passe par une prise de contact, puis un accord commercial. C'est ensuite le propriétaire qui crée.
+
+**Décision** — Quatre étapes :
+
+| # | Étape | Qui |
+|---|---|---|
+| 1 | **Prise de contact** — demande de démonstration, formulaire, contact commercial | Le prospect |
+| 2 | **Qualification et accord commercial** — offre retenue, conditions, période d'essai éventuelle | L'éditeur et le prospect |
+| 3 | **Invitation** — nominative, à durée limitée, portant l'offre convenue | L'éditeur |
+| 4 | **Création** — le propriétaire accepte l'invitation et crée **lui-même** son groupe et son premier établissement. Le compte créé devient le premier responsable de groupe | Le propriétaire |
+
+**Ce qui est conservé de D-023** — l'essentiel : c'est bien **le propriétaire qui crée** son groupe et son premier établissement, ce n'est pas l'éditeur. La répartition de la configuration reste inchangée : le groupe configure ce qui relève du groupe, l'établissement configure son métier. Le premier établissement reste immédiatement exploitable — l'accord commercial ayant précédé, une validation supplémentaire n'aurait aucun objet.
+
+**Ce qui change** — l'accès au parcours de création n'est pas public : il s'ouvre par une invitation. L'éditeur retrouve un rôle à l'entrée, mais un rôle de **qualification et d'ouverture d'accès**, jamais de création.
+
+**Conséquences** —
+
+- Il n'existe **aucune page d'inscription publique**. Toute création de groupe procède d'une invitation valide.
+- L'invitation porte l'offre convenue : le propriétaire ne choisit pas son plan librement, il confirme celui qui a été négocié.
+- Une invitation est **nominative, à durée limitée, révocable, et à usage unique**.
+- La question de l'abus du libre-service disparaît : la qualification commerciale précède la création.
+- La période d'essai devient une **condition négociée**, non un mécanisme automatique.
+
+**Écarts avec le code** — deux, de même nature :
+1. Le parcours d'inscription actuel est **ouvert** et sélectionne librement un plan parmi les offres publiques. Il devra être conditionné à une invitation valide.
+2. Le mécanisme d'invitation existant exige un **établissement de rattachement**, ce qui le rend inutilisable pour un prospect qui n'a encore ni groupe ni établissement. C'est une nouvelle manifestation de l'écart bloquant P-É1 : faute de périmètre groupe, ni le rôle du propriétaire ni son invitation ne peuvent être représentés correctement.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

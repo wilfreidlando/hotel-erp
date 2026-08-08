@@ -8,26 +8,40 @@ Sept processus. Chacun indique son déclencheur, ses étapes, ses règles applic
 
 ---
 
-## P1 — Entrée d'un nouveau client : libre-service
+## P1 — Entrée d'un nouveau client : sur invitation
 
-**Déclencheur** : un propriétaire d'hôtel s'inscrit sur la plateforme.
+**Déclencheur** : un prospect prend contact avec l'éditeur.
 
-**L'éditeur n'intervient pas.** Son seul rôle en amont est d'avoir défini le catalogue des offres et les conditions de la période d'essai (SA-1bis).
+**Il n'existe aucune page d'inscription publique** (SA-1ter). L'entrée passe par un accord commercial, puis une invitation.
 
 ```
-PROPRIÉTAIRE                                        ÉDITEUR
-     │
-     │ s'inscrit et choisit une offre publique
-     ▼
+PROSPECT                                    ÉDITEUR
+   │
+   │ prise de contact
+   │ (demande de démonstration, formulaire, commercial)
+   ├──────────────────────────────────────────►│
+   │                                           │
+   │              qualification et négociation │
+   │◄─────────────────────────────────────────►│
+   │                                           │
+   │           ACCORD COMMERCIAL               │
+   │           offre retenue, conditions,      │
+   │           période d'essai éventuelle      │
+   │                                           │
+   │◄────────── INVITATION ────────────────────┤  [SA-1ter]
+   │            nominative · durée limitée     │
+   │            usage unique · révocable       │
+   │            porte l'offre convenue         │
+   ▼
 ┌──────────────────────────────────────────┐
-│  PROVISIONNEMENT EN UNE OPÉRATION        │      (aucune intervention)
+│  LE PROPRIÉTAIRE CRÉE                    │   (l'éditeur ne crée rien)
 │                                          │
-│  · GROUPE                                │
-│  · PREMIER ÉTABLISSEMENT — actif         │  [SA-10]
-│  · COMPTE PROPRIÉTAIRE                   │
-│      rôle groupe + rôle établissement    │
-│  · SOUSCRIPTION en période d'essai       │  [SA-4]
-│      → fixe le quota d'établissements    │  [SA-3]
+│  · son GROUPE                            │
+│  · son PREMIER ÉTABLISSEMENT — actif     │  [SA-10]
+│  · son COMPTE                            │
+│      → devient responsable de groupe     │
+│  · la SOUSCRIPTION s'ouvre sur l'offre   │  [SA-4]
+│    convenue → fixe le quota              │  [SA-3]
 └──────────────────────────────────────────┘
      │
      ├──► le GROUPE configure ce qui le concerne
@@ -43,15 +57,15 @@ PROPRIÉTAIRE                                        ÉDITEUR
                     MANDAT DE MISE EN SERVICE  → P3
 ```
 
-**Règles applicables** : SA-1, SA-1bis, SA-3, SA-4, SA-10, [D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement).
+**Règles applicables** : SA-1, SA-1bis, SA-1ter, SA-3, SA-4, SA-10, [D-024](../../00-vision/journal-decisions.md#d-024--lentrée-se-fait-sur-invitation-après-accord-commercial).
 
-**Pourquoi le premier établissement n'est pas soumis à validation** : un tunnel d'inscription qui attend une validation manuelle ne convertit pas. La validation par l'éditeur porte sur les établissements **2 à n**, ceux qui engagent réellement la souscription (SA-10, P2).
+**Pourquoi le premier établissement n'est pas soumis à validation** : l'accord commercial a précédé la création. Une validation supplémentaire n'aurait aucun objet. La validation de l'éditeur porte sur les établissements **2 à n**, ceux qui consomment le quota et engagent la souscription (SA-10, P2).
 
-**Ce que l'éditeur ne fait toujours pas** : créer le groupe ou l'établissement, attribuer un rôle d'exploitation, configurer les politiques, taxes ou intégrations du client (I-SA4, I-SA5).
+**Ce que l'éditeur ne fait pas** : créer le groupe ou l'établissement, attribuer un rôle d'exploitation, configurer les politiques, taxes ou intégrations du client (I-SA4, I-SA5). Il qualifie, il convient, il invite.
 
-> **Écart avec les specs** — Le scénario d'onboarding des specs V2 fait créer le groupe, le premier établissement, les accès, les rôles et les intégrations **par l'éditeur**. Il est **superseded par [D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement)**. L'accompagnement reste possible, mais devient une assistance **demandée par le client** — le mandat de mise en service (P3) — et non le parcours nominal.
+> **Écart avec les specs** — Le scénario d'onboarding des specs V2 fait créer le groupe, le premier établissement, les accès, les rôles et les intégrations **par l'éditeur**. Il est **superseded par [D-024](../../00-vision/journal-decisions.md#d-024--lentrée-se-fait-sur-invitation-après-accord-commercial)**. L'accompagnement reste possible, mais devient une assistance **demandée par le client** — le mandat de mise en service (P3) — et non le parcours nominal.
 
-> **Conforme au code** — Ce parcours existe déjà et provisionne bien en une seule opération le groupe, l'établissement, le compte et la souscription d'essai. Une réserve : le rôle de niveau groupe y est attribué **rattaché à un établissement**, faute de périmètre groupe dans la structure des habilitations (écart P-É1).
+> **Écarts avec le code** — Deux, de même nature. Le parcours d'inscription actuel est **ouvert** et laisse choisir librement un plan parmi les offres publiques : il devra être conditionné à une invitation valide portant l'offre convenue. Et le mécanisme d'invitation existant exige un **établissement de rattachement**, ce qui le rend inutilisable pour un prospect qui n'a encore ni groupe ni établissement — nouvelle manifestation de l'écart bloquant P-É1.
 
 ---
 
