@@ -619,6 +619,65 @@ M13 (Sales CRM) reste après M12 : le contrat et le compte débiteur apportent u
 
 ---
 
+### D-033 — La liste noire est établissement ; le groupe reçoit une alerte informative
+
+**Statut** : Acté — précise [D-009](#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance)
+
+**Contexte** — Un client indésirable dans un hôtel l'est souvent dans les autres du même groupe. Mais rendre la liste noire transitive reviendrait à faire porter par le groupe une décision d'exploitation, et à laisser un établissement bloquer les clients d'un autre.
+
+**Décision** — Trois niveaux :
+
+| Périmètre | Effet |
+|---|---|
+| **Établissement d'origine** | Signalement **bloquant** : alerte à la réservation et au check-in, levée par validation managériale tracée |
+| **Autres établissements du même groupe** | Alerte **informative, non bloquante**, remontée par l'annuaire de correspondance. Chaque établissement décide s'il signale à son tour |
+| **Autres groupes clients** | **Rien.** Aucune information ne franchit jamais la frontière d'un groupe |
+
+**Conséquences** — Chaque établissement reste maître de qui il accueille : c'est sa responsabilité juridique et commerciale, pas celle du siège. L'information circule sans que la décision soit imposée. Un signalement abusif dans un établissement ne peut pas exclure un client de tout le groupe.
+
+Le motif, la date et l'auteur du signalement accompagnent l'alerte informative — sans quoi elle n'est pas exploitable par l'établissement qui la reçoit.
+
+---
+
+### D-034 — La fidélité est acquise et consommée par établissement ; le cumul groupe est un choix explicite
+
+**Statut** : Acté — précise [D-009](#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance)
+
+**Contexte** — Un programme de fidélité de groupe est une attente commerciale légitime. Mais un solde de points détenu au niveau groupe serait une **donnée d'exploitation possédée par le groupe**, ce que [P2](principes-directeurs.md#p2--le-groupe-fédère-il-ne-possède-pas) interdit. Un point de fidélité est une dette envers le client : il a une valeur, il se comptabilise.
+
+**Décision** —
+
+1. **Par défaut** : les points sont acquis et consommés **dans l'établissement** qui les a émis. Le solde appartient à l'établissement.
+2. **Le groupe peut publier un programme de fidélité type**, adopté par ses établissements ([D-018](#d-018--publication--adoption-avec-propagation-assistée)) — mêmes niveaux, mêmes règles d'acquisition, mêmes récompenses. C'est une harmonisation commerciale, pas une mise en commun des soldes.
+3. **Le solde groupe est une vue consolidée** des soldes d'établissements, obtenue par l'annuaire de correspondance. Le groupe n'en détient aucun.
+4. **La consommation croisée** — utiliser dans l'hôtel B des points acquis dans l'hôtel A — est possible mais **explicite** : c'est une opération inter-établissements à deux consentements, avec **règlement financier entre les deux établissements**, sur le modèle du transfert de réservation ([A17](../02-architecture/permissions.md#9-consultation-inter-établissements)).
+
+**Conséquences** — Le client perçoit un programme unifié si le groupe le veut, sans que le modèle de propriété des données soit rompu. Le coût est réel et assumé : la consommation croisée n'est pas gratuite à implémenter, parce qu'elle ne l'est pas non plus commercialement — un hôtel qui offre une nuit payée par les points d'un autre doit être dédommagé. Rendre ce règlement explicite est plus honnête que de le masquer.
+
+Le **niveau de fidélité** (bronze, argent, or...) se comporte différemment du solde : c'est une **information de reconnaissance**, pas une dette. Il peut être consolidé et affiché dans tous les établissements du groupe sans transfert de valeur.
+
+---
+
+### D-035 — L'appariement de fiches client est proposé automatiquement, validé humainement
+
+**Statut** : Acté — précise [D-009](#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance)
+
+**Contexte** — L'annuaire de correspondance établit que plusieurs fiches désignent la même personne. Restait à définir sur quels critères, et avec quel degré d'automatisme. Les deux erreurs possibles ne se valent pas : un appariement **manqué** prive le client de sa reconnaissance ; un appariement **erroné** fusionne deux personnes distinctes, expose les données de l'une à l'autre, et constitue une violation de données personnelles.
+
+**Décision** —
+
+1. **Le système propose, l'humain valide.** Aucun appariement n'est créé silencieusement.
+2. **Critères de proposition**, par ordre de force : numéro de pièce d'identité · adresse électronique · numéro de téléphone · combinaison nom, prénom et date de naissance. Un seul critère fort suffit à proposer ; les critères faibles se combinent.
+3. **La validation est tracée** — qui a apparié, quand, sur quel critère.
+4. **La dé-fusion est toujours possible**, tracée, et rétablit deux fiches distinctes.
+5. **Aucun appariement ne franchit la frontière d'un groupe.**
+
+**Propagation d'une demande de droit à l'oubli** — L'établissement saisi exécute l'anonymisation **chez lui**. L'annuaire transmet aux autres établissements appariés une **demande à traiter**, pas une exécution automatique : chacun vérifie ses propres obligations légales de conservation avant d'anonymiser ([M4-26](../01-metier/modules/M04-administration-securite.md#protection-des-données-personnelles)). Le suivi de la propagation est consultable, et une demande non traitée reste visible.
+
+**Conséquences** — Le client exerce son droit une seule fois, auprès d'un établissement, et la demande atteint tous les autres. Mais chaque établissement reste responsable de sa propre conformité : une facture récente peut légitimement bloquer l'anonymisation chez l'un et pas chez l'autre. C'est la conséquence directe du choix de faire de l'établissement le propriétaire des données.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

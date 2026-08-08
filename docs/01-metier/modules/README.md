@@ -1,6 +1,6 @@
 # Fiches modules
 
-> **Statut** : lot 12 terminé — 25 fiches sur 42
+> **Statut** : lot 13 terminé — 31 fiches sur 42
 > **Dernière mise à jour** : 8 août 2026
 
 ---
@@ -97,13 +97,23 @@ M41 arrive tôt et en version minimale parce que M6 et M7 déclenchent déjà le
 | **M22** — Salles de conférence | [M22](M22-salles-conference.md) | Structure sans comportement |
 | **M23** — Événements | [M23](M23-evenements.md) | Structure sans comportement |
 
-## Les 17 modules restants
+## Relation client & fidélisation — lot 13
 
-À produire aux lots 13 à 16, dans l'ordre de dépendance.
+| Module | Fiche | Note |
+|---|---|---|
+| **M24** — CRM hôtelier & CDP | [M24](M24-crm-cdp.md) | Le cœur différenciant du produit |
+| **M25** — Préférences client | [M25](M25-preferences-client.md) | — |
+| **M26** — Programme de fidélité | [M26](M26-fidelite.md) | — |
+| **M27** — Réputation & satisfaction | [M27](M27-reputation.md) | Structure minimale |
+| **M28** — Réclamations | [M28](M28-reclamations.md) | Structure sans traitement |
+| **M29** — Self-service client | [M29](M29-self-service-client.md) | ⏸ Hors périmètre |
+
+## Les 11 modules restants
+
+À produire aux lots 14 à 16, dans l'ordre de dépendance.
 
 | Lot | Modules |
 |---|---|
-| 13 | M24 CRM/CDP · M25 Préférences · M26 Fidélité · M27 Réputation · M28 Réclamations · M29 Self-service |
 | 14 | M30 Facturation · M31 Caisse · M32 Comptabilité · M33 Achats · M34 Stocks |
 | 15 | M35 RH · M36 Sécurité physique · M37 RSE |
 | 16 | M38 Marketing · M40 BI · M42 IA |
