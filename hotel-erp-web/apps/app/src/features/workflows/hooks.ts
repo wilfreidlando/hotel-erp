@@ -38,8 +38,10 @@ export function useWorkflowExecutions(args?: ListExecutionsArgs) {
   const { session } = useSessionContext();
   return useQuery<ApiResponse<WorkflowExecutionWithDefinition[]>>({
     queryKey: [...WORKFLOW_EXECUTIONS_KEY, "list", args ?? {}],
-    queryFn: async () => {
-      if (!session) return { data: [] };
+    queryFn: async (): Promise<ApiResponse<WorkflowExecutionWithDefinition[]>> => {
+      if (!session) {
+        return { data: [], meta: { request_id: "" } };
+      }
       const client = createApiClient({ session });
       return client.workflowExecutions.list(args);
     },

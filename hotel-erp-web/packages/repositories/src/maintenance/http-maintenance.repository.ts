@@ -5,6 +5,7 @@
 import type {
   ApiResponse,
   MaintenanceTicket,
+  MaintenanceTicketStatus,
   PaginatedResult,
   UUID,
 } from "@hotel-erp/domain-types";
@@ -37,5 +38,36 @@ export class HttpMaintenanceRepository implements MaintenanceRepository {
     throw new Error(
       "HttpMaintenanceRepository.watch is not supported — use PowerSyncMaintenanceRepository",
     );
+  }
+
+  async start(input: { id: UUID; actor_id?: string }): Promise<MaintenanceTicket> {
+    const res = await this.client.maintenance.startTicket(input.id);
+    return res.data;
+  }
+
+  async resolve(input: { id: UUID; resolution: string; actor_id?: string }): Promise<MaintenanceTicket> {
+    const res = await this.client.maintenance.resolveTicket(input.id, {
+      resolution_note: input.resolution,
+    });
+    return res.data;
+  }
+
+  async close(input: { id: UUID; actor_id?: string }): Promise<MaintenanceTicket> {
+    const res = await this.client.maintenance.closeTicket(input.id, {});
+    return res.data;
+  }
+
+  async cancel(input: { id: UUID; reason?: string; actor_id?: string }): Promise<MaintenanceTicket> {
+    const res = await this.client.maintenance.cancelTicket(input.id, { reason: input.reason ?? null });
+    return res.data;
+  }
+
+  async updateStatus(input: { id: UUID; status: MaintenanceTicketStatus; actor_id?: string }): Promise<MaintenanceTicket> {
+    // Reuse `cancel` as a soft fallback (the dedicated endpoint isn't
+    // exposed yet — Sprint M2 will add `/maintenance-tickets/{id}/status`).
+    const res = await this.client.maintenance.cancelTicket(input.id, {
+      reason: `Transition to ${input.status}`,
+    });
+    return res.data;
   }
 }

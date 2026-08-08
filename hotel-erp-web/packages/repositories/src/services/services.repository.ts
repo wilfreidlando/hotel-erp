@@ -1,0 +1,45 @@
+/**
+ * Services (Modules 17 / 18 / 20 / 21 / 22 / 23) repository contract.
+ *
+ * Read-mostly for the backoffice; the service-order writes happen
+ * from the room-service terminal (Module 20) and the spa kiosk
+ * (Module 21), both of which need offline-first (see
+ * `PowerSyncServicesRepository`).
+ */
+import type {
+  ConferenceBooking,
+  Event,
+  LaundryOrder,
+  MinibarConsumption,
+  ServiceOrder,
+  SpaBooking,
+} from "@hotel-erp/domain-types";
+import type { Paginated, Query } from "../core/repository";
+
+export interface ServicesRepository {
+  // ---- Room service (Module 20) -----------------------------------------
+  listRoomServiceOrders(
+    query?: Query<ServiceOrder>,
+  ): Promise<Paginated<ServiceOrder>>;
+
+  // ---- Minibar (Module 17) ----------------------------------------------
+  listMinibarConsumptions(
+    query?: Query<MinibarConsumption>,
+  ): Promise<Paginated<MinibarConsumption>>;
+
+  // ---- Laundry (Module 18) ---------------------------------------------
+  listLaundryOrders(
+    query?: Query<LaundryOrder>,
+  ): Promise<Paginated<LaundryOrder>>;
+
+  // ---- Spa (Module 21) --------------------------------------------------
+  listSpaBookings(query?: Query<SpaBooking>): Promise<Paginated<SpaBooking>>;
+
+  // ---- Conference (Module 22) ------------------------------------------
+  listConferenceBookings(
+    query?: Query<ConferenceBooking>,
+  ): Promise<Paginated<ConferenceBooking>>;
+
+  // ---- Events (Module 23) ----------------------------------------------
+  listEvents(query?: Query<Event>): Promise<Paginated<Event>>;
+}

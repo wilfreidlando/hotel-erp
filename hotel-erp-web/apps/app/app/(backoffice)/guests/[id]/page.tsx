@@ -256,7 +256,7 @@ function Stat({
 }: {
   label: string;
   value: string | number;
-  accent?: "gold" | "info" | "warning" | "success";
+  accent?: "gold" | "info" | "warning" | "success" | "danger";
 }) {
   return (
     <div>
@@ -265,7 +265,17 @@ function Stat({
       </p>
       <p
         className={`mt-1 font-display text-xl ${
-          accent === "gold" ? "text-gold-700" : "text-ink-900"
+          accent === "gold"
+            ? "text-gold-700"
+            : accent === "danger"
+              ? "text-ruby-700"
+              : accent === "warning"
+                ? "text-amber-700"
+                : accent === "info"
+                  ? "text-royal-700"
+                  : accent === "success"
+                    ? "text-emerald-700"
+                    : "text-ink-900"
         }`}
       >
         {value}

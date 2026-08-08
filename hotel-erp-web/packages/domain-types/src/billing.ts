@@ -109,7 +109,7 @@ export type PaymentMode =
   | "VOUCHER"
   | "ONLINE_GATEWAY";
 
-export type PaymentStatus = "pending" | "captured" | "refunded" | "voided" | "failed";
+export type PaymentStatus = "pending" | "captured" | "posted" | "refunded" | "voided" | "failed";
 
 export interface Payment {
   id: UUID;
@@ -182,6 +182,10 @@ export interface CityLedgerAccount {
   /** Partner / company identifier (Module 12). */
   partner_id: UUID;
   partner_name: string;
+  /** Short code displayed in selectors (e.g. "ACME-FR"). */
+  code: string;
+  /** Friendly display name — back-compat alias for {@link partner_name}. */
+  name: string;
   /** Allowed credit limit in the establishment's currency. */
   credit_limit: string;
   /** Outstanding amount currently unsettled. */
@@ -267,6 +271,10 @@ export interface ListInvoicesArgs {
 
 export interface ListPaymentsArgs {
   establishment_id?: UUID;
+  /** Filter by the folio this payment was posted to. */
+  folio_id?: UUID;
+  /** Filter by the invoice this payment was posted to. */
+  invoice_id?: UUID;
   method?: PaymentMode;
   status?: PaymentStatus;
   from?: ISODateString;

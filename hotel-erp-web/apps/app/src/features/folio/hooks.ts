@@ -36,11 +36,11 @@ export function useFolioList(args?: { reservation_id?: UUID; status?: Folio["sta
   const repo = useFoliosRepository();
   return useQuery<ApiResponse<Folio[]>>({
     queryKey: queryKeys.folios.list(args),
-    queryFn: async () => {
+    queryFn: async (): Promise<ApiResponse<Folio[]>> => {
       const result = await repo.list({
         filter: { ...(args?.reservation_id ? { reservation_id: args.reservation_id } : {}), ...(args?.status ? { status: args.status } : {}) },
       });
-      return { data: result.items };
+      return { data: result.items, meta: { request_id: "" } };
     },
   });
 }
@@ -49,10 +49,10 @@ export function useFolio(id: UUID | undefined) {
   const repo = useFoliosRepository();
   return useQuery<ApiResponse<Folio> | null>({
     queryKey: queryKeys.folios.detail(id ?? ""),
-    queryFn: async () => {
+    queryFn: async (): Promise<ApiResponse<Folio> | null> => {
       if (!id) return null;
       const folio = await repo.findById(id);
-      return folio ? { data: folio } : null;
+      return folio ? { data: folio, meta: { request_id: "" } } : null;
     },
     enabled: !!id,
   });
@@ -62,10 +62,10 @@ export function useFolioLines(folioId: UUID | undefined) {
   const repo = useFoliosRepository();
   return useQuery<ApiResponse<FolioLine[]>>({
     queryKey: queryKeys.folios.detail(folioId ?? "").concat(["lines"]),
-    queryFn: async () => {
+    queryFn: async (): Promise<ApiResponse<FolioLine[]>> => {
       if (!folioId) throw new Error("folioId required");
       const lines = await repo.listLines(folioId);
-      return { data: lines };
+      return { data: lines, meta: { request_id: "" } };
     },
     enabled: !!folioId,
   });
@@ -78,17 +78,20 @@ export function usePostFolioCharge(folioId: UUID) {
   return useMutation<FolioLine, ApiError, PostChargeInput>({
     mutationFn: async (input) => {
       const idempotencyKey = input.idempotency_key ?? mintIdempotencyKey();
+      // The repo's input is narrower than the public PostChargeInput —
+      // normalise `null` to `undefined` for the optional fields.
       return repo.postCharge({
         ...input,
         folio_id: folioId,
         idempotency_key: idempotencyKey,
+        tax_id: input.tax_id ?? undefined,
       });
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: queryKeys.folios.detail(folioId) });
       qc.invalidateQueries({ queryKey: queryKeys.folios.all });
       qc.invalidateQueries({ queryKey: queryKeys.billing.receivables() });
-      toast.success(`Charge ${data.description} ajoutée.`);
+      toast.success(`Charge ${data.description ?? data.label} ajoutée.`);
     },
     onError: (err) => toast.error(err.message),
   });
@@ -99,19 +102,22 @@ export function useRecordFolioPayment(folioId: UUID) {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation<
-    { folio_id: UUID; balance_cents: number },
+    { balance_cents: number },
     ApiError,
     RecordPaymentInput
   >({
     mutationFn: async (input) => {
       const idempotencyKey = input.idempotency_key ?? mintIdempotencyKey();
       return repo.recordPayment({
-        ...input,
         folio_id: folioId,
+        method: input.payment_method_code ?? input.method,
+        amount: Number(input.amount),
+        currency: input.currency,
+        provider_reference: input.provider_reference ?? undefined,
         idempotency_key: idempotencyKey,
       });
     },
-    onSuccess: (data) => {
+    onSuccess: (data, input) => {
       qc.invalidateQueries({ queryKey: queryKeys.folios.detail(folioId) });
       qc.invalidateQueries({ queryKey: queryKeys.folios.all });
       qc.invalidateQueries({ queryKey: queryKeys.billing.payments() });

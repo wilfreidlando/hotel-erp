@@ -134,7 +134,7 @@ export function useRecordStockMovement() {
       return res.data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.inventory.movements });
+      qc.invalidateQueries({ queryKey: [...queryKeys.inventory.all] });
       qc.invalidateQueries({ queryKey: queryKeys.inventory.items() });
       toast.success("Mouvement de stock enregistré.");
     },

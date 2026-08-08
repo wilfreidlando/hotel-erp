@@ -11,25 +11,11 @@ import { ChefHat, Bell, Clock, CheckCircle2, Flame } from "lucide-react";
 import { formatDuration } from "@/presentation/formatters";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import { queryKeys } from "@hotel-erp/query";
-
-interface KitchenTicket {
-  id: string;
-  sale_id: string;
-  sale_number: string;
-  table_number: string | null;
-  station: string;
-  item_name: string;
-  quantity: string;
-  modifiers: string[] | null;
-  notes: string | null;
-  status: "sent_to_kitchen" | "in_preparation" | "ready" | "served";
-  sent_at: string;
-  age_seconds: number;
-}
+import type { KitchenTicket } from "@hotel-erp/domain-types";
 
 const STATUS_LABELS: Record<string, string> = {
-  sent_to_kitchen: "À démarrer",
-  in_preparation: "En cours",
+  open: "À démarrer",
+  in_progress: "En cours",
   ready: "Prêt à servir",
   served: "Servi",
 };
@@ -38,6 +24,10 @@ const STATUS_LABELS: Record<string, string> = {
  * Écran cuisine / bar — affichage pleine page pour les écrans muraux.
  * Auto-refresh 5s. Trier par urgence (âge).
  */
+export default function KdsPage() {
+  return <KitchenDisplayPage />;
+}
+
 export function KitchenDisplayPage() {
   const { session } = useSessionContext();
   const establishmentId = session?.establishmentId ?? "";
@@ -64,10 +54,9 @@ export function KitchenDisplayPage() {
 
   const tickets = useQuery<KitchenTicket[]>({
     queryKey: ["kds", establishmentId, station],
-    queryFn: async () => {
+    queryFn: async (): Promise<KitchenTicket[]> => {
       const client = createApiClient({ session });
-      const res = await client.pos.listKitchenTickets(station || undefined);
-      return res.data;
+      return client.pos.listKitchenTickets(station || undefined);
     },
     enabled: !!session,
     refetchInterval: 30_000, // F4-T5 — fallback only; primary updates via Reverb
@@ -84,7 +73,7 @@ export function KitchenDisplayPage() {
     },
   });
 
-  const stations = Array.from(new Set(tickets.data?.map((t) => t.station) ?? [])).sort();
+  const stations = Array.from(new Set((tickets.data ?? []).map((t) => t.station))).sort();
   const sorted = (tickets.data ?? []).sort((a, b) => b.age_seconds - a.age_seconds);
 
   const stationLabel = (s: string) => {
@@ -176,24 +165,40 @@ export function KitchenDisplayPage() {
                   </div>
                 </div>
 
-                <div className="mb-4">
-                  <p className="font-display text-xl text-ink-50">{t.item_name}</p>
-                  <p className="text-sm text-ink-300">Quantité : {t.quantity}</p>
+                <div className="mb-4 space-y-1">
+                  {t.items.map((line, idx) => (
+                    <div key={`${line.line_id}-${idx}`} className="flex items-baseline justify-between gap-2">
+                      <p className="font-display text-xl text-ink-50">{line.item_name}</p>
+                      <p className="text-sm text-ink-300">× {line.quantity}</p>
+                    </div>
+                  ))}
                 </div>
 
-                {t.modifiers && t.modifiers.length > 0 && (
+                {t.items.some((line) => line.modifiers.length > 0) && (
                   <div className="mb-3 flex flex-wrap gap-1">
-                    {t.modifiers.map((m, i) => (
-                      <span key={i} className="rounded-full bg-ink-700 px-2 py-0.5 text-xs text-ink-200">
+                    {t.items.flatMap((line) => line.modifiers).map((m, i) => (
+                      <span
+                        key={`${m}-${i}`}
+                        className="rounded-full bg-ink-700 px-2 py-0.5 text-xs text-ink-200"
+                      >
                         {m}
                       </span>
                     ))}
                   </div>
                 )}
 
-                {t.notes && (
-                  <div className="mb-3 rounded bg-amber-900/40 p-2 text-amber-200 text-xs">
-                    ⚠ {t.notes}
+                {t.items.some((line) => line.notes) && (
+                  <div className="mb-3 space-y-1">
+                    {t.items
+                      .filter((line) => line.notes)
+                      .map((line) => (
+                        <div
+                          key={line.line_id}
+                          className="rounded bg-amber-900/40 p-2 text-amber-200 text-xs"
+                        >
+                          ⚠ {line.notes}
+                        </div>
+                      ))}
                   </div>
                 )}
 
@@ -213,8 +218,8 @@ export function KitchenDisplayPage() {
                         : "bg-gold-500 text-ink-900 hover:bg-gold-400"
                     }`}
                   >
-                    {t.status === "sent_to_kitchen" && "Démarrer"}
-                    {t.status === "in_preparation" && "Marquer prêt"}
+                    {t.status === "open" && "Démarrer"}
+                    {t.status === "in_progress" && "Marquer prêt"}
                     {t.status === "ready" && "Servi ✓"}
                   </button>
                 </div>

@@ -1,6 +1,12 @@
-import type { ApiResponse, Establishment, PaginatedResult, UUID } from "@hotel-erp/domain-types";
+import type {
+  ApiResponse,
+  CreateEstablishmentInput,
+  Establishment,
+  PaginatedResult,
+  UUID,
+} from "@hotel-erp/domain-types";
 import type { HotelErpClient } from "@hotel-erp/api-client";
-import type { CreateEstablishmentInput, ListEstablishmentsArgs } from "@hotel-erp/api-client/modules/establishments";
+import type { ListEstablishmentsArgs } from "@hotel-erp/api-client/modules/establishments";
 import type { Paginated, Query } from "../core/repository";
 import type { EstablishmentsRepository } from "./establishments.repository";
 

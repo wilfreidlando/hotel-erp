@@ -37,7 +37,7 @@ export function InventoryCountDetailPage() {
     queryKey: ["stock-items-for-count"],
     queryFn: async () => {
       const client = createApiClient({ session });
-      return client.inventory.listItems({ per_page: 200 } as { establishment_id: UUID });
+      return client.inventory.listItems({ per_page: 200 });
     },
     enabled: !!session,
   });
@@ -46,7 +46,7 @@ export function InventoryCountDetailPage() {
     queryKey: ["warehouses-for-count"],
     queryFn: async () => {
       const client = createApiClient({ session });
-      return client.inventory.listWarehouses({ per_page: 50 } as { establishment_id: UUID });
+      return client.inventory.listWarehouses({ per_page: 50 });
     },
     enabled: !!session,
   });

@@ -303,6 +303,8 @@ export interface ListStockItemsArgs {
 export interface ListStockWarehousesArgs {
   establishment_id?: UUID;
   kind?: WarehouseKind;
+  page?: number;
+  per_page?: number;
 }
 
 export interface ListStockMovementsArgs {

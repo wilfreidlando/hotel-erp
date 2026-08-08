@@ -67,7 +67,6 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
         id: room.id,
         reason: values.reason,
         until: values.blocked_until ?? undefined,
-        notes: values.notes ?? undefined,
       });
       toast.success(`Chambre ${room.number} bloquée.`);
       onClose();
@@ -183,7 +182,7 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
               <Button type="button" variant="outline" onClick={onClose}>
                 Annuler
               </Button>
-              <Button type="submit" variant="danger" disabled={isSubmitting}>
+              <Button type="submit" variant="destructive" disabled={isSubmitting}>
                 {isSubmitting ? "Blocage..." : "Bloquer la chambre"}
               </Button>
             </div>

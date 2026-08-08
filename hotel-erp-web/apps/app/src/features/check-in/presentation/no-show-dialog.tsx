@@ -125,7 +125,7 @@ export function NoShowDialog({
             </Button>
             <Button
               type="submit"
-              variant="danger"
+              variant="destructive"
               disabled={isSubmitting}
             >
               {isSubmitting ? "Confirmation..." : "Confirmer no-show"}

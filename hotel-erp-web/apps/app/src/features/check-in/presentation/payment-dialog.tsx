@@ -53,17 +53,20 @@ import { formatCurrency } from "@/presentation/formatters";
  * Fallback list used when the tenant has not yet configured any active
  * payment method. We keep this list conservative (the 6 baseline
  * methods) so the operator can still record a payment in an emergency.
+ *
+ * The values match the SCREAMING_SNAKE_CASE wire format expected by
+ * the backend (CreatePaymentInput).
  */
 const FALLBACK_METHODS: ReadonlyArray<{
   type: PaymentMethodType;
   label: string;
 }> = [
-  { type: "cash", label: "Espèces" },
-  { type: "card", label: "Carte bancaire" },
-  { type: "transfer", label: "Virement" },
-  { type: "cheque", label: "Chèque" },
-  { type: "voucher", label: "Bon" },
-  { type: "other", label: "Autre" },
+  { type: "CASH", label: "Espèces" },
+  { type: "CARD", label: "Carte bancaire" },
+  { type: "BANK_TRANSFER", label: "Virement" },
+  { type: "CHECK", label: "Chèque" },
+  { type: "VOUCHER", label: "Bon" },
+  { type: "OTHER", label: "Autre" },
 ];
 
 type PaymentFormValues = z.infer<typeof recordPaymentSchema>;
@@ -130,7 +133,7 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
     resolver: zodResolver(recordPaymentSchema),
     defaultValues: {
       folio_id: folioId,
-      method: (availableMethods[0]?.type ?? "cash") as PaymentMethodType,
+      method: "CASH" as const,
       amount: 0,
       currency,
       provider_reference: undefined,
@@ -156,8 +159,13 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
   // manually picked "CARD" and the tenant disabled CARD, the next
   // re-render will fall back to whatever is available.
   React.useEffect(() => {
-    if (availableMethods.length > 0 && !availableMethods.some((m) => m.type === method)) {
-      setValue("method", availableMethods[0].type);
+    const first = availableMethods[0];
+    if (
+      availableMethods.length > 0 &&
+      first &&
+      !availableMethods.some((m) => m.type === method)
+    ) {
+      setValue("method", first.type as never);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paymentMethodsQuery.dataUpdatedAt]);
@@ -174,14 +182,17 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
         const res = await recordFolioPayment.mutateAsync({
           ...values,
           amount: String(values.amount),
+          payment_method_code: values.method,
         });
         newBalanceCents = res.balance_cents;
       } else {
         await createPayment.mutateAsync({
-          ...values,
+          establishment_id: ((folio as { establishment_id?: string } | undefined)?.establishment_id) ?? "",
+          method: values.method as never,
           amount: String(values.amount),
+          currency: values.currency,
           folio_id: folioId,
-          kind: "SETTLEMENT",
+          provider_reference: values.provider_reference ?? null,
         });
         const refetched = await qc.fetchQuery({
           queryKey: queryKeys.folios.detail(folioId),

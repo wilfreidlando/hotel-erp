@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
-  PageHeader, Breadcrumbs, Button, DataTable, StatusBadge,
+  PageHeader, Breadcrumbs, Button, DataTable, StatusBadge, Badge,
 } from "@/presentation/primitives";
 import { BrandMark } from "@/presentation/branding/brand-mark";
 import { CalendarDays, Plus, MapPin, Clock, Users } from "lucide-react";

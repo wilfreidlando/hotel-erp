@@ -93,7 +93,7 @@ export function GoodsReceiptDetailPage() {
                 key: "st",
                 header: "Article",
                 cell: (row) => (
-                  <span className="font-medium text-ink-900">{row.stock_item_id.slice(0, 8)}</span>
+                  <span className="font-medium text-ink-900">{(row.stock_item_id ?? "—").slice(0, 8)}</span>
                 ),
               },
               {
@@ -101,7 +101,7 @@ export function GoodsReceiptDetailPage() {
                 header: "Quantité",
                 align: "right",
                 cell: (row) => (
-                  <span className="text-sm">{formatQuantity(row.quantity_received)}</span>
+                  <span className="text-sm">{String(row.quantity_received)}</span>
                 ),
               },
               {

@@ -9,6 +9,7 @@ import { createApiClient } from "@hotel-erp/auth";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   PageHeader, Breadcrumbs, Button, Badge, StatusBadge, Input,
+  Skeleton, SkeletonText, EmptyState,
 } from "@/presentation/primitives";
 import { BrandMark } from "@/presentation/branding/brand-mark";
 import {
@@ -16,10 +17,15 @@ import {
   POS_LINE_STATUS_LABELS, posLineStatusVariant,
 } from "@/presentation/formatters";
 import {
+  POS_SALE_STATUS_LABEL,
+  POS_SALE_STATUS_VARIANT,
+} from "@/presentation/status/status-registry";
+import {
   Plus, Send, Trash2, CreditCard, Receipt, ArrowLeftRight,
   Split, ChefHat, GlassWater, X, AlertCircle, ArrowRight,
 } from "lucide-react";
 import type { UUID } from "@hotel-erp/domain-types";
+import { useT } from "@/i18n/i18n";
 
 /**
  * Detailed sale view (multivente) — the working screen of a server.
@@ -51,10 +57,11 @@ export function SaleDetailPage() {
   });
 
   const items = useQuery({
-    queryKey: ["pos-items", sale?.establishment_id],
+    queryKey: ["pos-items", sale.data?.establishment_id],
     queryFn: async () => {
+      if (!sale.data) return [];
       const client = createApiClient({ session });
-      const res = await client.pos.listItems({ establishment_id: sale!.establishment_id });
+      const res = await client.pos.listItems({ establishment_id: sale.data.establishment_id });
       return res.data;
     },
     enabled: !!session && !!sale,
@@ -132,10 +139,30 @@ export function SaleDetailPage() {
   });
 
   if (sale.isLoading) {
-    return <main className="p-8 text-sm text-ink-500">Chargement…</main>;
+    return (
+      <main className="mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
+        <div className="space-y-2">
+          <Skeleton variant="text" width="20%" />
+          <Skeleton variant="block" height="3rem" />
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} variant="block" height="6rem" />
+          ))}
+        </div>
+        <SkeletonText lines={6} />
+      </main>
+    );
   }
   if (!sale.data) {
-    return <main className="p-8 text-sm italic text-ink-500">Vente introuvable.</main>;
+    return (
+      <main className="mx-auto max-w-3xl p-6 lg:p-8">
+        <EmptyState
+          title="Vente introuvable"
+          description="Cette vente a peut-être été annulée ou transférée."
+        />
+      </main>
+    );
   }
 
   const s = sale.data;
@@ -161,7 +188,7 @@ export function SaleDetailPage() {
           <div>
             <p className="font-mono text-sm text-ink-500">{s.number}</p>
             <h1 className="font-display text-3xl text-ink-900">
-              {s.guest_name ?? `Table ${s.table_id?.slice(0, 4) ?? "—"}`}
+              {s.guest_name ?? (s.table_id ? `Table ${s.table_id.slice(0, 4)}` : "Vente à emporter")}
             </h1>
             <p className="text-sm text-ink-500">
               {s.covers} couvert{s.covers > 1 ? "s" : ""} · ouverte {formatDateTime(s.opened_at)}
@@ -173,16 +200,8 @@ export function SaleDetailPage() {
             {formatCurrency(s.total, s.currency)}
           </p>
           <StatusBadge
-            label={s.status === "open" ? "En cours" : s.status === "paid" ? "Encaissée" : s.status === "cancelled" ? "Annulée" : "Reportée"}
-            variant={
-              s.status === "open"
-                ? "warning"
-                : s.status === "paid"
-                ? "success"
-                : s.status === "cancelled"
-                ? "muted"
-                : "info"
-            }
+            label={POS_SALE_STATUS_LABEL[s.status]}
+            variant={POS_SALE_STATUS_VARIANT[s.status]}
             dot
           />
         </div>

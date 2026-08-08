@@ -287,3 +287,9 @@ export interface AuditLog {
   /** ISO-8601 UTC. */
   created_at: ISODateString;
 }
+
+/**
+ * Back-compat alias — earlier drafts exposed `AuditLogEntry`.
+ * The canonical name is {@link AuditLog}.
+ */
+export type AuditLogEntry = AuditLog;

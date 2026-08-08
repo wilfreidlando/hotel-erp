@@ -16,7 +16,7 @@ interface MinibarConsumption {
   id: string;
   room_id: string;
   reservation_id: string | null;
-  total_amount: string;
+  consumptions: Array<{ product_name: string; quantity: number; amount: string }>;
   posted_to_folio_at: string | null;
   declared_at: string;
   declared_by_user_id: string;
@@ -87,9 +87,17 @@ export function MinibarPage() {
                 key: "amount",
                 header: "Montant",
                 align: "right",
-                cell: (row) => (
-                  <span className="font-medium text-ink-900">{formatCurrency(row.total_amount, "EUR")}</span>
-                ),
+                cell: (row) => {
+                  const total = row.consumptions.reduce(
+                    (acc, c) => acc + parseFloat(c.amount),
+                    0,
+                  );
+                  return (
+                    <span className="font-medium text-ink-900">
+                      {formatCurrency(total.toFixed(2), "EUR")}
+                    </span>
+                  );
+                },
               },
               {
                 key: "posted",

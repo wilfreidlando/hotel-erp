@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Bell, Search, ChevronRight, Globe, Sun, Moon } from "lucide-react";
+import { Bell, Search, ChevronRight, Sun, Moon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@hotel-erp/utils";
 import { createApiClient } from "@hotel-erp/auth";
@@ -10,6 +10,8 @@ import { useEstablishmentId } from "@hotel-erp/state";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import { queryKeys } from "@hotel-erp/query";
 import type { NotificationDTO } from "@hotel-erp/api-client/modules/notifications";
+import { LanguageSwitcher } from "@/i18n/language-switcher";
+import { useT } from "@/i18n/i18n";
 
 export interface TopbarProps {
   breadcrumbs?: { label: string; href?: string }[];
@@ -30,6 +32,7 @@ export interface TopbarProps {
 export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, beforeActions }: TopbarProps) {
   const [theme, setTheme] = React.useState<"light" | "dark">("light");
   const [search, setSearch] = React.useState("");
+  const t = useT();
 
   const toggleTheme = (): void => {
     const next = theme === "light" ? "dark" : "light";
@@ -77,7 +80,7 @@ export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, before
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={searchPlaceholder ?? "Rechercher une chambre, un client, une réservation…"}
+            placeholder={searchPlaceholder ?? t("nav.search")}
             className="h-9 w-full rounded-md border border-ink-200 bg-canvas pl-9 pr-12 text-sm placeholder:text-ink-400 transition-all duration-200 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/20"
           />
           <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-ink-200 bg-canvas-subtle px-1.5 py-0.5 text-[10px] font-mono text-ink-500 sm:inline-block">
@@ -89,10 +92,7 @@ export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, before
       {beforeActions && <div className="ml-auto flex items-center gap-2">{beforeActions}</div>}
 
       <div className="ml-auto flex items-center gap-1">
-        <IconButton label="Langue">
-          <Globe className="h-4 w-4" />
-          <span className="ml-1.5 text-xs font-medium uppercase tracking-wider">FR</span>
-        </IconButton>
+        <LanguageSwitcher />
         <IconButton label="Notifications">
           <NotificationBell />
         </IconButton>

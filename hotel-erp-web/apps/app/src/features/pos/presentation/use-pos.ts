@@ -184,14 +184,14 @@ export function useVoidPosLine() {
   });
 }
 
-export function useSendPosLinesToKitchen() {
+export function useSendPosLineToKitchen() {
   const { session } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
-  return useMutation<PosSale, ApiError, UUID>({
-    mutationFn: async (saleId) => {
+  return useMutation<PosSale, ApiError, { saleId: UUID; lineId: UUID }>({
+    mutationFn: async ({ saleId, lineId }) => {
       const client = createApiClient({ session });
-      const res = await client.pos.sendLinesToKitchen(saleId);
+      const res = await client.pos.sendLineToKitchen(saleId, lineId);
       return res.data;
     },
     onSuccess: () => {
@@ -206,10 +206,11 @@ export function useSendPosLinesToKitchen() {
 export function useMarkLineServed() {
   const { session } = useSessionContext();
   const qc = useQueryClient();
-  return useMutation<PosSale, ApiError, UUID>({
-    mutationFn: async (lineId) => {
+  const toast = useToast();
+  return useMutation<PosSale, ApiError, { saleId: UUID; lineId: UUID }>({
+    mutationFn: async ({ saleId, lineId }) => {
       const client = createApiClient({ session });
-      const res = await client.pos.markLineServed(lineId);
+      const res = await client.pos.markLineServed(saleId, lineId);
       return res.data;
     },
     onSuccess: () => {
@@ -297,11 +298,13 @@ export function useMarkTicketReady() {
   const { session } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
+  // TODO(backend): wire a `/kitchen/tickets/{id}/ready` endpoint. For
+  // now we surface a clear error to avoid silent 404s.
   return useMutation<KitchenTicket, ApiError, UUID>({
-    mutationFn: async (ticketId) => {
-      const client = createApiClient({ session });
-      const res = await client.pos.markTicketReady(ticketId);
-      return res.data;
+    mutationFn: async (): Promise<KitchenTicket> => {
+      throw new Error(
+        "Marquer un ticket prêt n'est pas encore implémenté côté backend.",
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.pos.kitchen });

@@ -14,3 +14,6 @@ export * from "./data-table";
 export * from "./switch";
 export * from "./status-badge";
 export * from "./breadcrumbs";
+export * from "./skeleton";
+export * from "./confirm-dialog";
+export * from "./types";

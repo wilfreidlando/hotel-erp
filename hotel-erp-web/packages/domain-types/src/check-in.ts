@@ -72,6 +72,17 @@ export interface PerformCheckInInput {
   notes?: string | null;
 }
 
+/**
+ * Back-compat alias — the original "CheckInReservationInput" tracked
+ * audit metadata (`performed_at`, free-text `notes`). Kept so the
+ * api-client compiles; consumers should migrate to
+ * {@link PerformCheckInInput}.
+ */
+export interface CheckInReservationInput {
+  performed_at: string;
+  notes?: string | null;
+}
+
 export interface CheckInWithReservation extends CheckIn {
   reservation: Reservation;
   guest: Guest;

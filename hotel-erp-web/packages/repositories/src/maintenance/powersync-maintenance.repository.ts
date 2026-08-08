@@ -43,7 +43,12 @@ export class PowerSyncMaintenanceRepository implements MaintenanceRepository {
       "SELECT * FROM maintenance_tickets WHERE id = ?",
       [id],
     );
-    return row ?? null;
+    if (!row) return null;
+    // PowerSync rows are a projection of the server table — the
+    // missing fields (category, description, opened_by_user_id, …) are
+    // filled in by the backend on the next sync. Cast through `unknown`
+    // because TypeScript can't see through SQLite's column subset.
+    return row as unknown as MaintenanceTicket;
   }
 
   async list(query?: Query<MaintenanceTicket>): Promise<Paginated<MaintenanceTicket>> {

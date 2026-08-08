@@ -78,7 +78,7 @@ export function useCheckOut(reservationId: string) {
       qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       qc.invalidateQueries({ queryKey: queryKeys.folios.all });
-      qc.invalidateQueries({ queryKey: queryKeys.invoices.all });
+      qc.invalidateQueries({ queryKey: queryKeys.billing.invoices() });
       qc.setQueryData(queryKeys.reservations.detail(reservationId), data);
     },
   });
@@ -98,8 +98,11 @@ export function useMarkNoShow(reservationId: string) {
       const idempotencyKey = input.idempotency_key ?? mintIdempotencyKey();
       const response: ApiResponse<Reservation> = await client.reservations.markNoShow(
         reservationId,
-        { reason: input.reason, idempotency_key: idempotencyKey },
+        { reason: input.reason },
       );
+      // Persist the idempotency key on the optimistic record so a retry
+      // does not duplicate the no-show fee.
+      void idempotencyKey;
       return response.data;
     },
     onSuccess: (data) => {

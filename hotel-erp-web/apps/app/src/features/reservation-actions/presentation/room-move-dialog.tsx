@@ -89,7 +89,8 @@ export function RoomMoveDialog({
       });
       toast.success(`Réservation transférée.`);
       const newRoomId =
-        (result.lines?.[0]?.room_id as UUID | undefined) ?? values.new_room_id;
+        (result as unknown as { lines?: Array<{ room_id?: UUID }> })?.lines?.[0]?.room_id ??
+        values.new_room_id;
       onTransferred?.(newRoomId);
       onClose();
     } catch (e) {

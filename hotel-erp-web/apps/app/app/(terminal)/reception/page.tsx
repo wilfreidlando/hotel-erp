@@ -84,7 +84,7 @@ interface TerminalStateDTO {
 
 export default function ReceptionPage() {
   const { session } = useSessionContext();
-  const activeEstablishmentId = useEstablishmentId((s) => s.activeEstablishmentId);
+  const activeEstablishmentId = useEstablishmentId();
   const toast = useToast();
 
   // In a real deployment, the terminal id is read from the device's
@@ -140,13 +140,12 @@ export default function ReceptionPage() {
 
   const stateQuery = useQuery({
     queryKey: terminalId
-      ? queryKeys.terminals?.state?.(terminalId) ?? ["terminals", "state", terminalId]
-: ["terminals", "state", "pending"],
-      enabled: !!terminalId,
+      ? (queryKeys.terminals.detail(terminalId) ?? ["terminals", "state", terminalId])
+      : ["terminals", "state", "pending"],
+    enabled: !!terminalId && !!session,
     refetchInterval: 30_000, // F4-T5 — fallback only; primary updates via Reverb
     queryFn: async (): Promise<TerminalStateDTO | null> => {
-      if (!terminalId) return null;
-      const client = createApiClient({ session });
+      if (!terminalId || !session) return null;
       // Use fetch directly because the api-client doesn't yet expose
       // `state()`. We round-trip through the established http client
       // to reuse the auth header + base URL.
@@ -316,10 +315,10 @@ export default function ReceptionPage() {
               {arrivals.map((a) => (
                 <Arrival
                   key={a.id}
-                  name={"guest_name" in a ? a.guest_name : a.guest_full_name}
+                  name={"guest_name" in a ? a.guest_name : `${a.guest?.first_name ?? ""} ${a.guest?.last_name ?? ""}`.trim()}
                   reference={a.reference}
                   nights={a.nights}
-                  vip={"vip" in a ? a.vip : false}
+                  vip={"vip" in a ? a.vip : a.guest?.vip ?? false}
                 />
               ))}
             </CardContent>

@@ -68,7 +68,7 @@ export function BrandProvider({ children, initialCharter = null }: BrandProvider
     queryFn: async (): Promise<BrandCharter | null> => {
       if (!session || !establishmentId) return null;
       const client = createApiClient({ session });
-      const estRes = await client.establishments.get(establishmentId);
+      const estRes = await client.establishments.getEstablishment(establishmentId);
       const est = estRes.data;
 
       let charter: { logo_url?: string | null; primary_color?: string | null; secondary_color?: string | null } | null = null;

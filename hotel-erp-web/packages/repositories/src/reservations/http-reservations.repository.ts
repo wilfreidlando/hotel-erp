@@ -51,7 +51,6 @@ export class HttpReservationsRepository implements ReservationsRepository {
   async checkIn(args: CheckInArgs): Promise<Reservation> {
     const res = await this.client.reservations.checkIn(args.id, {
       room_id: args.room_id,
-      expected_check_out_time: args.expected_check_out_time,
       idempotency_key: args.idempotency_key,
     });
     return res.data;
@@ -60,7 +59,6 @@ export class HttpReservationsRepository implements ReservationsRepository {
   async checkOut(args: CheckOutArgs): Promise<Reservation> {
     const res = await this.client.reservations.checkOut(args.id, {
       idempotency_key: args.idempotency_key,
-      notes: args.notes,
     });
     return res.data;
   }
@@ -68,7 +66,6 @@ export class HttpReservationsRepository implements ReservationsRepository {
   async markNoShow(args: MarkNoShowArgs): Promise<Reservation> {
     const res = await this.client.reservations.markNoShow(args.id, {
       reason: args.reason,
-      idempotency_key: args.idempotency_key,
     });
     return res.data;
   }

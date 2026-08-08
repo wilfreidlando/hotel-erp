@@ -34,8 +34,8 @@ export class HttpRoomsRepository implements RoomsRepository {
   async setStatus(args: { id: UUID; status: RoomStatus; reason?: string; lamport_seq?: number | null }): Promise<Room> {
     const res: ApiResponse<Room> = await this.client.rooms.setStatus(args.id, {
       status: args.status,
-      reason: args.reason ?? null,
-      lamport_seq: args.lamport_seq ?? null,
+      reason: args.reason ?? undefined,
+      lamport_seq: args.lamport_seq ?? undefined,
     });
     return res.data;
   }
@@ -43,7 +43,7 @@ export class HttpRoomsRepository implements RoomsRepository {
   async block(args: { id: UUID; reason: string; until?: string }): Promise<Room> {
     const res: ApiResponse<Room> = await this.client.rooms.block(args.id, {
       block_reason: "MAINTENANCE",
-      blocked_until: args.until ?? null,
+      blocked_until: args.until ?? undefined,
       reason: args.reason,
     });
     return res.data;

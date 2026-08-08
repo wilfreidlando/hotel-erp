@@ -50,7 +50,7 @@ interface WorkflowDef {
 
 export function WorkflowsTab() {
   const { session } = useSessionContext();
-  const establishmentId = useEstablishmentId((s) => s.activeEstablishmentId);
+  const establishmentId = useEstablishmentId();
   const toast = useToast();
 
   const query = useQuery({

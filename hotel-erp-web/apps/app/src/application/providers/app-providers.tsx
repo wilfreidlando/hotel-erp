@@ -6,9 +6,10 @@
  *
  *   ErrorBoundary            — render-time failures
  *     QueryClientProvider    — TanStack Query (server state)
- *       SessionProvider     — encrypted session
- *         NetworkProvider   — browser online/offline
- *           ToastProvider   — notifications
+ *       I18nProvider         — locale + dictionary (synchronous)
+ *         SessionProvider   — encrypted session
+ *           NetworkProvider — browser online/offline
+ *             ToastProvider — notifications
  *
  * <RepositoryProvider> and <OfflineProvider> live in the route-group
  * layouts, NOT here — the back-office doesn't need PowerSync.
@@ -22,6 +23,7 @@ import { SessionProvider } from "@/application/session/session-provider";
 import { NetworkProvider } from "@/application/network/network-provider";
 import { ToastProvider } from "@/presentation/primitives/toast";
 import { ErrorBoundary } from "@/presentation/boundaries/error-boundary";
+import { I18nProvider } from "@/i18n/i18n";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
@@ -34,11 +36,13 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <SessionProvider>
-          <NetworkProvider>
-            <ToastProvider>{children}</ToastProvider>
-          </NetworkProvider>
-        </SessionProvider>
+        <I18nProvider>
+          <SessionProvider>
+            <NetworkProvider>
+              <ToastProvider>{children}</ToastProvider>
+            </NetworkProvider>
+          </SessionProvider>
+        </I18nProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );

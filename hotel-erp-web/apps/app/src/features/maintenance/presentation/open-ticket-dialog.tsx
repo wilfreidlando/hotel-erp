@@ -11,6 +11,7 @@ import {
   Textarea,
   Select,
   Sheet,
+  useToast,
 } from "@/presentation/primitives";
 import { useOpenMaintenanceTicket } from "./use-maintenance-mutations";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
@@ -82,12 +83,16 @@ export function OpenTicketDialog({
   }, [defaultRoomId, setValue]);
 
   const onSubmit = handleSubmit(async (values) => {
+    if (!values.room_id) {
+      return;
+    }
     await open_.mutateAsync({
-      room_id: values.room_id || null,
+      room_id: values.room_id,
       title: values.title,
       description: values.description,
       priority: values.priority,
       category: values.category,
+      assigned_to_user_id: null,
     });
     reset();
     onClose();

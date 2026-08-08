@@ -16,12 +16,12 @@ export function WarehouseListPage() {
   const establishmentId = session?.establishmentId ?? "";
   const warehouses = useStockWarehouses({ establishment_id: establishmentId });
 
-  const grouped = (warehouses.data?.data ?? []).reduce<Record<string, typeof warehouses.data.data>>((acc, wh) => {
+  const grouped = (warehouses.data?.data ?? []).reduce<Record<string, NonNullable<typeof warehouses.data>['data']>>((acc, wh) => {
     const key = wh.kind;
     if (!acc[key]) acc[key] = [];
     acc[key].push(wh);
     return acc;
-  }, {} as Record<string, NonNullable<typeof warehouses.data.data>[number][]>);
+  }, {} as Record<string, NonNullable<typeof warehouses.data>['data'][number][]>);
 
   return (
     <main className="mx-auto max-w-7xl p-6 lg:p-8">

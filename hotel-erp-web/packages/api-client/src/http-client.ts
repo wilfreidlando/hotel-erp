@@ -117,6 +117,15 @@ export class HttpClient {
   }
 
   /**
+   * Alias for {@link setHeader} matching the legacy ergonomics of
+   * `extraHeaders` configuration. Kept for back-compat with tests and
+   * early integrations.
+   */
+  public setExtraHeader(name: string, value: string | null): void {
+    this.setHeader(name, value);
+  }
+
+  /**
    * Set a refresh hook that resolves a new token or null.
    * Called automatically on a 401 response before retrying once.
    */

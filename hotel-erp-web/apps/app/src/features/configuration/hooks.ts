@@ -608,21 +608,24 @@ export const DOCUMENT_TYPE_LABEL: Record<DocumentType, string> = {
 };
 
 export const PAYMENT_METHOD_TYPES: PaymentMethodType[] = [
-  "cash",
-  "card",
-  "transfer",
-  "cheque",
-  "voucher",
-  "other",
+  "CASH",
+  "CARD",
+  "BANK_TRANSFER",
+  "CHECK",
+  "VOUCHER",
+  "ONLINE_GATEWAY",
+  "OTHER",
 ];
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethodType, string> = {
-  cash: "Espèces",
-  card: "Carte",
-  transfer: "Virement",
-  cheque: "Chèque",
-  voucher: "Bon / avoir",
-  other: "Autre",
+  CASH: "Espèces",
+  CARD: "Carte",
+  BANK_TRANSFER: "Virement",
+  CHECK: "Chèque",
+  VOUCHER: "Bon / avoir",
+  ONLINE_GATEWAY: "Paiement en ligne",
+  OTHER: "Autre",
+  CITY_LEDGER: "City ledger",
 };
 
 // ---- Policy type registry ------------------------------------------

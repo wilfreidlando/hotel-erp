@@ -12,6 +12,7 @@ import { BrandProvider } from "@/application/branding/brand-provider";
 import { useSessionContext } from "@/application/session/session-provider";
 import { setActiveEstablishment } from "@hotel-erp/state";
 import { ReverbProvider } from "@/application/realtime/reverb-provider";
+import { useT } from "@/i18n/i18n";
 
 /**
  * Premium backoffice shell.
@@ -43,6 +44,7 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = React.useState(false);
+  const t = useT();
 
   React.useEffect(() => {
     if (hydrated && !session) {
@@ -66,32 +68,32 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
 
   const breadcrumbs = React.useMemo(() => {
     const map: Record<string, string> = {
-      dashboard: "Tableau de bord",
-      rooms: "Chambres",
-      establishments: "Établissements",
-      reservations: "Réservations",
-      configuration: "Paramètres",
-      subscription: "Abonnement",
+      dashboard: t("nav.dashboard"),
+      rooms: t("nav.rooms"),
+      establishments: t("nav.profile"),
+      reservations: t("nav.reservations"),
+      configuration: t("nav.configuration"),
+      subscription: t("nav.subscription"),
       terminals: "Terminaux",
       pricing: "Tarification",
-      billing: "Facturation",
-      pos: "Point de vente",
+      billing: t("nav.billing"),
+      pos: t("nav.pos"),
       cash: "Caisse",
-      inventory: "Stocks",
-      purchasing: "Approvisionnements",
-      services: "Services",
-      login: "Connexion",
+      inventory: t("nav.inventory"),
+      purchasing: t("nav.purchasing"),
+      services: t("nav.services"),
+      login: t("auth.signIn"),
     };
     const parts = pathname.split("/").filter(Boolean);
     return [
-      { label: "Tableau de bord", href: "/dashboard" },
+      { label: t("nav.dashboard"), href: "/dashboard" },
       ...parts
         .map((p, i) => ({
           label: map[p] ?? p.charAt(0).toUpperCase() + p.slice(1),
           href: i === parts.length - 1 ? undefined : "/" + parts.slice(0, i + 1).join("/"),
         })),
     ];
-  }, [pathname]);
+  }, [pathname, t]);
 
   return (
     <div className="min-h-screen bg-canvas-subtle">

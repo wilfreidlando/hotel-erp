@@ -30,16 +30,14 @@ import {
 
 export function useCurrencyConversion() {
   const { session } = useSessionContext();
-  const establishmentId = useEstablishmentId((s) => s.activeEstablishmentId);
+  const establishmentId = useEstablishmentId();
 
   const query = useQuery({
     queryKey: ["configuration-currencies", establishmentId],
     queryFn: async () => {
       if (!session) return null;
       const client = createApiClient({ session });
-      const res = await client.configuration.listCurrencies({
-        establishment_id: establishmentId ?? undefined,
-      });
+      const res = await client.configuration.listCurrencies({});
       const list = (res.data ?? []) as Array<{
         code: string;
         is_base: boolean;

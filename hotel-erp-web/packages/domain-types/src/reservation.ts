@@ -113,6 +113,8 @@ export interface Reservation {
   cancellation_reason: string | null;
   /** Free-text internal notes (not visible to guests). */
   internal_notes: string | null;
+  /** Back-compat alias — older UIs refer to {@link internal_notes} as `notes`. */
+  notes?: string | null;
   guarantee_type: GuaranteeType;
   guarantee_amount: string | null;
   guarantee_reference: string | null;

@@ -229,3 +229,6 @@ export type RegisterTerminalInput = {
   app_version?: string | null;
   capabilities?: Record<string, unknown> | null;
 };
+
+/** Back-compat alias — older screens reference `CreateTerminalInput`. */
+export type CreateTerminalInput = RegisterTerminalInput;

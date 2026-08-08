@@ -192,7 +192,16 @@ export class ReputationComplaintBiClient {
 
   public async revenueBreakdown(opts: { from?: string; to?: string } = {}): Promise<ApiResponse<{
     period: { from: string | null; to: string | null; days: number };
-    totals: { rooms_sold: number; total_revenue_cents: number; room_revenue_cents: number; fb_revenue_cents: number; other_revenue_cents: number; check_ins: number; check_outs: number };
+    totals: {
+      rooms_sold: number;
+      total_revenue_cents: number;
+      room_revenue_cents: number;
+      fb_revenue_cents: number;
+      other_revenue_cents: number;
+      check_ins: number;
+      check_outs: number;
+      cancellations: number;
+    };
     averages: { occupancy_pct: number; adr_cents: number; revpar_cents: number };
   }>> {
     const params: Record<string, string> = {};

@@ -84,7 +84,7 @@ class ReverbClient {
       this.startPing();
       // Re-subscribe to all known channels.
       for (const sub of this.channels.values()) {
-        this.subscribe(sub.channel);
+        this.sendSubscribe(sub.channel);
       }
     };
 
@@ -130,7 +130,7 @@ class ReverbClient {
     }
     sub.handlers.set(event, handler);
     if (this.connected) {
-      this.subscribe(channel);
+      this.sendSubscribe(channel);
     }
     return () => {
       const s = this.channels.get(channel);
@@ -139,7 +139,7 @@ class ReverbClient {
       if (s.handlers.size === 0) {
         this.channels.delete(channel);
         if (this.connected) {
-          this.unsubscribe(channel);
+          this.sendUnsubscribe(channel);
         }
       }
     };
@@ -152,7 +152,7 @@ class ReverbClient {
     if (handler) handler(payload.data);
   }
 
-  private subscribe(channel: string): void {
+  private sendSubscribe(channel: string): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(
       JSON.stringify({
@@ -165,7 +165,7 @@ class ReverbClient {
     );
   }
 
-  private unsubscribe(channel: string): void {
+  private sendUnsubscribe(channel: string): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     this.ws.send(
       JSON.stringify({ event: "pusher:unsubscribe", data: { channel } }),

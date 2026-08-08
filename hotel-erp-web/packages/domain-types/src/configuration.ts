@@ -175,13 +175,20 @@ export type UpdateDocumentSequenceInput = Partial<CreateDocumentSequenceInput>;
 // ⚠ No `PaymentMethodController.php` exists. Wire format below is a
 // placeholder; do NOT ship without backend support.
 
+/**
+ * SCREAMING_SNAKE_CASE — matches the wire format produced by the
+ * backend enum (`PaymentMethodType` PHP-backed enum). Pages use these
+ * literals everywhere; keep them in sync with the API resource.
+ */
 export type PaymentMethodType =
-  | "cash"
-  | "card"
-  | "transfer"
-  | "cheque"
-  | "voucher"
-  | "other";
+  | "CASH"
+  | "CARD"
+  | "BANK_TRANSFER"
+  | "CHECK"
+  | "CITY_LEDGER"
+  | "VOUCHER"
+  | "ONLINE_GATEWAY"
+  | "OTHER";
 
 export interface PaymentMethod {
   id: UUID;
@@ -192,6 +199,8 @@ export interface PaymentMethod {
   /** Optional provider integration (e.g. Stripe, Adyen). */
   provider: string | null;
   is_active: boolean;
+  /** Display order in selector lists (ascending). */
+  display_order: number;
   /** Surcharge rules — shape varies per provider. */
   surcharges: Record<string, unknown> | null;
   created_at: ISODateString;

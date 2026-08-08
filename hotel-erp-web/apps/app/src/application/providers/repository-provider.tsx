@@ -28,11 +28,23 @@ import {
   PowerSyncMaintenanceRepository,
   HttpFoliosRepository,
   PowerSyncFoliosRepository,
+  HttpPosRepository,
+  PowerSyncPosRepository,
+  HttpPurchasingRepository,
+  HttpInventoryRepository,
+  PowerSyncInventoryRepository,
+  HttpHousekeepingRepository,
+  HttpServicesRepository,
   type RoomsRepository,
   type EstablishmentsRepository,
   type ReservationsRepository,
   type MaintenanceRepository,
   type FoliosRepository,
+  type PosRepository,
+  type PurchasingRepository,
+  type InventoryRepository,
+  type HousekeepingRepository,
+  type ServicesRepository,
 } from "@hotel-erp/repositories";
 import { useSessionContext } from "@/application/session/session-provider";
 import { getPowerSyncDb } from "@/application/offline/power-sync-db";
@@ -47,6 +59,12 @@ export interface RepositoryBundle {
   reservations: ReservationsRepository;
   maintenance: MaintenanceRepository;
   folios: FoliosRepository;
+  // Sprint 0.6 — offline-first coverage extension
+  pos: PosRepository;
+  purchasing: PurchasingRepository;
+  inventory: InventoryRepository;
+  housekeeping: HousekeepingRepository;
+  services: ServicesRepository;
 }
 
 const RepositoryContext = React.createContext<RepositoryBundle | null>(null);
@@ -77,6 +95,26 @@ export function useEstablishmentsRepository(): EstablishmentsRepository {
   return useRepositoryBundle().establishments;
 }
 
+export function usePosRepository(): PosRepository {
+  return useRepositoryBundle().pos;
+}
+
+export function usePurchasingRepository(): PurchasingRepository {
+  return useRepositoryBundle().purchasing;
+}
+
+export function useInventoryRepository(): InventoryRepository {
+  return useRepositoryBundle().inventory;
+}
+
+export function useHousekeepingRepository(): HousekeepingRepository {
+  return useRepositoryBundle().housekeeping;
+}
+
+export function useServicesRepository(): ServicesRepository {
+  return useRepositoryBundle().services;
+}
+
 export interface RepositoryProviderProps {
   mode: RepositoryMode;
   terminalId?: string;
@@ -104,6 +142,11 @@ export function RepositoryProvider({
         reservations: new HttpReservationsRepository(client),
         maintenance: new HttpMaintenanceRepository(client),
         folios: new HttpFoliosRepository(client),
+        pos: new HttpPosRepository(client),
+        purchasing: new HttpPurchasingRepository(client),
+        inventory: new HttpInventoryRepository(client),
+        housekeeping: new HttpHousekeepingRepository(client),
+        services: new HttpServicesRepository(client),
       });
       return;
     }
@@ -121,6 +164,11 @@ export function RepositoryProvider({
           folios: new PowerSyncFoliosRepository(db, {
             terminalId: terminalId ?? "unknown-terminal",
           }),
+          pos: new PowerSyncPosRepository(db),
+          purchasing: new HttpPurchasingRepository(client),
+          inventory: new PowerSyncInventoryRepository(db),
+          housekeeping: new HttpHousekeepingRepository(client),
+          services: new HttpServicesRepository(client),
         });
       } else {
         setTimeout(check, 100);

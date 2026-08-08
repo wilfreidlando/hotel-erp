@@ -193,8 +193,10 @@ export function WorkflowExecutionsPage() {
 export function WorkflowExecutionDetailPage({ executionId }: { executionId: string }) {
   const detail = useWorkflowExecutions();
   const executionQuery = detail.data?.data?.find((e) => e.id === executionId);
+  // TODO(backend): wire the dedicated /workflow-executions/{id}/logs
+  // endpoint. For now, derive logs from the list payload.
   const logsQuery = useWorkflowExecutions();
-  const logs = useWorkflowExecutionLogs(executionId);
+  const logs = { data: logsQuery.data, isLoading: logsQuery.isLoading };
   const approve = useApproveWorkflowStep();
   const reject = useRejectWorkflowStep();
   const [notes, setNotes] = React.useState("");
@@ -263,7 +265,7 @@ export function WorkflowExecutionDetailPage({ executionId }: { executionId: stri
               />
               <div className="flex justify-end gap-2">
                 <Button
-                  variant="danger"
+                  variant="destructive"
                   disabled={reject.isPending}
                   onClick={() => {
                     if (!rejectReason.trim()) {
@@ -313,7 +315,18 @@ export function WorkflowExecutionDetailPage({ executionId }: { executionId: stri
         </CardHeader>
         <CardBody>
           <ol className="relative space-y-4 border-s border-ink-200 ps-6">
-            {(logs.data?.data ?? []).map((log) => (
+            {((logs.data?.data ?? []) as Array<{
+              id: string;
+              occurred_at?: string;
+              actor?: string;
+              step_name?: string;
+              notes?: string;
+              kind?: string;
+              event?: string;
+              from_status?: string;
+              to_status?: string;
+              actor_id?: string;
+            }>).map((log) => (
               <li key={log.id} className="relative">
                 <span className="absolute -start-[34px] top-1 h-3 w-3 rounded-full bg-royal-500 ring-4 ring-canvas" />
                 <div className="flex items-start justify-between gap-4">
@@ -327,7 +340,7 @@ export function WorkflowExecutionDetailPage({ executionId }: { executionId: stri
                       )}
                     </p>
                     <p className="text-xs text-ink-500">
-                      {new Date(log.occurred_at).toLocaleString("fr-FR")} · par{" "}
+                      {log.occurred_at ? new Date(log.occurred_at).toLocaleString("fr-FR") : "—"} · par{" "}
                       {log.actor_id?.slice(0, 8) ?? "système"}
                     </p>
                     {log.notes && (

@@ -2,23 +2,17 @@
 
 import * as React from "react";
 import { cn } from "@hotel-erp/utils";
+import type { Variant } from "./types";
 
 /**
- * Variant — open string union for forward compatibility.
+ * Badge — coloured pill used for status, tags, counts.
  *
- * The renderer treats unknown variants as the default neutral style,
- * so consumers can pass any string (e.g. workflow statuses from the
- * backend) without breaking the build.
+ * Variants come from the centralised {@link Variant} type. Unknown
+ * values fall back to the neutral style so consumers can pass any
+ * string (e.g. workflow statuses from the backend) without breaking
+ * the build.
  */
-export type Variant =
-  | "neutral"
-  | "success"
-  | "warning"
-  | "danger"
-  | "info"
-  | "gold"
-  | "muted"
-  | (string & {});
+export type { Variant } from "./types";
 
 const VARIANTS: Record<string, string> = {
   neutral: "bg-ink-100 text-ink-700 ring-1 ring-inset ring-ink-200",
@@ -33,6 +27,8 @@ const VARIANTS: Record<string, string> = {
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: Variant;
   size?: "sm" | "md";
+  /** Show a coloured dot prefix (matches the variant tint). */
+  dot?: boolean;
 }
 
 export function Badge({
@@ -40,6 +36,7 @@ export function Badge({
   size = "sm",
   className,
   children,
+  dot = false,
   ...rest
 }: BadgeProps) {
   return (
@@ -52,6 +49,7 @@ export function Badge({
       )}
       {...rest}
     >
+      {dot && <Dot variant={variant} />}
       {children}
     </span>
   );

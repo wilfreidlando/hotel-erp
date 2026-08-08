@@ -18,14 +18,14 @@ import { useRoomList } from "./use-room-list";
 import type { Room, RoomStatus } from "@hotel-erp/domain-types";
 
 const STATUS_LABEL: Record<RoomStatus, { label: string; variant: "success" | "warning" | "info" | "danger" | "muted" | "gold" | "neutral" }> = {
-  vacant_clean: { label: "Libre / Propre", variant: "success" },
-  vacant_dirty: { label: "Libre / Sale", variant: "warning" },
-  occupied_clean: { label: "Occupée / Propre", variant: "info" },
-  occupied_dirty: { label: "Occupée / Sale", variant: "warning" },
-  inspected: { label: "Inspectée", variant: "gold" },
-  blocked: { label: "Bloquée", variant: "danger" },
-  out_of_service: { label: "Hors service", variant: "muted" },
-  out_of_order: { label: "Hors d'usage", variant: "danger" },
+  VACANT_CLEAN: { label: "Libre / Propre", variant: "success" },
+  VACANT_DIRTY: { label: "Libre / Sale", variant: "warning" },
+  OCCUPIED_CLEAN: { label: "Occupée / Propre", variant: "info" },
+  OCCUPIED_DIRTY: { label: "Occupée / Sale", variant: "warning" },
+  VACANT_INSPECTED: { label: "Inspectée", variant: "gold" },
+  BLOCKED: { label: "Bloquée", variant: "danger" },
+  OUT_OF_SERVICE: { label: "Hors service", variant: "muted" },
+  OUT_OF_ORDER: { label: "Hors d'usage", variant: "danger" },
 };
 
 export function RoomListPage() {

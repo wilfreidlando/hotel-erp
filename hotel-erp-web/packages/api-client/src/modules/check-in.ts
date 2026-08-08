@@ -39,6 +39,18 @@ export interface PerformCheckOutInput {
   force?: boolean;
 }
 
+/**
+ * @deprecated Reserved type kept for back-compat. The Shift / Main-Courante
+ * lifecycle is parked for Sprint M2 — these types are referenced by
+ * existing pages and need a stable surface until they are migrated.
+ */
+export type ListCheckInsArgs = Record<string, never>;
+
+/**
+ * @deprecated Reserved type kept for back-compat. See {@link ListCheckInsArgs}.
+ */
+export type ListShiftsArgs = Record<string, never>;
+
 export interface CheckInResponse {
   id: UUID;
   status: string;

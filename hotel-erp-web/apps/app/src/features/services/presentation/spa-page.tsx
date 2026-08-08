@@ -10,7 +10,7 @@ import {
   PageHeader, Breadcrumbs, Button, Badge, DataTable, StatusBadge,
 } from "@/presentation/primitives";
 import { BrandMark } from "@/presentation/branding/brand-mark";
-import { Spa, Plus, Sparkles, Calendar, Clock, Users } from "lucide-react";
+import { Droplets, Plus, Sparkles, Calendar, Clock, Users } from "lucide-react";
 import { formatDate, formatDateTime, formatCurrency } from "@/presentation/formatters";
 
 interface SpaBooking {
@@ -44,7 +44,7 @@ export function SpaPage() {
     queryKey: ["spa-bookings", establishmentId],
     queryFn: async () => {
       const client = createApiClient({ session });
-      const res = await client.services.listSpaBookings();
+      const res = await client.services.listSpaBookings({ establishment_id: establishmentId });
       return res.data;
     },
     enabled: !!session,
@@ -54,7 +54,7 @@ export function SpaPage() {
     queryKey: ["spa-services", establishmentId],
     queryFn: async () => {
       const client = createApiClient({ session });
-      const res = await client.services.listSpaServices();
+      const res = await client.services.listSpaServices(establishmentId);
       return res.data;
     },
     enabled: !!session,
@@ -64,7 +64,7 @@ export function SpaPage() {
     queryKey: ["spa-practitioners", establishmentId],
     queryFn: async () => {
       const client = createApiClient({ session });
-      const res = await client.services.listSpaPractitioners();
+      const res = await client.services.listSpaPractitioners(establishmentId);
       return res.data;
     },
     enabled: !!session,
@@ -197,7 +197,7 @@ export function SpaPage() {
             ]}
             emptyState={
               <div className="flex flex-col items-center gap-3 py-12">
-                <Spa className="h-8 w-8 text-ink-300" />
+                <Droplets className="h-8 w-8 text-ink-300" />
                 <p className="font-medium text-ink-900">Aucune réservation</p>
                 <p className="text-sm text-ink-500">Les soins s'afficheront ici une fois planifiés.</p>
               </div>

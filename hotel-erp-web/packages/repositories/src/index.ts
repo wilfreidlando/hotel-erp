@@ -35,3 +35,24 @@ export type { FoliosRepository } from "./folios/folios.repository";
 export { HttpFoliosRepository } from "./folios/http-folios.repository";
 export { PowerSyncFoliosRepository } from "./folios/powersync-folios.repository";
 export { availableFolioStatusActions } from "./folios/folios.repository";
+
+// Sprint 0.6 — POS, Purchasing, Inventory, Housekeeping, Services.
+// Each domain exposes a typed contract + an HTTP implementation. The
+// POS and Inventory domains additionally have a PowerSync
+// implementation for the (terminal) mode (F&B / warehouse kiosks).
+export type { PosRepository } from "./pos/pos.repository";
+export { HttpPosRepository } from "./pos/http-pos.repository";
+export { PowerSyncPosRepository } from "./pos/powersync-pos.repository";
+
+export type { PurchasingRepository } from "./purchasing/purchasing.repository";
+export { HttpPurchasingRepository } from "./purchasing/http-purchasing.repository";
+
+export type { InventoryRepository } from "./inventory/inventory.repository";
+export { HttpInventoryRepository } from "./inventory/http-inventory.repository";
+export { PowerSyncInventoryRepository } from "./inventory/powersync-inventory.repository";
+
+export type { HousekeepingRepository } from "./housekeeping/housekeeping.repository";
+export { HttpHousekeepingRepository } from "./housekeeping/http-housekeeping.repository";
+
+export type { ServicesRepository } from "./services/services.repository";
+export { HttpServicesRepository } from "./services/http-services.repository";

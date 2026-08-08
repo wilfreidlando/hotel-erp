@@ -7,6 +7,7 @@
 
 import type { ISODateString, UUID } from "./common";
 import type { FolioLineSource } from "./folio";
+import type { PaymentMode } from "./billing";
 
 // ---- Floor plan / tables ---------------------------------------------
 
@@ -40,7 +41,7 @@ export interface CreatePosTableInput {
 
 export type PosSaleStatus = "open" | "transferred_to_folio" | "cancelled" | "paid";
 
-export type PosSaleChannel = "DIRECT" | "ROOM_CHARGE";
+export type PosSaleChannel = "DIRECT" | "ROOM_CHARGE" | "WALK_IN";
 
 export interface PosSale {
   id: UUID;
@@ -52,12 +53,23 @@ export interface PosSale {
   folio_id: UUID | null;
   reservation_id: UUID | null;
   guest_id: UUID | null;
+  /**
+   * Denormalised guest display name — populated when the sale is linked
+   * to a folio or reservation. UI convenience field, server-derived.
+   */
+  guest_name: string | null;
   /** Number of covers (diners) — drives the auto-cover-count on receipt. */
   covers: number;
   channel: PosSaleChannel;
   status: PosSaleStatus;
   server_user_id: UUID;
   subtotal: string;
+  /** Optional line discount applied to the whole sale. */
+  discount_amount: string;
+  /** Optional gratuity / service charge. */
+  gratuity_amount: string;
+  /** Optional tip collected at settle time. */
+  tip_amount: string;
   tax_total: string;
   total: string;
   /** Sum of payments already applied. */
@@ -79,6 +91,8 @@ export interface OpenPosSaleInput {
   folio_id?: UUID | null;
   reservation_id?: UUID | null;
   guest_id?: UUID | null;
+  /** Free-text guest name captured by the operator when no reservation is linked. */
+  guest_name?: string | null;
   covers?: number;
   channel?: PosSaleChannel;
   notes?: string | null;
@@ -208,7 +222,7 @@ export interface SettlePosSaleInput {
   /** When channel = ROOM_CHARGE, just marks the sale settled + transfers to folio.
    *  When channel = DIRECT, requires payments[] (one or more). */
   payments: Array<{
-    method: "CASH" | "CARD" | "OTHER";
+    method: PaymentMode;
     amount: string;
     provider_reference?: string | null;
   }>;

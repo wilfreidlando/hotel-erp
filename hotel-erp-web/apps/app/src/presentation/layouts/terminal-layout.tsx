@@ -27,7 +27,7 @@ export function TerminalLayout({ children }: { children: React.ReactNode }) {
   const { session, hydrated, signOut } = useSessionContext();
   const router = useRouter();
   const online = useNetworkOnline();
-  const establishmentId = useEstablishmentId((s) => s.activeEstablishmentId);
+  const establishmentId = useEstablishmentId();
   const toast = useToast();
   const [now, setNow] = React.useState<string>("");
   const [syncing, setSyncing] = React.useState(false);

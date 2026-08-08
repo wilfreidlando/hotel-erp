@@ -65,7 +65,7 @@ export function ReservationListPage() {
 
   const allRooms: Room[] = (roomsData?.data ?? []) as Room[];
   const assignableRooms = allRooms.filter(
-    (r) => r.status === "vacant_clean" || r.status === "vacant_inspected",
+    (r) => r.status === "VACANT_CLEAN" || r.status === "VACANT_INSPECTED",
   );
 
   return (

@@ -35,7 +35,7 @@ export default function ComplaintsPage() {
   const { session } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
-  const [statusFilter, setStatusFilter] = React.useState<"">("");
+  const [statusFilter, setStatusFilter] = React.useState<"" | ComplaintStatus>("");
   const [showOverdueOnly, setShowOverdueOnly] = React.useState<boolean>(true);
   const [resolveTarget, setResolveTarget] = React.useState<ComplaintDTO | null>(null);
 
@@ -160,39 +160,39 @@ function ComplaintRow({
   return (
     <div className="px-6 py-4">
       <div className="flex items-start gap-4">
-        <Badge variant={SEVERITY_VARIANT[complaint.severity]}>
-          {complaint.severity_label}
+        <Badge variant={SEVERITY_VARIANT[c.severity]}>
+          {c.severity_label}
         </Badge>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs uppercase tracking-wider text-ink-500">
-              {complaint.category}
+              {c.category}
             </span>
-            {complaint.is_overdue && (
+            {c.is_overdue && (
               <Badge variant="danger">
                 <Clock className="mr-1 h-3 w-3" />
                 En retard
               </Badge>
             )}
             <span className="ml-auto font-mono text-xs text-ink-400">
-              SLA : {complaint.sla_deadline_at?.slice(0, 16).replace("T", " ")}
+              SLA : {c.sla_deadline_at?.slice(0, 16).replace("T", " ")}
             </span>
           </div>
-          <p className="mt-2 text-sm text-ink-700">{complaint.description}</p>
-          {complaint.resolution_notes && (
+          <p className="mt-2 text-sm text-ink-700">{c.description}</p>
+          {c.resolution_notes && (
             <div className="mt-3 rounded-md border-l-2 border-emerald-500 bg-emerald-50/30 px-3 py-2">
               <p className="text-[10px] font-medium uppercase tracking-wider text-emerald-700">
                 Résolution
               </p>
-              <p className="mt-1 text-sm text-ink-700">{complaint.resolution_notes}</p>
+              <p className="mt-1 text-sm text-ink-700">{c.resolution_notes}</p>
             </div>
           )}
         </div>
         <div className="flex shrink-0 flex-col gap-1">
           <span className="text-[10px] uppercase tracking-wider text-ink-400">
-            {complaint.status_label}
+            {c.status_label}
           </span>
-          {complaint.status === "OPEN" && (
+          {c.status === "OPEN" && (
             <Button
               variant="outline"
               size="sm"
@@ -202,9 +202,9 @@ function ComplaintRow({
               Investiguer
             </Button>
           )}
-          {!complaint.is_terminal && (
+          {!c.is_terminal && (
             <Button
-              variant="default"
+              variant="primary"
               size="sm"
               onClick={onResolve}
             >

@@ -10,11 +10,52 @@ import { z } from "zod";
 
 const uuid = z.string().uuid();
 
-export const createTaxSchema = z.object({
-  code: z.string().min(2).max(32),
-  name: z.string().min(1).max(128),
-  type: z.enum(["vat", "tourist_tax", "service_charge", "local"]),
-  rate: z.coerce.number().min(0).max(1, "Le taux doit être entre 0 et 1"),
+export const createTaxSchema = z
+  .object({
+    code: z.string().min(2).max(32),
+    name: z.string().min(1).max(128),
+    type: z.enum(["vat", "tourist_tax", "service_charge", "local"]),
+    rate: z.coerce.number().min(0).max(1, "Le taux doit être entre 0 et 1"),
+    min_amount: z.coerce.number().min(0).optional().nullable(),
+    max_amount: z.coerce.number().min(0).optional().nullable(),
+    applies_to: z.enum(["room_rate", "total", "food", "beverage", "extra"]).optional(),
+    is_inclusive: z.boolean().optional(),
+    effective_from: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .nullable(),
+    effective_until: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .nullable(),
+    settings: z.record(z.unknown()).optional(),
+  })
+  .refine(
+    (data) =>
+      data.effective_from === null ||
+      data.effective_from === undefined ||
+      data.effective_until === null ||
+      data.effective_until === undefined ||
+      data.effective_until >= data.effective_from,
+    {
+      message: "effective_until doit être >= effective_from",
+      path: ["effective_until"],
+    },
+  );
+
+export type CreateTaxFormValues = z.infer<typeof createTaxSchema>;
+
+/**
+ * Update schema — every field becomes optional. Built on the underlying
+ * object (pre-refinement) so Zod's `.partial()` is available.
+ */
+export const updateTaxSchema = z.object({
+  code: z.string().min(2).max(32).optional(),
+  name: z.string().min(1).max(128).optional(),
+  type: z.enum(["vat", "tourist_tax", "service_charge", "local"]).optional(),
+  rate: z.coerce.number().min(0).max(1).optional(),
   min_amount: z.coerce.number().min(0).optional().nullable(),
   max_amount: z.coerce.number().min(0).optional().nullable(),
   applies_to: z.enum(["room_rate", "total", "food", "beverage", "extra"]).optional(),
@@ -30,22 +71,7 @@ export const createTaxSchema = z.object({
     .optional()
     .nullable(),
   settings: z.record(z.unknown()).optional(),
-}).refine(
-  (data) =>
-    data.effective_from === null ||
-    data.effective_from === undefined ||
-    data.effective_until === null ||
-    data.effective_until === undefined ||
-    data.effective_until >= data.effective_from,
-  {
-    message: "effective_until doit être >= effective_from",
-    path: ["effective_until"],
-  },
-);
-
-export type CreateTaxFormValues = z.infer<typeof createTaxSchema>;
-
-export const updateTaxSchema = createTaxSchema.partial();
+});
 
 export type UpdateTaxFormValues = z.infer<typeof updateTaxSchema>;
 

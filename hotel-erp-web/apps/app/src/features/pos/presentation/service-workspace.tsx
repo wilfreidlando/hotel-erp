@@ -218,7 +218,7 @@ export function ServiceWorkspace({ variant }: ServiceWorkspaceProps) {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {tables.data?.data?.map((table) => (
+                  {(tables.data ?? []).map((table) => (
                     <TableTile
                       key={table.id}
                       table={table}
@@ -226,7 +226,7 @@ export function ServiceWorkspace({ variant }: ServiceWorkspaceProps) {
                     />
                   ))}
                 </div>
-                {(!tables.data?.data || tables.data.data.length === 0) && (
+                {(!tables.data || tables.data.length === 0) && (
                   <p className="py-8 text-center text-sm italic text-ink-400">
                     Configurez d'abord les tables dans les paramètres de l'établissement.
                   </p>

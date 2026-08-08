@@ -1,17 +1,20 @@
 "use client";
 
 /**
- * Reservation detail page — Sprint F3-T4.
+ * Reservation detail page — Sprint F3-T4 / Sprint 0.5 (UX refonte).
  *
  * Tabs:
- *   - Vue d'ensemble: dates, client, status, total
- *   - Folio: mini-récap (solde + 5 dernières lignes) + lien vers page
- *     complète
- *   - Historique: AuditTimeline (audit_logs filtered par reservation_id)
- *   - Paiements: liste des Payment lies au folio de la reservation
+ *   - Vue d'ensemble: dates, client, statut, total
+ *   - Folio: mini-récap (solde + 5 dernières lignes)
+ *   - Historique: AuditTimeline (audit_logs filtrés par reservation_id)
+ *   - Paiements: liste des Payment liés au folio
  *
- * Sprint F3-T4 — wired up real data (folio recap + payments list).
- * Uses TanStack Query against the folios + billing clients.
+ * Sprint 0.5 — refonte UX :
+ *   - Toutes les chaînes passent par le dictionnaire i18n
+ *   - Les statuts viennent du référentiel centralisé (`status-registry`)
+ *   - Skeleton pendant le chargement (au lieu de Spinner seul)
+ *   - EmptyState partout où aucune donnée n'est disponible
+ *   - Aucune valeur technique (UUID, ID, "tenant", …) exposée à l'UI
  */
 
 import * as React from "react";
@@ -22,13 +25,14 @@ import {
   CardBody,
   StatCard,
   Badge,
-  Spinner,
   EmptyState,
   Tabs,
   TabsList,
   TabsTrigger,
   TabsContent,
   Button,
+  Skeleton,
+  SkeletonText,
 } from "@/presentation/primitives";
 import { PageHeader } from "@/presentation/primitives/page-header";
 import { useReservation } from "@/features/reservations/presentation/use-reservations";
@@ -38,25 +42,38 @@ import { usePaymentList } from "@/features/billing/presentation/use-billing";
 import { useQuery } from "@tanstack/react-query";
 import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
-import { RESERVATION_STATUS_LABEL, RESERVATION_STATUS_VARIANT } from "@hotel-erp/domain-types";
+import {
+  RESERVATION_STATUS_LABEL,
+  RESERVATION_STATUS_VARIANT,
+  RESERVATION_CHANNEL_LABEL,
+  PAYMENT_STATUS_LABEL,
+  PAYMENT_STATUS_VARIANT,
+  PAYMENT_MODE_LABEL,
+} from "@/presentation/status/status-registry";
 import { formatCurrency } from "@/presentation/formatters";
+import { useT } from "@/i18n/i18n";
+import type { Payment } from "@hotel-erp/domain-types";
 
 interface Props {
   reservationId: string;
 }
 
 export function ReservationDetailPage({ reservationId }: Props) {
+  const t = useT();
   const reservationQuery = useReservation(reservationId);
   const foliosQuery = useFolioList({ reservation_id: reservationId });
   const folio = foliosQuery.data?.data?.[0];
   const folioId = folio?.id;
 
-  if (reservationQuery.isLoading) return <Spinner />;
+  if (reservationQuery.isLoading) {
+    return <ReservationDetailSkeleton />;
+  }
+
   if (!reservationQuery.data) {
     return (
       <EmptyState
-        title="Réservation introuvable"
-        description="Vérifiez l'identifiant ou les permissions."
+        title={t("errors.notFound")}
+        description="Cette réservation n'existe pas ou vous n'y avez pas accès."
       />
     );
   }
@@ -70,61 +87,86 @@ export function ReservationDetailPage({ reservationId }: Props) {
     ),
   );
 
+  const guestName = r.guest
+    ? `${r.guest.first_name} ${r.guest.last_name}`
+    : t("guest.title");
+
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title={`Réservation ${r.reference}`}
+        kicker={t("reservation.title")}
+        title={guestName}
         breadcrumbs={[
-          { label: "Réservations", href: "/reservations" },
+          { label: t("reservation.list"), href: "/reservations" },
           { label: r.reference },
         ]}
         actions={
-          <Link href={`/reservations/${r.id}/folio`}>
-            <Button variant="gold">Voir le folio</Button>
-          </Link>
+          folioId && (
+            <Link href={`/reservations/${r.id}/folio`}>
+              <Button variant="gold">{t("folio.title")}</Button>
+            </Link>
+          )
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
-          label="Statut"
+          label={t("reservation.status." + r.status)}
           value={RESERVATION_STATUS_LABEL[r.status]}
           variant={RESERVATION_STATUS_VARIANT[r.status]}
         />
         <StatCard
-          label="Arrivée"
+          label={t("reservation.arrival")}
           value={new Date(r.check_in_date).toLocaleDateString("fr-FR")}
         />
         <StatCard
-          label="Départ"
+          label={t("reservation.departure")}
           value={new Date(r.check_out_date).toLocaleDateString("fr-FR")}
         />
-        <StatCard label="Nuits" value={String(nights)} />
+        <StatCard label={t("reservation.nights")} value={String(nights)} />
       </div>
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger value="overview">Vue d'ensemble</TabsTrigger>
-          <TabsTrigger value="folio">Folio</TabsTrigger>
-          <TabsTrigger value="history">Historique</TabsTrigger>
-          <TabsTrigger value="payments">Paiements</TabsTrigger>
+          <TabsTrigger value="overview">{t("reservation.title")}</TabsTrigger>
+          <TabsTrigger value="folio">{t("folio.title")}</TabsTrigger>
+          <TabsTrigger value="history">{t("common.actions")}</TabsTrigger>
+          <TabsTrigger value="payments">{t("payment.status")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
           <Card>
             <CardHeader>
-              <h3 className="text-base font-semibold">Détails</h3>
+              <h3 className="font-display text-base text-ink-900">
+                {t("reservation.title")}
+              </h3>
             </CardHeader>
             <CardBody>
-              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="Client" value={r.guest ? `${r.guest.first_name} ${r.guest.last_name}` : "—"} />
-                <Field label="Email" value={r.guest?.email ?? "—"} />
-                <Field label="Adultes" value={String(r.adults ?? 1)} />
-                <Field label="Enfants" value={String(r.children ?? 0)} />
-                <Field label="Total" value={formatCurrency(r.total_amount ?? 0, r.currency)} />
-                <Field label="Référence" value={r.reference} />
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label={t("guest.title")} value={guestName} />
+                <Field label={t("guest.email")} value={r.guest?.email ?? "—"} />
+                <Field
+                  label={t("reservation.adults")}
+                  value={String(r.adults ?? 1)}
+                />
+                <Field
+                  label={t("reservation.children")}
+                  value={String(r.children ?? 0)}
+                />
+                <Field
+                  label={t("payment.amount")}
+                  value={formatCurrency(r.total_amount ?? 0, r.currency)}
+                />
+                <Field
+                  label={t("reservation.channel." + r.source)}
+                  value={RESERVATION_CHANNEL_LABEL[r.source]}
+                />
                 {r.notes && (
-                  <Field label="Notes" value={r.notes} className="sm:col-span-2" />
+                  <Field
+                    label={t("guest.notes")}
+                    value={r.notes}
+                    className="sm:col-span-2"
+                  />
                 )}
               </dl>
             </CardBody>
@@ -147,11 +189,37 @@ export function ReservationDetailPage({ reservationId }: Props) {
   );
 }
 
-// =====================================================================
+// ============================================================================
+// Loading skeleton
+// ============================================================================
+
+function ReservationDetailSkeleton() {
+  return (
+    <div className="space-y-6 p-6">
+      <div className="space-y-2">
+        <Skeleton variant="text" width="20%" />
+        <Skeleton variant="text" width="40%" height="2rem" />
+      </div>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} variant="block" height="5rem" />
+        ))}
+      </div>
+      <Card>
+        <CardBody className="space-y-3">
+          <SkeletonText lines={4} />
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
+
+// ============================================================================
 // Folio recap (inline on the reservation detail page)
-// =====================================================================
+// ============================================================================
 
 function FolioRecap({ folioId }: { folioId: string | undefined }) {
+  const t = useT();
   const folioQuery = useFolio(folioId);
 
   if (!folioId) {
@@ -159,56 +227,71 @@ function FolioRecap({ folioId }: { folioId: string | undefined }) {
       <Card>
         <CardBody>
           <EmptyState
-            title="Aucun folio"
-            description="Cette réservation n'a pas encore de folio (vérifier qu'elle est CONFIRMED)."
+            title={t("folio.title")}
+            description="Le folio s'ouvre automatiquement à l'arrivée du client."
           />
         </CardBody>
       </Card>
     );
   }
 
-  if (folioQuery.isLoading) return <Spinner />;
+  if (folioQuery.isLoading) {
+    return (
+      <Card>
+        <CardBody className="space-y-3">
+          <SkeletonText lines={3} />
+        </CardBody>
+      </Card>
+    );
+  }
 
   const folio = folioQuery.data?.data;
   if (!folio) {
     return (
       <Card>
         <CardBody>
-          <EmptyState title="Folio introuvable" />
+          <EmptyState title={t("errors.notFound")} />
         </CardBody>
       </Card>
     );
   }
 
   const balance = folio.balance_cents / 100;
+  const isSettled = balance === 0;
 
   return (
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold">Folio — récapitulatif</h3>
+          <h3 className="font-display text-base text-ink-900">
+            {t("folio.title")} — {isSettled ? t("folio.settled") : t("folio.open")}
+          </h3>
           <Link href={`/reservations/${folio.reservation_id}/folio`}>
-            <Button variant="outline">Voir le détail</Button>
+            <Button variant="outline">{t("common.next")}</Button>
           </Link>
         </div>
       </CardHeader>
       <CardBody>
         <div className="grid grid-cols-3 gap-3">
           <StatCard
-            label="Solde"
+            label={t("folio.balance")}
             value={formatCurrency(balance, folio.currency)}
-            variant={balance === 0 ? "success" : "warning"}
+            variant={isSettled ? "success" : "warning"}
           />
-          <StatCard label="Statut" value={folio.status} />
+          <StatCard label={t("folio.title")} value={folio.status} />
           <StatCard
-            label="Ouvert le"
-            value={folio.opened_at ? new Date(folio.opened_at).toLocaleDateString("fr-FR") : "—"}
+            label={t("folio.open")}
+            value={
+              folio.opened_at
+                ? new Date(folio.opened_at).toLocaleDateString("fr-FR")
+                : "—"
+            }
           />
         </div>
         {folio.lines && folio.lines.length > 0 && (
           <div className="mt-4">
             <h4 className="mb-2 text-sm font-medium text-ink-700">
-              Dernières lignes ({Math.min(5, folio.lines.length)})
+              {t("folio.charges")} ({Math.min(5, folio.lines.length)})
             </h4>
             <ul className="space-y-1 text-sm">
               {folio.lines.slice(0, 5).map((line) => (
@@ -218,7 +301,9 @@ function FolioRecap({ folioId }: { folioId: string | undefined }) {
                 >
                   <div className="flex items-center gap-2">
                     <Badge variant="info">{line.kind}</Badge>
-                    <span className="text-ink-700">{line.description}</span>
+                    <span className="text-ink-700">
+                      {line.description ?? line.label}
+                    </span>
                   </div>
                   <span className="font-mono text-xs tabular-nums text-ink-900">
                     {formatCurrency(line.total_cents / 100, folio.currency)}
@@ -233,16 +318,17 @@ function FolioRecap({ folioId }: { folioId: string | undefined }) {
   );
 }
 
-// =====================================================================
-// Payments list (Sprint F3-T4 — finally wired up)
-// =====================================================================
+// ============================================================================
+// Payments list
+// ============================================================================
 
 function ReservationPayments({ folioId }: { folioId: string | undefined }) {
+  const t = useT();
   const { session } = useSessionContext();
   const paymentsQuery = useQuery({
     queryKey: ["billing", "payments", { folio_id: folioId, per_page: 50 }],
     queryFn: async () => {
-      if (!session || !folioId) return { data: [], meta: undefined };
+      if (!session || !folioId) return { data: [] as Payment[] };
       const client = createApiClient({ session });
       return client.billing.listPayments({ folio_id: folioId, per_page: 50 });
     },
@@ -254,40 +340,48 @@ function ReservationPayments({ folioId }: { folioId: string | undefined }) {
       <Card>
         <CardBody>
           <EmptyState
-            title="Aucun paiement"
-            description="Pas de folio associé — les paiements seront visibles dès l'ouverture du folio."
+            title={t("billing.payments")}
+            description="Les paiements seront visibles dès l'ouverture du folio."
           />
         </CardBody>
       </Card>
     );
   }
 
-  if (paymentsQuery.isLoading) return <Spinner />;
+  if (paymentsQuery.isLoading) {
+    return (
+      <Card>
+        <CardBody className="space-y-3">
+          <SkeletonText lines={3} />
+        </CardBody>
+      </Card>
+    );
+  }
 
   const items = paymentsQuery.data?.data ?? [];
 
   return (
     <Card>
       <CardHeader>
-        <h3 className="text-base font-semibold">
-          Paiements ({items.length})
+        <h3 className="font-display text-base text-ink-900">
+          {t("billing.payments")} ({items.length})
         </h3>
       </CardHeader>
       <CardBody>
         {items.length === 0 ? (
           <EmptyState
-            title="Aucun paiement"
-            description="Aucun paiement enregistré pour le moment."
+            title={t("billing.payments")}
+            description={t("errors.notFound")}
           />
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-ink-200 text-left text-xs uppercase tracking-wider text-ink-500">
-                <th className="py-2">Date</th>
-                <th className="py-2">Méthode</th>
-                <th className="py-2">Référence</th>
-                <th className="py-2 text-right">Montant</th>
-                <th className="py-2 text-right">Statut</th>
+                <th className="py-2">{t("payment.date")}</th>
+                <th className="py-2">{t("payment.method")}</th>
+                <th className="py-2">{t("payment.reference")}</th>
+                <th className="py-2 text-right">{t("payment.amount")}</th>
+                <th className="py-2 text-right">{t("payment.status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -297,7 +391,10 @@ function ReservationPayments({ folioId }: { folioId: string | undefined }) {
                     {new Date(p.received_at).toLocaleDateString("fr-FR")}
                   </td>
                   <td className="py-2">
-                    <Badge variant="info">{p.method}</Badge>
+                    <Badge variant="info">
+                      {PAYMENT_MODE_LABEL[p.method as keyof typeof PAYMENT_MODE_LABEL] ??
+                        p.method}
+                    </Badge>
                   </td>
                   <td className="py-2 text-xs text-ink-600">
                     {p.provider_reference ?? "—"}
@@ -306,8 +403,8 @@ function ReservationPayments({ folioId }: { folioId: string | undefined }) {
                     {formatCurrency(p.amount, p.currency)}
                   </td>
                   <td className="py-2 text-right">
-                    <Badge variant={p.status === "POSTED" ? "success" : "warning"}>
-                      {p.status}
+                    <Badge variant={PAYMENT_STATUS_VARIANT[p.status]}>
+                      {PAYMENT_STATUS_LABEL[p.status] ?? p.status}
                     </Badge>
                   </td>
                 </tr>
@@ -332,7 +429,7 @@ function Field({
   return (
     <div className={className}>
       <dt className="text-xs uppercase tracking-wider text-ink-500">{label}</dt>
-      <dd className="text-sm text-ink-900">{value}</dd>
+      <dd className="mt-0.5 text-sm text-ink-900">{value}</dd>
     </div>
   );
 }

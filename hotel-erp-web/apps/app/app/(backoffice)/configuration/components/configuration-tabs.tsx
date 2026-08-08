@@ -854,7 +854,7 @@ function PaymentMethodSheet({
   const [code, setCode] = React.useState(initial?.code ?? "");
   const [name, setName] = React.useState(initial?.name ?? "");
   const [type, setType] = React.useState<PaymentMethodType>(
-    initial?.type ?? "cash",
+    initial?.type ?? "CASH",
   );
   const [provider, setProvider] = React.useState(initial?.provider ?? "");
 
