@@ -1,0 +1,148 @@
+# M1 — Établissements & hiérarchie
+
+> **Statut** : lot 8 — soumis à validation
+> **Module socle** — tous les autres modules en dépendent
+> **Prérequis** : [multi-tenant.md](../../02-architecture/multi-tenant.md), [niveau Groupe](../niveau-groupe/README.md), [niveau Établissement](../niveau-etablissement/README.md)
+
+---
+
+## Objectif
+
+> Décrire la structure d'un client — son groupe, ses marques, ses établissements et leur organisation physique et humaine — de façon que **toute donnée d'exploitation du système ait un propriétaire identifié**.
+
+## Niveaux concernés
+
+| Niveau | Ce que le module y fait |
+|---|---|
+| **Super Admin** | Suivi des groupes clients · validation des établissements 2 à n · émission des invitations d'entrée |
+| **Groupe** | Identité du groupe · marques · création des établissements dans le quota · désignation des directeurs |
+| **Établissement** | Structure physique (bâtiments, ailes, étages) · départements · terminaux · cycle de vie |
+
+---
+
+## Règles métier
+
+### Structure
+
+| # | Règle | Source |
+|---|---|---|
+| **M1-1** | Un groupe fédère un ou plusieurs établissements et ne porte aucune donnée d'exploitation | Tranché — [P2](../../00-vision/principes-directeurs.md#p2--le-groupe-fédère-il-ne-possède-pas) |
+| **M1-2** | Un client mono-établissement est un groupe à un établissement. Aucun cas particulier | Tranché — [niveau Groupe §2](../niveau-groupe/README.md#2-pourquoi-le-groupe-existe-même-pour-un-client-mono-établissement) |
+| **M1-3** | Une marque appartient à un groupe et regroupe des établissements de ce groupe. Elle n'a ni portail, ni rôles, ni données d'exploitation | Tranché — [D-006](../../00-vision/journal-decisions.md#d-006--trois-niveaux-dautorité--la-marque-est-un-attribut-du-groupe) |
+| **M1-4** | Un établissement appartient à zéro ou une marque | Tranché — D-006 |
+| **M1-5** | Un établissement appartient à un et un seul groupe, et **n'en change jamais** | Tranché — [D-017](../../00-vision/journal-decisions.md#d-017--un-établissement-ne-change-pas-de-groupe) |
+| **M1-6** | L'organisation physique est hiérarchique : établissement > bâtiment > aile > étage > chambre | Specs V1 M1, confirmé |
+| **M1-7** | La structure physique est déclarée **avant** la création des chambres | Specs V1 M1, confirmé |
+| **M1-8** | Un département regroupe des utilisateurs au sein d'un établissement. Il organise le travail sans accorder aucune permission | Tranché — [ET-10](../niveau-etablissement/README.md#organisation-interne) |
+
+### Cycle de vie
+
+| # | Règle | Source |
+|---|---|---|
+| **M1-9** | Le groupe et son premier établissement sont créés par le propriétaire, sur invitation de l'éditeur émise après accord commercial | Tranché — [D-024](../../00-vision/journal-decisions.md#d-024--lentrée-se-fait-sur-invitation-après-accord-commercial) |
+| **M1-10** | Les établissements suivants sont créés par le responsable de groupe **dans la limite du quota**, et restent **en attente** jusqu'à validation de l'éditeur | Tranché — [D-007](../../00-vision/journal-decisions.md#d-007--la-souscription-est-rattachée-au-groupe-et-porte-un-quota-détablissements) |
+| **M1-11** | Un refus de validation est **motivé** et notifié au groupe | Tranché — D-007 |
+| **M1-12** | Un établissement ne peut être mis en exploitation tant que sa **devise et ses taxes** ne sont pas définies | Specs V1 M1, confirmé |
+| **M1-13** | États possibles : en attente · validé · actif · en pause · archivé | Tranché — [multi-tenant §9](../../02-architecture/multi-tenant.md#9-cycle-de-vie-dun-établissement) |
+| **M1-14** | La mise en pause bloque toute **nouvelle** réservation sur la période. Les réservations existantes génèrent une alerte de traitement — relogement ou annulation | Specs V2 M1, confirmé |
+| **M1-15** | Un établissement en pause repasse automatiquement en actif à la date de réouverture déclarée | Specs V2 M1, confirmé |
+| **M1-16** | La mise en pause et l'archivage conservent **intégralement** les données | Specs V1 M1, confirmé |
+| **M1-17** | Un établissement archivé reste comptabilisé dans les consolidations historiques du groupe. Les chiffres passés ne changent jamais rétroactivement | Tranché — [GR-6](../niveau-groupe/README.md#structure-et-cycle-de-vie) |
+
+### Identité et réglementation
+
+| # | Règle | Source |
+|---|---|---|
+| **M1-18** | Un établissement porte : raison sociale, informations légales, coordonnées GPS, logo, fuseau horaire, devise de référence, classement, catégorie, horaires standards de check-in et check-out | Specs V1 M1, confirmé |
+| **M1-19** | Le classement (nombre d'étoiles) détermine les libellés réglementaires affichés sur les factures et la fiche de police | Specs V1 M1, confirmé |
+| **M1-20** | Les données d'un établissement ne sont **jamais** visibles d'un autre, même du même groupe | Tranché — [P1](../../00-vision/principes-directeurs.md#p1--létablissement-est-le-tenant), [I-ET1](../niveau-etablissement/README.md#5-interdits-explicites) |
+
+### Terminaux
+
+| # | Règle | Source |
+|---|---|---|
+| **M1-21** | Un terminal est identifié individuellement et rattaché à **un** établissement | Specs V1 M1, confirmé |
+| **M1-22** | L'enrôlement d'un terminal est une action sensible, pouvant exiger une authentification renforcée | Specs V1 M4, confirmé |
+| **M1-23** | La révocation d'un terminal est **immédiate et totale**, y compris sur les données déjà présentes localement | Specs V1 M4, confirmé |
+| **M1-24** | Les droits effectifs d'une action sont l'**intersection** des droits de l'utilisateur et de ceux du terminal | Tranché — [ET-16](../niveau-etablissement/README.md#terminaux) |
+
+---
+
+## Données manipulées
+
+| Entité | Rôle | Famille |
+|---|---|---|
+| **Groupe** | Identité juridique du client, porteur de la souscription | B |
+| **Marque** | Enseigne commerciale regroupant des établissements | B |
+| **Établissement** | Le tenant. Unité d'isolation de toute donnée d'exploitation | A |
+| **Bâtiment / Aile / Étage** | Subdivisions physiques structurant l'emplacement des chambres | A |
+| **Département** | Regroupement interne d'utilisateurs | A |
+| **Terminal** | Appareil enrôlé, porteur de droits de synchronisation propres | A |
+| **Rattachement utilisateur-établissement** | Habilitation d'un utilisateur sur un établissement | A |
+| **Demande de validation** | Établissement créé, en attente d'approbation de l'éditeur | C |
+
+---
+
+## Liaisons
+
+| Sens | Module | Ce qui circule |
+|---|---|---|
+| M1 → **tous** | — | L'identité de l'établissement propriétaire de chaque donnée |
+| M1 → M2 | Chambres | Structure physique : bâtiment, aile, étage |
+| M1 → M4 | Sécurité | Périmètre d'habilitation, départements, terminaux |
+| M1 → M6 | Configuration | Établissement auquel s'applique tout paramétrage |
+| M1 ← M7 | Abonnements | Quota d'établissements, statut de souscription, validation |
+| M1 → M30 | Facturation | Identité légale, classement, mentions réglementaires |
+| M1 → M40 | BI | Dimension d'analyse de toute consolidation |
+
+---
+
+## Comportement hors-ligne
+
+**En ligne strictement.**
+
+L'administration de la structure est un usage de back-office : créer un établissement, déclarer un bâtiment, enrôler un terminal ne se font jamais dans l'urgence ni sur le terrain.
+
+**Exception à retenir** : les **données de référence** produites par ce module — identité de l'établissement, structure physique, liste des chambres — descendent dans la fenêtre de travail des terminaux, en lecture. Un terminal hors-ligne doit savoir dans quel établissement il se trouve et quelle est sa structure ([offline §5.3](../../02-architecture/offline-powersync.md#53-modules-en-lecture-hors-ligne)).
+
+---
+
+## Rôles et permissions
+
+| Action | Qui |
+|---|---|
+| Créer le groupe et le premier établissement | Le propriétaire, sur invitation |
+| Créer un établissement supplémentaire | Responsable de groupe, dans le quota |
+| Valider ou refuser un établissement | Super administrateur |
+| Gérer les marques | Responsable de groupe |
+| Déclarer la structure physique | Administrateur d'établissement |
+| Gérer les départements | Administrateur d'établissement |
+| Enrôler ou révoquer un terminal | Administrateur d'établissement — action sensible |
+| Mettre en pause ou archiver | Directeur d'établissement ou responsable de groupe |
+
+---
+
+## Écarts avec le code actuel
+
+| # | Écart | Gravité | Statut |
+|---|---|---|---|
+| **M1-É1** | **Le périmètre groupe n'existe pas** : une habilitation exige obligatoirement un établissement. Le rôle d'administrateur de groupe n'est attribuable qu'établissement par établissement | **Bloquant** | Tranché — cible §Règles |
+| **M1-É2** | La création d'un établissement est **directe et immédiate** : ni état d'attente, ni validation de l'éditeur, ni vérification de quota — alors que le plan porte déjà un quota d'établissements | **Élevée** | Tranché — M1-10 |
+| **M1-É3** | L'administration des **groupes et des marques** est réservée au portail éditeur. Le responsable de groupe n'y a pas accès | **Élevée** | Tranché — [D-013](../../00-vision/journal-decisions.md#d-013--les-trois-niveaux-sont-structurellement-séparés-dans-le-code) |
+| **M1-É4** | Le tableau de bord de groupe est **greffé dans le portail établissement** et désactive l'isolation pour fonctionner | **Élevée** | Tranché — [separation §8](../../02-architecture/separation-des-portails.md#8-écarts-identifiés-avec-le-code-actuel) |
+| **M1-É5** | Une action de rattachement d'un établissement à un groupe existe, en contradiction avec M1-5 | **Moyenne** | Tranché — D-017 |
+| **M1-É6** | Les droits du terminal ne sont pas croisés avec ceux de l'utilisateur : le terminal sert à l'authentification et à la synchronisation, pas à restreindre l'action | **Moyenne** | Tranché — M1-24 |
+| **M1-É7** | La mise en pause ne bloque pas les nouvelles réservations sur la période et ne signale pas les réservations existantes à traiter | **Moyenne** | Tranché — M1-14 |
+| **M1-É8** | Deux modèles de rattachement utilisateur-établissement coexistent sans règle de préséance | **Élevée** | Tranché — voir [M4](M04-administration-securite.md) |
+
+**Ce qui est conforme** : la structure physique complète (bâtiments, ailes, étages) est livrée · les états actif / pause / archivé existent avec leurs événements · l'enrôlement et la révocation de terminal existent · l'isolation par établissement est appliquée sur les tables du module.
+
+---
+
+## Zones ouvertes
+
+**Q1 — Le décompte du quota se fait-il à la création ou à la validation ?** Décompter à la création évite les créations en rafale ; décompter à la validation reflète la consommation réelle. *Ma recommandation : décompter à la création, libérer en cas de refus.*
+
+**Q2 — Que deviennent les réservations futures d'un établissement mis en pause ?** M1-14 prévoit une alerte de traitement. Reste à définir : relogement automatique proposé, annulation avec application de la politique, ou traitement manuel obligatoire. À croiser avec M9.
+
+**Q3 — Un utilisateur peut-il appartenir à plusieurs départements ?** Les specs l'évoquent. Sans conséquence sur la sécurité (M1-8), mais complique plannings et statistiques de service. À trancher avec M4 et M35.

@@ -1,0 +1,83 @@
+# Fiches modules
+
+> **Statut** : lot 8 en cours — 7 fiches sur 42
+> **Dernière mise à jour** : 8 août 2026
+
+---
+
+## Ce qu'est une fiche module
+
+La description **exhaustive et non ambiguë** d'un module métier : ce qu'il fait, sous quelles règles, avec quelles données, en liaison avec quels autres modules, et ce qui le sépare aujourd'hui du code existant.
+
+Une fiche module est la **référence obligatoire** avant tout développement sur ce module. Elle prime sur le code existant et sur les specs d'origine ([D-001](../../00-vision/journal-decisions.md#d-001--la-documentation-docs-devient-la-référence-obligatoire-au-dessus-du-code-et-des-specs)).
+
+## Format imposé
+
+Chaque fiche comporte, dans cet ordre :
+
+| Section | Contenu |
+|---|---|
+| **Objectif** | Une phrase. Sans ambiguïté |
+| **Niveau(x) concerné(s)** | Super Admin, Groupe, Établissement — et ce que fait le module à chaque niveau |
+| **Règles métier** | Liste numérotée et exhaustive. Chaque règle porte sa **source** |
+| **Données manipulées** | Entités principales, sans détail d'implémentation |
+| **Liaisons** | Entrées et sorties de données, dépendances vers d'autres modules |
+| **Comportement hors-ligne** | Concerné ou non, et **pourquoi** |
+| **Rôles et permissions** | Qui peut quoi |
+| **Écarts avec le code actuel** | Avec statut : *tranché* ou *à trancher* |
+| **Zones ouvertes** | Questions en attente |
+
+**Source d'une règle** — trois valeurs possibles, toujours indiquées :
+
+- *Specs, confirmé* — la règle vient des cahiers des charges et reste valide
+- *Déduit, à valider* — la règle est déduite du code ou du métier, et attend confirmation
+- *Tranché* — la règle résulte d'un arbitrage, avec renvoi au [journal des décisions](../../00-vision/journal-decisions.md)
+
+## Numérotation
+
+**Définitive.** Un module conserve son numéro pour toute la vie du produit, même renommé, fusionné ou reporté ([D-002](../../00-vision/journal-decisions.md#d-002--référentiel-figé-à-42-modules-numérotation-définitive)).
+
+---
+
+## Les 7 modules socles
+
+Ils ne rendent pas de service hôtelier en tant que tel : ils conditionnent le fonctionnement de tous les autres. Un module de gestion développé avant son socle conduit systématiquement à coder en dur ce qui devait être configurable (`specs/03-technique-volume-3.md` §7, confirmé).
+
+| Module | Fiche | Pourquoi il est socle |
+|---|---|---|
+| **M1** — Établissements | [M01](M01-etablissements.md) | Toute donnée d'exploitation appartient à un établissement. Sans lui, rien n'a de propriétaire |
+| **M4** — Administration & sécurité | [M04](M04-administration-securite.md) | Authentification, habilitations et traçabilité sont requises par chaque action |
+| **M6** — Configuration | [M06](M06-configuration.md) | Politiques, taxes, plages tarifaires, modèles, seuils : consommés dès le premier écran métier |
+| **M41** — Notifications | [M41](M41-notifications.md) | La moitié des modules déclenche une notification. Le construire tard oblige à revenir sur tout |
+| **M39** — Gestion documentaire | [M39](M39-gestion-documentaire.md) | Socle de stockage de la fiche de police, des factures et des contrats |
+| **M7** — Abonnements SaaS | [M07](M07-abonnements-saas.md) | Détermine le droit d'usage de la plateforme |
+| **M5** — Intégrations | [M05](M05-integrations.md) | Registre des connecteurs tiers, nécessaire dès le premier paiement réel |
+
+**Ordre de construction recommandé** : M1 → M4 → M41 (minimal) → M6 → M39 → M7 → M5.
+
+M41 arrive tôt et en version minimale parce que M6 et M7 déclenchent déjà leurs propres alertes : le construire après créerait une dépendance circulaire.
+
+---
+
+## Les 35 modules restants
+
+À produire aux lots 9 à 16, dans l'ordre de dépendance.
+
+| Lot | Modules |
+|---|---|
+| 9 | M2 Chambres · M3 Catégories |
+| 10 | M8 Tarification · M9 Réservations · M10 Distribution · M11 Booking Engine · M12 Gestion commerciale · M13 Sales CRM |
+| 11 | M14 Check-in/out · M15 Housekeeping · M16 Maintenance · M17 Minibar · M18 Blanchisserie |
+| 12 | M19 POS · M20 Room Service · M21 Spa · M22 Salles · M23 Événements |
+| 13 | M24 CRM/CDP · M25 Préférences · M26 Fidélité · M27 Réputation · M28 Réclamations · M29 Self-service |
+| 14 | M30 Facturation · M31 Caisse · M32 Comptabilité · M33 Achats · M34 Stocks |
+| 15 | M35 RH · M36 Sécurité physique · M37 RSE |
+| 16 | M38 Marketing · M40 BI · M42 IA |
+
+---
+
+## Documents liés
+
+- [Niveaux métier](../) — Super Admin, Groupe, Établissement
+- [Multi-tenant](../../02-architecture/multi-tenant.md) · [Permissions](../../02-architecture/permissions.md) · [Hors-ligne](../../02-architecture/offline-powersync.md)
+- [Glossaire](../../04-glossaire.md) · [Journal des décisions](../../00-vision/journal-decisions.md)

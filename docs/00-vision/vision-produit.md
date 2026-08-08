@@ -18,6 +18,27 @@ Il s'adresse indifféremment à :
 
 Il n'existe **aucun cas particulier « hôtel indépendant »** : un client avec un seul établissement est modélisé exactement comme un groupe, avec un seul établissement rattaché. Cette règle est structurante — voir [principe P2](principes-directeurs.md#p2--le-groupe-fédère-il-ne-possède-pas).
 
+## 1bis. Marché cible
+
+> **Le marché visé est l'Afrique, et le Cameroun comme premier pays d'exploitation** ([D-026](journal-decisions.md#d-026--marché-cible-africain--le-paiement-se-limite-à-poser-labstraction-sans-connecteur), [D-027](journal-decisions.md#d-027--premier-marché--le-cameroun)).
+
+Ce n'est pas un détail commercial : c'est ce qui explique et justifie les choix structurants du produit.
+
+| Réalité du marché | Conséquence produit |
+|---|---|
+| Coupures de réseau et d'électricité fréquentes | Le hors-ligne n'est pas un différenciant, c'est une **condition d'exploitation** |
+| Le **Mobile Money** domine, souvent devant la carte bancaire | L'encaissement est **asynchrone** par nature ; l'empreinte bancaire préalable n'est pas toujours disponible |
+| Paysage de paiement **fragmenté** par pays et par opérateur, sans agrégateur unique | On pose une abstraction de paiement, on n'engage aucun connecteur avant d'avoir choisi un prestataire |
+| **Le franc CFA n'a pas de sous-unité** | Le nombre de décimales est une propriété de la **devise**, jamais une constante du système. Toute la chaîne financière en dépend |
+| Le Cameroun est **officiellement bilingue** | Le bilinguisme français / anglais est une exigence de **conformité**, pas de confort |
+| Diversité réglementaire par pays | Taxes, fiche de police, mentions de facture et devises sont du **paramétrage**, jamais du code |
+
+**Conséquence sur la prise de garantie** — Les cahiers des charges supposent l'empreinte bancaire disponible partout. Elle ne l'est pas ici. Les politiques de garantie doivent prévoir des alternatives réelles — dépôt en espèces, pré-paiement, caution — et ce n'est pas un cas secondaire.
+
+**Ce qui reste vrai** — Le produit n'est pas un produit camerounais. Il reste multi-pays par construction. Le Cameroun est le marché de **référence de conception et de validation**, pas une limite fonctionnelle.
+
+---
+
 ## 2. Positionnement concurrentiel
 
 Le produit se mesure à Oracle Opera PMS, Mews, Cloudbeds, Hotelogix et Protel. La différenciation **ne repose pas sur le nombre de fonctionnalités** — les éditeurs cités en proposent déjà beaucoup — mais sur quatre axes.

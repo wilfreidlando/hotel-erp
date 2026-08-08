@@ -438,6 +438,80 @@ Cette décision fonde également le classement des opérations en trois classes 
 
 ---
 
+### D-026 — Marché cible africain : le paiement se limite à poser l'abstraction, sans connecteur
+
+**Statut** : Acté
+
+**Contexte** — Le marché cible du produit est l'**Afrique**. Les specs le laissaient deviner sans le nommer : le pilier hors-ligne y est justifié par « les marchés où l'accès internet et l'électricité restent irréguliers », et le Mobile Money figure en tête des moyens de paiement attendus (`specs/01-fonctionnel-volume-1.md` §Module 5). Le porteur produit l'a explicité à propos des intégrations de paiement.
+
+**Analyse** — Sur ces marchés, l'encaissement présente trois caractéristiques qui n'existent pas sur les marchés européens :
+1. le **Mobile Money** est le moyen dominant, souvent devant la carte bancaire ;
+2. le paysage est **fragmenté par pays et par opérateur** — chaque opérateur a sa propre interface, ses propres délais, ses propres règles de réconciliation ;
+3. il n'existe **pas d'agrégateur unique** couvrant le périmètre visé, contrairement aux marchés où un seul prestataire donne accès à tous les moyens.
+
+**Décision** — Le module Intégrations **pose l'abstraction du paiement sans implémenter de connecteur** : un contrat unique décrivant ce qu'est un encaissement, un remboursement, une empreinte, une réconciliation — sans dépendre d'un prestataire particulier. Aucun connecteur concret n'est engagé tant qu'un prestataire n'est pas choisi.
+
+**Conséquences** —
+
+- Le reste du produit — facturation, caisse, check-in, point de vente — se construit **contre l'abstraction**, jamais contre un prestataire. Aucun module métier ne connaîtra jamais le nom d'un opérateur.
+- L'abstraction doit être conçue en tenant compte des réalités du Mobile Money, et pas seulement de la carte bancaire : encaissement **asynchrone** avec confirmation différée, absence d'empreinte préalable au sens bancaire, réconciliation par référence d'opérateur.
+- Ce dernier point a une conséquence métier directe : la **prise de garantie** par empreinte bancaire, que les specs supposent partout disponible, ne l'est pas sur ces marchés. Les politiques de garantie devront prévoir des alternatives — dépôt en espèces, pré-paiement, caution — et ce n'est pas une option secondaire.
+- Le choix d'un ou plusieurs prestataires, pays par pays, reste un sujet ouvert, à traiter au moment de la mise en production commerciale.
+
+**Point à confirmer** — Cette décision porte explicitement sur le paiement. Si le marché africain est le positionnement **du produit entier**, plusieurs autres éléments méritent d'être réexaminés : la place des agences en ligne internationales dans la distribution, les obligations réglementaires locales de la fiche de police, les langues prioritaires, et le poids relatif du hors-ligne — qui passerait d'un différenciant à une condition d'existence.
+
+---
+
+### D-027 — Premier marché : le Cameroun
+
+**Statut** : Acté — précise [D-026](#d-026--marché-cible-africain--le-paiement-se-limite-à-poser-labstraction-sans-connecteur)
+
+**Contexte** — Le marché cible est l'Afrique, et **le Cameroun en particulier** comme premier pays d'exploitation. Cette précision a des conséquences concrètes qui ne sont pas des détails de paramétrage.
+
+**Conséquences structurantes**
+
+**1. La devise n'a pas de sous-unité.** Le franc CFA d'Afrique centrale (XAF) s'exprime en **unités entières** : il n'y a pas de centimes. C'est une contrainte dure sur toute la chaîne financière — tarifs, folios, taxes, remises, commissions, arrondis, consolidation. Les cahiers des charges supposent partout des montants décimaux.
+
+> **Règle** : le nombre de décimales est une **propriété de la devise**, jamais une constante du système. Un calcul de taxe, de commission ou de remise doit produire un montant valide dans la devise de l'établissement. Un arrondi doit être défini, appliqué de façon cohérente, et ne jamais faire diverger la somme des lignes du total du folio.
+
+Corollaire pour la consolidation groupe : un groupe opérant en XAF et dans une autre devise consolide avec des règles d'arrondi différentes selon l'établissement d'origine — la traçabilité jusqu'à l'établissement ([P3](principes-directeurs.md#p3--toute-donnée-consolidée-est-traçable-jusquà-son-établissement)) devient indispensable pour expliquer un écart.
+
+**2. Le pays est officiellement bilingue.** Le français et l'anglais y ont tous deux valeur officielle. Le bilinguisme n'est donc pas un confort d'internationalisation mais une **exigence de conformité** : documents réglementaires, factures et communications client doivent exister dans les deux langues. Cela conforte la règle M6-11 — modèles de documents par établissement **et par langue**.
+
+**3. Le Mobile Money est le moyen d'encaissement principal.** Les opérateurs de téléphonie dominent le paiement. Cela confirme et renforce [D-026](#d-026--marché-cible-africain--le-paiement-se-limite-à-poser-labstraction-sans-connecteur) : encaissement asynchrone, pas d'empreinte bancaire préalable, réconciliation par référence d'opérateur.
+
+**4. Les coupures d'électricité et de réseau sont fréquentes.** Le hors-ligne cesse d'être un différenciant concurrentiel pour devenir une **condition d'exploitation**. Un établissement qui ne peut pas encaisser pendant une coupure ne peut pas exercer.
+
+**5. Fiscalité et obligations déclaratives** — TVA, centimes additionnels communaux, taxe de séjour communale, format de facture normalisée, obligations de déclaration des voyageurs.
+
+> **À vérifier auprès d'un fiscaliste et d'un juriste camerounais avant toute mise en production.** Je ne consigne ici aucun taux ni aucune obligation chiffrée : une documentation de référence qui porterait un taux erroné serait pire qu'une documentation qui renvoie explicitement à une vérification. Les valeurs relèvent du paramétrage M6 ([P9](principes-directeurs.md#p9--la-personnalisation-est-de-la-donnée-jamais-du-code)) ; ce qui doit être vérifié, c'est la **liste des obligations** et la **forme** des documents réglementaires.
+
+**Ce qui reste vrai** — Le produit n'est pas un produit camerounais. Il reste multi-pays par construction : devises, taxes, langues, mentions légales et obligations déclaratives sont du paramétrage. Le Cameroun est le **premier marché**, celui qui sert de référence de conception et de validation, pas une limite fonctionnelle.
+
+**Point à trancher** — La place des agences de voyage en ligne internationales dans la stratégie de distribution (M10). Leur poids et leur mode de fonctionnement diffèrent sensiblement de ce que supposent les cahiers des charges, écrits dans une perspective européenne.
+
+---
+
+### D-028 — Le Booking Engine (M11) est documenté mais son implémentation est différée
+
+**Statut** : Acté
+
+**Contexte** — Le moteur de réservation directe est un module à part entière des cahiers des charges. Il n'est pas engagé dans le périmètre de développement immédiat.
+
+**Décision** — **M11 est documenté comme tous les autres modules** — objectif, règles métier, données, liaisons, comportement hors-ligne, rôles — mais **son implémentation est différée**.
+
+**Pourquoi le documenter quand même** — Trois raisons, et c'est le principe général à retenir pour tout module différé :
+
+1. **M11 contraint des modules qui, eux, sont construits maintenant.** La parité tarifaire, la disponibilité en temps réel, la vente additionnelle à la réservation et la confirmation automatique imposent des exigences à M8, M9 et M10. Ignorer M11 aujourd'hui, c'est construire M8 et M9 d'une façon qu'il faudra défaire.
+2. **La documentation est le cadre de référence, pas le plan de charge.** Un module documenté et non construit est un module dont on connaît la place ; un module non documenté est un module qui sera improvisé le jour où on le construira.
+3. **Le différer est une décision, pas un oubli.** Tracée ici, elle se révise explicitement.
+
+**Conséquences** — La fiche M11 portera la mention **« documenté, implémentation différée »** en tête. Les modules qui en dépendent documentent leur liaison avec lui comme avec n'importe quel autre. Aucun développement n'est engagé sur M11 sans révision de cette décision.
+
+**Portée générale** — La même règle s'applique à tout module dont l'implémentation est différée : il est documenté au même niveau d'exigence que les autres, et sa fiche porte la mention en tête.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.
