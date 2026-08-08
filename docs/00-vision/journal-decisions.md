@@ -343,6 +343,41 @@ Passé cet instant, G3 s'applique pleinement : toute autre habilitation lui est 
 
 ---
 
+### D-023 — L'entrée dans la plateforme est en libre-service : le propriétaire crée son groupe et son premier établissement
+
+**Statut** : Acté — **précise et corrige** [D-007](#d-007--la-souscription-est-rattachée-au-groupe-et-porte-un-quota-détablissements) et [D-014](#d-014--mandat-de-mise-en-service--laccompagnement-à-linstallation-est-une-habilitation-pas-une-exception)
+
+**Contexte** — Les lots 4 et 5 supposaient que l'éditeur crée le groupe client et désigne son premier responsable. Le porteur produit a corrigé ce point : **c'est le propriétaire lui-même qui crée son groupe et son premier établissement**. L'analyse du code confirme que ce parcours existe déjà : une inscription en libre-service provisionne en une seule opération le groupe, le premier établissement, le compte propriétaire et une souscription en période d'essai.
+
+**Décision** — Trois portes d'entrée distinctes, et une répartition claire de la configuration.
+
+**1. Création initiale — libre-service, sans intervention de l'éditeur**
+
+Le propriétaire s'inscrit et obtient, en une opération : son **groupe**, son **premier établissement**, son **compte** porteur des rôles groupe et établissement, et une **souscription en période d'essai**. L'établissement est immédiatement exploitable.
+
+**2. Établissements suivants — création par le groupe, validation par l'éditeur**
+
+Les établissements au-delà du premier sont créés par le responsable de groupe dans la limite de son quota, et **restent soumis à la validation du Super Admin** conformément à D-007, parce qu'ils engagent la souscription.
+
+**3. Répartition de la configuration — chacun configure ce qui le concerne**
+
+| Niveau | Ce qu'il configure |
+|---|---|
+| **Groupe** | Ce qui relève du groupe : désignation des directeurs d'établissement, marques, modèles publiés, contrats-cadres, souscription et quotas |
+| **Établissement** | Ce qui relève du métier hôtelier : taxes et TVA, politiques de séjour, tarifs, structure physique, chambres, catégories, rôles internes, terminaux |
+
+**Conséquences** —
+
+- La règle SA-1 est **corrigée** : l'éditeur ne crée plus les groupes clients et ne désigne plus le premier responsable. Son rôle à l'entrée se limite à définir le catalogue des offres et à traiter les évolutions de souscription.
+- La règle [permissions G5](../02-architecture/permissions.md#10-gouvernance--qui-peut-accorder-quoi) est **corrigée** : le premier responsable de groupe n'est pas désigné par l'éditeur, il est le compte créé à l'inscription.
+- Le [mandat de mise en service](#d-014--mandat-de-mise-en-service--laccompagnement-à-linstallation-est-une-habilitation-pas-une-exception) reste valide, mais devient une **assistance optionnelle** demandée par le client, et non le parcours nominal.
+- La validation par l'éditeur porte sur les établissements **2 à n**, pas sur le premier. C'est la lecture qui réconcilie l'exigence de validation avec la nécessité qu'un essai gratuit démarre sans délai : un tunnel d'inscription qui attend une validation manuelle ne convertit pas.
+- Le libre-service impose un garde-fou : un groupe créé en libre-service reste un groupe client ordinaire, soumis aux mêmes règles d'isolation et de quota qu'un groupe issu d'un contrat négocié.
+
+**Écart relevé au passage** — À l'inscription, le code attribue au propriétaire un rôle de niveau groupe **rattaché à un établissement**, parce que la structure des habilitations l'exige. C'est l'illustration directe de l'écart bloquant P-É1 : le périmètre groupe n'existant pas, même le parcours d'inscription est contraint de le simuler.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

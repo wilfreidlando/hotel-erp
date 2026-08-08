@@ -109,8 +109,10 @@ Elles existeraient encore si tous les établissements du groupe fermaient demain
 |---|---|---|
 | **GR-1** | Un groupe fédère un ou plusieurs établissements. Un client mono-établissement est un groupe à un établissement, sans traitement particulier | [P2](../../00-vision/principes-directeurs.md#p2--le-groupe-fédère-il-ne-possède-pas) |
 | **GR-2** | Le groupe ne porte **aucune** donnée d'exploitation | P2 |
-| **GR-3** | Le responsable de groupe crée un établissement **dans la limite du quota** de sa souscription | [D-007](../../00-vision/journal-decisions.md#d-007--la-souscription-est-rattachée-au-groupe-et-porte-un-quota-détablissements) |
-| **GR-4** | Un établissement créé est **en attente** et non exploitable jusqu'à validation de l'éditeur | D-007 |
+| **GR-2bis** | Le groupe et son **premier établissement** sont créés par le propriétaire lui-même, en libre-service. Le compte créé à cette occasion devient le premier responsable de groupe | [D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement) |
+| **GR-3** | Le responsable de groupe crée les établissements **suivants** dans la limite du quota de sa souscription | [D-007](../../00-vision/journal-decisions.md#d-007--la-souscription-est-rattachée-au-groupe-et-porte-un-quota-détablissements) |
+| **GR-4** | Un établissement créé **au-delà du premier** est en attente et non exploitable jusqu'à validation de l'éditeur. Le premier est immédiatement exploitable | D-007, D-023 |
+| **GR-4bis** | Chaque niveau configure ce qui le concerne : le **groupe** désigne les directeurs et publie marques et modèles ; l'**établissement** configure son métier — taxes et TVA, politiques de séjour, tarifs, structure physique, chambres, rôles internes | D-023 |
 | **GR-5** | Le groupe peut mettre en pause ou archiver un établissement. Les données sont conservées intégralement | Specs V1 M1, confirmé |
 | **GR-6** | Un établissement archivé reste comptabilisé dans les consolidations historiques : les chiffres passés ne changent pas rétroactivement | [P3](../../00-vision/principes-directeurs.md#p3--toute-donnée-consolidée-est-traçable-jusquà-son-établissement) |
 | **GR-7** | Un établissement **ne change pas de groupe**. Une cession se traite par archivage côté cédant et création côté acquéreur | Tranché — voir [D-017](../../00-vision/journal-decisions.md#d-017--un-établissement-ne-change-pas-de-groupe) |

@@ -33,7 +33,7 @@ Cinq rôles, **exclusifs** entre eux — un membre de l'équipe éditeur en dét
 
 | Domaine | Contenu |
 |---|---|
-| **Clients** | Création et cycle de vie des groupes clients, identité juridique, désignation du premier responsable de groupe |
+| **Clients** | Suivi du cycle de vie des groupes clients, créés en libre-service par leurs propriétaires. L'éditeur **ne crée pas** les groupes ([D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement)) |
 | **Offres commerciales** | Catalogue des plans : modules inclus, quotas (établissements, notifications, stockage), tarifs, visibilité |
 | **Souscriptions** | Cycle de vie complet : essai, activation, changement de forfait, suspension, réactivation, résiliation |
 | **Quotas** | Définition par plan, mesure de la consommation réelle, alertes de seuil, traitement des dépassements |
@@ -89,7 +89,8 @@ Tous de **famille C** au sens de la [classification des données](../../02-archi
 
 | # | Règle | Source |
 |---|---|---|
-| **SA-1** | Seul le Super administrateur crée un groupe client et désigne son premier responsable de groupe. C'est son unique acte d'attribution hors du périmètre plateforme | [D-007](../../00-vision/journal-decisions.md#d-007--la-souscription-est-rattachée-au-groupe-et-porte-un-quota-détablissements), permissions G5 |
+| **SA-1** | L'éditeur **ne crée pas** les groupes clients. Un propriétaire crée lui-même son groupe et son premier établissement en libre-service, et devient de ce fait le premier responsable de groupe | [D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement) |
+| **SA-1bis** | Le rôle de l'éditeur à l'entrée se limite à **définir le catalogue des offres** et les conditions de la période d'essai. Il n'intervient ni dans la création du groupe, ni dans celle du premier établissement | D-023 |
 | **SA-2** | La souscription est rattachée au **groupe**, jamais à un établissement | D-007 |
 | **SA-3** | La souscription porte un **quota d'établissements**. Un groupe ne peut créer au-delà de ce quota | D-007 |
 | **SA-4** | Un groupe peut démarrer par une **période d'essai gratuit à durée limitée** | Specs V1 M7, confirmé |
@@ -103,7 +104,7 @@ Tous de **famille C** au sens de la [classification des données](../../02-archi
 
 | # | Règle | Source |
 |---|---|---|
-| **SA-10** | Tout établissement créé par un groupe est **en attente** et non exploitable jusqu'à validation | D-007 |
+| **SA-10** | Tout établissement **au-delà du premier** est **en attente** et non exploitable jusqu'à validation. Le premier établissement, créé à l'inscription, est immédiatement exploitable | [D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement) |
 | **SA-11** | La validation ou le refus relèvent du Super administrateur. Un refus est **motivé** et notifié au groupe | D-007 |
 | **SA-12** | Un établissement en attente **ne consomme pas** le quota tant qu'il n'est pas validé, mais il est décompté du quota disponible pour éviter les créations en rafale | Déduit — à confirmer, voir §11 |
 | **SA-13** | La validation ne vaut pas mise en exploitation : celle-ci reste conditionnée à la définition de la devise et des taxes de l'établissement | Specs V1 M1, confirmé |
@@ -217,25 +218,21 @@ Dérivés des specs V2 §Module 7 (confirmé) et complétés par les décisions 
 
 ## 12. Zones ouvertes — arbitrages demandés
 
-### Q1 — L'éditeur peut-il configurer un client pendant sa mise en service ?
+*Questions tranchées* : le mandat de mise en service ([D-014](../../00-vision/journal-decisions.md#d-014--mandat-de-mise-en-service--laccompagnement-à-linstallation-est-une-habilitation-pas-une-exception)), le sort d'un groupe résilié ([D-015](../../00-vision/journal-decisions.md#d-015--la-résiliation-coupe-laccès-sans-supprimer-les-données)), la portée des quotas ([D-016](../../00-vision/journal-decisions.md#d-016--les-quotas-de-notifications-et-de-stockage-sont-globaux-au-groupe)) et le point d'entrée en libre-service ([D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement)).
 
-Les specs décrivent un onboarding où l'éditeur configure les accès, les rôles et les intégrations du client (`specs/02-ecrans-parcours-volume-2.md`, scénario Super Admin). C'est incompatible avec I-SA4 et I-SA5, mais le besoin commercial est réel : un client qui signe veut une plateforme prête à l'emploi, pas un formulaire vide.
+### Q1 — Durée maximale de conservation après résiliation
 
-**Ma recommandation** — un **mandat de mise en service** : habilitation temporaire, explicite, **accordée par le responsable de groupe**, limitée à la configuration (structure, rôles initiaux, intégrations), **excluant toute donnée d'exploitation et toute opération financière**, expirant à une date convenue, entièrement tracée. Le modèle tient : c'est une habilitation, pas une exception.
+[D-015](../../00-vision/journal-decisions.md#d-015--la-résiliation-coupe-laccès-sans-supprimer-les-données) a tranché : la résiliation coupe l'accès sans supprimer les données. Une conservation **sans limite** entre toutefois en tension avec le principe RGPD de limitation de la durée de conservation.
 
-Les deux alternatives sont moins bonnes : l'interdiction stricte reporte sur le client une charge d'installation qu'il n'a pas les compétences d'assumer le premier jour ; l'accès de configuration permanent recrée le contournement qu'on vient de supprimer.
+Il reste à fixer **contractuellement** une durée maximale et les modalités de restitution au client. Sujet commercial autant que technique. **À régler avant toute mise en production commerciale.**
 
-### Q2 — Que devient un groupe après résiliation ?
-
-Durée de conservation, format et délai de restitution des données, moment et modalité de la suppression définitive, sort des obligations légales de conservation qui pèsent sur le client (factures, fiches de police). Sujet contractuel autant que technique. À trancher avant toute mise en production commerciale.
-
-### Q3 — Un dépassement de quota peut-il bloquer une opération d'exploitation ?
+### Q2 — Un dépassement de quota peut-il bloquer une opération d'exploitation ?
 
 J'ai posé SA-17 : jamais pour une opération critique — check-in, encaissement, facturation. Le blocage ne peut porter que sur des fonctions non critiques (envoi de notifications non essentielles, dépôt de nouveaux documents). Confirme, ou dis-moi où tu places la limite.
 
-### Q4 — Quotas au groupe ou par établissement ?
+### Q3 — Un abus du libre-service est-il possible ?
 
-Le quota d'établissements est nécessairement au groupe. Pour les notifications et le stockage : quota global au groupe, que le groupe répartit librement, ou quota par établissement ? *Ma recommandation : quota global au groupe*, cohérent avec D-007, plus simple commercialement, et laissant au groupe la liberté d'allouer.
+L'inscription en libre-service crée un groupe sans aucune vérification préalable. Faut-il une vérification d'identité ou de solvabilité avant la fin de la période d'essai, une limite au nombre de groupes créables depuis une même adresse, ou une revue des groupes en essai par l'éditeur ? Sujet mineur aujourd'hui, structurant dès que le produit sera visible publiquement.
 
 ---
 

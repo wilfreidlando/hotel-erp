@@ -246,27 +246,37 @@ Les specs évoquent un « droit de consolidation explicitement accordé » perme
 | **G2** | **Nul ne peut accorder hors de son périmètre**, à une exception documentée : le responsable de groupe désigne le directeur d'établissement (voir G4). |
 | **G3** | **Nul ne s'auto-attribue une habilitation.** Un responsable de groupe qui a besoin d'un accès d'exploitation se la fait accorder par quelqu'un d'autre. |
 | **G4** | Le responsable de groupe désigne le **directeur d'établissement** — et **uniquement** ce rôle. Les autres rôles d'exploitation sont attribués depuis l'établissement. |
-| **G5** | Le Super Admin désigne le **premier responsable de groupe** à la création du groupe. C'est son seul acte d'attribution en dehors du périmètre plateforme. |
+| **G5** | Le **premier responsable de groupe** n'est désigné par personne : c'est le compte créé lors de l'inscription en libre-service, qui reçoit à cet instant un rôle groupe **et** un rôle d'administration sur son premier établissement ([D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement)). L'éditeur n'accorde aucune habilitation en dehors du périmètre plateforme. |
 | **G6** | Toute attribution et toute révocation sont **journalisées** avec auteur, date et motif le cas échéant. |
 | **G7** | Une habilitation **expirée** cesse de produire effet sans intervention. Elle n'est pas supprimée. |
 
 **Chaîne d'amorçage**, sans zone d'ombre :
 
 ```
-Super Admin ──crée──► Groupe ──désigne──► Responsable de groupe
-                                                  │
-                                     crée (dans son quota) │ + validation Super Admin
-                                                  ▼
-                                          Établissement
-                                                  │
-                                        désigne   │ (G4 : ce rôle uniquement)
-                                                  ▼
-                                    Directeur d'établissement
-                                                  │
-                                        attribue  │
-                                                  ▼
-                                   Tous les rôles d'exploitation
+PROPRIÉTAIRE ──s'inscrit en libre-service──►  GROUPE
+                                              + PREMIER ÉTABLISSEMENT (actif)
+                                              + rôle groupe ET rôle établissement
+                                              + souscription d'essai
+                                                      │
+                                                      │  [G5, D-023]
+                                                      ▼
+                                          Responsable de groupe
+                                                      │
+                            crée dans son quota       │  + validation Super Admin
+                            (établissements 2 à n)    │
+                                                      ▼
+                                              Établissement
+                                                      │
+                                        désigne       │  (G4 : ce rôle uniquement)
+                                                      ▼
+                                        Directeur d'établissement
+                                                      │
+                                        attribue      │
+                                                      ▼
+                                     Tous les rôles d'exploitation
 ```
+
+**Ce que l'éditeur n'accorde jamais** : aucune habilitation en dehors du périmètre plateforme. Il valide les établissements 2 à n, il n'attribue pas de rôle.
 
 ---
 

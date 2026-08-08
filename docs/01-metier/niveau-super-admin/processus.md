@@ -8,28 +8,50 @@ Sept processus. Chacun indique son déclencheur, ses étapes, ses règles applic
 
 ---
 
-## P1 — Onboarding d'un nouveau groupe client
+## P1 — Entrée d'un nouveau client : libre-service
 
-**Déclencheur** : un contrat est signé, ou un prospect demande un essai.
+**Déclencheur** : un propriétaire d'hôtel s'inscrit sur la plateforme.
+
+**L'éditeur n'intervient pas.** Son seul rôle en amont est d'avoir défini le catalogue des offres et les conditions de la période d'essai (SA-1bis).
 
 ```
-1. Super administrateur crée le GROUPE CLIENT
-   └─ identité juridique, pays, devise de consolidation
-2. Super administrateur désigne le PREMIER RESPONSABLE DE GROUPE
-   └─ unique acte d'attribution hors périmètre plateforme  [SA-1]
-3. Super administrateur ouvre la SOUSCRIPTION
-   └─ plan, ou période d'essai gratuit à durée limitée      [SA-4]
-   └─ le plan fixe le QUOTA D'ÉTABLISSEMENTS                [SA-3]
-4. Le responsable de groupe prend la main
-   └─ crée son premier établissement                        → P2
-   └─ configure son groupe, désigne ses directeurs
+PROPRIÉTAIRE                                        ÉDITEUR
+     │
+     │ s'inscrit et choisit une offre publique
+     ▼
+┌──────────────────────────────────────────┐
+│  PROVISIONNEMENT EN UNE OPÉRATION        │      (aucune intervention)
+│                                          │
+│  · GROUPE                                │
+│  · PREMIER ÉTABLISSEMENT — actif         │  [SA-10]
+│  · COMPTE PROPRIÉTAIRE                   │
+│      rôle groupe + rôle établissement    │
+│  · SOUSCRIPTION en période d'essai       │  [SA-4]
+│      → fixe le quota d'établissements    │  [SA-3]
+└──────────────────────────────────────────┘
+     │
+     ├──► le GROUPE configure ce qui le concerne
+     │    directeurs d'établissement, marques, modèles,
+     │    souscription
+     │
+     └──► l'ÉTABLISSEMENT configure son métier
+          taxes et TVA, politiques de séjour, tarifs,
+          structure physique, chambres, rôles internes
+                              │
+                              │ (optionnel, à la demande du client)
+                              ▼
+                    MANDAT DE MISE EN SERVICE  → P3
 ```
 
-**Règles applicables** : SA-1 à SA-4, [permissions G5](../../02-architecture/permissions.md#10-gouvernance--qui-peut-accorder-quoi).
+**Règles applicables** : SA-1, SA-1bis, SA-3, SA-4, SA-10, [D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement).
 
-**Ce que l'éditeur ne fait pas** : créer l'établissement lui-même, attribuer des rôles d'exploitation, configurer les politiques, les taxes ou les intégrations du client (I-SA4, I-SA5).
+**Pourquoi le premier établissement n'est pas soumis à validation** : un tunnel d'inscription qui attend une validation manuelle ne convertit pas. La validation par l'éditeur porte sur les établissements **2 à n**, ceux qui engagent réellement la souscription (SA-10, P2).
 
-> **Écart avec les specs** — Le scénario d'onboarding des specs V2 fait créer le premier établissement et configurer les accès, rôles et intégrations par l'éditeur. Il est **superseded par [D-007](../../00-vision/journal-decisions.md#d-007--la-souscription-est-rattachée-au-groupe-et-porte-un-quota-détablissements)** : l'établissement est créé par le groupe et validé par l'éditeur. Le besoin réel d'accompagnement à l'installation est traité par le **mandat de mise en service** — voir [README §12, Q1](README.md#q1--léditeur-peut-il-configurer-un-client-pendant-sa-mise-en-service), en attente d'arbitrage.
+**Ce que l'éditeur ne fait toujours pas** : créer le groupe ou l'établissement, attribuer un rôle d'exploitation, configurer les politiques, taxes ou intégrations du client (I-SA4, I-SA5).
+
+> **Écart avec les specs** — Le scénario d'onboarding des specs V2 fait créer le groupe, le premier établissement, les accès, les rôles et les intégrations **par l'éditeur**. Il est **superseded par [D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement)**. L'accompagnement reste possible, mais devient une assistance **demandée par le client** — le mandat de mise en service (P3) — et non le parcours nominal.
+
+> **Conforme au code** — Ce parcours existe déjà et provisionne bien en une seule opération le groupe, l'établissement, le compte et la souscription d'essai. Une réserve : le rôle de niveau groupe y est attribué **rattaché à un établissement**, faute de périmètre groupe dans la structure des habilitations (écart P-É1).
 
 ---
 

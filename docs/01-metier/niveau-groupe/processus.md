@@ -12,6 +12,8 @@ Huit processus. Chacun indique son déclencheur, ses étapes, ses règles applic
 
 **Déclencheur** : le groupe ouvre, acquiert ou intègre un nouvel établissement.
 
+> **Le premier établissement ne suit pas ce processus.** Il est créé en même temps que le groupe, par le propriétaire, à l'inscription en libre-service, et il est immédiatement exploitable (GR-2bis, [D-023](../../00-vision/journal-decisions.md#d-023--lentrée-dans-la-plateforme-est-en-libre-service--le-propriétaire-crée-son-groupe-et-son-premier-établissement)). Le processus ci-dessous concerne les établissements **2 à n**, ceux qui engagent la souscription.
+
 ```
 1. Vérification du QUOTA d'établissements de la souscription   [GR-3]
    │
