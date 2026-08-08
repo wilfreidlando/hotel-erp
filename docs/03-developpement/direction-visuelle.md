@@ -1,6 +1,6 @@
 # Direction visuelle
 
-> **Statut** : lot 20 — **proposition, arbitrage attendu**
+> **Statut** : ✅ **Direction arrêtée** — [D-041](../00-vision/journal-decisions.md#d-041--direction-visuelle-arrêtée)
 > **Méthode** : skill officiel `frontend-design` (Anthropic, Apache 2.0), installé dans `.claude/skills/frontend-design/`
 > **Prérequis** : [ui-ux.md](ui-ux.md)
 
@@ -121,9 +121,9 @@ On quitte l'ivoire chaud, qui est le défaut identifié. On adopte un **neutre t
 | **Texte** | La famille d'interface | Tout le corps, les libellés, la navigation |
 | **Chiffre** | **La famille à chasse fixe** | Tous les chiffres porteurs de sens, sans exception |
 
-**Deux appariements possibles.** Le choix t'appartient — les deux tiennent la thèse.
+**Appariement retenu : A — IBM Plex Sans + IBM Plex Mono** ([D-041](../00-vision/journal-decisions.md#d-041--direction-visuelle-arrêtée)). L'alternative est conservée ci-dessous pour mémoire du raisonnement.
 
-| | **A — Instrument** | **B — Registre** |
+| | ✅ **A — Instrument** *(retenu)* | **B — Registre** *(écarté)* |
 |---|---|---|
 | Interface | **IBM Plex Sans** | **Geist Sans** |
 | Chiffres | **IBM Plex Mono** | **Geist Mono** |
@@ -131,7 +131,7 @@ On quitte l'ivoire chaud, qui est le défaut identifié. On adopte un **neutre t
 | Risque | Reconnaissable — certains la reconnaîtront | Plus proche du neutre par défaut |
 | Licence | Ouverte | Ouverte |
 
-*Ma recommandation : **A**.* Le produit est un instrument d'exploitation ; une famille dessinée pour l'ingénierie porte la thèse plutôt que de la subir. Et sa cohérence sans/mono vient d'une seule fonderie, ce qui compte quand les deux cohabitent sur chaque écran.
+**Raison du choix** : le produit est un instrument d'exploitation ; une famille dessinée pour l'ingénierie porte la thèse plutôt que de la subir. Et sa cohérence sans/mono vient d'une seule fonderie, ce qui compte quand les deux cohabitent sur chaque écran.
 
 ### 4.4 Échelle typographique
 
@@ -225,15 +225,17 @@ Le skill impose de critiquer sa propre proposition avant de coder. Honnêtement 
 
 ---
 
-## 8. Ce qui attend ton arbitrage
+## 8. Arbitrages — tranchés
 
-| # | Question | Ma recommandation |
+| # | Question | Décision |
 |---|---|---|
-| **1** | **Appariement typographique : A ou B ?** | **A — IBM Plex Sans + IBM Plex Mono** |
-| **2** | **Le parti pris « couleur = état uniquement » est-il retenu ?** | Oui. C'est ce qui rend le produit reconnaissable, et c'est fonctionnellement nécessaire vu le nombre d'états simultanés |
-| **3** | **Le monospace systématique pour les chiffres est-il retenu ?** | Oui. C'est le risque assumé de cette direction, et le seul entièrement justifiable par l'usage |
-| **4** | **Le mode sombre est-il une bascule manuelle ou automatique ?** | Manuelle sur terminal — l'utilisateur connaît ses conditions mieux que le capteur |
-| **5** | **Faut-il une variante de contraste renforcé pour l'extérieur ?** | À évaluer sur le terrain, une fois un terminal réellement utilisé en plein soleil |
+| **1** | Appariement typographique | ✅ **A — IBM Plex Sans + IBM Plex Mono** |
+| **2** | Couleur réservée à l'information d'état | ✅ **Retenu.** Aucune couleur de marque. Le bouton primaire est de l'encre pleine |
+| **3** | Chasse fixe systématique pour les chiffres | ✅ **Retenu.** Le risque assumé de cette direction |
+| **4** | Déclenchement du mode sombre | ✅ **Bascule manuelle** sur terminal |
+| **5** | Variante de contraste renforcé pour l'extérieur | ⏳ **Ouvert** — non décidable sur dossier, à évaluer une fois un terminal utilisé en plein soleil |
+
+Détail et raisonnement : [D-041](../00-vision/journal-decisions.md#d-041--direction-visuelle-arrêtée).
 
 ---
 

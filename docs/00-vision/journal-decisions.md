@@ -815,6 +815,35 @@ Cela couvre quatre familles :
 
 ---
 
+### D-041 — Direction visuelle arrêtée
+
+**Statut** : Acté
+
+**Contexte** — La palette existante — fond ivoire `#faf8f5`, accents or — correspond exactement à l'une des trois apparences que la conception assistée produit par défaut, identifiées par le skill officiel `frontend-design`. Une direction a été proposée, ancrée dans le monde réel du produit : le tableau des chambres, la main courante, le folio, les porte-clés numérotés — des instruments de lecture rapide où la couleur et le chiffre portent l'information, et où rien n'est décoré.
+
+**Thèse retenue** — *L'interface est un instrument, pas une vitrine. Sa beauté vient de la précision, pas de l'ornement.*
+
+**Décisions**
+
+| # | Décision | Raison retenue |
+|---|---|---|
+| **1** | **IBM Plex Sans + IBM Plex Mono** | Dessinée pour un univers d'ingénierie, personnalité réelle dans les détails, excellente en petit corps. Une seule fonderie pour le sans et le mono, qui cohabitent sur chaque écran |
+| **2** | **La couleur saturée est réservée à l'information d'état** | Le produit affiche simultanément 8 statuts de chambre, 3 gravités d'alerte et 4 états de synchronisation. **Si le décor est coloré, les statuts cessent de se lire.** Contrainte fonctionnelle avant d'être stylistique |
+| **3** | **Chasse fixe systématique pour tous les chiffres porteurs de sens** | Alignement vertical des colonnes de montants, aucune confusion entre `0` et `O` sur une référence, cohérence avec le ticket imprimé. C'est le risque esthétique assumé de la direction, et le seul entièrement justifiable par l'usage |
+| **4** | **Mode sombre en bascule manuelle sur terminal** | Un écran clair en pleine nuit est agressif, un écran sombre en plein soleil est illisible. Le réceptionniste connaît ses conditions mieux qu'un capteur, et elles changent dans la journée |
+
+**Conséquences** —
+
+- Le bouton primaire est de l'**encre pleine**. Il n'existe **aucune couleur de marque** dans l'interface.
+- La base neutre froide remplace l'ivoire chaud. Les huit couleurs de statut et les trois signaux sont fixés sémantiquement et **ne servent jamais ailleurs**.
+- **La reprise n'est pas une reconstruction** : jetons d'espacement, échelle typographique et les vingt primitives existantes restent valides. Changent la palette, l'ajout de la famille à chasse fixe, et le dédoublement des échelles bureau / terminal.
+- Le **tableau des chambres** devient l'élément signature. Toute la sobriété du reste existe pour qu'il porte.
+- Le [chantier 12](../05-execution/plan.md#chantier-12--direction-visuelle-et-échelles) est **débloqué**.
+
+**Reste ouvert** — La variante de contraste renforcé pour l'usage en extérieur. Non décidable sur dossier : à évaluer une fois un terminal réellement utilisé en plein soleil.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

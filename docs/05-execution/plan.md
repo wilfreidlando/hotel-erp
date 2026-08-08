@@ -274,7 +274,9 @@ Il n'est pas arbitraire. Trois critères, dans cet ordre de priorité :
 | **Preuve attendue** | Deux échelles existent et sont appliquées · aucune chaîne de texte en dur · aucun montant formaté en dur · les six états d'écran sont traités sur les écrans repris · adaptativité continue sans rupture |
 | **Référence** | [direction-visuelle.md](direction-visuelle.md), [ui-ux.md](ui-ux.md) |
 
-**Bloqué tant que** les cinq arbitrages de [direction-visuelle §8](direction-visuelle.md#8-ce-qui-attend-ton-arbitrage) ne sont pas tranchés.
+**Débloqué** — la direction visuelle est arrêtée ([D-041](../00-vision/journal-decisions.md#d-041--direction-visuelle-arrêtée)) : IBM Plex Sans + Mono, couleur réservée à l'état, chasse fixe systématique pour les chiffres, mode sombre en bascule manuelle.
+
+Reste ouvert sans bloquer : la variante de contraste renforcé pour l'extérieur, à évaluer sur le terrain.
 
 ---
 
