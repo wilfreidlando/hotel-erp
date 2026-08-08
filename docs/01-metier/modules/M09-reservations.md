@@ -157,11 +157,11 @@ Le module est **partiellement construit** — le cycle de base existe, les méca
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
 | **M9-É1** | La vérification de liste noire s'appuie sur une fiche client **globale à toute la plateforme**. Un signalement dans un hôtel bloque le client **chez tous les autres clients du SaaS**, concurrents compris | **Critique** | Tranché — M9-28, [É1/É2](../../02-architecture/multi-tenant.md#10-écarts-identifiés-avec-le-code-actuel) |
-| **M9-É2** | **Les allotements n'existent pas.** Ni quota, ni date de libération, ni libération automatique. Les réservations de groupe, les agences et les tours-opérateurs sont sans support | **Élevée** | Tranché — M9-22 à M9-25 |
+| **M9-É2** | **Les allotements n'existent pas.** Ni quota, ni date de libération, ni libération automatique. Les réservations de groupe, les agences et les tours-opérateurs sont sans support. **Construits après M12** ([D-031](../../00-vision/journal-decisions.md#d-031--le-b2b-contractuel-passe-avant-les-allotements)) | **Élevée** | Tranché — M9-22 à M9-25 |
 | **M9-É3** | **L'overbooking n'existe pas** : ni politique, ni taux, ni validation de dépassement | **Élevée** | Tranché — M9-8 |
 | **M9-É4** | **La suspension de séjour n'existe pas** : ni état, ni politique, ni reprise automatique | **Élevée** | Tranché — M9-1, M9-17 |
 | **M9-É5** | **Le transfert inter-établissements n'existe pas.** Seul le changement de chambre interne est implémenté | **Élevée** | Tranché — M9-16 |
-| **M9-É6** | Les montants sont stockés avec **deux décimales figées** et une devise par défaut européenne — incompatible avec le franc CFA | **Élevée** | Tranché — [D-027](../../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun) |
+| **M9-É6** | Les montants sont stockés avec **deux décimales figées** et une devise par défaut européenne — incompatible avec le franc CFA et son arrondi au multiple de 25 | **Élevée** | Tranché — [D-027](../../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun), [D-032](../../00-vision/journal-decisions.md#d-032--arrondi-monétaire-au-multiple-de-25-en-franc-cfa) |
 | **M9-É7** | Une chambre **occupée** est considérée comme attribuable par le module Chambres. Risque de double attribution | **Critique** | Tranché — [M2-É1](M02-chambres.md#écarts-avec-le-code-actuel) |
 | **M9-É8** | Aucune **revalidation métier à la remontée** d'une réservation prise hors-ligne. Elle serait acceptée sans vérification de disponibilité | **Élevée** | Tranché — [O-É4](../../02-architecture/offline-powersync.md#8-écarts-identifiés-avec-le-code-actuel) |
 | **M9-É9** | La prolongation de séjour ne **recalcule pas le prix** | **Élevée** | Tranché — M9-15 |

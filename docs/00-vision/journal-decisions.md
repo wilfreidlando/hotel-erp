@@ -553,6 +553,72 @@ Une confirmation de réservation par SMS ou courriel reste parfaitement valide :
 
 ---
 
+### D-030 — La distribution est un modèle de canaux flexible ; aucun canal n'est structurant
+
+**Statut** : Acté
+
+**Contexte** — Les cahiers des charges, écrits dans une perspective européenne, supposent les agences de voyage en ligne incontournables. Sur le marché cible, elles sont **contournables** : la vente au comptoir, le téléphone et le B2B entreprise portent l'essentiel du volume.
+
+**Décision** — La distribution est modélisée comme un **ensemble ouvert de canaux interchangeables**. Aucun canal particulier n'est structurant, et **aucun connecteur d'agence en ligne n'est engagé**.
+
+Trois exigences en découlent :
+
+1. **Ajouter un canal ne modifie aucun module métier.** Un canal se déclare, se configure et s'active ; le cœur du produit ne le connaît que comme une source parmi d'autres.
+2. **Retirer un canal n'en casse aucun autre.** Une agence en ligne indisponible ou jamais connectée ne dégrade ni la vente au comptoir, ni le B2B, ni la disponibilité.
+3. **La vente au comptoir est un canal de plein exercice**, pas le cas par défaut d'un modèle pensé pour l'en ligne. C'est le canal principal du marché cible et il doit être traité comme tel.
+
+**Conséquences** — M10 descend en priorité : ce qui doit être construit, c'est le **modèle de canaux** et la dimension d'analyse par canal, pas les connecteurs. Le module reste documenté intégralement pour que l'ajout d'un connecteur, le jour venu, ne demande aucune reprise de conception.
+
+M11 suit le même sort : sa priorité dépendait du poids des agences en ligne, qui est faible. Le report décidé en [D-028](#d-028--le-booking-engine-m11-est-documenté-mais-son-implémentation-est-différée) est confirmé.
+
+---
+
+### D-031 — Le B2B contractuel passe avant les allotements
+
+**Statut** : Acté
+
+**Contexte** — M12 (partenaires, contrats, compte débiteur) et M9 (allotements) sont tous deux absents du code. Ils servent des clientèles différentes : le compte débiteur sert l'entreprise et l'institutionnel, l'allotement sert le tour-opérateur et le groupe de loisir.
+
+**Décision** — **M12 avant les allotements de M9.** L'ordre de construction commercial est :
+
+1. **Partenaires et contrats** — la table absente qui laisse aujourd'hui le compte débiteur orphelin
+2. **Conditions négociées et tarifs partenaires** — appliqués automatiquement aux réservations
+3. **Compte débiteur et facturation à terme** — la structure existe déjà, il lui manque son partenaire
+4. **Créances et relances**
+5. *Puis seulement* : allotements, quotas, dates de libération
+
+**Conséquences** — C'est cohérent avec le marché cible : une entreprise qui loge ses collaborateurs et paie à trente jours est le cas dominant ; le tour-opérateur qui bloque un quota de chambres est plus rare. Cela lève aussi une anomalie structurelle immédiate — le compte débiteur pointe vers une table de partenaires inexistante ([M12-É1](../01-metier/modules/M12-gestion-commerciale.md#écarts-avec-le-code-actuel)).
+
+M13 (Sales CRM) reste après M12 : le contrat et le compte débiteur apportent une valeur immédiate, le pipeline commercial est un confort.
+
+---
+
+### D-032 — Arrondi monétaire au multiple de 25 en franc CFA
+
+**Statut** : Acté — précise [D-027](#d-027--premier-marché--le-cameroun)
+
+**Contexte** — Le franc CFA n'a pas de sous-unité, et les petites coupures ne circulent pas en pratique. Le porteur produit a fixé l'arrondi au **multiple de 25**.
+
+**Décision** — Trois niveaux, à ne pas confondre :
+
+| Niveau | Règle |
+|---|---|
+| **Prix saisis par un humain** — tarifs, suppléments, cartes | Multiples de 25 **par construction**, contrôlés à la saisie |
+| **Calculs dérivés** — taxes, remises, commissions, conversions, proratas | Calculés **exactement**, sans arrondi intermédiaire |
+| **Total à payer** — facture, ticket, encaissement | Arrondi au multiple de 25 le plus proche, avec une **ligne d'arrondi explicite** |
+
+**Pourquoi la ligne d'arrondi explicite** — C'est le point qui évite un défaut classique. Arrondir chaque ligne séparément fait que la somme des lignes cesse d'égaler le total, et la règle des specs « la somme des factures ventilées est strictement égale au total du folio » devient impossible à tenir. En calculant exactement et en n'arrondissant qu'au total, avec l'écart matérialisé par une ligne visible, la facture reste réconciliable, auditable et compréhensible par le client.
+
+**Conséquences** —
+
+- La règle d'arrondi est un **paramètre de la devise**, pas une constante : un établissement opérant dans une autre devise applique la sienne.
+- L'arrondi n'intervient **jamais** au milieu d'un calcul. Un enchaînement d'arrondis intermédiaires produit des écarts qui se voient sur les consolidations groupe.
+- La ligne d'arrondi porte un libellé propre et un compte comptable dédié : elle n'est ni une remise, ni un supplément.
+
+**Point à préciser** — L'arrondi s'applique-t-il à **tous** les moyens de paiement, ou seulement aux espèces ? Un règlement électronique peut être exact au franc près. *Ma recommandation : arrondir le total à payer quel que soit le moyen, pour qu'un même séjour ne coûte pas deux prix différents selon le mode de règlement.* À confirmer.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

@@ -1,6 +1,7 @@
 # M12 — Gestion commerciale (agences, tours-opérateurs, entreprises)
 
 > **Statut** : lot 10 — soumis à validation
+> **⬆ Priorité commerciale n° 1** — passe avant les allotements de M9 ([D-031](../../00-vision/journal-decisions.md#d-031--le-b2b-contractuel-passe-avant-les-allotements))
 > **Prérequis** : [M8](M08-tarification.md), [M9](M09-reservations.md), [M30](M30-facturation.md) *(lot 14)*
 
 ---
@@ -128,7 +129,9 @@ La gestion contractuelle est un usage de back-office commercial, sans urgence de
 
 ## Zones ouvertes
 
-**Q1 — Quel poids réel du B2B sur le marché cible ?** Les cahiers des charges, écrits dans une perspective européenne, supposent un tissu dense d'agences et de tours-opérateurs. Sur le marché camerounais, la clientèle **entreprise et institutionnelle** est probablement plus déterminante que les tours-opérateurs de loisir. Cela change les priorités : compte débiteur et facturation à terme avant allotements et commissions. **À trancher avec ta connaissance du terrain.**
+*Question tranchée* : le **B2B contractuel passe avant les allotements** ([D-031](../../00-vision/journal-decisions.md#d-031--le-b2b-contractuel-passe-avant-les-allotements)). L'ordre de construction est : partenaires et contrats → conditions négociées → compte débiteur et facturation à terme → créances → *puis seulement* allotements (M9).
+
+**Q1 — Faut-il distinguer entreprise cliente et agence de voyage ?** Les deux sont des partenaires B2B mais leur relation diffère : l'entreprise **consomme** des nuitées pour ses collaborateurs et paie à terme ; l'agence **revend** et prélève une commission. *Ma recommandation : un seul objet partenaire avec un type, plutôt que deux entités — les conditions et la commission portent la différence, pas la structure.*
 
 **Q2 — La commission est-elle déduite ou facturée ?** Deux pratiques coexistent : le partenaire encaisse et reverse net de commission, ou l'hôtel encaisse et facture la commission. Le traitement comptable diffère radicalement. *Ma recommandation : supporter les deux, l'option étant portée par le contrat.*
 

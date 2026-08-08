@@ -59,7 +59,7 @@
 | **M6-7** | Un établissement ne peut être mis en exploitation sans devise ni taxes définies | Specs V1 M1, confirmé |
 | **M6-8** | La taxe de séjour se calcule par nuitée et par personne, avec gestion des exonérations selon l'âge et le statut de résidence | Specs V1 M30, confirmé |
 | **M6-8bis** | Le **nombre de décimales est une propriété de la devise**, jamais une constante du système. Le franc CFA s'exprime en unités entières | Tranché — [D-027](../../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun) |
-| **M6-8ter** | Toute règle d'arrondi — taxe, remise, commission, conversion — est définie explicitement, appliquée de façon cohérente, et ne fait jamais diverger la somme des lignes du total du folio | Tranché — D-027 |
+| **M6-8ter** | La **règle d'arrondi est un paramètre de la devise**. En franc CFA : arrondi au **multiple de 25** sur le total à payer, jamais au milieu d'un calcul, avec une **ligne d'arrondi explicite** pour que la somme des lignes reste réconciliable | Tranché — [D-032](../../00-vision/journal-decisions.md#d-032--arrondi-monétaire-au-multiple-de-25-en-franc-cfa) |
 | **M6-8quater** | Les obligations fiscales et déclaratives du pays d'exploitation sont du **paramétrage**. Leur liste et la forme des documents réglementaires doivent être **vérifiées auprès d'un fiscaliste local** avant mise en production | Tranché — D-027 |
 
 ### Documents et numérotation

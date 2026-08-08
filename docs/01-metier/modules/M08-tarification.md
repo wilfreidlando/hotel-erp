@@ -60,7 +60,9 @@
 | # | Règle | Source |
 |---|---|---|
 | **M8-16** | Un tarif est exprimé dans la devise de l'établissement, avec le **nombre de décimales de cette devise** | Tranché — [D-027](../../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun) |
-| **M8-17** | Tout calcul — remise, rendement, taxe, conversion — produit un montant **valide dans la devise**. La règle d'arrondi est explicite et cohérente | Tranché — D-027 |
+| **M8-17** | Tout calcul — remise, rendement, taxe, conversion — est effectué **exactement**, sans arrondi intermédiaire | Tranché — [D-032](../../00-vision/journal-decisions.md#d-032--arrondi-monétaire-au-multiple-de-25-en-franc-cfa) |
+| **M8-18** | Un **prix saisi par un humain** — tarif, supplément — est un **multiple de 25** en franc CFA, contrôlé à la saisie | Tranché — D-032 |
+| **M8-19** | L'arrondi n'intervient **jamais** au milieu d'un calcul, mais uniquement sur le total à payer (M30) | Tranché — D-032 |
 
 ---
 
@@ -138,6 +140,6 @@
 
 **Q1 — Le prix plancher est-il par catégorie, par saison, ou global ?** Un plancher unique pour tout l'établissement est simple mais grossier : une suite et une chambre standard n'ont pas le même seuil de rentabilité. *Ma recommandation : par catégorie et par plage tarifaire.*
 
-**Q2 — Quelle règle d'arrondi en franc CFA ?** Arrondi à l'unité, ou au multiple de 5 ou 25 comme le veut souvent l'usage des espèces ? La réponse affecte l'affichage, la facturation et le rendu de monnaie en caisse. **À trancher avec le terrain.**
+**Q2 — L'arrondi s'applique-t-il à tous les moyens de paiement ?** [D-032](../../00-vision/journal-decisions.md#d-032--arrondi-monétaire-au-multiple-de-25-en-franc-cfa) fixe l'arrondi au multiple de 25 sur le total à payer. Un règlement électronique pourrait être exact au franc près. *Ma recommandation : arrondir quel que soit le moyen, pour qu'un même séjour ne coûte pas deux prix différents selon le mode de règlement.*
 
 **Q3 — La veille concurrentielle est-elle prioritaire ?** Elle suppose une source de données externe, donc une intégration et un coût récurrent. Sur un marché où les concurrents ne publient pas tous en ligne, son intérêt est à évaluer. *Ma position : la reporter, et la remplacer d'abord par une saisie manuelle des prix concurrents relevés par l'équipe commerciale.*

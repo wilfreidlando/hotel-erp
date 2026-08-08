@@ -39,6 +39,9 @@ Toute la difficulté du module tient dans cette phrase : la disponibilité est u
 | **M10-9** | Un canal en panne ne bloque **jamais** la vente sur les autres canaux ni au comptoir | Tranché — [M5-3](M05-integrations.md#principe-disolation) |
 | **M10-10** | Chaque réservation conserve son **canal d'origine**, pour toute sa vie | Déduit du code, confirmé |
 | **M10-11** | L'intégration aux systèmes de distribution mondiaux est **hors périmètre** | Specs V1 M10 + V3 §1.1, confirmé |
+| **M10-12** | **Aucun canal n'est structurant.** Ajouter un canal ne modifie aucun module métier ; en retirer un n'en casse aucun autre | Tranché — [D-030](../../00-vision/journal-decisions.md#d-030--la-distribution-est-un-modèle-de-canaux-flexible--aucun-canal-nest-structurant) |
+| **M10-13** | La **vente au comptoir est un canal de plein exercice**, pas le cas par défaut d'un modèle pensé pour l'en ligne. C'est le canal principal du marché cible | Tranché — D-030 |
+| **M10-14** | Aucun connecteur d'agence en ligne n'est engagé. Ce qui se construit, c'est le **modèle de canaux** et la dimension d'analyse, pas les connecteurs | Tranché — D-030 |
 
 ### Types de canaux attendus
 
@@ -47,7 +50,7 @@ Toute la difficulté du module tient dans cette phrase : la disponibilité est u
 | **Vente au comptoir et par téléphone** | Direct, saisie manuelle | **Existante** — c'est le canal principal |
 | **Agences et entreprises** | B2B, via M12 | **Haute** |
 | **Portail entreprise** | Accès dédié permettant à un compte corporate de réserver aux conditions négociées | Moyenne |
-| **Agences de voyage en ligne** | Connecteur bidirectionnel | À évaluer — voir Q1 |
+| **Agences de voyage en ligne** | Connecteur bidirectionnel | **Contournable** — aucun connecteur engagé ([D-030](../../00-vision/journal-decisions.md#d-030--la-distribution-est-un-modèle-de-canaux-flexible--aucun-canal-nest-structurant)) |
 | **Widget en marque blanche** | Intégrable sur le site d'un partenaire | Basse |
 | **Réservation par code visuel** | Affiches, supports physiques, réseaux sociaux | Basse |
 | **Réseaux sociaux** | Réservation directe depuis une page | Basse |
@@ -129,7 +132,9 @@ Toute la difficulté du module tient dans cette phrase : la disponibilité est u
 
 ## Zones ouvertes
 
-**Q1 — Quel est le poids réel des agences en ligne internationales sur le marché cible ?** C'est la question de priorisation la plus importante du module. Les cahiers des charges supposent qu'elles sont incontournables — vrai en Europe. Sur le marché camerounais, la part de la vente au comptoir, du téléphone et du B2B entreprise est probablement largement dominante. Connecter une agence en ligne coûte cher en développement et en exploitation, et ne se justifie que si le volume est là. **À trancher avec ta connaissance du marché** — c'est un arbitrage qui peut déplacer M10 de la priorité haute à la priorité basse.
+*Question tranchée* : les agences en ligne sont **contournables**. Le modèle de canaux doit être flexible, aucun connecteur n'est engagé ([D-030](../../00-vision/journal-decisions.md#d-030--la-distribution-est-un-modèle-de-canaux-flexible--aucun-canal-nest-structurant)).
+
+**Q1 — Quel est le périmètre minimal du modèle de canaux ?** Puisqu'aucun connecteur n'est construit, que faut-il livrer ? *Ma recommandation : la déclaration d'un canal, l'affectation d'une réservation à un canal, et la ventilation des ventes par canal.* Cela suffit à piloter la répartition commerciale et à préparer l'ajout ultérieur d'un connecteur, sans rien construire d'inutile.
 
 **Q2 — Quelle marge de sécurité sur la disponibilité pendant une coupure ?** Réserver quelques chambres non diffusées protège de la surréservation mais fait perdre des ventes. *Ma recommandation : une marge paramétrable par établissement, nulle par défaut, à activer par les établissements réellement exposés aux coupures longues.*
 
