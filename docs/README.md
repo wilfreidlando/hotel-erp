@@ -14,7 +14,9 @@ Selon ce que vous venez faire.
 | Vous voulez… | Lisez, dans cet ordre |
 |---|---|
 | **Comprendre le produit** en 30 minutes | [Vision produit](00-vision/vision-produit.md) → [Principes directeurs](00-vision/principes-directeurs.md) → [Glossaire](04-glossaire.md) |
-| **Développer** un module | [Principes directeurs](00-vision/principes-directeurs.md) → [Conventions](02-architecture/conventions.md) → la [fiche du module](01-metier/modules/) → [Liaisons](01-metier/liaisons-modules.md) |
+| **Développer** un module | [Cadre de développement](03-developpement/) → la [fiche du module](01-metier/modules/) → [Liaisons](01-metier/liaisons-modules.md) |
+| **Créer un écran** | [Cadrage UI/UX](03-developpement/ui-ux.md) → [Structure cible](03-developpement/structure-cible.md) |
+| **Déclarer un travail terminé** | [Définition de terminé](03-developpement/definition-of-done.md) |
 | **Décider par quoi commencer** | [Liaisons §6 — ordre de construction](01-metier/liaisons-modules.md#6-ordre-de-construction-déduit-des-dépendances) |
 | **Comprendre le modèle de données** | [Multi-tenant](02-architecture/multi-tenant.md) → [Permissions](02-architecture/permissions.md) |
 | **Savoir pourquoi une règle est ce qu'elle est** | [Journal des décisions](00-vision/journal-decisions.md) |
@@ -36,6 +38,7 @@ docs/
 │   ├── modules/               Les 42 fiches modules
 │   └── liaisons-modules.md    Chaînes, carrefours, ordre de construction, liaisons manquantes
 ├── 02-architecture/      Multi-tenant · Permissions · Séparation · Hors-ligne · Conventions
+├── 03-developpement/     Structure cible · Cadrage UI/UX · Définition de terminé
 ├── decisions/            ADR — décisions d'architecture technique
 ├── operations/           Docker, environnement, sauvegarde, sécurité, dépannage
 └── 04-glossaire.md       Vocabulaire figé
@@ -79,6 +82,17 @@ specs/                    Les 3 cahiers des charges d'origine — intention, pas
 | [Séparation des portails](02-architecture/separation-des-portails.md) | Où sont les frontières structurelles entre les trois niveaux |
 | [Hors-ligne](02-architecture/offline-powersync.md) | Quels modules fonctionnent sans réseau, pourquoi, et avec quelle stratégie de conflit |
 | [Conventions](02-architecture/conventions.md) | Comment on travaille à l'intérieur des frontières |
+
+## Le développement
+
+| Document | Ce qu'il fixe |
+|---|---|
+| [Cadre de travail](03-developpement/README.md) | Le déroulé d'un travail, les quatre oublis systématiques, par quoi commencer |
+| [Structure cible](03-developpement/structure-cible.md) | Quatre surfaces, un socle, où sont les frontières dans le code |
+| [Cadrage UI/UX](03-developpement/ui-ux.md) | Deux échelles, six états obligatoires, l'indicateur de synchronisation |
+| [Définition de terminé](03-developpement/definition-of-done.md) | Ce qu'il faut vérifier **avant** de dire « c'est fait » |
+
+Le dossier `.claude/` porte le cadre pour les sessions assistées : instructions, règles à portée de fichiers, et quatre procédures invocables (`/module`, `/ecran`, `/adr`, `/conformite`).
 
 ## Le métier
 
