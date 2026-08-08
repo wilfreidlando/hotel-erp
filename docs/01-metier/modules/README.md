@@ -1,6 +1,6 @@
 # Fiches modules
 
-> **Statut** : lot 10 terminé — 15 fiches sur 42
+> **Statut** : lot 11 terminé — 20 fiches sur 42
 > **Dernière mise à jour** : 8 août 2026
 
 ---
@@ -77,13 +77,22 @@ M41 arrive tôt et en version minimale parce que M6 et M7 déclenchent déjà le
 | **M12** — Gestion commerciale | [M12](M12-gestion-commerciale.md) | N'existe pas dans le code |
 | **M13** — Sales CRM | [M13](M13-sales-crm.md) | N'existe pas dans le code |
 
-## Les 27 modules restants
+## Opérations hôtelières — lot 11
 
-À produire aux lots 11 à 16, dans l'ordre de dépendance.
+| Module | Fiche | Note |
+|---|---|---|
+| **M14** — Check-in / check-out | [M14](M14-check-in-check-out.md) | Le moment le plus critique de l'exploitation |
+| **M15** — Housekeeping | [M15](M15-housekeeping.md) | Un des modules les mieux construits |
+| **M16** — Maintenance | [M16](M16-maintenance.md) | — |
+| **M17** — Minibar | [M17](M17-minibar.md) | — |
+| **M18** — Blanchisserie | [M18](M18-blanchisserie.md) | N'existe pas dans le code |
+
+## Les 22 modules restants
+
+À produire aux lots 12 à 16, dans l'ordre de dépendance.
 
 | Lot | Modules |
 |---|---|
-| 11 | M14 Check-in/out · M15 Housekeeping · M16 Maintenance · M17 Minibar · M18 Blanchisserie |
 | 12 | M19 POS · M20 Room Service · M21 Spa · M22 Salles · M23 Événements |
 | 13 | M24 CRM/CDP · M25 Préférences · M26 Fidélité · M27 Réputation · M28 Réclamations · M29 Self-service |
 | 14 | M30 Facturation · M31 Caisse · M32 Comptabilité · M33 Achats · M34 Stocks |
