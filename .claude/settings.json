@@ -33,5 +33,42 @@
       "Read(./**/.env)",
       "Read(./**/.env.*)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/protege-specs.py",
+            "statusMessage": "Vérification : specs/ est en lecture seule"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/etat-chantier.sh",
+            "statusMessage": "Lecture du plan d'exécution"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".claude/hooks/rappel-cloture.sh"
+          }
+        ]
+      }
+    ]
   }
 }

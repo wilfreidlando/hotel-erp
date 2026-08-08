@@ -17,7 +17,8 @@ Selon ce que vous venez faire.
 | **Développer** un module | [Cadre de développement](03-developpement/) → la [fiche du module](01-metier/modules/) → [Liaisons](01-metier/liaisons-modules.md) |
 | **Créer un écran** | [Cadrage UI/UX](03-developpement/ui-ux.md) → [Structure cible](03-developpement/structure-cible.md) |
 | **Déclarer un travail terminé** | [Définition de terminé](03-developpement/definition-of-done.md) |
-| **Décider par quoi commencer** | [Liaisons §6 — ordre de construction](01-metier/liaisons-modules.md#6-ordre-de-construction-déduit-des-dépendances) |
+| **Savoir où on en est et quoi faire** | ⭐ [Plan d'exécution](05-execution/plan.md) — **la source de vérité de l'avancement** |
+| **Décider par quoi commencer** | [Plan d'exécution](05-execution/plan.md), puis [Liaisons §6](01-metier/liaisons-modules.md#6-ordre-de-construction-déduit-des-dépendances) |
 | **Comprendre le modèle de données** | [Multi-tenant](02-architecture/multi-tenant.md) → [Permissions](02-architecture/permissions.md) |
 | **Savoir pourquoi une règle est ce qu'elle est** | [Journal des décisions](00-vision/journal-decisions.md) |
 | **Travailler sur le hors-ligne** | [Stratégie hors-ligne](02-architecture/offline-powersync.md) |
@@ -39,6 +40,7 @@ docs/
 │   └── liaisons-modules.md    Chaînes, carrefours, ordre de construction, liaisons manquantes
 ├── 02-architecture/      Multi-tenant · Permissions · Séparation · Hors-ligne · Conventions
 ├── 03-developpement/     Structure cible · Cadrage UI/UX · Définition de terminé
+├── 05-execution/         Plan d'exécution et avancement · vérifications automatiques
 ├── decisions/            ADR — décisions d'architecture technique
 ├── operations/           Docker, environnement, sauvegarde, sécurité, dépannage
 └── 04-glossaire.md       Vocabulaire figé
@@ -91,6 +93,13 @@ specs/                    Les 3 cahiers des charges d'origine — intention, pas
 | [Structure cible](03-developpement/structure-cible.md) | Quatre surfaces, un socle, où sont les frontières dans le code |
 | [Cadrage UI/UX](03-developpement/ui-ux.md) | Deux échelles, six états obligatoires, l'indicateur de synchronisation |
 | [Définition de terminé](03-developpement/definition-of-done.md) | Ce qu'il faut vérifier **avant** de dire « c'est fait » |
+
+## L'exécution
+
+| Document | Ce qu'il porte |
+|---|---|
+| ⭐ [Plan d'exécution](05-execution/plan.md) | **15 chantiers ordonnés, et l'état de chacun.** Plan et avancement dans un seul fichier, volontairement |
+| [Vérifications automatiques](05-execution/verifications-automatiques.md) | Les 39 contrôles qui doivent bloquer mécaniquement — contenu du chantier 0 |
 
 Le dossier `.claude/` porte le cadre pour les sessions assistées : instructions, règles à portée de fichiers, et quatre procédures invocables (`/module`, `/ecran`, `/adr`, `/conformite`).
 

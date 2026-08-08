@@ -39,6 +39,24 @@ Et mettre à jour la fiche module **dans le même lot** que le code.
 
 Documentation, commentaires et échanges en **français**. Le produit s'affiche en français et en anglais — aucune chaîne de texte en dur dans un écran.
 
+## Le plan d'exécution
+
+`docs/05-execution/plan.md` est la **source de vérité de l'avancement**. Il contient le plan **et** l'état, volontairement dans un seul fichier.
+
+- **Un seul chantier en cours à la fois**, sauf indépendance démontrée
+- Un chantier n'est **jamais** déclaré fait sans sa **preuve attendue** satisfaite
+- L'état se met à jour **dans le même lot** que le code — sinon il est faux dès le lendemain
+
+## Garde-fous automatiques
+
+Trois hooks s'exécutent quoi qu'il arrive :
+
+| Quand | Effet |
+|---|---|
+| Écriture dans `specs/` | **Refusée** — les cahiers des charges sont historiques |
+| Ouverture de session | Affiche le chantier en cours |
+| Fin de tâche | Rappelle la définition de terminé et la mise à jour de l'avancement |
+
 ## Skills disponibles
 
 | Skill | Quand |
@@ -47,3 +65,5 @@ Documentation, commentaires et échanges en **français**. Le produit s'affiche 
 | `/ecran` | Créer ou reprendre un écran |
 | `/adr` | Formaliser une décision d'architecture |
 | `/conformite` | Vérifier qu'un travail respecte le cadre |
+| `/frontend-design` | Concevoir une direction visuelle — avant un écran nouveau |
+| `/webapp-testing` | Piloter et vérifier l'application dans un navigateur |
