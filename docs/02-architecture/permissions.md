@@ -1,0 +1,299 @@
+# Rôles et permissions — modèle sur les trois niveaux
+
+> **Statut** : lot 3 — soumis à validation
+> **Dernière mise à jour** : 8 août 2026
+> **Fonde** : [P4](../00-vision/principes-directeurs.md#p4--un-droit-à-un-niveau-nen-accorde-jamais-un-autre), [P5](../00-vision/principes-directeurs.md#p5--trois-portails-trois-périmètres-cloisonnés), [P8](../00-vision/principes-directeurs.md#p8--rien-ne-disparaît)
+> **Prérequis de lecture** : [multi-tenant.md](multi-tenant.md)
+
+---
+
+## 1. Objet de ce document
+
+Définir **qui a le droit de faire quoi, et où** — de façon telle qu'aucun accès ne puisse être justifié par « il est haut placé » ou « c'est son groupe ».
+
+Le modèle repose sur une idée unique dont tout le reste découle :
+
+> **Un droit n'est jamais une conséquence de la position dans la hiérarchie. Il est toujours la conséquence d'un rattachement explicite, accordé par quelqu'un, à une date, révocable.**
+
+---
+
+## 2. Les trois périmètres d'habilitation
+
+Un rôle s'accorde **sur un périmètre**, et ne vaut que là.
+
+| Périmètre | Sur quoi il porte | Ce qu'il ne donne jamais |
+|---|---|---|
+| **Plateforme** | La relation commerciale éditeur ↔ groupes, les plans, les souscriptions, le support | Aucun accès d'exploitation, hors [accès support](#8-laccès-support-de-léditeur) |
+| **Groupe** | La consolidation, la souscription, les marques, le référentiel RH groupe, la création d'établissements, l'administration des rattachements du groupe | Aucun droit opérationnel dans un établissement |
+| **Établissement** | Toute l'exploitation : réservations, chambres, folios, facturation, housekeeping, clients hébergés, personnel, configuration locale | Aucun accès à un autre établissement, même du même groupe |
+
+### La non-transitivité, énoncée sans ambiguïté
+
+| Affirmation fausse | Pourquoi elle est fausse |
+|---|---|
+| « Le responsable de groupe est forcément administrateur de ses hôtels. » | Un rôle groupe ne descend pas. S'il lui faut un accès d'exploitation, il faut le lui accorder explicitement dans l'établissement concerné. |
+| « Le directeur d'un hôtel peut consulter les autres hôtels du groupe. » | Non. Chaque établissement est cloisonné. Voir [§9](#9-consultation-inter-établissements). |
+| « Le Super Admin voit tout, c'est normal, c'est lui l'éditeur. » | Non. Voir [§8](#8-laccès-support-de-léditeur). |
+| « L'administrateur d'établissement peut modifier la souscription. » | Non, elle est au groupe. |
+
+### Comment le groupe consolide sans droit d'exploitation
+
+C'est la question qui piège tout le monde : si un rôle groupe n'accorde aucun droit d'exploitation, comment le responsable de groupe voit-il le chiffre d'affaires de ses hôtels ?
+
+> **La consolidation n'est pas une lecture des données d'exploitation par un utilisateur. C'est un service du système, déclenché sous contrôle d'une permission de périmètre groupe, qui produit un résultat agrégé.**
+
+L'utilisateur groupe n'obtient jamais l'accès aux enregistrements d'exploitation : il obtient le **résultat** de la consolidation. Le détail par établissement reste accessible ([P3](../00-vision/principes-directeurs.md#p3--toute-donnée-consolidée-est-traçable-jusquà-son-établissement)) mais toujours sous la même forme agrégée, jamais sous forme d'accès aux écrans d'exploitation.
+
+Conséquence pratique : le portail groupe ne propose ni room rack, ni planning de ménage, ni prise de commande, ni fiche client individuelle. Ces objets n'y ont pas leur place.
+
+---
+
+## 3. Anatomie d'une habilitation
+
+Une habilitation est la donnée qui matérialise le rattachement. Elle porte, au minimum :
+
+| Élément | Rôle |
+|---|---|
+| **L'utilisateur** | Qui |
+| **Le périmètre** | Plateforme, ou un groupe précis, ou un établissement précis |
+| **Le rôle** | Quel jeu de permissions |
+| **Le département** *(facultatif, établissement uniquement)* | Affine le contexte opérationnel sans changer les permissions |
+| **Qui a accordé, et quand** | Traçabilité |
+| **Date d'expiration** *(facultative)* | Habilitations temporaires : saisonniers, intérim, accès support |
+| **Révocation : qui, quand, pourquoi** | Une habilitation révoquée n'est pas effacée ([P8](../00-vision/principes-directeurs.md#p8--rien-ne-disparaît)) |
+
+**Règle A1** — Un utilisateur peut détenir **plusieurs habilitations**, y compris sur des périmètres de niveaux différents. Elles restent **strictement indépendantes** : accordées séparément, révoquées séparément, sans interaction.
+
+**Règle A2** — Les permissions effectives dans un périmètre sont **l'union** des permissions des rôles détenus **dans ce périmètre**. Jamais l'union entre périmètres.
+
+**Règle A3** — Toute attribution, modification et révocation d'habilitation est **journalisée**, sans exception.
+
+---
+
+## 4. Catalogue des rôles
+
+Le catalogue est **global et stable** : les rôles portent partout le même nom et le même sens. Ce qui est propre à chaque client, c'est **qui détient quel rôle où** — jamais la définition du rôle.
+
+### Périmètre plateforme
+
+| Rôle | Ce qu'il fait |
+|---|---|
+| **Super administrateur** | Administration complète de la plateforme : groupes, plans, souscriptions, validation des créations d'établissements, comptes de l'équipe éditeur, configuration globale |
+| **Support plateforme** | Traite les demandes de support. Peut demander et exercer un [accès support](#8-laccès-support-de-léditeur). Ne modifie ni les plans ni les souscriptions |
+| **Commercial éditeur** | Consultation des groupes clients, des souscriptions et des indicateurs business. Aucun accès d'exploitation, y compris en support |
+
+### Périmètre groupe
+
+| Rôle | Ce qu'il fait |
+|---|---|
+| **Responsable de groupe** | Administration du groupe : souscription, marques, création d'établissements dans le quota, attribution des rattachements groupe, désignation des directeurs d'établissement |
+| **Contrôleur de gestion groupe** | Consolidation financière et comparatifs inter-établissements. Aucun droit d'administration |
+| **Revenue manager groupe** | Consolidation commerciale et tarifaire, comparatifs de performance. Aucun droit de modification tarifaire dans un établissement |
+| **Responsable RH groupe** | Référentiel RH groupe, collaborateurs mutualisés, consolidation des effectifs |
+| **Lecteur consolidé** | Consultation seule des tableaux de bord groupe. Rôle d'observation (actionnariat, audit externe, direction générale non opérationnelle) |
+
+### Périmètre établissement
+
+| Rôle | Ce qu'il fait |
+|---|---|
+| **Directeur d'établissement** | Direction générale de l'établissement. **Désigné depuis le niveau groupe** |
+| **Administrateur d'établissement** | Configuration locale, rattachements et rôles internes, terminaux, départements |
+| **Réceptionniste** | Réservations, check-in/check-out, folio, encaissement, main courante |
+| **Chef de réception** | Réception + arbitrages courants et dérogations dans les limites paramétrées |
+| **Night auditor** | Clôture de journée, contrôles de nuit, main courante |
+| **Gouvernante** | Planning de nettoyage, inspection qualité, remise en stock vendable |
+| **Agent d'étage** | Mise à jour du statut des chambres, signalement d'anomalies, relevé minibar |
+| **Responsable technique** | Tickets de maintenance, planification préventive, blocage de chambre |
+| **Agent de maintenance** | Exécution et clôture des interventions |
+| **Serveur / barman** | Point de vente : ouverture de vente, commande, encaissement, report sur folio |
+| **Responsable de point de vente** | Point de vente + annulations, remises, cartes et menus |
+| **Caissier** | Ouverture et fermeture de caisse, contrôle, déclaration d'écart |
+| **Comptable** | Facturation, comptabilité, city ledger, créances, rapprochements |
+| **Directeur financier** | Comptabilité + validations financières sensibles (limites de crédit, passage en perte) |
+| **Revenue manager** | Grilles tarifaires, yield, promotions, rate shopping |
+| **Commercial** | Partenaires B2B, contrats, devis, pipeline, allotements |
+| **Économe / responsable stock** | Stocks, magasins, inventaires, seuils |
+| **Responsable achats** | Demandes d'achat, bons de commande, réception, rapprochement fournisseur |
+| **Responsable RH établissement** | Dossiers, plannings, congés, présence, éléments variables de paie |
+| **Responsable qualité** | Réclamations, enquêtes de satisfaction, réputation, gestes commerciaux |
+| **Responsable sécurité** | Incidents de sécurité, accès physiques, objets trouvés |
+
+**Règle A4** — Un rôle ne se crée pas au cas par cas pour contourner une permission manquante. Si un besoin réel n'entre dans aucun rôle, c'est le catalogue qui évolue, pour tous.
+
+*Zone ouverte* : la possibilité pour un établissement de composer des rôles sur mesure à partir de permissions unitaires — voir [§12, Q2](#12-zones-ouvertes--arbitrages-demandés).
+
+---
+
+## 5. Les permissions
+
+### Nommage
+
+Une permission se désigne par un triplet stable et lisible : **module · objet · action**.
+
+> `réservations · réservation · annuler` — `facturation · avoir · émettre` — `housekeeping · tâche · assigner` — `groupe · consolidation · consulter` — `plateforme · souscription · suspendre`
+
+**Règle A5** — Le nom d'une permission est **stable à vie**. On n'en change pas le sens : on en crée une nouvelle et on retire l'ancienne.
+
+**Règle A6** — Une permission n'est jamais implicite. Une action qui n'est couverte par aucune permission est **interdite**, y compris pour un directeur.
+
+### Les permissions sensibles
+
+Certaines actions engagent l'argent, la conformité ou la réputation. Elles se distinguent par trois traits cumulés : elles sont **journalisées** avec leur motif, elles peuvent exiger un **second facteur d'authentification**, et elles peuvent être soumises à un **seuil de validation** ([§6](#6-seuils-de-validation-managériale)).
+
+| Domaine | Exemples d'actions sensibles |
+|---|---|
+| Argent | Annuler une facture, émettre un avoir, accorder une remise, passer une créance en perte, valider un écart de caisse, modifier une limite de crédit |
+| Séjour | Déroger à l'obligation de garantie, forcer une réservation malgré une liste noire, dépasser le taux d'overbooking |
+| Données personnelles | Consulter une pièce d'identité, exporter des données client, exécuter une anonymisation, positionner ou lever une liste noire |
+| Configuration | Modifier une taxe, une numérotation de document, une politique, un seuil de validation |
+| Accès | Accorder ou révoquer une habilitation, enrôler ou révoquer un terminal, exercer un accès support |
+
+**Règle A7** — Un seuil de validation managériale ne peut être supprimé que par un rôle disposant des droits d'administration les plus élevés du périmètre (`specs/01-fonctionnel-volume-1.md` §Module 6, confirmé).
+
+---
+
+## 6. Seuils de validation managériale
+
+Certaines permissions ne sont pas binaires : l'utilisateur a le droit d'agir **jusqu'à un montant ou une limite**, au-delà desquels une validation d'un niveau supérieur est requise.
+
+**Règle A8** — Un seuil est du **paramétrage** ([P9](../00-vision/principes-directeurs.md#p9--la-personnalisation-est-de-la-donnée-jamais-du-code)), défini par établissement, jamais codé en dur.
+
+**Règle A9** — Le dépassement d'un seuil ne bloque pas : il **déclenche un circuit de validation**. L'action reste en attente, elle n'est ni perdue ni exécutée.
+
+**Règle A10** — Le validateur ne peut jamais être le demandeur. **Aucune auto-validation**, quel que soit le rôle.
+
+Exemples de seuils attendus : montant maximal d'un geste commercial, montant maximal d'une remise, écart de caisse tolérable sans justification, montant d'une demande d'achat déclenchant une approbation, dérogation à une politique de garantie.
+
+---
+
+## 7. Le terminal, porteur de droits distincts
+
+Un terminal n'est pas un utilisateur, et ses droits ne se confondent pas avec ceux de la personne qui l'utilise.
+
+| Règle | Énoncé |
+|---|---|
+| **T1** | Un terminal est rattaché à **un** établissement. Il ne reçoit et n'émet jamais de données d'un autre établissement. |
+| **T2** | Un terminal porte ses propres droits de synchronisation : quelles données descendent sur lui, quelles écritures il peut remonter. |
+| **T3** | Les droits effectifs d'une action sont **l'intersection** des droits de l'utilisateur et de ceux du terminal. Un réceptionniste sur une tablette de bar n'y encaisse pas une facture d'hébergement. |
+| **T4** | L'enrôlement d'un terminal est une action sensible, qui peut exiger un second facteur. |
+| **T5** | La révocation d'un terminal est **immédiate et totale** : il perd son droit de synchronisation **y compris sur les données déjà présentes localement** (`specs/01-fonctionnel-volume-1.md` §Module 4, confirmé). |
+| **T6** | Toute action réalisée hors-ligne porte l'identité du terminal **et** celle de l'utilisateur, et les conserve après synchronisation. |
+
+---
+
+## 8. L'accès support de l'éditeur
+
+Application de [D-008](../00-vision/journal-decisions.md#d-008--laccès-de-léditeur-aux-données-dexploitation-est-limité-au-support-tracé). C'est la **seule** dérogation au cloisonnement, et elle est encadrée par quatre conditions cumulatives.
+
+| # | Condition | Ce qu'elle exclut |
+|---|---|---|
+| **S1** | **Motivé** — rattaché à une demande de support identifiée | Un accès « pour vérifier quelque chose » |
+| **S2** | **Limité dans le temps** — expire automatiquement, sans intervention | Un accès permanent |
+| **S3** | **Tracé** — journalisé à l'ouverture, et pour chaque consultation | Une consultation invisible |
+| **S4** | **Visible du client** — l'établissement sait qu'un intervenant plateforme accède à ses données | Un accès silencieux |
+
+**Règle A11** — L'accès support est une **habilitation temporaire sur le périmètre de l'établissement concerné**, pas un contournement de l'isolation. Il s'accorde, s'exerce et se révoque comme toute autre habilitation, et n'accorde que les permissions nécessaires au diagnostic.
+
+**Règle A12** — Hors accès support, le portail éditeur ne présente que des **compteurs agrégés** et des données de souscription. Jamais une réservation, jamais une fiche client, jamais un folio.
+
+**Règle A13** — Un accès support ne permet **jamais** d'agir à la place du client sur une opération engageant de l'argent ou une donnée personnelle : encaisser, émettre une facture, anonymiser une fiche, lever une liste noire. Le diagnostic est en lecture ; toute correction passe par une action du client ou par une opération technique documentée et validée par lui.
+
+*Zones ouvertes* : durée maximale par défaut, possibilité de prolongation, forme exacte de la notification au client, existence ou non d'un consentement préalable du client. À trancher au lot 4.
+
+---
+
+## 9. Consultation inter-établissements
+
+Les specs évoquent un « droit de consolidation explicitement accordé » permettant à un établissement de voir les données d'un autre (`specs/01-fonctionnel-volume-1.md` §Module 1). Le besoin est réel dans quatre situations :
+
+| Situation | Besoin réel |
+|---|---|
+| Transfert d'une réservation vers un autre établissement du groupe | Vérifier la disponibilité et créer la réservation à destination |
+| Centrale de réservation groupe | Réserver dans plusieurs établissements depuis un poste unique |
+| Directeur multi-sites | Exploiter effectivement deux établissements |
+| Personnel mutualisé | Un agent intervenant sur deux établissements proches |
+
+**Règle A14** — Aucun de ces cas ne se traite par un élargissement du périmètre. Ils se traitent **tous** par des habilitations multiples : l'utilisateur reçoit une habilitation dans chaque établissement où il doit agir, avec le rôle adapté à chacun.
+
+**Règle A15** — Le transfert inter-établissements n'est pas une lecture croisée mais **une opération encadrée** : elle s'exécute avec l'accord des deux établissements et laisse une trace dans les deux.
+
+**Règle A16** — Le cumul d'habilitations ne crée jamais de vue fusionnée. Un utilisateur habilité dans trois établissements travaille dans trois contextes distincts, et sait toujours dans lequel il se trouve.
+
+---
+
+## 10. Gouvernance : qui peut accorder quoi
+
+| Règle | Énoncé |
+|---|---|
+| **G1** | **Nul ne peut accorder une permission qu'il ne détient pas lui-même.** Aucune élévation de privilège par délégation. |
+| **G2** | **Nul ne peut accorder hors de son périmètre**, à une exception documentée : le responsable de groupe désigne le directeur d'établissement (voir G4). |
+| **G3** | **Nul ne s'auto-attribue une habilitation.** Un responsable de groupe qui a besoin d'un accès d'exploitation se la fait accorder par quelqu'un d'autre. |
+| **G4** | Le responsable de groupe désigne le **directeur d'établissement** — et **uniquement** ce rôle. Les autres rôles d'exploitation sont attribués depuis l'établissement. |
+| **G5** | Le Super Admin désigne le **premier responsable de groupe** à la création du groupe. C'est son seul acte d'attribution en dehors du périmètre plateforme. |
+| **G6** | Toute attribution et toute révocation sont **journalisées** avec auteur, date et motif le cas échéant. |
+| **G7** | Une habilitation **expirée** cesse de produire effet sans intervention. Elle n'est pas supprimée. |
+
+**Chaîne d'amorçage**, sans zone d'ombre :
+
+```
+Super Admin ──crée──► Groupe ──désigne──► Responsable de groupe
+                                                  │
+                                     crée (dans son quota) │ + validation Super Admin
+                                                  ▼
+                                          Établissement
+                                                  │
+                                        désigne   │ (G4 : ce rôle uniquement)
+                                                  ▼
+                                    Directeur d'établissement
+                                                  │
+                                        attribue  │
+                                                  ▼
+                                   Tous les rôles d'exploitation
+```
+
+---
+
+## 11. Écarts identifiés avec le code actuel
+
+Constatés le 8 août 2026, en lecture seule.
+
+| # | Écart constaté | Gravité | Règle violée |
+|---|---|---|---|
+| **P-É1** | Une habilitation exige **obligatoirement un établissement**. Le catalogue déclare pourtant un rôle d'administrateur de groupe, qui n'est donc attribuable qu'établissement par établissement. **Le responsable de groupe n'est pas représentable, et le périmètre groupe n'existe pas.** | **Bloquant** | [§2](#2-les-trois-périmètres-dhabilitation), A1 |
+| **P-É2** | **Deux modèles d'habilitation coexistent** : un rôle stocké en texte libre sur le rattachement utilisateur-établissement, et un modèle rôles/permissions structuré. Deux sources de vérité sur « quel rôle a cet utilisateur ici », sans règle de préséance. | **Élevée** | A2, [P13](../00-vision/principes-directeurs.md#p13--le-vocabulaire-est-figé) |
+| **P-É3** | Le compte éditeur dispose d'un **contournement global et permanent** de l'isolation, sans motif, sans durée, sans visibilité côté client. | **Élevée** | S1 → S4, A11 |
+| **P-É4** | Un type d'acteur supplémentaire existe (accès multi-tenants contractuel), absent des specs et du modèle cible, avec sa propre logique de contournement. | **Moyenne** | [§2](#2-les-trois-périmètres-dhabilitation) |
+| **P-É5** | Aucun mécanisme de **seuil de validation** avec circuit d'approbation n'est relié aux permissions sensibles. | **Moyenne** | A8, A9, A10 |
+| **P-É6** | Les droits du **terminal** ne sont pas croisés avec ceux de l'utilisateur : le terminal sert à l'authentification et à la synchronisation, pas à restreindre l'action. | **Moyenne** | T3 |
+| **P-É7** | Le catalogue des rôles est plus pauvre que les besoins métier documentés : pas de chef de réception, de night auditor, de responsable de point de vente, de directeur financier, de responsable qualité, ni aucun rôle de périmètre groupe. | **Faible** | [§4](#4-catalogue-des-rôles) |
+
+---
+
+## 12. Zones ouvertes — arbitrages demandés
+
+### Q1 — Le responsable de groupe peut-il désigner autre chose que le directeur ?
+
+La règle G4 le limite au seul directeur d'établissement, ce qui préserve l'autonomie de l'établissement. **Alternative** : lui permettre de désigner aussi l'administrateur d'établissement, ce qui facilite le déploiement d'un nouvel hôtel mais donne au siège une prise directe sur la configuration locale. *Ma recommandation : s'en tenir à G4, et traiter l'amorçage d'un nouvel établissement comme une habilitation temporaire explicite.*
+
+### Q2 — Rôles composables sur mesure, ou catalogue fermé ?
+
+Le catalogue fermé garantit qu'un « réceptionniste » signifie la même chose partout — précieux pour le support, la formation et la comparaison inter-établissements. Un besoin de rôles sur mesure existera néanmoins chez les grands groupes.
+
+*Ma recommandation :* catalogue fermé pour les rôles, **plus** la possibilité d'**affiner par retrait** (retirer une permission à un rôle dans un établissement donné), jamais par ajout. On ne peut pas créer un réceptionniste qui en fait plus que le rôle standard ; on peut en créer un qui en fait moins. Cela couvre l'essentiel des besoins réels sans faire exploser la variabilité.
+
+### Q3 — Que voit un « lecteur consolidé » ?
+
+Rôle d'observation destiné à l'actionnariat, à un audit externe ou à une direction générale non opérationnelle. Faut-il qu'il puisse descendre au détail par établissement ([P3](../00-vision/principes-directeurs.md#p3--toute-donnée-consolidée-est-traçable-jusquà-son-établissement)) ou s'arrêter au chiffre consolidé ?
+
+### Q4 — Cas d'amorçage à un seul administrateur
+
+La règle G3 interdit l'auto-attribution. Que se passe-t-il si un groupe n'a qu'un seul responsable et qu'il lui faut un accès d'exploitation ? Options : accepter une auto-attribution exceptionnelle, tracée et notifiée ; ou exiger l'intervention du support éditeur ; ou imposer au moins deux responsables de groupe.
+
+---
+
+## Documents liés
+
+- [Modèle multi-tenant](multi-tenant.md)
+- [Principes directeurs](../00-vision/principes-directeurs.md)
+- [Journal des décisions](../00-vision/journal-decisions.md)
+- [Glossaire](../04-glossaire.md)

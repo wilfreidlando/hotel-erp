@@ -59,7 +59,7 @@ Contexte général : le produit n'est pas en production. Du code existe, produit
 
 ### D-004 — Archivage de la documentation de pilotage obsolète
 
-**Statut** : Acté
+**Statut** : **Superseded par [D-010](#d-010--la-documentation-obsolète-est-supprimée-git-est-larchive)**
 
 **Contexte** — `PLAN.md`, `HOTFIX-CHECKLIST.md`, `AGENT-HANDOVER.md`, `docs/sprints/` (28 fichiers) et `docs/modules/` (8 fiches techniques + matrice d'intégration) décrivaient un état daté du 30 juillet 2026. Six affirmations ont été vérifiées comme fausses sur disque (ESLint, tests E2E, i18n, ADR manquants, référence à un fichier de spec inexistant, travaux déclarés « à venir » déjà livrés).
 
@@ -140,6 +140,35 @@ La vue Guest 360° est donc une **lecture transverse construite à la demande** 
 **Conséquences** — Conforme à [P2](principes-directeurs.md#p2--le-groupe-fédère-il-ne-possède-pas) et [P3](principes-directeurs.md#p3--toute-donnée-consolidée-est-traçable-jusquà-son-établissement) : chaque élément de la vue 360° reste attribuable à l'établissement qui l'a produit. Coût assumé : la construction de la vue est plus complexe qu'une lecture directe, et l'appariement des identités devient un mécanisme à part entière (fiabilité, doublons, fusion, dé-fusion).
 
 Questions ouvertes à traiter dans les fiches M24, M25 et M26 : sur quels critères deux fiches sont-elles appariées ; l'appariement est-il automatique ou validé ; la liste noire s'applique-t-elle au périmètre établissement ou groupe ; les points de fidélité sont-ils gagnés et consommables au niveau établissement ou groupe ; comment une demande de droit à l'oubli se propage-t-elle à toutes les fiches appariées.
+
+---
+
+### D-010 — La documentation obsolète est supprimée ; git est l'archive
+
+**Statut** : Acté — **supersède [D-004](#d-004--archivage-de-la-documentation-de-pilotage-obsolète)**
+
+**Contexte** — D-004 avait retenu un archivage dans `docs/99-archive/` plutôt qu'une suppression, pour conserver la trace. À l'usage, cette solution se retourne contre son objectif : le dépôt a pour finalité d'être un cadre de référence **sans ambiguïté**, et il contiendrait un dossier entier de documents faux qu'un futur assistant IA pourrait lire et prendre pour argent comptant. Un en-tête « ne pas lire » ne protège de rien.
+
+**Décision** — Suppression pure et simple. **L'historique git est l'archive** : tout le contenu reste consultable et restaurable, sans polluer l'arborescence de travail.
+
+Supprimés : `PLAN.md`, `HOTFIX-CHECKLIST.md`, `AGENT-HANDOVER.md`, `ONBOARDING.md`, `docs/sprints/` (28 fichiers), `docs/modules/` (8 fiches techniques + matrice d'intégration), les ADR 0013, 0015, 0023, 0024, 0025 et 0030 (rapports d'audit et plans, pas des décisions d'architecture), `docs/architecture/0008-frontend-refactor.md` et `docs/architecture/powersync-mongodb-dev.md`, `docs/operations/next-session-prompt.md`.
+
+`ONBOARDING.md` est supprimé plutôt que conservé : il renvoyait vers `PLAN.md` et les sprints, tous supprimés. Il sera réécrit au dernier lot, une fois la documentation complète.
+
+**Conséquences** — Le dépôt ne contient plus que de la documentation vraie et utile. Retrouver un document supprimé se fait par l'historique git, ce qui est le rôle d'un système de version.
+
+**Constat d'audit conservé ici** — Les documents supprimés contenaient au moins six affirmations vérifiées fausses sur disque le 8 août 2026. Ce constat est ce qui justifie la suppression, et mérite d'être conservé :
+
+| Affirmation | Où | Réalité constatée |
+|---|---|---|
+| « ESLint / Prettier non configurés » | `PLAN.md` §3.2 | `hotel-erp-web/apps/app/eslint.config.mjs` existe |
+| « 0 test E2E » | `PLAN.md` §3.2 et §4 (C10) | `apps/app/e2e/smoke.spec.ts` et `e2e/offline-isolation.spec.ts` existent |
+| « i18n absent, toutes les chaînes hardcodées en français » | `PLAN.md` §3.2 | `apps/app/src/i18n/` contient `fr.json`, `en.json` et un sélecteur de langue |
+| « ADR 0016 à 0022 référencés mais pas authored » | `PLAN.md` §3.5 et §4 (C8) | Les sept fichiers existaient déjà |
+| Source spec = `Cahier_des_Charges_..._Volume2 (3).md` | `modules/integration-matrix.md`, en-tête | Ce fichier n'a jamais existé à cet emplacement |
+| Buildings / wings / floors en « future work » | `modules/01-establishments.md` | La migration `create_buildings_wings_floors` était livrée |
+
+Deux erreurs de même nature subsistent dans `AGENTS.md` (racine), à corriger lors de sa réécriture : Storybook y est documenté en détail alors que `.storybook/` n'existe pas sur disque, et le projet y est décrit comme « two-repo setup » alors qu'il s'agit d'un dépôt git unique.
 
 ---
 
