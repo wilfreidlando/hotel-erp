@@ -1,6 +1,6 @@
 # Fiches modules
 
-> **Statut** : lot 13 terminé — 31 fiches sur 42
+> **Statut** : lot 14 terminé — 36 fiches sur 42
 > **Dernière mise à jour** : 8 août 2026
 
 ---
@@ -108,13 +108,22 @@ M41 arrive tôt et en version minimale parce que M6 et M7 déclenchent déjà le
 | **M28** — Réclamations | [M28](M28-reclamations.md) | Structure sans traitement |
 | **M29** — Self-service client | [M29](M29-self-service-client.md) | ⏸ Hors périmètre |
 
-## Les 11 modules restants
+## Finance & comptabilité — lot 14
 
-À produire aux lots 14 à 16, dans l'ordre de dépendance.
+| Module | Fiche | Note |
+|---|---|---|
+| **M30** — Facturation | [M30](M30-facturation.md) | Écart critique : lignes non construites depuis le folio |
+| **M31** — Caisse | [M31](M31-caisse.md) | Deux points d'entrée concurrents |
+| **M32** — Comptabilité générale | [M32](M32-comptabilite.md) | À l'état d'amorce |
+| **M33** — Achats | [M33](M33-achats.md) | **Le module le plus complet du système** |
+| **M34** — Stocks | [M34](M34-stocks.md) | **Le module le mieux conçu du système** |
+
+## Les 6 modules restants
+
+À produire aux lots 15 et 16.
 
 | Lot | Modules |
 |---|---|
-| 14 | M30 Facturation · M31 Caisse · M32 Comptabilité · M33 Achats · M34 Stocks |
 | 15 | M35 RH · M36 Sécurité physique · M37 RSE |
 | 16 | M38 Marketing · M40 BI · M42 IA |
 
