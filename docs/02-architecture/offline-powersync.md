@@ -243,22 +243,73 @@ Un événement métier survenu hors-ligne — chambre prête, incident critique,
 
 ---
 
-## 8. Écarts identifiés avec le code actuel
+## 8. Le contrat de remontée
+
+> **La section qui manquait.** Le §2 décrit les deux flux ; celui-ci spécifie ce que doit garantir le flux montant. Son absence a permis qu'un circuit d'écriture locale soit ouvert **sans destination** — voir [D-038](../00-vision/journal-decisions.md#d-038--aucune-écriture-locale-sans-circuit-de-remontée-prouvé).
+
+### 8.1 La règle de non-régression
+
+> **Règle O14 — Aucun domaine n'ouvre l'écriture locale tant que son circuit de remontée n'existe pas et n'est pas prouvé par un test de bout en bout.**
+
+Le point de remontée serveur et sa preuve **précèdent toujours** la première écriture locale. Jamais l'inverse.
+
+**Pourquoi cette règle et pas une autre** : un circuit hors-ligne totalement absent ne perd rien — il ne produit rien. Un circuit qui **écrit sans remonter** produit de la donnée qu'il détruit. **La moitié implémentée est plus dangereuse que l'absence complète.**
+
+### 8.2 Les quatre exigences du contrat
+
+| # | Exigence | Ce qu'elle empêche |
+|---|---|---|
+| **O15** | Chaque domaine autorisé à écrire hors-ligne dispose d'un **point de remontée serveur** correspondant, capable de recevoir ses opérations | Qu'un domaine écrive dans le vide |
+| **O16** | Une opération n'est **retirée de la file qu'après confirmation explicite** du serveur. Jamais avant, jamais sur simple absence d'erreur | Qu'une opération soit perdue en croyant l'avoir transmise |
+| **O17** | Un **échec de remontée n'est jamais silencieux**. Il est visible de l'utilisateur du terminal et remonté à l'exploitant | Qu'une panne de synchronisation dure des jours sans que personne ne le sache |
+| **O18** | Le terminal **affiche en permanence** le nombre d'opérations en attente et l'heure de la dernière synchronisation réussie | Que le défaut soit invisible — c'est l'exigence qui aurait révélé le problème actuel en une journée d'usage |
+
+**O18 mérite d'être souligné.** Un compteur d'opérations en attente qui monte sans jamais redescendre se remarque immédiatement, par n'importe quel réceptionniste. Une fonction de remontée vide, non. **La visibilité est le seul mécanisme de détection qui ne dépende pas de la vigilance des développeurs.**
+
+### 8.3 Propriétés attendues de la remontée
+
+| # | Propriété | Fondement |
+|---|---|---|
+| **O19** | **Ordonnée** — les opérations remontent dans l'ordre où elles ont été produites | Une ligne de folio ne peut pas précéder l'ouverture du folio |
+| **O20** | **Transactionnelle** — un ensemble d'opérations liées remonte ensemble ou pas du tout | Une vente et ses lignes forment un tout |
+| **O21** | **Idempotente** — une nouvelle tentative après coupure ne produit jamais de doublon | [P7](../00-vision/principes-directeurs.md#p7--largent-est-sacré), [ET-23](../01-metier/niveau-etablissement/README.md#exploitation-et-continuité) |
+| **O22** | **Revalidée** — les opérations de classe B sont revalidées métier à l'arrivée, avec rejet possible | [§4](#classe-b--ressource-partagée) |
+| **O23** | **Rapide** — le traitement lourd est différé, pour ne pas bloquer la file du terminal | Specs V3 §11.2, confirmé |
+| **O24** | **Traçable** — chaque opération remontée conserve l'identité du terminal et de l'utilisateur d'origine | [ET-19](../01-metier/niveau-etablissement/README.md#terminaux) |
+
+### 8.4 Ce que doit prouver le test de bout en bout
+
+Un domaine n'est déclaré « hors-ligne » qu'après démonstration des cinq points suivants. C'est la condition d'ouverture de l'écriture locale (O14).
+
+| # | Ce qui doit être prouvé |
+|---|---|
+| **1** | Une écriture produite hors réseau **arrive** côté serveur après reconnexion |
+| **2** | Une **coupure pendant la remontée** ne perd ni ne duplique aucune opération |
+| **3** | Un **rejet métier** (classe B) est présenté à l'utilisateur, pas silencieusement absorbé |
+| **4** | Une **déconnexion longue** — plusieurs jours — remonte l'intégralité de la file |
+| **5** | Le **compteur d'opérations en attente** revient à zéro après une synchronisation réussie |
+
+---
+
+## 9. Écarts identifiés avec le code actuel
 
 | # | Écart constaté | Gravité |
 |---|---|---|
-| **O-É1** | Le hors-ligne est **très en retard** sur l'ambition : une poignée de tables au schéma de synchronisation, et un seul module réellement opérationnel sans réseau. Aucun des modules de classe C — check-in, point de vente, caisse, folio — ne fonctionne hors-ligne | **Élevée** |
+| **O-É0** | **Le circuit de remontée est rompu.** La fonction chargée de transmettre au serveur les opérations produites localement est **vide**, et son commentaire affirme faussement que le moteur s'en charge. **Aucune écriture locale ne remonte, jamais.** Or six domaines écrivent réellement en local — statuts de chambre, ventes de point de vente, réservations, tickets de maintenance, mouvements d'inventaire, et **lignes de folio**. Une consommation imputée pendant une coupure reste sur la tablette et n'est **jamais facturée** | **Critique** |
+| **O-É0bis** | **Quatre domaines sur six écrivent sans destination** : seuls les chambres et les réservations disposent d'un point de remontée serveur. Ni folio, ni point de vente, ni maintenance, ni inventaire. Le code le reconnaît lui-même par des mentions de report | **Critique** |
+| **O-É0ter** | **Aucune visibilité** du nombre d'opérations en attente ni de la dernière synchronisation réussie. Le défaut est **indétectable** par l'exploitant | **Élevée** |
+| **O-É1** | Les modules de classe C — check-in, point de vente, caisse, folio — ne fonctionnent pas hors-ligne de bout en bout. Le schéma de synchronisation couvre pourtant onze tables | **Élevée** |
 | **O-É2** | Aucune notion de **fenêtre de travail dimensionnée** ni de péremption des données de référence. Rien ne signale à l'utilisateur que ses données sont périmées | **Élevée** |
 | **O-É3** | Aucune notion de **classe de risque** : la résolution de conflit est traitée uniformément par « le dernier qui écrit gagne », y compris là où l'argent est en jeu | **Critique** |
 | **O-É4** | Aucun mécanisme de **revalidation métier à la remontée** pour les opérations de classe B. Une réservation prise hors-ligne serait acceptée sans vérification de disponibilité | **Élevée** |
 | **O-É5** | L'authentification hors-ligne n'est pas traitée : un terminal déconnecté ne peut pas faire prendre son poste à un utilisateur | **Élevée** |
 | **O-É6** | La capture de documents hors-ligne n'est pas traitée | **Moyenne** |
 | **O-É7** | Les notifications déclenchées hors-ligne ne sont pas traitées : l'horodatage de l'événement d'origine risque d'être perdu | **Moyenne** |
-| **O-É8** | La documentation existante contient une **erreur de recopie** : trois modules y sont notés « non disponible en ligne » au lieu de « non disponible hors-ligne » | **Documentaire** |
+| **O-É8** | La documentation existante contenait une **erreur de recopie** : trois modules y étaient notés « non disponible en ligne » au lieu de « non disponible hors-ligne » | **Documentaire** — corrigé |
 
 ---
 
-## 9. Zones ouvertes
+## 10. Zones ouvertes
 
 ### Q1 — Un établissement peut-il restreindre le hors-ligne ?
 

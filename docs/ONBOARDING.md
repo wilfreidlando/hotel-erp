@@ -93,12 +93,13 @@ docs/
 
 **Ce qui n'existe pas** : le niveau Groupe · la gestion documentaire · la main courante · la fiche de police · les partenaires B2B · les allotements · l'overbooking · le planning du personnel · le décisionnel consolidé.
 
-**Les quatre écarts critiques** :
+**Les cinq écarts critiques** :
 
-1. La fiche client est **globale à toute la plateforme** — chaque hôtel voit les clients de tous les autres
-2. Les lignes de facture ne sont **pas construites depuis le folio**
-3. La résolution de conflit est **uniforme**, y compris sur l'argent
-4. Une chambre **occupée** est considérée comme attribuable
+1. **Le circuit de remontée hors-ligne est rompu** — les écritures locales ne partent jamais vers le serveur
+2. La fiche client est **globale à toute la plateforme** — chaque hôtel voit les clients de tous les autres
+3. Les lignes de facture ne sont **pas construites depuis le folio**
+4. La résolution de conflit est **uniforme**, y compris sur l'argent
+5. Une chambre **occupée** est considérée comme attribuable
 
 **Le constat d'ensemble** : le produit souffre moins de modules manquants que de **raccordements manquants**. Plusieurs modules bien construits fonctionnent en vase clos — les 14 liaisons absentes sont listées dans [`01-metier/liaisons-modules.md §7`](01-metier/liaisons-modules.md#7-les-liaisons-manquantes-dans-le-code).
 

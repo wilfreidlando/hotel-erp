@@ -738,6 +738,42 @@ Ce qui n'est **pas** construit : états légaux, liasse fiscale, déclarations, 
 
 ---
 
+### D-038 — Aucune écriture locale sans circuit de remontée prouvé
+
+**Statut** : Acté — **règle de non-régression**
+
+**Contexte** — Une vérification du code a établi que **le circuit de remontée des écritures hors-ligne est rompu**. La fonction chargée d'envoyer au serveur les opérations produites localement est **vide**, et son commentaire affirme le contraire : *« les écritures sont mises en file par le SDK et rejouées à la prochaine connexion »*. C'est faux. Le moteur de synchronisation met bien les opérations dans une file locale, mais **c'est à l'application de les transmettre** ; une fonction vide signifie que rien ne remonte, jamais.
+
+Or les écritures locales, elles, **fonctionnent** : six domaines écrivent dans la base du terminal — statuts de chambre, ventes de point de vente, réservations, tickets de maintenance, mouvements d'inventaire, et **lignes de folio**.
+
+**La conséquence concrète** : une consommation imputée pendant une coupure — un plat, une boisson, un supplément — **reste sur la tablette et n'est jamais facturée**. Perte de revenu silencieuse, sans aucune trace côté serveur.
+
+**Pourquoi c'est la pire combinaison possible** : un circuit hors-ligne totalement absent ne perd rien, parce qu'il ne produit rien. Un circuit qui **écrit sans remonter** produit de la donnée qu'il détruit. La moitié implémentée est plus dangereuse que l'absence complète.
+
+**Ce qui a permis cette situation, côté documentation** — Le document de stratégie hors-ligne décrivait correctement les **deux flux** — fenêtre de travail descendante, file d'attente montante — mais **ne spécifiait pas le contrat de remontée** : qui remonte, avec quelle garantie, à quel moment une opération sort de la file, et ce qui se passe en cas d'échec. Une exigence non écrite ne se vérifie pas.
+
+**Décision — la règle de non-régression** :
+
+> **Aucun domaine n'ouvre l'écriture locale tant que son circuit de remontée n'existe pas et n'est pas prouvé par un test de bout en bout.**
+
+Autrement dit : le **point de remontée serveur** et la **preuve de remontée** précèdent toujours la première écriture locale. Jamais l'inverse.
+
+**Contrat de remontée** — quatre exigences, détaillées dans [`offline-powersync.md §8`](../02-architecture/offline-powersync.md#8-le-contrat-de-remontée) :
+
+1. Chaque domaine autorisé à écrire hors-ligne dispose d'un **point de remontée serveur** correspondant
+2. Une opération n'est **retirée de la file qu'après confirmation explicite** du serveur
+3. Un échec de remontée n'est **jamais silencieux** : il est visible de l'utilisateur et de l'exploitant
+4. Le terminal **affiche en permanence** le nombre d'opérations en attente et l'heure de la dernière synchronisation réussie
+
+**Conséquences** —
+
+- L'exigence 4 est celle qui aurait rendu le défaut visible en une journée d'usage réel. Un compteur d'opérations en attente qui monte sans jamais redescendre se remarque immédiatement ; une fonction vide, non.
+- L'état actuel doit être requalifié dans toutes les fiches concernées : le hors-ligne n'est pas « en retard », il est **rompu au maillon de la remontée**.
+- Deux points de remontée seulement existent côté serveur — chambres et réservations — sur les six domaines qui écrivent en local. Quatre domaines écrivent sans destination, dont le folio.
+- **Aucun dégât à ce jour** : le mode terminal n'est pas exploité réellement. Le défaut est structurel, pas encore actif. Il le deviendrait au premier jour d'exploitation en hôtel.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

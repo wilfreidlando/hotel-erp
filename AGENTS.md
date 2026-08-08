@@ -75,10 +75,11 @@ Sept modules sur 42 ne sont pas engagés : M11 et M38 différés · M29, M37 et 
 
 Établi après inspection module par module. Détail dans chaque fiche, section « Écarts avec le code actuel ».
 
-### Quatre écarts critiques
+### Cinq écarts critiques
 
 | Écart | Conséquence |
 |---|---|
+| **Le circuit de remontée hors-ligne est rompu** — la fonction de transmission au serveur est **vide**, et quatre domaines sur six écrivent en local sans destination | Une consommation imputée pendant une coupure **reste sur la tablette et n'est jamais facturée**. Perte de revenu silencieuse |
 | La **fiche client est globale à la plateforme** — sans rattachement ni isolation | Chaque hôtel voit les clients de tous les autres, concurrents compris. La liste noire aussi |
 | Les **lignes de facture ne viennent pas du folio** | L'égalité entre le folio et ses factures ventilées ne peut pas être garantie |
 | La **résolution de conflit est uniforme** — dernier écrivain gagne, y compris sur l'argent | Risque de doublon ou d'écrasement financier |
@@ -92,7 +93,7 @@ Sept modules sur 42 ne sont pas engagés : M11 et M38 différés · M29, M37 et 
 
 > **Le produit souffre moins de modules manquants que de raccordements manquants.**
 
-Plusieurs modules bien construits — **Stocks**, **Achats**, **Housekeeping**, **Point de vente** — fonctionnent en vase clos. Les 14 liaisons absentes sont listées dans [`liaisons-modules.md §7`](./docs/01-metier/liaisons-modules.md#7-les-liaisons-manquantes-dans-le-code).
+Plusieurs modules bien construits — **Stocks**, **Achats**, **Housekeeping**, **Point de vente** — fonctionnent en vase clos. Les 15 liaisons absentes sont listées dans [`liaisons-modules.md §7`](./docs/01-metier/liaisons-modules.md#7-les-liaisons-manquantes-dans-le-code).
 
 ### Ce qui est exemplaire et doit servir de modèle
 
@@ -139,6 +140,7 @@ hotel-erp/
 - Résoudre un conflit par écrasement sur une donnée financière
 - Faire agir un intervenant plateforme sous l'identité d'un utilisateur client
 - Écrire un solde plutôt que d'écrire un fait
+- **Ouvrir l'écriture locale d'un domaine avant que son circuit de remontée existe et soit prouvé**
 
 ---
 

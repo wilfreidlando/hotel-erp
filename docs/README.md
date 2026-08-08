@@ -3,7 +3,7 @@
 > **Cette documentation est le cadre obligatoire de tout développement sur ce produit.**
 > Elle prime sur le code existant et sur les cahiers des charges d'origine ([D-001](00-vision/journal-decisions.md#d-001--la-documentation-docs-devient-la-référence-obligatoire-au-dessus-du-code-et-des-specs)).
 
-**Dernière mise à jour** : 8 août 2026 · **État** : complète — 42 fiches modules, 3 niveaux, 5 documents d'architecture
+**Dernière mise à jour** : 8 août 2026 · **État** : complète — 42 fiches modules, 3 niveaux, 6 documents d'architecture
 
 ---
 
@@ -59,7 +59,7 @@ specs/                    Les 3 cahiers des charges d'origine — intention, pas
 |---|---|
 | [Vision produit](00-vision/vision-produit.md) | Positionnement, marché cible, périmètre des 42 modules, hors-scope |
 | [Principes directeurs](00-vision/principes-directeurs.md) | **14 règles non négociables** et ce qu'elles interdisent |
-| [Journal des décisions](00-vision/journal-decisions.md) | **37 arbitrages** tracés chronologiquement, avec leur raisonnement |
+| [Journal des décisions](00-vision/journal-decisions.md) | **38 arbitrages** tracés chronologiquement, avec leur raisonnement |
 | [Glossaire](04-glossaire.md) | Vocabulaire figé, correspondance code, termes bannis |
 
 ## Les trois niveaux
@@ -83,7 +83,7 @@ specs/                    Les 3 cahiers des charges d'origine — intention, pas
 ## Le métier
 
 - **[Les 42 fiches modules](01-metier/modules/)** — objectif, règles numérotées, données, liaisons, hors-ligne, rôles, écarts avec le code
-- **[Cartographie des liaisons](01-metier/liaisons-modules.md)** — les six chaînes, les carrefours, l'ordre de construction, **les 14 liaisons manquantes**
+- **[Cartographie des liaisons](01-metier/liaisons-modules.md)** — les six chaînes, les carrefours, l'ordre de construction, **les 15 liaisons manquantes**
 
 ---
 
@@ -95,10 +95,11 @@ Chaque fiche module comporte une section **« Écarts avec le code actuel »**, 
 
 **2. Le niveau Groupe n'existe pas.** Ni portail, ni périmètre d'habilitation, ni rôle attribuable. C'est l'écart bloquant du produit, et il se manifeste jusque dans le parcours d'inscription.
 
-**3. Quatre écarts critiques** conditionnent la mise en production :
+**3. Cinq écarts critiques** conditionnent la mise en production :
 
 | Écart | Conséquence |
 |---|---|
+| **Le circuit de remontée hors-ligne est rompu** — la fonction de transmission est vide | Une consommation imputée pendant une coupure **reste sur la tablette et n'est jamais facturée** |
 | La fiche client est **globale à la plateforme** | Chaque hôtel voit les clients de tous les autres, concurrents compris |
 | Les lignes de facture ne viennent **pas du folio** | L'égalité entre le folio et ses factures ne peut pas être garantie |
 | La résolution de conflit est **uniforme**, y compris sur l'argent | Risque de doublon ou d'écrasement financier |

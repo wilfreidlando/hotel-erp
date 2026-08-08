@@ -252,6 +252,7 @@ Cinq modules concentrent l'essentiel des dépendances. Une modification chez eux
 
 | # | Liaison manquante | Conséquence concrète | Gravité |
 |---|---|---|---|
+| **X0** | **Terminal → serveur** : le circuit de remontée des écritures hors-ligne est **rompu**. La fonction de transmission est vide ; quatre domaines sur six écrivent en local **sans point de remontée serveur** | Une consommation imputée pendant une coupure **reste sur la tablette et n'est jamais facturée**. Perte de revenu silencieuse, sans trace côté serveur | **Critique** |
 | **X1** | **M30 → M30** : les lignes de facture ne sont pas construites depuis le folio | La règle « somme des factures ventilées = total du folio » **ne peut pas être garantie** | **Critique** |
 | **X2** | **M19, M17, M15, M16 → M34** : aucun module consommateur n'alimente le stock | Le module le mieux conçu du système **ne reçoit rien**. Stocks théoriques faux, alertes de seuil jamais déclenchées | **Critique** |
 | **X3** | **M31, M33, M34 → M32** : seule la facturation déverse en comptabilité | Comptabilité **incomplète** — plus dangereux qu'absente, elle donne une fausse assurance | **Critique** |
@@ -268,6 +269,8 @@ Cinq modules concentrent l'essentiel des dépendances. Une modification chez eux
 | **X14** | **M39 → M14, M30, M13** : aucun stockage documentaire | Ni fiche de police, ni facture archivée, ni contrat signé | Élevée |
 
 **Ce que cette liste révèle** : le produit souffre moins de **modules manquants** que de **raccordements manquants**. Plusieurs modules bien construits — M34, M33, M15, M19 — fonctionnent en vase clos. C'est une bonne nouvelle : raccorder coûte moins cher que construire.
+
+**X0 est d'une nature différente des autres.** Les treize suivantes sont des raccordements **absents** : rien n'est produit, rien n'est perdu. X0 est un raccordement **rompu** : le maillon d'écriture fonctionne, celui de remontée non. On produit de la donnée qu'on détruit. C'est pourquoi elle figure en tête et pourquoi elle fonde une règle de non-régression ([D-038](../00-vision/journal-decisions.md#d-038--aucune-écriture-locale-sans-circuit-de-remontée-prouvé)).
 
 ---
 
