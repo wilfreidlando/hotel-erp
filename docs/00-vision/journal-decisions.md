@@ -411,6 +411,33 @@ Les établissements au-delà du premier sont créés par le responsable de group
 
 ---
 
+### D-025 — Autonomie hors-ligne : fenêtre de travail de 48 h, file d'attente sans limite
+
+**Statut** : Acté
+
+**Contexte** — Il fallait fixer la durée pendant laquelle un terminal peut fonctionner sans réseau. Le porteur produit a fixé **deux jours**, en ajoutant une intuition juste : plutôt que de raisonner uniquement en fenêtre de temps, garder localement **ce qui n'est pas encore synchronisé**.
+
+**Analyse** — Cette intuition met le doigt sur deux flux de nature différente, qu'il faut traiter par des règles opposées :
+
+| | Ce que le terminal **reçoit** | Ce que le terminal **produit** |
+|---|---|---|
+| Contenu | Chambres, réservations à venir, cartes, tarifs, fiches des clients attendus | Commandes prises, check-in effectués, encaissements, statuts changés |
+| Bornée | **Oui** — on ne synchronise pas l'historique complet sur une tablette | **Non** |
+| Périssable | **Oui** — périmée au-delà de la fenêtre | **Non** |
+| Perdable | Oui, sans conséquence : reconstructible depuis le serveur | **Jamais** — sa perte est une perte de travail réel |
+
+**Décision** —
+
+1. **La fenêtre de travail est dimensionnée pour 48 heures d'exploitation autonome.** C'est l'engagement de service.
+2. **La file d'attente des écritures non confirmées n'est jamais bornée ni purgée.** Elle est conservée jusqu'à confirmation explicite du serveur, quel que soit le temps écoulé.
+3. **Au-delà de 48 h, le terminal ne s'arrête pas** : il entre en confiance dégradée. Il signale visiblement que ses données de référence sont périmées ; les opérations sans risque partagé restent pleinement disponibles ; celles à risque partagé exigent une confirmation explicite de l'utilisateur.
+
+**Conséquences** — Les 48 h ne sont pas une limite technique mais une limite de **confiance métier** : au-delà, la disponibilité, les tarifs et les statuts divergent trop pour qu'une décision commerciale prise localement soit fiable. En revanche, l'autonomie de **production** n'est jamais bornée — un hôtel coupé du réseau depuis trois jours a encore des clients à accueillir, des chambres à nettoyer et des repas à servir. Refuser de fonctionner serait le pire des comportements.
+
+Cette décision fonde également le classement des opérations en trois classes de risque — fait local, ressource partagée, argent — détaillé dans [`docs/02-architecture/offline-powersync.md`](../02-architecture/offline-powersync.md). C'est la **classe** qui détermine la stratégie de conflit, jamais le module ni l'écran.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.
