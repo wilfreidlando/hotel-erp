@@ -1,13 +1,16 @@
 # M32 — Comptabilité générale
 
 > **Statut** : lot 14 — soumis à validation
+> **⚠ Périmètre arbitré** : le produit **alimente** la comptabilité, il ne **tient** pas les livres ([D-036](../../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres))
 > **Prérequis** : [M30](M30-facturation.md), [M31](M31-caisse.md), [M33](M33-achats.md)
 
 ---
 
 ## Objectif
 
-> Produire une comptabilité **conforme, complète et rapprochable**, alimentée automatiquement par l'exploitation — sans ressaisie, et sans qu'aucune opération financière n'échappe au déversement.
+> Faire en sorte qu'**aucune opération financière n'échappe au déversement comptable**, et remettre au comptable de l'établissement une matière **complète, tracée et exploitable** dans son propre logiciel.
+
+**Le produit n'est pas un logiciel comptable** ([D-036](../../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres)). Il est la source qui alimente celui du client ou de son cabinet.
 
 ## Niveaux concernés
 
@@ -35,16 +38,17 @@
 | **M32-7** | Une écriture validée ne peut être modifiée | Tranché — [P8](../../00-vision/principes-directeurs.md#p8--rien-ne-disparaît) |
 | **M32-8** | Une période comptable **close** n'accepte plus d'écriture. Une régularisation passe par la période ouverte | Déduit du métier, à valider |
 
-### États et contrôles
+### Restitution et export
 
 | # | Règle | Source |
 |---|---|---|
-| **M32-9** | Les états — **journal, grand livre, balance** — sont générés à la demande ou en fin de période | Specs V1 M32, confirmé |
+| **M32-9** | L'**export** vers le logiciel comptable du client est **complet, rejouable et au format standard** du référentiel applicable | Tranché — [D-036](../../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres) |
 | **M32-10** | Les comptes **clients et fournisseurs** sont suivis individuellement | Specs V1 M32, confirmé |
 | **M32-11** | Le **lettrage** rapproche les écritures d'un compte auxiliaire | Déduit du code, confirmé conforme aux usages |
-| **M32-12** | Un **rapprochement bancaire** périodique valide la cohérence entre mouvements comptables et bancaires | Specs V1 M32, confirmé |
-| **M32-13** | Les **immobilisations** et les **budgets prévisionnels** sont suivis | Specs V1 M32, confirmé |
-| **M32-14** | Un **export** vers un logiciel comptable externe est possible | Specs V1 M32, confirmé |
+| **M32-12** | Une **consultation** des écritures — par journal, par compte, par période — est disponible pour vérifier le déversement. Ce n'est pas un état légal | Tranché — D-036 |
+| **M32-13** | Un **intervenant comptable externe** dispose d'un accès en consultation et en export, **sans droit d'écriture** | Tranché — D-036 |
+
+**Hors périmètre, en application de [D-036](../../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres)** : états légaux et liasse fiscale · déclarations · rapprochement bancaire complet · immobilisations et amortissements · budgets prévisionnels. Ces fonctions restent documentées dans les cahiers des charges et pourront être reprises sans reprise du déversement, qui en est le prérequis.
 
 ### Provisions
 
@@ -119,12 +123,11 @@
 
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
-| **M32-É1** | Aucun **état comptable** : ni journal imprimable, ni grand livre, ni balance | **Élevée** | Tranché — M32-9 |
-| **M32-É2** | Aucun **rapprochement bancaire** | **Élevée** | Tranché — M32-12 |
+| **M32-É1** | **Le déversement n'est établi que pour la facturation. Caisse, achats et stocks ne déversent pas.** C'est l'écart le plus grave du module : une comptabilité incomplète donne une fausse assurance | **Critique** | Tranché — M32-1, M32-2 |
+| **M32-É2** | Aucun **export** vers un logiciel externe — le livrable central de [D-036](../../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres) | **Élevée** | Tranché — M32-9 |
 | **M32-É3** | Aucune **période comptable** ni clôture. Rien n'empêche d'écrire sur un exercice passé | **Élevée** | Tranché — M32-8 |
-| **M32-É4** | Aucune **immobilisation**, aucun **budget** | **Moyenne** | Tranché — M32-13 |
-| **M32-É5** | Aucun **export** vers un logiciel externe | **Moyenne** | Tranché — M32-14 |
-| **M32-É6** | Le déversement n'est établi que pour la facturation. **Caisse, achats et stocks ne déversent pas** | **Élevée** | Tranché — M32-1, M32-2 |
+| **M32-É4** | Aucune **consultation** des écritures permettant de vérifier le déversement | **Moyenne** | Tranché — M32-12 |
+| **M32-É5** | Aucun rôle d'**intervenant comptable externe** en consultation seule | **Moyenne** | Tranché — M32-13 |
 | **M32-É7** | Aucune **provision** : ni dette de fidélité, ni créances douteuses | **Moyenne** | Tranché — M32-15, M32-16 |
 | **M32-É8** | L'**immutabilité** d'une écriture validée n'est pas garantie structurellement | **Élevée** | Tranché — M32-6, M32-7 |
 | **M32-É9** | Aucun compte dédié à la **ligne d'arrondi** | **Moyenne** | Tranché — M32-5 |
@@ -137,6 +140,8 @@
 
 **Q1 — Quel référentiel comptable ?** Le Cameroun applique le référentiel comptable de l'espace économique auquel il appartient. Le plan de comptes, les états obligatoires et le format des déclarations en découlent. **À faire établir par un comptable local avant toute mise en production** — c'est le prérequis de tout le module, et je ne consigne ici aucune donnée chiffrée pour la même raison qu'en [D-027](../../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun).
 
-**Q2 — Le produit tient-il la comptabilité, ou l'alimente-t-il ?** Deux ambitions très différentes. Tenir une comptabilité complète — états légaux, liasse, déclarations — est un métier en soi. **Alimenter** un logiciel comptable existant par un export propre est beaucoup plus rapide à livrer et suffit à la majorité des établissements. *Ma recommandation : livrer d'abord un déversement exhaustif et un export irréprochable, et ne construire les états complets que si un client le demande.* **C'est l'arbitrage le plus structurant de ce module.**
+*Question tranchée* : le produit **alimente** la comptabilité, il ne la tient pas ([D-036](../../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres)). Le raccordement prime sur la profondeur : compléter le déversement de la caisse, des achats et des stocks passe avant toute fonction comptable nouvelle.
 
-**Q3 — Qui est comptable dans un petit établissement ?** Souvent un cabinet externe. *Ma recommandation : prévoir un rôle de consultation et d'export dédié à un intervenant externe, sans droit d'écriture* — cohérent avec le catalogue de rôles fermé ([D-021](../../00-vision/journal-decisions.md#d-021--catalogue-de-rôles-fermé-affinable-par-retrait-seulement)).
+**Q2 — Quel format d'export ?** Il dépend des logiciels réellement utilisés par les cabinets comptables locaux. *Ma recommandation : un format tabulaire standard et documenté, plus un ou deux formats natifs des logiciels les plus répandus sur le marché cible.* **À établir par enquête auprès des premiers clients.**
+
+**Q3 — Quelle fréquence de déversement ?** En temps réel à chaque opération, ou par lot quotidien ? *Ma recommandation : écriture produite en temps réel, export par lot à la demande* — cela garantit l'exhaustivité sans imposer un rythme au comptable.

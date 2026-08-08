@@ -678,6 +678,66 @@ Le **niveau de fidélité** (bronze, argent, or...) se comporte différemment du
 
 ---
 
+### D-036 — La comptabilité alimente un logiciel externe, elle ne tient pas les livres
+
+**Statut** : Acté
+
+**Contexte** — Le module M32 est aujourd'hui à l'état d'amorce : un plan de comptes, un journal, un lettrage. Manquent le grand livre, la balance, le rapprochement bancaire, les périodes comptables, les immobilisations et les budgets. Deux ambitions très différentes se présentaient : **tenir** une comptabilité complète, ou **l'alimenter**.
+
+**Décision** — Le produit **alimente** la comptabilité, il ne la tient pas.
+
+Ce qui est construit :
+
+| Livrable | Contenu |
+|---|---|
+| **Déversement exhaustif** | Toute opération financière — facturation, caisse, achats, stocks, paie — produit son écriture. **Aucune ne reste hors comptabilité** |
+| **Traçabilité de bout en bout** | Chaque écriture référence son opération d'origine : on remonte de l'écriture au séjour, à la facture, au mouvement de caisse |
+| **Export irréprochable** | Format standard, complet, rejouable, vers le logiciel comptable du client ou de son cabinet |
+| **Comptes auxiliaires** | Suivi des comptes clients et fournisseurs, avec lettrage |
+| **Immutabilité** | Aucune écriture validée n'est supprimée ni modifiée |
+
+Ce qui n'est **pas** construit : états légaux, liasse fiscale, déclarations, immobilisations, budgets, rapprochement bancaire complet.
+
+**Conséquences** —
+
+- **Le raccordement prime sur la profondeur.** L'écart le plus grave de M32 n'est pas l'absence d'états — c'est que **caisse, achats et stocks ne déversent pas**. Une comptabilité incomplète est plus dangereuse qu'une comptabilité absente : elle donne une fausse assurance.
+- Le périmètre se livre en une fraction du temps qu'exigerait une comptabilité complète, et couvre le besoin réel de la majorité des établissements — dont la comptabilité est tenue par un cabinet externe.
+- Un **rôle de consultation et d'export sans droit d'écriture** est nécessaire pour l'intervenant comptable externe, dans le catalogue fermé ([D-021](#d-021--catalogue-de-rôles-fermé-affinable-par-retrait-seulement)).
+- La qualité de l'export devient un **critère de mise en production** : un export incomplet ou non rejouable rend le produit inutilisable pour son comptable, donc pour lui.
+- La décision est **révisable sans reprise** : un déversement exhaustif et tracé est le prérequis d'une comptabilité complète. Construire l'alimentation d'abord ne ferme aucune porte.
+
+**Point à établir en préalable** — Le référentiel comptable applicable au Cameroun détermine le plan de comptes, la nature des journaux et le format d'export attendu. **À faire établir par un comptable local avant tout développement**, pour la même raison qu'en [D-027](#d-027--premier-marché--le-cameroun) : je ne consigne aucune donnée chiffrée ni aucun plan de comptes dans cette documentation.
+
+---
+
+### D-037 — Périmètre des modules transverses : trois réductions, deux reports, une priorité
+
+**Statut** : Acté
+
+**Contexte** — Les six derniers modules — RH, sécurité physique, RSE, marketing, décisionnel, intelligence artificielle — sont tous absents du code, sauf le décisionnel réduit à une amorce. Avant de les documenter, il fallait évaluer lesquels servent réellement le produit **au stade actuel**, compte tenu du marché cible, du fait que le client ne se connecte pas, et de l'état des modules d'exploitation.
+
+**Critère appliqué** — Un module transverse ne se justifie que si l'une de ces conditions est vraie : un module d'exploitation en dépend pour fonctionner · il porte une obligation réglementaire · il crée une valeur quotidienne mesurable pour l'exploitant. Aucune des trois n'est satisfaite par « c'est dans les specs ».
+
+**Décision, module par module**
+
+| Module | Verdict | Raison |
+|---|---|---|
+| **M40 — Décisionnel** | **Priorité haute** | C'est le seul module du groupe dont dépend un niveau entier : **sans lui, le portail Groupe n'a rien à afficher**. Et le tableau de bord d'établissement — occupation, prix moyen, revenu par chambre — est un besoin quotidien du directeur, pas un confort |
+| **M35 — Ressources humaines** | **Réduit** au **planning de service** et à la **présence** | M15 en dépend explicitement : le plan de nettoyage doit tenir compte de l'effectif réellement disponible. Le reste — contrats, congés, évaluations, paie — est un métier en soi, déjà couvert par un outil ou par le papier chez la plupart des exploitants |
+| **M36 — Sécurité physique** | **Réduit** au **registre d'incidents** et aux **objets trouvés** | Ces deux registres sont utiles, peu coûteux, et sont en réalité une main courante spécialisée. Le contrôle d'accès par badge dépend d'intégrations matérielles qui ne sont pas engagées |
+| **M37 — RSE** | **Hors périmètre** | Les certifications environnementales ne sont pas déterminantes commercialement sur le marché cible. Ses deux éléments utiles sont réaffectés : l'option de refus du changement de linge est une règle de M15, et le suivi des consommations d'eau et d'énergie relève du **contrôle de gestion** — donc de M40 —, pas de la RSE |
+| **M38 — Marketing automation** | **Différé** | Il dépend de segments (M24) et de canaux (M41) qui n'existent pas, et suppose un consentement encadré. Surtout : sur un marché où la relation client est physique et où le client ne se connecte pas, l'automatisation marketing est prématurée |
+| **M42 — Intelligence artificielle** | **Hors périmètre V1** | Les trois cas d'usage prioritaires des specs sont inopérants ici : une recommandation tarifaire sans historique produit du bruit, un assistant conversationnel client est sans objet ([D-029](#d-029--le-client-hébergé-ne-se-connecte-pas-au-système)), et un score de propension sur trois séjours n'a aucune valeur prédictive |
+
+**Conséquences** —
+
+- **Les six modules restent documentés**, au même niveau d'exigence que les autres, avec leur statut de périmètre en tête de fiche — même règle qu'en [D-028](#d-028--le-booking-engine-m11-est-documenté-mais-son-implémentation-est-différée). Un module réduit ou différé est un module dont on connaît la place, pas un module oublié.
+- **Les réductions ne sont pas des amputations mais des recentrages** : M35 conserve exactement ce dont l'exploitation a besoin, M36 conserve les deux registres qui servent tous les jours. C'est la même logique qu'en [D-036](#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres) — livrer le raccordement utile plutôt que la profondeur inutilisée.
+- **M40 change de statut** : de module de pilotage secondaire, il devient un prérequis du niveau Groupe. Il doit être construit tôt, pas en fin de parcours.
+- Les règles des specs ainsi écartées sont **listées explicitement dans chaque fiche**, pour qu'une reprise ultérieure sache quoi réactiver.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

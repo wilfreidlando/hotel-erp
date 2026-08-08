@@ -1,6 +1,6 @@
 # Fiches modules
 
-> **Statut** : lot 14 terminé — 36 fiches sur 42
+> **Statut** : ✅ **42 fiches sur 42** — lots 15 et 16 terminés
 > **Dernière mise à jour** : 8 août 2026
 
 ---
@@ -118,14 +118,37 @@ M41 arrive tôt et en version minimale parce que M6 et M7 déclenchent déjà le
 | **M33** — Achats | [M33](M33-achats.md) | **Le module le plus complet du système** |
 | **M34** — Stocks | [M34](M34-stocks.md) | **Le module le mieux conçu du système** |
 
-## Les 6 modules restants
+## RH, sûreté, RSE — lot 15
 
-À produire aux lots 15 et 16.
+| Module | Fiche | Périmètre |
+|---|---|---|
+| **M40** — Business intelligence | [M40](M40-business-intelligence.md) | ⬆ **Priorité haute** — prérequis du niveau Groupe |
+| **M35** — Ressources humaines | [M35](M35-ressources-humaines.md) | ✂ Réduit au planning et à la présence |
+| **M36** — Sécurité physique | [M36](M36-securite-physique.md) | ✂ Réduit aux incidents et objets trouvés |
+| **M37** — RSE | [M37](M37-rse.md) | ⏹ Hors périmètre — éléments réaffectés |
 
-| Lot | Modules |
-|---|---|
-| 15 | M35 RH · M36 Sécurité physique · M37 RSE |
-| 16 | M38 Marketing · M40 BI · M42 IA |
+## Pilotage & intelligence — lot 16
+
+| Module | Fiche | Périmètre |
+|---|---|---|
+| **M38** — Marketing automation | [M38](M38-marketing-automation.md) | ⏸ Implémentation différée |
+| **M42** — Intelligence artificielle | [M42](M42-intelligence-artificielle.md) | ⏹ Hors périmètre V1 |
+
+---
+
+## Statut de périmètre — vue d'ensemble
+
+Six modules sur 42 ne sont pas engagés au périmètre actuel. Tous restent documentés au même niveau d'exigence ([D-037](../../00-vision/journal-decisions.md#d-037--périmètre-des-modules-transverses--trois-réductions-deux-reports-une-priorité), [D-028](../../00-vision/journal-decisions.md#d-028--le-booking-engine-m11-est-documenté-mais-son-implémentation-est-différée), [D-029](../../00-vision/journal-decisions.md#d-029--le-client-hébergé-ne-se-connecte-pas-au-système)).
+
+| Module | Statut | Ce qui déclencherait sa reprise |
+|---|---|---|
+| **M11** Booking Engine | ⏸ Différé | Un poids réel des agences en ligne |
+| **M29** Self-service client | ⏹ Hors périmètre | La charge de réception devenant le facteur limitant |
+| **M35** RH | ✂ Réduit | L'usage quotidien des plannings |
+| **M36** Sécurité physique | ✂ Réduit | Une intégration de contrôle d'accès |
+| **M37** RSE | ⏹ Hors périmètre | Une clientèle exigeant une certification |
+| **M38** Marketing | ⏸ Différé | Une saison d'historique + un canal externe |
+| **M42** IA | ⏹ Hors périmètre V1 | Deux saisons sur trois établissements |
 
 ---
 
