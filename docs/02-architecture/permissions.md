@@ -76,11 +76,15 @@ Le catalogue est **global et stable** : les rôles portent partout le même nom 
 
 ### Périmètre plateforme
 
-| Rôle | Ce qu'il fait |
-|---|---|
-| **Super administrateur** | Administration complète de la plateforme : groupes, plans, souscriptions, validation des créations d'établissements, comptes de l'équipe éditeur, configuration globale |
-| **Support plateforme** | Traite les demandes de support. Peut demander et exercer un [accès support](#8-laccès-support-de-léditeur). Ne modifie ni les plans ni les souscriptions |
-| **Commercial éditeur** | Consultation des groupes clients, des souscriptions et des indicateurs business. Aucun accès d'exploitation, y compris en support |
+| Rôle | Ce qu'il fait | Accès support possible |
+|---|---|---|
+| **Super administrateur** | Administration complète de la plateforme : groupes, plans, souscriptions, validation des créations d'établissements, composition de l'équipe éditeur, configuration globale | Oui |
+| **Support plateforme** | Traite les demandes de support client. Consulte le journal d'audit d'exploitation. Ne modifie ni les plans ni les souscriptions | Oui — c'est son métier |
+| **Finance éditeur** | Souscriptions, facturation SaaS, relances, export comptable. Peut suspendre un groupe pour impayé | Non |
+| **Commercial éditeur** | Groupes clients, pipeline, indicateurs business (MRR, ARR), création d'environnements de démonstration | Non |
+| **Ingénierie plateforme** | Journal d'audit technique, indicateurs de fonctionnement, activation de fonctionnalités. Aucun accès à la facturation | Oui — diagnostic technique uniquement |
+
+**Règle A4bis** — Le rôle plateforme est **exclusif** : un membre de l'équipe éditeur en détient exactement un. Il n'y a pas de cumul de rôles au périmètre plateforme, contrairement aux périmètres groupe et établissement.
 
 ### Périmètre groupe
 
@@ -196,9 +200,22 @@ Application de [D-008](../00-vision/journal-decisions.md#d-008--laccès-de-lédi
 
 **Règle A12** — Hors accès support, le portail éditeur ne présente que des **compteurs agrégés** et des données de souscription. Jamais une réservation, jamais une fiche client, jamais un folio.
 
-**Règle A13** — Un accès support ne permet **jamais** d'agir à la place du client sur une opération engageant de l'argent ou une donnée personnelle : encaisser, émettre une facture, anonymiser une fiche, lever une liste noire. Le diagnostic est en lecture ; toute correction passe par une action du client ou par une opération technique documentée et validée par lui.
+**Règle A13** — Un accès support est **en lecture seule**. Il ne permet **jamais** d'agir à la place du client sur une opération engageant de l'argent ou une donnée personnelle : encaisser, émettre une facture, anonymiser une fiche, lever une liste noire, modifier une réservation. Le diagnostic est en lecture ; toute correction passe par une action du client, ou par une opération technique documentée et validée par lui.
 
-*Zones ouvertes* : durée maximale par défaut, possibilité de prolongation, forme exacte de la notification au client, existence ou non d'un consentement préalable du client. À trancher au lot 4.
+**Règle A14** — **L'usurpation d'identité est interdite.** Un intervenant plateforme n'agit jamais *sous le compte* d'un utilisateur du client. S'il a besoin de voir ce que voit cet utilisateur, il exerce un accès support sous **sa propre identité**, avec les permissions de lecture correspondantes. Toute trace laissée dans le système porte le nom de l'intervenant plateforme, jamais celui du client.
+
+> Cette règle vise un mécanisme existant dans le code, où le rôle de support est décrit comme pouvant « impersonner un utilisateur ». Une action tracée au nom du client alors qu'elle a été faite par l'éditeur détruit la valeur probante du journal d'audit et rend toute contestation client impossible à arbitrer.
+
+**Règle A15** — Paramètres de l'accès support, arbitrés ([D-012](../00-vision/journal-decisions.md#d-012--paramètres-de-laccès-support-de-léditeur)) :
+
+| Paramètre | Valeur retenue |
+|---|---|
+| Durée par défaut | **24 heures**, expiration automatique |
+| Prolongation | Possible, par un **nouvel accord explicite** du client — jamais tacite |
+| Déclenchement | **Accord préalable du client** requis |
+| Procédure d'urgence | Ouverture sans accord préalable possible en cas d'incident bloquant avéré, avec **notification immédiate** au client et **motif obligatoire**. Réservée au Super administrateur, journalisée comme telle |
+| Portée | **Lecture seule** (A13), limitée à l'établissement concerné par la demande |
+| Visibilité | Le client voit l'accès en cours et l'historique des accès passés |
 
 ---
 
@@ -213,11 +230,11 @@ Les specs évoquent un « droit de consolidation explicitement accordé » perme
 | Directeur multi-sites | Exploiter effectivement deux établissements |
 | Personnel mutualisé | Un agent intervenant sur deux établissements proches |
 
-**Règle A14** — Aucun de ces cas ne se traite par un élargissement du périmètre. Ils se traitent **tous** par des habilitations multiples : l'utilisateur reçoit une habilitation dans chaque établissement où il doit agir, avec le rôle adapté à chacun.
+**Règle A16** — Aucun de ces cas ne se traite par un élargissement du périmètre. Ils se traitent **tous** par des habilitations multiples : l'utilisateur reçoit une habilitation dans chaque établissement où il doit agir, avec le rôle adapté à chacun.
 
-**Règle A15** — Le transfert inter-établissements n'est pas une lecture croisée mais **une opération encadrée** : elle s'exécute avec l'accord des deux établissements et laisse une trace dans les deux.
+**Règle A17** — Le transfert inter-établissements n'est pas une lecture croisée mais **une opération encadrée** : elle s'exécute avec l'accord des deux établissements et laisse une trace dans les deux.
 
-**Règle A16** — Le cumul d'habilitations ne crée jamais de vue fusionnée. Un utilisateur habilité dans trois établissements travaille dans trois contextes distincts, et sait toujours dans lequel il se trouve.
+**Règle A18** — Le cumul d'habilitations ne crée jamais de vue fusionnée. Un utilisateur habilité dans trois établissements travaille dans trois contextes distincts, et sait toujours dans lequel il se trouve.
 
 ---
 
@@ -262,7 +279,8 @@ Constatés le 8 août 2026, en lecture seule.
 | **P-É1** | Une habilitation exige **obligatoirement un établissement**. Le catalogue déclare pourtant un rôle d'administrateur de groupe, qui n'est donc attribuable qu'établissement par établissement. **Le responsable de groupe n'est pas représentable, et le périmètre groupe n'existe pas.** | **Bloquant** | [§2](#2-les-trois-périmètres-dhabilitation), A1 |
 | **P-É2** | **Deux modèles d'habilitation coexistent** : un rôle stocké en texte libre sur le rattachement utilisateur-établissement, et un modèle rôles/permissions structuré. Deux sources de vérité sur « quel rôle a cet utilisateur ici », sans règle de préséance. | **Élevée** | A2, [P13](../00-vision/principes-directeurs.md#p13--le-vocabulaire-est-figé) |
 | **P-É3** | Le compte éditeur dispose d'un **contournement global et permanent** de l'isolation, sans motif, sans durée, sans visibilité côté client. | **Élevée** | S1 → S4, A11 |
-| **P-É4** | Un type d'acteur supplémentaire existe (accès multi-tenants contractuel), absent des specs et du modèle cible, avec sa propre logique de contournement. | **Moyenne** | [§2](#2-les-trois-périmètres-dhabilitation) |
+| **P-É4** | Le rôle de support éditeur est décrit dans le code comme pouvant **« impersonner un utilisateur »** du client. Une action tracée au nom du client alors qu'elle a été faite par l'éditeur détruit la valeur probante du journal d'audit. | **Élevée** | A14 |
+| **P-É4bis** | L'ADR-0020 §4 décrit un acteur « vendor staff » comme un accès contractuel à un sous-ensemble de tenants, via un indicateur sur le rattachement utilisateur-établissement. **Cette description est fausse** : cet indicateur n'existe pas, et le code désigne en réalité par ce terme les rôles internes de l'équipe éditeur. | **Documentaire** | — |
 | **P-É5** | Aucun mécanisme de **seuil de validation** avec circuit d'approbation n'est relié aux permissions sensibles. | **Moyenne** | A8, A9, A10 |
 | **P-É6** | Les droits du **terminal** ne sont pas croisés avec ceux de l'utilisateur : le terminal sert à l'authentification et à la synchronisation, pas à restreindre l'action. | **Moyenne** | T3 |
 | **P-É7** | Le catalogue des rôles est plus pauvre que les besoins métier documentés : pas de chef de réception, de night auditor, de responsable de point de vente, de directeur financier, de responsable qualité, ni aucun rôle de périmètre groupe. | **Faible** | [§4](#4-catalogue-des-rôles) |
@@ -270,6 +288,8 @@ Constatés le 8 août 2026, en lecture seule.
 ---
 
 ## 12. Zones ouvertes — arbitrages demandés
+
+*Question tranchée* : le « vendor staff » n'est pas un quatrième acteur — voir [D-011](../00-vision/journal-decisions.md#d-011--le-vendor-staff-nest-pas-un-quatrième-acteur-cest-le-catalogue-de-rôles-du-périmètre-plateforme). Le catalogue plateforme du [§4](#périmètre-plateforme) intègre désormais ses cinq rôles.
 
 ### Q1 — Le responsable de groupe peut-il désigner autre chose que le directeur ?
 

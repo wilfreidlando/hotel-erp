@@ -201,6 +201,23 @@ Un concept porte **un seul nom**, dans la documentation, dans les échanges et d
 
 ---
 
+## P14 — La séparation des trois niveaux est structurelle, pas seulement conceptuelle
+
+Les trois niveaux ne sont pas seulement cloisonnés dans les écrans : ils constituent **trois parties distinctes du système**. Ce qu'ils partagent est partagé **délibérément**, jamais par commodité.
+
+**Ce que cela interdit :**
+- Un écran ou un service qui change de comportement selon le niveau de l'utilisateur qui l'appelle.
+- Un mécanisme transversal qui contourne le cloisonnement « pour un cas particulier ».
+- Greffer une fonctionnalité d'un niveau dans la partie d'un autre parce que c'est plus rapide.
+
+**Pourquoi ce principe existe :** une règle de cloisonnement qui ne s'appuie sur aucune frontière structurelle finit toujours par être contournée « juste cette fois ». La frontière doit être un fait, pas une intention.
+
+**Coût assumé :** une part de duplication apparente entre les trois parties. Elle est acceptée : la fusion de deux niveaux dans un même composant est précisément le mécanisme par lequel le cloisonnement se perd.
+
+Détail dans [`docs/02-architecture/separation-des-portails.md`](../02-architecture/separation-des-portails.md).
+
+---
+
 ## Documents liés
 
 - [Vision produit](vision-produit.md) — d'où découlent ces principes

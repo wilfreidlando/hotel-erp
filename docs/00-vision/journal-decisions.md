@@ -172,6 +172,55 @@ Deux erreurs de même nature subsistent dans `AGENTS.md` (racine), à corriger l
 
 ---
 
+### D-011 — Le « vendor staff » n'est pas un quatrième acteur : c'est le catalogue de rôles du périmètre plateforme
+
+**Statut** : Acté
+
+**Contexte** — L'ADR-0020 §4 décrit un acteur « vendor staff » comme des utilisateurs à accès contractuel sur un sous-ensemble de tenants, matérialisé par un indicateur sur le rattachement utilisateur-établissement. Cet acteur n'apparaît dans aucune des trois specs et ne figurait pas dans la cible à trois niveaux. La question posée était : le supprimer, le rattacher au groupe, ou le documenter comme quatrième acteur.
+
+**Analyse du code** — La description de l'ADR est **fausse**. L'indicateur qu'elle décrit n'existe pas. Ce que le code appelle « vendor staff », ce sont les **membres de l'équipe de l'éditeur** eux-mêmes, porteurs d'un rôle interne parmi cinq (administration, commercial, support, finance, ingénierie), qui détermine à quelles pages du portail éditeur ils accèdent. Un écran de gestion d'équipe existe déjà côté interface.
+
+**Décision** — Il n'y a pas de quatrième acteur. Ce mécanisme **est** le catalogue de rôles du périmètre plateforme défini au lot 3. Le catalogue documentaire, qui ne comptait que trois rôles, est enrichi pour intégrer les cinq : **Super administrateur, Support plateforme, Finance éditeur, Commercial éditeur, Ingénierie plateforme**. Le rôle au périmètre plateforme est exclusif — un membre en détient exactement un.
+
+**Conséquences** — Aucune suppression de code n'est requise : le mécanisme est légitime, c'est sa documentation qui était fausse. L'ADR-0020 §4 doit être corrigé lors de sa réécriture. Deux constats issus de l'analyse sont conservés comme écarts : la capacité d'usurpation d'identité attribuée au rôle de support (voir D-012), et le fait que seuls trois des cinq rôles ont un besoin légitime d'accès support.
+
+---
+
+### D-012 — Paramètres de l'accès support de l'éditeur
+
+**Statut** : Acté — complète [D-008](#d-008--laccès-de-léditeur-aux-données-dexploitation-est-limité-au-support-tracé)
+
+**Contexte** — D-008 a fixé le cadre (motivé, limité dans le temps, tracé, visible du client) mais laissé trois points d'exécution ouverts : la durée, le mode de consentement, et l'étendue exacte des droits. L'analyse du code a par ailleurs révélé que le rôle de support est décrit comme pouvant « impersonner un utilisateur » du client.
+
+**Décision** —
+
+| Paramètre | Valeur retenue | Raison |
+|---|---|---|
+| Durée par défaut | **24 heures**, expiration automatique | Couvre un cycle de support complet sans devenir un accès permanent de fait |
+| Prolongation | Par **nouvel accord explicite**, jamais tacite | Une prolongation automatique reconstituerait l'accès permanent qu'on veut éviter |
+| Déclenchement | **Accord préalable du client** | Le client reste maître de ses données ; la notification *a posteriori* place le client devant le fait accompli |
+| Urgence | Ouverture sans accord possible en cas d'**incident bloquant avéré**, avec notification immédiate et motif obligatoire, réservée au Super administrateur | Sans cette porte, un incident de production bloquerait le support au moment où le client en a le plus besoin |
+| Portée | **Lecture seule**, limitée à l'établissement concerné | Une écriture par l'éditeur dans les données du client engage une responsabilité qu'aucune des deux parties ne veut porter |
+| Usurpation d'identité | **Interdite** | Une action tracée au nom du client alors qu'elle a été faite par l'éditeur détruit la valeur probante du journal d'audit et rend toute contestation client inarbitrable |
+
+**Conséquences** — Écart significatif avec le mécanisme actuel, permanent, sans motif, sans durée, invisible du client, et doté d'une capacité d'usurpation. La réécriture de l'ADR-0020 devra couvrir l'ensemble.
+
+---
+
+### D-013 — Les trois niveaux sont structurellement séparés dans le code
+
+**Statut** : Acté
+
+**Contexte** — Le cloisonnement des trois niveaux est aujourd'hui une règle métier ([P5](principes-directeurs.md#p5--trois-portails-trois-périmètres-cloisonnés)) sans traduction structurelle : le code actuel mélange les niveaux. Le seul écran de consolidation groupe est une page greffée dans le portail établissement, qui contourne l'isolation ; l'accès de l'éditeur est un contournement transversal appliqué à toutes les routes d'exploitation. Une règle métier qui ne s'appuie sur aucune frontière structurelle finit toujours par être contournée « juste cette fois ».
+
+**Décision** — Les trois niveaux constituent **trois parties distinctes du code**, côté interface comme côté service. Le partage entre elles est possible mais **délibéré et explicite** : on partage ce qui est réellement le même concept, jamais par commodité.
+
+Le détail est documenté dans [`docs/02-architecture/separation-des-portails.md`](../02-architecture/separation-des-portails.md) : ce qui est séparé, ce qui est partageable, ce qui est interdit, et comment on vérifie.
+
+**Conséquences** — La règle devient vérifiable mécaniquement plutôt que par vigilance humaine. Coût assumé : une part de duplication apparente entre les trois parties, acceptée parce que la fusion de deux niveaux dans un même composant est précisément le mécanisme par lequel le cloisonnement se perd.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.
