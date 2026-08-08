@@ -77,6 +77,17 @@ Un composant n'entre dans le socle partagé que s'il satisfait **les trois** cri
 - **Un utilisateur d'un autre niveau peut-il l'atteindre ?**
 - **Une règle métier s'est-elle glissée dans cet écran ?**
 
-## Référence
+## 7. Adaptativité — ne jamais figer
 
-`docs/03-developpement/ui-ux.md` — cadrage complet, composants métier attendus, accessibilité, zones ouvertes.
+Une surface n'est **pas** figée à une largeur. On ne sait pas sur quel matériel travaillera le client : téléphone, tablette 7 ou 13 pouces, poste de caisse, portable 13 pouces, écran 27.
+
+- Ce qui distingue les surfaces est le **contexte d'usage**, pas la taille d'écran
+- Un poste de caisse large reste un **terminal** : cibles tactiles, action dominante
+- Une surface étroite **réorganise** son contenu ; elle ne le tronque jamais
+- Sur bureau, un tableau trop large **priorise ses colonnes** ; il ne déborde pas la page
+
+## Références
+
+- `docs/03-developpement/ui-ux.md` — surfaces, états, adaptativité, accessibilité
+- `docs/03-developpement/direction-visuelle.md` — palette, typographie, échelles, mouvement
+- Skill `frontend-design` — méthode de direction visuelle. **L'invoquer avant de concevoir un écran nouveau**, pas pour reprendre un écran existant conforme à la direction

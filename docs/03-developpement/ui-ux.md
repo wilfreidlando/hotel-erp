@@ -9,9 +9,24 @@
 
 ## 1. Le principe fondateur
 
-> **Ce produit n'est pas une application avec des écrans adaptés à la taille de l'appareil. Ce sont quatre surfaces distinctes, pour quatre contextes d'usage qui n'ont presque rien en commun.**
+> **Quatre surfaces distinctes, chacune pleinement adaptative.**
 
-C'est l'erreur de conception la plus coûteuse à rattraper, et celle que le code actuel commet : traiter le terminal de réception comme une version étroite du back-office.
+Deux idées qui ne s'opposent pas, et qu'il faut tenir ensemble :
+
+**Les surfaces sont distinctes.** Le terminal de réception n'est pas une version étroite du back-office : usages différents, publics différents, contraintes physiques différentes. C'est l'erreur que commet le code actuel.
+
+**Chaque surface est adaptative.** On ne sait pas sur quel matériel travailleront les clients — une tablette de 7 ou de 13 pouces, un poste de caisse, un ordinateur portable de 13 pouces ou un écran de 27. **Aucune surface n'est figée à une largeur.**
+
+| Surface | Plage d'appareils réellement attendue |
+|---|---|
+| **Portail éditeur** | Ordinateur portable → grand écran. Tablette en consultation |
+| **Portail groupe** | Ordinateur portable → grand écran. **Tablette en mobilité, cas réel** — un dirigeant consulte ses chiffres en déplacement |
+| **Back-office établissement** | Ordinateur portable → grand écran. Tablette pour les usages de direction |
+| **Terminal** | **Téléphone → tablette → poste de caisse**. La plage la plus large et la plus incertaine |
+
+**Règle U0** — Aucune surface n'impose de largeur minimale au-delà de laquelle elle cesse de fonctionner. Une surface trop étroite **réorganise** son contenu ; elle ne le tronque pas et ne le rend pas inaccessible.
+
+**Ce qui distingue les surfaces n'est donc pas la taille d'écran, c'est le contexte d'usage** — et c'est lui qui détermine la densité, l'échelle et la hiérarchie, à taille d'écran égale. Un poste de caisse de 15 pouces reste un terminal : cibles tactiles généreuses, une action dominante. Un ordinateur portable de 13 pouces reste un back-office : densité élevée, navigation profonde.
 
 | Surface | Qui | Où, dans quelles conditions |
 |---|---|---|
@@ -117,9 +132,13 @@ Application directe des trois critères de partage ([S1, S2, S3](../02-architect
 
 ---
 
-## 6. Deux échelles, pas une
+## 6. Deux échelles, et chacune adaptative
 
-C'est la traduction concrète du §1. Les jetons de design sont communs ; **leur échelle d'application ne l'est pas**.
+C'est la traduction concrète du §1. Les jetons de design sont communs ; **leur échelle d'application dépend du contexte d'usage, pas de la taille d'écran**.
+
+**Règle U16bis** — L'échelle est déterminée par la **surface**, pas par la largeur. Un terminal sur grand écran garde ses cibles tactiles et son action dominante. Un back-office sur tablette garde sa densité.
+
+**Règle U16ter** — À l'intérieur d'une surface, la mise en page **s'adapte en continu** : réorganisation des colonnes, repli de la navigation, empilement des blocs. Aucune rupture brutale, aucun contenu perdu, aucun défilement horizontal de page.
 
 | | Surfaces de bureau | Terminal |
 |---|---|---|
@@ -131,7 +150,9 @@ C'est la traduction concrète du §1. Les jetons de design sont communs ; **leur
 | **Navigation** | Latérale persistante, profonde | **Plate, peu de niveaux, retour toujours accessible** |
 | **Tableaux** | Nombreuses colonnes | **Cartes empilées, jamais de défilement horizontal** |
 
-**Règle U16** — Le terminal n'affiche **jamais** un tableau à défilement horizontal. Une ligne de tableau devient une carte.
+**Règle U16** — Le terminal n'affiche **jamais** un tableau à défilement horizontal. Une ligne de tableau devient une carte — **à toute largeur**, y compris sur un poste de caisse large.
+
+**Règle U16quater** — Sur les surfaces de bureau, un tableau trop large **priorise ses colonnes** : les colonnes essentielles restent, les secondaires se replient dans un détail. Il ne déborde jamais la page.
 
 ---
 
@@ -207,6 +228,7 @@ Constatés le 8 août 2026.
 | # | Écart | Gravité |
 |---|---|---|
 | **U-É1** | **Une seule échelle d'interface.** Le terminal est traité comme une version étroite du back-office : mêmes densités, mêmes cibles, mêmes tableaux | **Élevée** |
+| **U-É1bis** | L'adaptativité n'est pas systématique : plusieurs écrans supposent une largeur de bureau et se dégradent mal en dessous | **Élevée** |
 | **U-É2** | **Aucun indicateur de synchronisation.** L'état de la file d'attente est invisible — c'est ce qui a rendu la rupture du circuit de remontée indétectable | **Élevée** |
 | **U-É3** | Une seule enveloppe de niveau existe réellement — celle de l'éditeur. Le groupe n'a **aucune** enveloppe, et son unique écran est greffé dans le back-office établissement | **Bloquante** |
 | **U-É4** | Les **états obligatoires** ne sont pas systématiquement traités : plusieurs écrans n'ont ni état vide utile, ni état hors-ligne, ni état de droit refusé | **Moyenne** |
