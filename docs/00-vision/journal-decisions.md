@@ -221,6 +221,128 @@ Le détail est documenté dans [`docs/02-architecture/separation-des-portails.md
 
 ---
 
+### D-014 — Mandat de mise en service : l'accompagnement à l'installation est une habilitation, pas une exception
+
+**Statut** : Acté
+
+**Contexte** — Les specs décrivent un onboarding où l'éditeur crée le premier établissement et configure les accès, rôles et intégrations du client. C'est incompatible avec les interdits du niveau Super Admin. Le besoin commercial reste réel : un client qui signe veut une plateforme prête à l'emploi, pas un formulaire vide, et n'a pas les compétences pour l'installer seul le premier jour.
+
+**Décision** — Un **mandat de mise en service** : habilitation temporaire, explicite, **accordée par le responsable de groupe** à un intervenant de l'éditeur. Elle est limitée à la **configuration** — structure physique, référentiels, rôles initiaux, intégrations, modèles de documents — et **exclut toute donnée d'exploitation et toute opération financière**. Elle expire à une date convenue et est entièrement tracée.
+
+**Conséquences** — Le modèle tient sans exception : c'est une habilitation de plus, accordée par le client, révocable par lui. Les deux alternatives ont été écartées : l'interdiction stricte reporte sur le client une charge d'installation qu'il ne peut pas assumer ; un accès de configuration permanent recréerait le contournement supprimé par D-008.
+
+Le mandat de mise en service se distingue de l'[accès support](#d-012--paramètres-de-laccès-support-de-léditeur) sur trois points : il autorise l'écriture, il porte sur la configuration et non sur l'exploitation, et sa durée se compte en semaines et non en heures.
+
+---
+
+### D-015 — La résiliation coupe l'accès sans supprimer les données
+
+**Statut** : Acté
+
+**Contexte** — La fin de vie d'un groupe client n'était pas définie : durée de conservation, restitution, suppression.
+
+**Décision** — À la résiliation, le groupe **perd l'accès à la plateforme**. Ses données sont **conservées**, non supprimées. Aucune procédure de destruction automatique n'est engagée.
+
+**Conséquences** — Simple, réversible, et protecteur : un client qui revient retrouve son état. Cela protège aussi le client sur ses obligations légales de conservation, qui pèsent sur lui et non sur l'éditeur — factures et fiches de police se conservent plusieurs années selon les juridictions.
+
+**Point à régler avant la mise en production commerciale** : une conservation sans limite entre en tension avec le principe de limitation de la durée de conservation du RGPD. Il faudra fixer contractuellement une durée maximale et les modalités de restitution au client. Ce point est **signalé, non tranché** : il relève du contrat commercial autant que de la technique.
+
+---
+
+### D-016 — Les quotas de notifications et de stockage sont globaux au groupe
+
+**Statut** : Acté — complète [D-007](#d-007--la-souscription-est-rattachée-au-groupe-et-porte-un-quota-détablissements)
+
+**Contexte** — Le quota d'établissements est nécessairement au groupe puisque la souscription y est rattachée. Restait à décider si les quotas de notifications et de stockage sont globaux au groupe ou alloués par établissement.
+
+**Décision** — **Globaux au groupe.** Le groupe consomme un volume unique, qu'il répartit librement entre ses établissements.
+
+**Conséquences** — Cohérent avec D-007 et plus simple commercialement : une seule ligne de quota à négocier et à facturer. Le groupe garde la liberté d'allouer selon la saisonnalité et la taille de chaque établissement. La consommation reste **ventilable par établissement** ([P3](principes-directeurs.md#p3--toute-donnée-consolidée-est-traçable-jusquà-son-établissement)), ce qui permet au groupe d'identifier un établissement qui consomme anormalement.
+
+Contrepartie assumée : un établissement peut épuiser le quota commun au détriment des autres. Le garde-fou est la règle SA-17 — un dépassement ne bloque jamais une opération d'exploitation critique. La possibilité pour un groupe de fixer des plafonds internes par établissement reste ouverte, et relève du paramétrage groupe, pas du plan commercial.
+
+---
+
+### D-017 — Un établissement ne change pas de groupe
+
+**Statut** : Acté
+
+**Contexte** — Un hôtel vendu, un établissement transféré d'une filiale à une autre : trois options se présentaient — interdire, transférer avec l'historique, ou transférer en coupure.
+
+**Décision** — Un établissement **ne change pas de groupe**. Une cession se traite par **archivage côté cédant** et **création d'un nouvel établissement côté acquéreur**.
+
+**Conséquences** — Les consolidations historiques du groupe cédant restent exactes et stables : le passé ne se réécrit pas quand un actif change de mains. L'acquéreur repart avec un établissement propre, sous sa propre souscription et son propre quota.
+
+Coût assumé : l'historique d'exploitation ne suit pas l'établissement. C'est cohérent avec la réalité juridique — les données d'exploitation d'un hôtel appartiennent à l'exploitant qui les a produites, et leur transmission relève d'un accord de cession explicite, pas d'un bouton dans un logiciel. Si une reprise d'historique est contractuellement convenue, elle se traite comme une **reprise de données**, au même titre qu'une migration depuis un autre système.
+
+---
+
+### D-018 — Publication / adoption, avec propagation assistée
+
+**Statut** : Acté
+
+**Contexte** — Un groupe publie des politiques types, des modèles de documents, des chartes de marque. Fallait-il que l'établissement **référence** directement l'objet du groupe, ou qu'il en **adopte** une instance qui lui appartienne ?
+
+**Décision** — **Publication / adoption.** Le groupe publie un modèle ; l'établissement l'adopte ; l'objet appliqué appartient à l'établissement. Pour éviter le coût d'une propagation manuelle sur un grand nombre d'établissements, la modification d'un modèle groupe déclenche une **proposition de mise à jour** aux établissements qui l'ont adopté — chacun validant.
+
+**Conséquences** — L'autonomie d'exploitation est préservée : une modification au siège ne change jamais silencieusement les conditions d'une réservation en cours. La traçabilité l'est aussi : une réservation peut toujours dire sous quelles conditions exactes elle a été prise. C'est cohérent avec la règle métier existante qui impose, pour toute modification de politique, un choix explicite sur son application aux réservations déjà confirmées (`specs/01-fonctionnel-volume-1.md` §Module 6).
+
+Le groupe peut rendre un modèle **obligatoire** : l'établissement l'adopte alors sans pouvoir le modifier, mais l'objet appliqué reste sien. La limite de ce pouvoir d'imposition reste à préciser — voir [niveau Groupe §12, Q1](../01-metier/niveau-groupe/README.md#12-zones-ouvertes).
+
+---
+
+### D-019 — Le lecteur consolidé descend à l'établissement, jamais au nominatif
+
+**Statut** : Acté
+
+**Contexte** — Le rôle de lecteur consolidé s'adresse à l'actionnariat, à un audit externe, à une direction générale non opérationnelle. Fallait-il lui permettre de descendre au détail par établissement, ou l'arrêter au chiffre consolidé ?
+
+**Décision** — Il **descend jusqu'à l'établissement**, jamais en deçà. Aucun accès au détail nominatif : ni fiche client, ni réservation, ni folio, ni dossier d'employé.
+
+**Conséquences** — [P3](principes-directeurs.md#p3--toute-donnée-consolidée-est-traçable-jusquà-son-établissement) est respecté — un chiffre sans détail accessible n'est pas auditable, et un auditeur qui ne peut pas ouvrir une colonne ne peut pas faire son travail. La confidentialité des personnes est préservée, ce qui est précisément ce qu'attend un observateur externe : comprendre la performance, pas connaître les clients.
+
+---
+
+### D-020 — Le responsable de groupe désigne le directeur d'établissement, et lui seul
+
+**Statut** : Acté
+
+**Contexte** — Fallait-il élargir son pouvoir de désignation à l'administrateur d'établissement, ce qui faciliterait le déploiement d'un nouvel hôtel mais donnerait au siège une prise directe sur la configuration locale ?
+
+**Décision** — **Non.** Le responsable de groupe désigne **uniquement** le directeur d'établissement. Tous les autres rôles d'exploitation sont attribués depuis l'établissement.
+
+**Conséquences** — L'autonomie d'exploitation reste réelle et pas seulement déclarée. Le besoin de déploiement initial est couvert par le [mandat de mise en service](#d-014--mandat-de-mise-en-service--laccompagnement-à-linstallation-est-une-habilitation-pas-une-exception) et par l'exception d'amorçage de [D-022](#d-022--exception-damorçage-à-la-création-dun-établissement).
+
+---
+
+### D-021 — Catalogue de rôles fermé, affinable par retrait seulement
+
+**Statut** : Acté
+
+**Contexte** — Un catalogue fermé garantit qu'un « réceptionniste » signifie la même chose partout, ce qui est précieux pour le support, la formation et la comparaison inter-établissements. Mais un besoin de rôles sur mesure apparaîtra chez les grands groupes.
+
+**Décision** — Le catalogue de rôles est **fermé**. Un établissement peut **affiner un rôle par retrait** — enlever une permission à un rôle chez lui — mais **jamais par ajout**.
+
+**Conséquences** — On ne peut pas créer un réceptionniste qui en fait plus que le rôle standard ; on peut en créer un qui en fait moins. Cela couvre l'essentiel des besoins réels — un hôtel où la réception n'encaisse pas, un autre où elle ne modifie pas les tarifs — sans faire exploser la variabilité ni ouvrir une voie d'élévation de privilège.
+
+Un besoin réel qui n'entre dans aucun rôle fait évoluer le catalogue **pour tous**, jamais pour un client.
+
+---
+
+### D-022 — Exception d'amorçage à la création d'un établissement
+
+**Statut** : Acté — précise [permissions G3](../02-architecture/permissions.md#10-gouvernance--qui-peut-accorder-quoi)
+
+**Contexte** — La règle G3 interdit l'auto-attribution d'habilitation. Elle crée un blocage chez un groupe n'ayant qu'un seul responsable — cas majoritaire chez les clients mono-établissement : personne ne peut lui accorder le rôle de directeur, et il ne peut pas se l'accorder.
+
+**Décision** — Une exception unique et bornée : **à la création d'un établissement**, le responsable de groupe peut **se désigner lui-même directeur** de cet établissement. Cette auto-désignation est tracée et notifiée à l'éditeur. Elle n'est possible **qu'à ce moment**, et pour **ce seul rôle**.
+
+Passé cet instant, G3 s'applique pleinement : toute autre habilitation lui est accordée par quelqu'un d'autre.
+
+**Conséquences** — Le cas majoritaire fonctionne sans dérogation permanente ni exigence irréaliste de deux responsables de groupe. La fenêtre d'exception est étroite, datée, tracée, et ne peut pas servir à s'octroyer d'autres droits.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.
