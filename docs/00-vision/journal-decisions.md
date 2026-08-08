@@ -512,6 +512,47 @@ Corollaire pour la consolidation groupe : un groupe opérant en XAF et dans une 
 
 ---
 
+### D-029 — Le client hébergé ne se connecte pas au système
+
+**Statut** : Acté — **pour le moment**, révisable
+
+**Contexte** — Les cahiers des charges supposent en plusieurs endroits que le client hébergé dispose d'un accès authentifié : portail self-service, check-in en ligne, clé mobile, consultation de sa facture, correction de ses préférences, commande depuis sa chambre. Le porteur produit a tranché : **pour le moment, le client ne se connecte pas au système**.
+
+**Décision** — Aucun accès authentifié n'est ouvert au client hébergé. Toutes les interactions passent par le **personnel de l'établissement** ou par des **communications sortantes** ne demandant pas de compte.
+
+**Distinction essentielle** — Ne pas confondre deux choses :
+
+| Ce qui **disparaît** | Ce qui **reste** |
+|---|---|
+| Le client se connecte, s'authentifie, consulte, modifie | On **communique** avec le client : confirmation, rappel, facture envoyée, enquête de satisfaction par lien |
+| Le client agit lui-même dans le système | Le personnel agit **pour** lui, sur sa demande |
+
+Une confirmation de réservation par SMS ou courriel reste parfaitement valide : c'est du sortant, sans compte.
+
+**Modules directement concernés**
+
+| Module | Effet |
+|---|---|
+| **M29 — Self-service client** | **Hors périmètre.** Documenté comme M11, implémentation différée ([D-028](#d-028--le-booking-engine-m11-est-documenté-mais-son-implémentation-est-différée)) |
+| **M11 — Booking Engine** | Déjà différé. Cohérent : la réservation directe suppose au minimum un parcours client en ligne |
+| **M20 — Room service** | La commande depuis une application client disparaît. Restent le téléphone, la réception et le passage en personne |
+| **M25 — Préférences client** | La règle des specs « le client doit pouvoir consulter et corriger ses propres préférences via le self-service » est **suspendue**. Les préférences sont saisies par le personnel, sur déclaration ou observation |
+| **M27 — Réputation** | L'enquête post-séjour reste possible **par lien sans authentification**, pas par portail |
+| **M14 — Check-in / check-out** | Le check-in en ligne préalable et le check-out express disparaissent. Le check-in reste intégralement au comptoir |
+| **M5 — Intégrations** | La clé mobile perd son objet immédiat. Les serrures connectées restent utiles pour le personnel et les cartes physiques |
+| **M42 — IA** | L'assistant conversationnel client perd son canal. Les cas d'usage internes — recommandation tarifaire, scoring — restent |
+
+**Conséquences** —
+
+- Le produit est, à ce stade, un **outil de personnel**, pas une plateforme client. Cela simplifie considérablement la surface de sécurité : aucun accès externe non maîtrisé, aucune gestion de comptes clients, aucune exposition publique.
+- La charge opérationnelle de la réception reste entière : rien n'est déporté vers le client. C'est un choix assumé, cohérent avec un marché où l'équipement et la connectivité des clients ne peuvent pas être supposés.
+- **Les données du client hébergé restent intégralement des données de l'établissement.** Aucune notion de « compte client » ne vient s'ajouter au modèle — ce qui simplifie aussi le traitement RGPD : le client exerce ses droits **auprès de l'établissement**, jamais via une interface.
+- Les fiches des modules concernés porteront la mention correspondante, et documenteront la règle suspendue plutôt que de l'effacer — pour qu'une reprise ultérieure sache exactement quoi réactiver.
+
+**Révisable** — C'est une décision de périmètre, pas d'architecture. Elle sera réexaminée quand le produit aura fait ses preuves en exploitation interne.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

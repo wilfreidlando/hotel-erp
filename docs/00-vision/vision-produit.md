@@ -93,7 +93,7 @@ Le produit n'est pas une application unique mais un back-office et un ensemble d
 | Terminal restaurant / bar | Tablette, **hors-ligne** | Prise de commande, encaissement |
 | Terminal housekeeping | Mobile, **hors-ligne** | Suivi terrain des chambres |
 | Terminal maintenance | Mobile, **hors-ligne** | Tickets d'intervention |
-| Portail client (guest) | Web / mobile | Check-in en ligne, facture, demandes de services |
+| ~~Portail client (guest)~~ | — | **Hors périmètre** ([D-029](journal-decisions.md#d-029--le-client-hébergé-ne-se-connecte-pas-au-système)) — le client ne se connecte pas au système |
 
 Le comportement hors-ligne de chaque module est arbitré individuellement — voir [`docs/02-architecture/offline-powersync.md`](../02-architecture/offline-powersync.md). **Aucun module n'est déclaré offline par défaut.**
 
@@ -107,6 +107,8 @@ Décidé lors de la phase produit d'origine (`specs/03-technique-volume-3.md` §
 | SDK public pour intégrateurs tiers | Nécessite une API stabilisée et un engagement de support qui n'ont pas lieu d'être avant la mise en production |
 | Marketplace d'extensions | Dépend du SDK |
 | Automatisation totale par IA | L'IA reste une aide à la décision : toute recommandation passe par une validation humaine (voir [P11](principes-directeurs.md#p11--lia-propose-lhumain-décide)) |
+| **Tout accès authentifié du client hébergé** — portail self-service (M29), check-in en ligne, clé mobile, commande depuis une application | Le produit est à ce stade un **outil de personnel**, pas une plateforme client ([D-029](journal-decisions.md#d-029--le-client-hébergé-ne-se-connecte-pas-au-système)). Les communications sortantes vers le client restent en place |
+| **Booking Engine (M11)** | Documenté, implémentation différée ([D-028](journal-decisions.md#d-028--le-booking-engine-m11-est-documenté-mais-son-implémentation-est-différée)) |
 
 ## 7. Ce que ce produit refuse d'être
 
