@@ -93,6 +93,8 @@ Les plus importantes. Une seule qui manque, et l'isolation redevient une convent
 | **V32** | **Aucun défilement horizontal de page** à aucune largeur |
 | **V33** | Le **contraste** est suffisant sur tous les textes et toutes les cibles |
 | **V34** | Les **cibles d'interaction** respectent le minimum de leur surface |
+| **V40** | **Aucun identifiant technique affiché** dans une interface |
+| **V41** | **Aucun terme du métier du développeur** dans une chaîne visible par l'utilisateur |
 
 ---
 

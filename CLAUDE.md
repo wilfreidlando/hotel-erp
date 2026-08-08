@@ -22,6 +22,7 @@ Le code de ce dépôt a été produit sans gouvernance et ne respecte pas le mé
 - Mettre une règle métier dans un point d'entrée ou dans un écran
 - **Ouvrir l'écriture locale d'un domaine avant que son circuit de remontée existe et soit prouvé**
 - Écrire un solde plutôt qu'écrire un fait
+- Laisser un **élément technique visible dans l'interface** — identifiant, code d'erreur, terme du métier du développeur. L'interface ne parle que le **métier hôtelier**
 - Résoudre un conflit par écrasement sur une donnée financière
 - Créer un mécanisme transversal qui neutralise le cloisonnement entre niveaux
 
@@ -53,7 +54,7 @@ Trois hooks s'exécutent quoi qu'il arrive :
 
 | Quand | Effet |
 |---|---|
-| Écriture dans `specs/` | **Refusée** — les cahiers des charges sont historiques |
+| Écriture dans `specs/` | **Confirmation demandée** — historique, ajustable sur ta décision seulement |
 | Ouverture de session | Affiche le chantier en cours |
 | Fin de tâche | Rappelle la définition de terminé et la mise à jour de l'avancement |
 

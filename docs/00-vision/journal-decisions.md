@@ -774,6 +774,47 @@ Autrement dit : le **point de remontée serveur** et la **preuve de remontée** 
 
 ---
 
+### D-039 — L'interface ne parle que le métier hôtelier
+
+**Statut** : Acté
+
+**Contexte** — Un logiciel écrit par des développeurs laisse toujours filtrer leur vocabulaire dans l'interface : un code d'erreur, un identifiant technique, un « échec de synchronisation », un « timeout ». L'utilisateur — réceptionniste, gouvernante, serveur — ne comprend pas ces mots, ne peut rien en faire, et perd confiance dans l'outil.
+
+**Décision** — **Aucun élément technique n'est visible dans l'interface.** Tout ce que l'utilisateur lit est exprimé dans le **vocabulaire de son métier**.
+
+Cela couvre quatre familles :
+
+| Famille | Règle |
+|---|---|
+| **Vocabulaire** | Les mots employés sont ceux du glossaire métier. Jamais ceux du glossaire technique |
+| **Identifiants** | On affiche la **référence métier** — numéro de réservation, de chambre, de facture. Jamais un identifiant technique |
+| **Erreurs** | On affiche le **cas métier** et ce qu'on peut faire. Jamais un code, jamais une cause technique |
+| **États du système** | On affiche la **conséquence pour l'utilisateur**, pas le mécanisme |
+
+**La quatrième est la plus exigeante.** L'indicateur de synchronisation ne doit pas dire « échec de synchronisation » mais ce que cela signifie pour la personne : *ce que vous avez saisi n'est pas encore parti*. L'utilisateur ne se soucie pas du mécanisme, il se soucie de savoir si son travail est en sécurité.
+
+**Conséquences** —
+
+- Le tableau « ne dites pas / dites » de [ui-ux §8](../03-developpement/ui-ux.md#8-le-vocabulaire-visible--linterface-ne-parle-que-le-métier) devient la référence, et se complète à mesure que des termes techniques sont repérés.
+- **Le jargon hôtelier est encouragé, pas évité.** Folio, main courante, recouche, no-show, allotement sont les mots des utilisateurs. Le jargon à bannir est celui du **métier du développeur**, pas celui du métier de l'hôtelier.
+- Une conséquence non triviale : les libellés doivent être **validés avec du personnel hôtelier réel au Cameroun**. Certains termes des cahiers des charges sont européens et peuvent ne pas correspondre à l'usage local — c'est une vérification de terrain, pas une décision de conception.
+
+---
+
+### D-040 — Les specs peuvent être ajustées, mais jamais par inadvertance
+
+**Statut** : Acté — **précise [D-003](#d-003--les-specs-sont-transcrites-en-markdown--les-docx-sont-figés)**
+
+**Contexte** — Le garde-fou posé au chantier 0 refusait purement et simplement toute écriture dans `specs/`. C'était trop rigide : le porteur produit peut légitimement décider d'ajuster les cahiers des charges.
+
+**Décision** — La modification de `specs/` **n'est pas interdite, elle est escaladée**. Le garde-fou arrête l'action et demande une **confirmation explicite** au lieu de la refuser.
+
+**Ce qui ne change pas** : la règle par défaut reste de documenter toute divergence dans `docs/`, et non de corriger les specs. Un ajustement des specs demeure l'exception, décidée par le porteur produit, jamais l'initiative d'un assistant.
+
+**Conséquence** — Le garde-fou protège désormais contre l'**inadvertance**, ce qui est son vrai rôle, sans se substituer à la décision humaine.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

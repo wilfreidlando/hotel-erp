@@ -173,7 +173,62 @@ Conséquences directes du marché cible ([D-027](../00-vision/journal-decisions.
 
 ---
 
-## 8. Composants métier attendus
+## 8. Le vocabulaire visible — l'interface ne parle que le métier
+
+> **Aucun élément technique n'est visible dans l'interface.** Tout ce que l'utilisateur lit est exprimé dans le vocabulaire de **son** métier ([D-039](../00-vision/journal-decisions.md#d-039--linterface-ne-parle-que-le-métier-hôtelier)).
+
+**Le jargon hôtelier est encouragé, pas évité.** Folio, main courante, recouche, no-show, allotement sont les mots des utilisateurs — ils les comprennent mieux que des paraphrases. Le jargon à bannir est celui du **métier du développeur**, pas celui du métier de l'hôtelier.
+
+### Les quatre familles
+
+| # | Famille | Règle |
+|---|---|---|
+| **U37** | **Vocabulaire** | Les mots du [glossaire métier](../04-glossaire.md). Jamais ceux du glossaire technique |
+| **U38** | **Identifiants** | La **référence métier** — numéro de réservation, de chambre, de facture. **Jamais un identifiant technique** |
+| **U39** | **Erreurs** | Le **cas métier** et l'action possible. Jamais un code, jamais une cause technique |
+| **U40** | **États du système** | La **conséquence pour l'utilisateur**, pas le mécanisme |
+
+### Ne dites pas / dites
+
+| Ne dites pas | Dites |
+|---|---|
+| Synchronisation échouée | **Vos saisies ne sont pas encore transmises** |
+| 3 opérations en attente dans la file | **3 saisies à transmettre** |
+| Dernière synchronisation : 14:32 | **Dernier envoi réussi : 14 h 32** |
+| Mode offline / hors-ligne actif | **Vous travaillez sans réseau. Rien n'est perdu** |
+| Cache expiré / données obsolètes | **Ces informations datent de ce matin** |
+| Erreur 404 / ressource introuvable | **Cette réservation n'existe pas ou a été annulée** |
+| Erreur 500 / erreur serveur | **Le service n'a pas répondu. Réessayez** |
+| Contrainte violée | **Cette chambre est occupée** |
+| Timeout | **Le service n'a pas répondu à temps** |
+| Requête invalide | **Il manque la date d'arrivée** |
+| Permission denied / accès refusé | **Vous n'avez pas le droit d'annuler une facture. Voyez votre chef de réception** |
+| `a3f9c1e2-…` | **Réservation R-2026-000412** |
+| Null / non défini | **Non renseigné** |
+| True / false | **Oui / Non** |
+| Tenant / instance | **Établissement** |
+| Log / journal système | **Main courante** · **Journal d'audit** |
+| Uploader un fichier | **Déposer un document** |
+| Payload, endpoint, token, requête, build, déploiement | **Jamais visibles. Aucune exception** |
+
+### Le cas de l'indicateur de synchronisation
+
+C'est l'endroit où la tentation technique est la plus forte, et c'est là que la règle compte le plus. L'utilisateur ne se soucie pas du mécanisme — **il se soucie de savoir si son travail est en sécurité**.
+
+| État | Ce qu'on affiche |
+|---|---|
+| Synchronisé | *Tout est transmis* |
+| Hors-ligne, dans la fenêtre | *Sans réseau. Vos saisies sont conservées et partiront à la reconnexion* |
+| Hors-ligne au-delà de 48 h | *Sans réseau depuis 2 jours. Les informations affichées peuvent avoir changé* |
+| Échec de remontée | ***3 saisies ne sont pas parties. Prévenez votre responsable*** |
+
+### Une exigence de terrain
+
+**Les libellés doivent être validés avec du personnel hôtelier réel au Cameroun.** Certains termes des cahiers des charges sont européens et peuvent ne pas correspondre à l'usage local — « room rack » se dit peut-être « plan des chambres » ou « tableau des chambres » selon les établissements. C'est une vérification de terrain, pas une décision de conception.
+
+---
+
+## 9. Composants métier attendus
 
 Ceux qui reviennent partout et méritent d'exister une seule fois — **par surface**, pas globalement.
 
@@ -193,7 +248,7 @@ Ceux qui reviennent partout et méritent d'exister une seule fois — **par surf
 
 ---
 
-## 9. Accessibilité — le minimum non négociable
+## 10. Accessibilité — le minimum non négociable
 
 | # | Exigence | Pourquoi ici, concrètement |
 |---|---|---|
@@ -205,7 +260,7 @@ Ceux qui reviennent partout et méritent d'exister une seule fois — **par surf
 
 ---
 
-## 10. Ce qui est interdit
+## 11. Ce qui est interdit
 
 | # | Interdit | Fondement |
 |---|---|---|
@@ -218,10 +273,12 @@ Ceux qui reviennent partout et méritent d'exister une seule fois — **par surf
 | **U34** | Une **action destructrice ou financière sans confirmation** sur terminal | U6 |
 | **U35** | Un **tableau à défilement horizontal** sur terminal | U16 |
 | **U36** | Masquer l'**état d'échec de synchronisation** | U11 |
+| **U41** | Afficher un **identifiant technique**, un **code d'erreur** ou un **terme du métier du développeur** | [D-039](../00-vision/journal-decisions.md#d-039--linterface-ne-parle-que-le-métier-hôtelier) |
+| **U42** | Exprimer un **état du système par son mécanisme** plutôt que par sa conséquence pour l'utilisateur | D-039 |
 
 ---
 
-## 11. Écarts avec l'existant
+## 12. Écarts avec l'existant
 
 Constatés le 8 août 2026.
 
@@ -236,12 +293,13 @@ Constatés le 8 août 2026.
 | **U-É6** | Les montants sont formatés avec **deux décimales**, incompatible avec le franc CFA | **Élevée** |
 | **U-É7** | Aucun **bandeau d'accès support**, donc la condition « visible du client » de D-012 n'est pas satisfaite | **Moyenne** |
 | **U-É8** | Aucun composant de **traçabilité d'un chiffre consolidé** | **Moyenne** |
+| **U-É9** | **Du vocabulaire technique filtre dans l'interface** : identifiants techniques affichés, erreurs brutes, états de synchronisation exprimés en termes de mécanisme | **Élevée** |
 
 **Ce qui est conforme et réutilisable** : un socle de jetons cohérent — palette, espacements, typographie — et une vingtaine de primitives correctes : bouton, champ, carte, badge, tableau, onglets, panneau, état vide, squelette de chargement, notification. **La base est saine ; c'est son application à quatre surfaces distinctes qui manque.**
 
 ---
 
-## 12. Zones ouvertes
+## 13. Zones ouvertes
 
 **Q1 — La palette actuelle convient-elle aux quatre surfaces ?** Elle est ivoire et or, d'inspiration hôtellerie haut de gamme. Élégante sur un poste de direction, **discutable sur un terminal en plein soleil**, où le contraste prime sur l'élégance. *Ma recommandation : conserver la palette pour les surfaces de bureau, et dériver une variante à fort contraste pour le terminal — mêmes jetons, valeurs adaptées.*
 

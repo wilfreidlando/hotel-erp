@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Refuse toute ecriture dans specs/.
+"""Escalade toute ecriture dans specs/ vers une confirmation explicite.
 
-Les cahiers des charges sont historiques : on ne les corrige jamais pour les
-faire coincider avec la cible, ce serait effacer la trace de l'evolution du
-produit. Toute divergence se documente dans docs/.
+Les cahiers des charges sont historiques : on ne les corrige pas pour les faire
+coincider avec la cible, ce serait effacer la trace de l'evolution du produit.
+Toute divergence se documente normalement dans docs/.
+
+Mais le porteur produit peut decider d'un ajustement des specs. Le hook ne
+bloque donc pas : il ARRETE et demande une confirmation, pour qu'aucune
+modification ne passe par inadvertance.
 """
 import json
 import sys
 
 RAISON = (
-    "specs/ est historique et ne se modifie jamais. Les cahiers des charges "
-    "decrivent l'intention d'origine ; on ne les corrige pas pour les faire "
-    "coincider avec la cible, ce serait effacer la trace de l'evolution du "
-    "produit. Documente la divergence dans docs/ et, si elle resulte d'un "
-    "arbitrage, ajoute une entree au journal des decisions."
+    "specs/ est historique. Les cahiers des charges decrivent l'intention "
+    "d'origine ; on ne les corrige normalement pas pour les faire coincider "
+    "avec la cible, ce serait effacer la trace de l'evolution du produit. "
+    "La regle par defaut est de documenter la divergence dans docs/ et, si "
+    "elle resulte d'un arbitrage, d'ajouter une entree au journal des "
+    "decisions.\n\n"
+    "Cette modification n'est legitime que si le porteur produit a "
+    "explicitement demande un ajustement des specs. Si c'est le cas, "
+    "confirme. Sinon, refuse et passe par docs/."
 )
 
 
@@ -29,7 +37,7 @@ def main() -> int:
             {
                 "hookSpecificOutput": {
                     "hookEventName": "PreToolUse",
-                    "permissionDecision": "deny",
+                    "permissionDecision": "ask",
                     "permissionDecisionReason": RAISON,
                 }
             },

@@ -59,7 +59,17 @@ Un écran n'est pas terminé tant qu'ils ne sont pas tous traités.
 - Un **chiffre consolidé** affiche période, périmètre et devise
 - Les dates s'affichent dans le **fuseau de l'établissement**
 
-## 5. Partager ou non un composant
+## 5. Le vocabulaire — l'interface ne parle que le métier
+
+**Aucun élément technique visible.** Le jargon **hôtelier** est encouragé — c'est celui des utilisateurs. Celui du **développeur** est banni.
+
+Quatre familles : le **vocabulaire** vient du glossaire métier · les **identifiants** sont des références métier, jamais techniques · les **erreurs** disent le cas métier et l'action possible · les **états du système** disent la **conséquence pour l'utilisateur**, jamais le mécanisme.
+
+Exemples : « Vos saisies ne sont pas encore transmises » et non « échec de synchronisation » · « Cette chambre est occupée » et non « contrainte violée » · « Réservation R-2026-000412 » et non un identifiant technique.
+
+Table complète : `docs/03-developpement/ui-ux.md` §8.
+
+## 6. Partager ou non un composant
 
 Un composant n'entre dans le socle partagé que s'il satisfait **les trois** critères :
 
@@ -69,15 +79,16 @@ Un composant n'entre dans le socle partagé que s'il satisfait **les trois** cri
 
 Échouent typiquement : un tableau de bord « qui s'adapte », une liste d'établissements, une enveloppe de navigation paramétrée.
 
-## 6. Vérifier avant de conclure
+## 7. Vérifier avant de conclure
 
 `docs/03-developpement/definition-of-done.md`, section 6. Puis :
 
 - **Si le réseau tombe pendant que l'utilisateur est sur cet écran, que voit-il ?**
 - **Un utilisateur d'un autre niveau peut-il l'atteindre ?**
 - **Une règle métier s'est-elle glissée dans cet écran ?**
+- **Un mot technique est-il visible quelque part ?** Identifiant, code d'erreur, terme du métier du développeur
 
-## 7. Adaptativité — ne jamais figer
+## 8. Adaptativité — ne jamais figer
 
 Une surface n'est **pas** figée à une largeur. On ne sait pas sur quel matériel travaillera le client : téléphone, tablette 7 ou 13 pouces, poste de caisse, portable 13 pouces, écran 27.
 

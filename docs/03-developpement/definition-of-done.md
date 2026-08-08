@@ -102,17 +102,20 @@ Cette liste est courte volontairement. Chaque point est vérifiable.
 | **6.6** | **Aucun montant formaté en dur** avec deux décimales |
 | **6.7** | Un chiffre consolidé affiche **période, périmètre et devise** |
 | **6.8** | Les dates s'affichent dans le **fuseau de l'établissement** |
+| **6.9** | **Aucun élément technique visible** : ni identifiant technique, ni code d'erreur, ni terme du métier du développeur |
+| **6.10** | Un **état du système** est exprimé par sa **conséquence pour l'utilisateur**, jamais par son mécanisme |
+| **6.11** | Le vocabulaire employé est celui du **métier hôtelier** — jargon hôtelier encouragé, jargon technique banni |
 
 ### Si l'écran est sur terminal
 
 | # | Vérification |
 |---|---|
-| **6.9** | Cibles tactiles **dimensionnées pour un doigt ganté** |
-| **6.10** | **Une action principale**, visuellement dominante, atteignable au pouce |
-| **6.11** | **Aucun tableau à défilement horizontal** — des cartes |
-| **6.12** | **Confirmation** avant toute action destructrice ou financière |
-| **6.13** | **Jamais d'écran vide** parce que le réseau est tombé |
-| **6.14** | Retour **immédiat** à chaque action, sans attente réseau |
+| **6.12** | Cibles tactiles **dimensionnées pour un doigt ganté** |
+| **6.13** | **Une action principale**, visuellement dominante, atteignable au pouce |
+| **6.14** | **Aucun tableau à défilement horizontal** — des cartes |
+| **6.15** | **Confirmation** avant toute action destructrice ou financière |
+| **6.16** | **Jamais d'écran vide** parce que le réseau est tombé |
+| **6.17** | Retour **immédiat** à chaque action, sans attente réseau |
 
 ---
 
