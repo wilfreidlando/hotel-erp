@@ -1,0 +1,131 @@
+# Documentation de référence — Hotel ERP
+
+> **Cette documentation est le cadre obligatoire de tout développement sur ce produit.**
+> Elle prime sur le code existant et sur les cahiers des charges d'origine ([D-001](00-vision/journal-decisions.md#d-001--la-documentation-docs-devient-la-référence-obligatoire-au-dessus-du-code-et-des-specs)).
+
+**Dernière mise à jour** : 8 août 2026 · **État** : complète — 42 fiches modules, 3 niveaux, 5 documents d'architecture
+
+---
+
+## Par où commencer
+
+Selon ce que vous venez faire.
+
+| Vous voulez… | Lisez, dans cet ordre |
+|---|---|
+| **Comprendre le produit** en 30 minutes | [Vision produit](00-vision/vision-produit.md) → [Principes directeurs](00-vision/principes-directeurs.md) → [Glossaire](04-glossaire.md) |
+| **Développer** un module | [Principes directeurs](00-vision/principes-directeurs.md) → [Conventions](02-architecture/conventions.md) → la [fiche du module](01-metier/modules/) → [Liaisons](01-metier/liaisons-modules.md) |
+| **Décider par quoi commencer** | [Liaisons §6 — ordre de construction](01-metier/liaisons-modules.md#6-ordre-de-construction-déduit-des-dépendances) |
+| **Comprendre le modèle de données** | [Multi-tenant](02-architecture/multi-tenant.md) → [Permissions](02-architecture/permissions.md) |
+| **Savoir pourquoi une règle est ce qu'elle est** | [Journal des décisions](00-vision/journal-decisions.md) |
+| **Travailler sur le hors-ligne** | [Stratégie hors-ligne](02-architecture/offline-powersync.md) |
+
+**Si vous ne lisez qu'un seul document** : [les principes directeurs](00-vision/principes-directeurs.md). Quatorze règles non négociables, chacune formulée avec ce qu'elle interdit concrètement.
+
+---
+
+## Structure
+
+```
+docs/
+├── 00-vision/            Vision, principes non négociables, journal des décisions
+├── 01-metier/
+│   ├── niveau-super-admin/    Niveau 1 — l'éditeur de la plateforme
+│   ├── niveau-groupe/         Niveau 2 — le siège d'un client
+│   ├── niveau-etablissement/  Niveau 3 — le tenant, là où se produit l'exploitation
+│   ├── modules/               Les 42 fiches modules
+│   └── liaisons-modules.md    Chaînes, carrefours, ordre de construction, liaisons manquantes
+├── 02-architecture/      Multi-tenant · Permissions · Séparation · Hors-ligne · Conventions
+├── decisions/            ADR — décisions d'architecture technique
+├── operations/           Docker, environnement, sauvegarde, sécurité, dépannage
+└── 04-glossaire.md       Vocabulaire figé
+
+specs/                    Les 3 cahiers des charges d'origine — intention, pas vérité
+```
+
+---
+
+## Le modèle en trois phrases
+
+1. **L'établissement est le tenant.** L'isolation des données se fait à ce niveau, et à aucun autre. Deux établissements d'un même groupe sont aussi cloisonnés que deux concurrents.
+2. **Le groupe fédère, il ne possède pas.** Ce qu'il affiche est toujours une consolidation de données appartenant à ses établissements, traçable jusqu'à leur origine.
+3. **L'éditeur vend un service, il n'exploite pas d'hôtel.** Son accès aux données d'exploitation est limité à un support motivé, borné, tracé et visible du client.
+
+---
+
+## Les documents fondateurs
+
+| Document | Ce qu'il fixe |
+|---|---|
+| [Vision produit](00-vision/vision-produit.md) | Positionnement, marché cible, périmètre des 42 modules, hors-scope |
+| [Principes directeurs](00-vision/principes-directeurs.md) | **14 règles non négociables** et ce qu'elles interdisent |
+| [Journal des décisions](00-vision/journal-decisions.md) | **37 arbitrages** tracés chronologiquement, avec leur raisonnement |
+| [Glossaire](04-glossaire.md) | Vocabulaire figé, correspondance code, termes bannis |
+
+## Les trois niveaux
+
+| Niveau | Document | Ce qu'il pilote |
+|---|---|---|
+| **1 — Super Admin** | [README](01-metier/niveau-super-admin/README.md) · [processus](01-metier/niveau-super-admin/processus.md) | La plateforme : groupes, offres, souscriptions, support |
+| **2 — Groupe** | [README](01-metier/niveau-groupe/README.md) · [processus](01-metier/niveau-groupe/processus.md) | La consolidation, la souscription, les modèles publiés |
+| **3 — Établissement** | [README](01-metier/niveau-etablissement/README.md) · [processus](01-metier/niveau-etablissement/processus.md) | **Toute l'exploitation** |
+
+## L'architecture
+
+| Document | Ce qu'il répond |
+|---|---|
+| [Multi-tenant](02-architecture/multi-tenant.md) | À qui appartient chaque donnée, et qui a le droit de la voir |
+| [Permissions](02-architecture/permissions.md) | Qui a le droit de faire quoi, et où |
+| [Séparation des portails](02-architecture/separation-des-portails.md) | Où sont les frontières structurelles entre les trois niveaux |
+| [Hors-ligne](02-architecture/offline-powersync.md) | Quels modules fonctionnent sans réseau, pourquoi, et avec quelle stratégie de conflit |
+| [Conventions](02-architecture/conventions.md) | Comment on travaille à l'intérieur des frontières |
+
+## Le métier
+
+- **[Les 42 fiches modules](01-metier/modules/)** — objectif, règles numérotées, données, liaisons, hors-ligne, rôles, écarts avec le code
+- **[Cartographie des liaisons](01-metier/liaisons-modules.md)** — les six chaînes, les carrefours, l'ordre de construction, **les 14 liaisons manquantes**
+
+---
+
+## Ce que cette documentation dit de l'état du code
+
+Chaque fiche module comporte une section **« Écarts avec le code actuel »**, établie **après inspection du code**. Trois constats d'ensemble :
+
+**1. Le produit souffre moins de modules manquants que de raccordements manquants.** Plusieurs modules bien construits — Stocks, Achats, Housekeeping, Point de vente — fonctionnent en vase clos. Raccorder coûte moins cher que construire.
+
+**2. Le niveau Groupe n'existe pas.** Ni portail, ni périmètre d'habilitation, ni rôle attribuable. C'est l'écart bloquant du produit, et il se manifeste jusque dans le parcours d'inscription.
+
+**3. Quatre écarts critiques** conditionnent la mise en production :
+
+| Écart | Conséquence |
+|---|---|
+| La fiche client est **globale à la plateforme** | Chaque hôtel voit les clients de tous les autres, concurrents compris |
+| Les lignes de facture ne viennent **pas du folio** | L'égalité entre le folio et ses factures ne peut pas être garantie |
+| La résolution de conflit est **uniforme**, y compris sur l'argent | Risque de doublon ou d'écrasement financier |
+| Une chambre **occupée** est jugée attribuable | Risque de double attribution |
+
+---
+
+## Règles d'usage de cette documentation
+
+| # | Règle |
+|---|---|
+| **1** | Un écart entre le code et une fiche est **un défaut du code**, pas une mise à jour de la fiche |
+| **2** | Une règle métier ne s'introduit pas par déduction. On signale, on propose, le porteur produit arbitre |
+| **3** | Une fiche se met à jour **dans le même lot** que le code qu'elle décrit |
+| **4** | Toute décision d'architecture s'écrit **avant** de se coder, en ADR |
+| **5** | Toute décision de cadrage s'inscrit au journal. On ne réécrit jamais une entrée, on la supersède |
+
+---
+
+## Ce qui n'est pas engagé au périmètre actuel
+
+Sept modules sur 42, tous documentés au même niveau d'exigence — un module différé est un module dont on connaît la place.
+
+| Module | Statut |
+|---|---|
+| M11 Booking Engine · M38 Marketing | ⏸ Implémentation différée |
+| M29 Self-service client · M37 RSE · M42 IA | ⏹ Hors périmètre |
+| M35 RH · M36 Sécurité physique | ✂ Périmètre réduit |
+
+Détail et conditions de reprise : [D-037](00-vision/journal-decisions.md#d-037--périmètre-des-modules-transverses--trois-réductions-deux-reports-une-priorité), [D-028](00-vision/journal-decisions.md#d-028--le-booking-engine-m11-est-documenté-mais-son-implémentation-est-différée), [D-029](00-vision/journal-decisions.md#d-029--le-client-hébergé-ne-se-connecte-pas-au-système).

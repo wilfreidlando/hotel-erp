@@ -39,6 +39,52 @@ Signalées ici pour qu'elles ne soient pas prises pour des erreurs de transcript
 | 3 | Volume 1 §Module 7 : abonnement « par groupe **/** établissement » — ambigu | Arbitré : abonnement au niveau **Groupe** (voir [journal des décisions](../docs/00-vision/journal-decisions.md)) |
 | 4 | La hiérarchie de référence des specs compte 7 niveaux (Super Admin > Groupe > Marque > Établissement > Département > Utilisateur > Terminal) | Réduite à **3 niveaux d'autorité** ; voir [journal des décisions](../docs/00-vision/journal-decisions.md) |
 
+## Ce qui reste vrai, ce qui a été écarté
+
+Bilan établi au terme de la reconstruction documentaire (8 août 2026), après confrontation des trois volumes au code et aux arbitrages du porteur produit.
+
+### Ce qui reste intégralement valide
+
+- **La cartographie des 42 modules** et leur numérotation — reprise telle quelle
+- **La très grande majorité des règles de gestion métier** du Volume 1 — elles constituent le socle des 42 fiches, marquées *« Specs, confirmé »*
+- **Les principes d'architecture** du Volume 3 : isolation par établissement, écritures idempotentes, journal append-only, événements métier, contrôleurs fins
+- **La matrice hors-ligne** du Volume 1 §2.3 — étendue de 13 à 42 modules, jamais contredite
+- **Les écrans et parcours** du Volume 2 — repris dans les fiches modules
+
+### Ce qui a été corrigé
+
+| Élément des specs | Correction | Décision |
+|---|---|---|
+| Hiérarchie à 7 niveaux avec la **Marque** comme niveau d'autorité | **3 niveaux d'autorité** ; la marque devient un attribut de regroupement du groupe | [D-006](../docs/00-vision/journal-decisions.md#d-006--trois-niveaux-dautorité--la-marque-est-un-attribut-du-groupe) |
+| Abonnement « par groupe **/** établissement » | Rattaché au **groupe**, avec quota d'établissements | [D-007](../docs/00-vision/journal-decisions.md#d-007--la-souscription-est-rattachée-au-groupe-et-porte-un-quota-détablissements) |
+| Fiche client `establishment_id` « **ou groupe** » | **Possédée par l'établissement**, annuaire de correspondance au groupe | [D-009](../docs/00-vision/journal-decisions.md#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance) |
+| Onboarding : l'éditeur crée le groupe, l'établissement, les rôles et les intégrations | Le **propriétaire crée**, sur invitation après accord commercial | [D-024](../docs/00-vision/journal-decisions.md#d-024--lentrée-se-fait-sur-invitation-après-accord-commercial) |
+| Statuts de chambre à plat, dont « Réservée » | Modèle à deux dimensions — occupation × propreté. « Réservée » n'est pas un statut de chambre | [M2](../docs/01-metier/modules/M02-chambres.md#modèle-de-statut-retenu) |
+| Empreinte bancaire supposée disponible partout | **Elle ne l'est pas** sur le marché cible. Dépôt, pré-paiement et caution sont des alternatives de plein exercice | [D-026](../docs/00-vision/journal-decisions.md#d-026--marché-cible-africain--le-paiement-se-limite-à-poser-labstraction-sans-connecteur) |
+| Montants décimaux partout | Le **nombre de décimales est une propriété de la devise**. Le franc CFA n'a pas de sous-unité | [D-027](../docs/00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun) |
+
+### Ce qui a été écarté du périmètre
+
+Toujours **documenté**, jamais effacé — un module écarté est un module dont on connaît la place.
+
+| Élément | Statut | Décision |
+|---|---|---|
+| Self-service client, check-in en ligne, clé mobile, assistant conversationnel | Le **client ne se connecte pas au système** | [D-029](../docs/00-vision/journal-decisions.md#d-029--le-client-hébergé-ne-se-connecte-pas-au-système) |
+| Booking Engine (M11), Marketing automation (M38) | Implémentation **différée** | [D-028](../docs/00-vision/journal-decisions.md#d-028--le-booking-engine-m11-est-documenté-mais-son-implémentation-est-différée), [D-037](../docs/00-vision/journal-decisions.md#d-037--périmètre-des-modules-transverses--trois-réductions-deux-reports-une-priorité) |
+| RSE (M37), Intelligence artificielle (M42) | **Hors périmètre** | D-037 |
+| RH (M35), Sécurité physique (M36) | Périmètre **réduit** à ce dont l'exploitation dépend | D-037 |
+| Comptabilité complète — états légaux, liasse, immobilisations, budgets | Le produit **alimente** la comptabilité, il ne la tient pas | [D-036](../docs/00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres) |
+| Connecteurs d'agences de vente en ligne | **Contournables** sur le marché cible. Modèle de canaux flexible, aucun connecteur engagé | [D-030](../docs/00-vision/journal-decisions.md#d-030--la-distribution-est-un-modèle-de-canaux-flexible--aucun-canal-nest-structurant) |
+
+### Ce que les specs ne couvraient pas et qui a été ajouté
+
+- L'**authentification hors-ligne** — un réceptionniste doit pouvoir prendre son poste pendant une coupure
+- La **capture de documents hors-ligne** — une pièce d'identité scannée au check-in
+- Les **notifications déclenchées hors-ligne**, horodatées à l'événement d'origine
+- Les **trois classes de risque** déterminant la stratégie de conflit
+- Le **mandat de mise en service** et l'**accès support encadré**
+- L'**annuaire de correspondance** client et ses règles d'appariement
+
 ## Modification de ce dossier
 
 Ces documents sont **historiques**. On ne les corrige pas pour les faire coïncider avec la cible actuelle : ce serait effacer la trace de l'évolution du produit. Toute divergence constatée se documente dans `docs/`, pas ici.
