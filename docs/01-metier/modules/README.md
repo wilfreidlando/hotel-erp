@@ -1,6 +1,6 @@
 # Fiches modules
 
-> **Statut** : lot 8 en cours — 7 fiches sur 42
+> **Statut** : lot 10 terminé — 15 fiches sur 42
 > **Dernière mise à jour** : 8 août 2026
 
 ---
@@ -59,14 +59,30 @@ M41 arrive tôt et en version minimale parce que M6 et M7 déclenchent déjà le
 
 ---
 
-## Les 35 modules restants
+## Référentiel d'hébergement — lot 9
 
-À produire aux lots 9 à 16, dans l'ordre de dépendance.
+| Module | Fiche |
+|---|---|
+| **M2** — Chambres | [M02](M02-chambres.md) |
+| **M3** — Types & catégories | [M03](M03-categories-chambres.md) |
+
+## Commercialisation & distribution — lot 10
+
+| Module | Fiche | Note |
+|---|---|---|
+| **M8** — Tarification & revenue management | [M08](M08-tarification.md) | — |
+| **M9** — Réservations | [M09](M09-reservations.md) | Le module le plus dense du produit |
+| **M10** — Distribution multicanale | [M10](M10-distribution.md) | N'existe pas dans le code |
+| **M11** — Booking Engine | [M11](M11-booking-engine.md) | ⏸ Documenté, implémentation différée |
+| **M12** — Gestion commerciale | [M12](M12-gestion-commerciale.md) | N'existe pas dans le code |
+| **M13** — Sales CRM | [M13](M13-sales-crm.md) | N'existe pas dans le code |
+
+## Les 27 modules restants
+
+À produire aux lots 11 à 16, dans l'ordre de dépendance.
 
 | Lot | Modules |
 |---|---|
-| 9 | M2 Chambres · M3 Catégories |
-| 10 | M8 Tarification · M9 Réservations · M10 Distribution · M11 Booking Engine · M12 Gestion commerciale · M13 Sales CRM |
 | 11 | M14 Check-in/out · M15 Housekeeping · M16 Maintenance · M17 Minibar · M18 Blanchisserie |
 | 12 | M19 POS · M20 Room Service · M21 Spa · M22 Salles · M23 Événements |
 | 13 | M24 CRM/CDP · M25 Préférences · M26 Fidélité · M27 Réputation · M28 Réclamations · M29 Self-service |

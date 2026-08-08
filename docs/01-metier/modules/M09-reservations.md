@@ -1,0 +1,182 @@
+# M9 — Réservations
+
+> **Statut** : lot 10 — soumis à validation
+> **Le module le plus dense du produit** — il consomme presque tous les socles et alimente presque toute l'exploitation
+> **Prérequis** : [M2](M02-chambres.md), [M3](M03-categories-chambres.md), [M6](M06-configuration.md), [M8](M08-tarification.md), [hors-ligne](../../02-architecture/offline-powersync.md)
+
+---
+
+## Objectif
+
+> Centraliser la prise, la modification et le suivi de toute réservation, **quel que soit son canal d'origine**, en garantissant qu'on ne vend jamais deux fois la même nuit.
+
+## Niveaux concernés
+
+**Établissement uniquement.** Le groupe n'en voit que des agrégats. Un transfert vers un autre établissement du groupe n'est **pas** une lecture croisée mais une opération encadrée à deux consentements ([A17](../../02-architecture/permissions.md#9-consultation-inter-établissements)).
+
+---
+
+## Règles métier
+
+### Cycle de vie
+
+| # | Règle | Source |
+|---|---|---|
+| **M9-1** | États : brouillon · confirmée · garantie · check-in · check-out · annulée · **suspendue** · no-show | Specs V1 M9, confirmé |
+| **M9-2** | Une réservation est créée depuis tout canal : réception, téléphone, courriel, site, agence en ligne, interface applicative, agence | Specs V1 M9, confirmé |
+| **M9-3** | Une réservation porte une **catégorie**, pas nécessairement une chambre. L'attribution d'une chambre intervient plus tard | Tranché — [M3](M03-categories-chambres.md#le-point-à-ne-pas-confondre--catégorie-et-chambre) |
+| **M9-4** | Une réservation **non garantie** peut être libérée automatiquement passé un délai paramétrable avant l'arrivée | Specs V1 M9, confirmé |
+| **M9-5** | À la date d'arrivée, la réservation bascule en check-in ; en son absence, elle est requalifiée en **no-show** selon la politique applicable | Specs V1 M9, confirmé |
+
+### Disponibilité et overbooking
+
+| # | Règle | Source |
+|---|---|---|
+| **M9-6** | La disponibilité et le tarif sont vérifiés **en temps réel** à la demande de réservation | Specs V1 M9, confirmé |
+| **M9-7** | La disponibilité affichée sur un canal ne dépasse **jamais** la disponibilité réelle | Specs V1 M10, confirmé |
+| **M9-8** | Le taux d'**overbooking** maximal est défini par la politique de l'établissement et **ne peut être dépassé sans validation managériale** | Specs V1 M9, confirmé |
+| **M9-9** | En cas de réservations simultanées sur des canaux différents, une règle de priorité définie s'applique automatiquement | Specs V1 M10, confirmé |
+| **M9-10** | Une chambre sale, en cours de nettoyage, occupée, bloquée, hors service ou hors d'usage n'est **jamais** attribuable | Tranché — [M2-10, M2-11](M02-chambres.md#statuts) |
+
+### Garantie
+
+| # | Règle | Source |
+|---|---|---|
+| **M9-11** | La prise de garantie suit la **politique rattachée au tarif** : dépôt, empreinte, ou agence | Specs V1 M9, confirmé |
+| **M9-12** | **L'empreinte bancaire n'est pas supposée disponible.** La politique de garantie doit admettre le dépôt en espèces, le pré-paiement et la caution comme alternatives de plein exercice | Tranché — [D-026](../../00-vision/journal-decisions.md#d-026--marché-cible-africain--le-paiement-se-limite-à-poser-labstraction-sans-connecteur) |
+| **M9-13** | Aucune chambre n'est remise sans garantie valide, sauf dérogation managériale tracée | Specs V1 M14, confirmé |
+
+### Modification, transfert, suspension
+
+| # | Règle | Source |
+|---|---|---|
+| **M9-14** | Modification, prolongation, réduction de séjour et changement de chambre suivent la **politique de modification** | Specs V1 M9, confirmé |
+| **M9-15** | Une **prolongation recalcule le prix** selon les tarifs applicables aux nuits ajoutées | Déduit de M8-1, à valider |
+| **M9-16** | Un **transfert vers un autre établissement du groupe** suit la politique de transfert, conserve l'historique, et s'exécute **avec l'accord des deux établissements**, en laissant une trace dans les deux | Specs V1 M9 + tranché [A17](../../02-architecture/permissions.md#9-consultation-inter-établissements) |
+| **M9-17** | Une **suspension temporaire** de séjour est possible dans la limite de durée définie par la politique. La chambre peut être libérée provisoirement à la vente **ou** bloquée, au choix. Le séjour reprend automatiquement à la date de retour | Specs V1 M9, confirmé |
+| **M9-18** | Un transfert ou une suspension **conserve l'intégralité du folio et de l'historique** du séjour d'origine | Specs V1 M9, confirmé |
+
+### Annulation et no-show
+
+| # | Règle | Source |
+|---|---|---|
+| **M9-19** | Une annulation applique automatiquement la **politique d'annulation** rattachée au tarif | Specs V1 M9, confirmé |
+| **M9-20** | Un no-show est requalifié selon la **politique de no-show** : délai de requalification, pénalité appliquée | Specs V1 M9, confirmé |
+| **M9-21** | Une pénalité d'annulation ou de no-show est **imputée sur le folio**, jamais encaissée hors circuit | Déduit de [P7](../../00-vision/principes-directeurs.md#p7--largent-est-sacré), à valider |
+
+### Groupes et allotements
+
+| # | Règle | Source |
+|---|---|---|
+| **M9-22** | Un **allotement** est un quota de chambres réservé à l'avance pour une agence, un groupe ou un tour-opérateur | Specs V1 M9, confirmé |
+| **M9-23** | Il est déclenché au-delà du seuil d'effectif défini par la **politique de groupe** | Specs V1 M9, confirmé |
+| **M9-24** | Un allotement porte une **date de libération** au-delà de laquelle les chambres non confirmées redeviennent disponibles **sans intervention manuelle** | Specs V1 M9, confirmé |
+| **M9-25** | Un allotement issu d'une vente commerciale ne peut être créé qu'**après signature effective du contrat** | Specs V1 M13, confirmé |
+
+### Client et liste noire
+
+| # | Règle | Source |
+|---|---|---|
+| **M9-26** | Le statut **liste noire** du client est vérifié automatiquement à la création de toute réservation | Specs V1 M9, confirmé |
+| **M9-27** | Une alerte **bloquante** est présentée avant toute confirmation. La réservation d'un client en liste noire exige une **validation managériale explicite, tracée** | Specs V1 M9, confirmé |
+| **M9-28** | Le périmètre d'application de la liste noire est **l'établissement**, jamais la plateforme | Tranché — [D-009](../../00-vision/journal-decisions.md#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance), voir écart M9-É1 |
+
+---
+
+## Données manipulées
+
+| Entité | Rôle |
+|---|---|
+| **Réservation** | Engagement de séjour : référence, source, client, dates, occupants, catégorie, tarif, montant, état, garantie |
+| **Ligne de réservation** | Détail par nuit ou par prestation |
+| **Allotement** | Quota réservé pour un partenaire, avec date de libération |
+| **Réservation de groupe** | Réservation mère et réservations filles |
+| **Garantie** | Type, référence, date de prise |
+| **Suspension** | Période d'interruption d'un séjour en cours |
+| **Historique** | Trace de chaque changement d'état et de chaque modification |
+
+---
+
+## Liaisons
+
+| Sens | Module | Ce qui circule |
+|---|---|---|
+| M9 ← M3, M8 | Catégories, Tarification | Produit vendu et prix applicable |
+| M9 ← M6 | Configuration | Politiques d'annulation, garantie, no-show, modification, transfert, overbooking, groupe |
+| M9 ↔ M2 | Chambres | Attribution · disponibilité réelle |
+| M9 ↔ M24 | CRM | Fiche client · **vérification liste noire** |
+| M9 → M14 | Check-in/out | Bascule en séjour |
+| M9 → M30 | Facturation | Ouverture du folio · pénalités |
+| M9 ↔ M10 | Distribution | Réservations importées · disponibilité diffusée |
+| M9 ← M12, M13 | Commercial | Allotements issus de contrats |
+| M9 → M41 | Notifications | Confirmation · rappel · VIP attendu · no-show |
+| M9 → M40 | BI | Volumétrie, ventes par canal, taux de conversion |
+
+---
+
+## Comportement hors-ligne
+
+**Écriture hors-ligne avec revalidation — classe B** ([offline §5.2](../../02-architecture/offline-powersync.md#52-modules-en-écriture-hors-ligne-avec-revalidation)).
+
+**Justification** : un client se présente au comptoir pendant une coupure. Refuser de le loger n'est pas acceptable.
+
+**Le risque, énoncé sans détour** : une réservation prise hors-ligne **consomme une ressource partagée**. La chambre a pu être vendue entre-temps par un autre canal. C'est le cas le plus difficile de toute la stratégie hors-ligne.
+
+| Étape | Comportement |
+|---|---|
+| Prise de réservation hors-ligne | Acceptée, sur la disponibilité connue localement |
+| Remontée | **Revalidation obligatoire** de la disponibilité |
+| Conflit détecté | **Rejet possible**, avec proposition de relogement |
+| Au-delà de 48 h hors-ligne | Confirmation explicite de l'utilisateur, informé que la disponibilité est périmée ([O6](../../02-architecture/offline-powersync.md#ce-qui-se-passe-au-delà)) |
+
+**Le sujet produit, pas technique** : le client est déjà dans l'hôtel quand le rejet arrive, parfois plusieurs heures après. L'interface doit savoir présenter ce rejet à un réceptionniste, et le processus de relogement — proposition automatique, escalade au chef de réception, geste commercial — doit être défini. Voir Q1.
+
+---
+
+## Rôles et permissions
+
+| Action | Qui |
+|---|---|
+| Créer, modifier une réservation | Réception, chef de réception |
+| Attribuer une chambre | Réception |
+| Prendre une garantie | Réception |
+| Déroger à l'obligation de garantie | Chef de réception ou directeur — tracé |
+| Annuler | Réception, selon la politique |
+| Confirmer malgré une liste noire | Chef de réception ou directeur — tracé |
+| Dépasser le taux d'overbooking | Directeur — tracé |
+| Créer un allotement | Commercial, après signature du contrat |
+| Transférer vers un autre établissement | Chef de réception des **deux** établissements |
+| Suspendre un séjour | Chef de réception |
+
+---
+
+## Écarts avec le code actuel
+
+Le module est **partiellement construit** — le cycle de base existe, les mécanismes commerciaux manquent.
+
+| # | Écart | Gravité | Statut |
+|---|---|---|---|
+| **M9-É1** | La vérification de liste noire s'appuie sur une fiche client **globale à toute la plateforme**. Un signalement dans un hôtel bloque le client **chez tous les autres clients du SaaS**, concurrents compris | **Critique** | Tranché — M9-28, [É1/É2](../../02-architecture/multi-tenant.md#10-écarts-identifiés-avec-le-code-actuel) |
+| **M9-É2** | **Les allotements n'existent pas.** Ni quota, ni date de libération, ni libération automatique. Les réservations de groupe, les agences et les tours-opérateurs sont sans support | **Élevée** | Tranché — M9-22 à M9-25 |
+| **M9-É3** | **L'overbooking n'existe pas** : ni politique, ni taux, ni validation de dépassement | **Élevée** | Tranché — M9-8 |
+| **M9-É4** | **La suspension de séjour n'existe pas** : ni état, ni politique, ni reprise automatique | **Élevée** | Tranché — M9-1, M9-17 |
+| **M9-É5** | **Le transfert inter-établissements n'existe pas.** Seul le changement de chambre interne est implémenté | **Élevée** | Tranché — M9-16 |
+| **M9-É6** | Les montants sont stockés avec **deux décimales figées** et une devise par défaut européenne — incompatible avec le franc CFA | **Élevée** | Tranché — [D-027](../../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun) |
+| **M9-É7** | Une chambre **occupée** est considérée comme attribuable par le module Chambres. Risque de double attribution | **Critique** | Tranché — [M2-É1](M02-chambres.md#écarts-avec-le-code-actuel) |
+| **M9-É8** | Aucune **revalidation métier à la remontée** d'une réservation prise hors-ligne. Elle serait acceptée sans vérification de disponibilité | **Élevée** | Tranché — [O-É4](../../02-architecture/offline-powersync.md#8-écarts-identifiés-avec-le-code-actuel) |
+| **M9-É9** | La prolongation de séjour ne **recalcule pas le prix** | **Élevée** | Tranché — M9-15 |
+| **M9-É10** | Aucune libération automatique d'une réservation non garantie passé le délai | **Moyenne** | Tranché — M9-4 |
+
+**Ce qui est conforme** : cycle d'états avec transitions contrôlées · réservation mère et filles pour les groupes · devis, confirmation, annulation, no-show, prolongation, changement de chambre, prise de garantie · **exception dédiée au client en liste noire** · exception de garantie requise · détection de dérive de prix · champs hors-ligne et horloge logique · imputation de la nuitée.
+
+---
+
+## Zones ouvertes
+
+**Q1 — Que se passe-t-il quand une réservation hors-ligne est rejetée ?** Le client est déjà présent. Proposition automatique de relogement dans une catégorie disponible, escalade au chef de réception, geste commercial paramétré ? *Ma recommandation : relogement automatique proposé dans une catégorie égale ou supérieure sans surcoût, avec escalade si aucune n'est disponible.* C'est un sujet de satisfaction client, à trancher avec le terrain.
+
+**Q2 — La liste noire est-elle établissement ou groupe ?** M9-28 pose l'établissement. Mais un client indésirable dans un hôtel du groupe l'est souvent dans les autres. *Ma recommandation : signalement au niveau établissement, avec une **alerte informative** — non bloquante — dans les autres établissements du groupe via l'annuaire de correspondance. Le caractère bloquant reste une décision de chaque établissement.* À trancher en M24.
+
+**Q3 — Quelle règle de priorité entre canaux simultanés ?** M9-9 l'exige sans la définir. Premier arrivé, canal direct prioritaire, ou tarif le plus élevé ? *Ma recommandation : premier arrivé, sans exception — toute autre règle est invérifiable par le client et source de litige.*
+
+**Q4 — Une réservation prise hors-ligne peut-elle être garantie ?** La garantie suppose souvent un encaissement, donc le réseau. Faut-il autoriser une réservation hors-ligne non garantie avec régularisation à la reconnexion ? *Ma recommandation : oui, avec garantie en espèces acceptée hors-ligne et régularisation obligatoire signalée.*
