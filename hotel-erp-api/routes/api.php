@@ -50,6 +50,49 @@ use Illuminate\Support\Facades\Route;
 | The middleware pipeline (auth, scope, throttle) is configured here, NOT
 | in the controller. Keep controller bodies ≤ 5 lines.
 |
+|--------------------------------------------------------------------------
+| Statut de ce fichier — 9 août 2026 (audit C-1, E-1, E-2)
+|--------------------------------------------------------------------------
+|
+| Ce fichier est en cours de **vidage progressif**. La séparation des
+| trois portails (ADR-0031) est portée par :
+|
+|   - `routes/api.platform.php`     → /api/v1/platform/*      (éditeur)
+|   - `routes/api.group.php`       → /api/v1/group/* + /api/v1/group/brands/*
+|                                                       (siège client)
+|   - `routes/api.establishment.php` → /api/v1/establishment/*
+|                                                       (exploitation)
+|
+| Ce qu'il reste ici, **à supprimer par étapes** :
+|
+|   E-3 — routes historiques d'un modèle plateforme unique
+|         (`/groups`, `/brands`, `/establishments`, `/departments`,
+|         `/user-establishments`). Conservées le temps que les tests
+|         Pest soient migrés vers les nouvelles surfaces.
+|         → cibles : `/platform/groups`, `/group/brands`,
+|           `/group/establishments`, `/group/departments`.
+|
+|   E-1 — duplication massive des 22 blocs d'exploitation
+|         (`/configuration`, `/integrations`, `/room-categories`,
+|         `/rooms`, `/sync`, `/reservations`, `/guests`,
+|         `/housekeeping-tasks`, `/maintenance-tickets`,
+|         `/rate-plans`, `/pos`, `/billing`, `/services`,
+|         `/inventory`, `/purchasing`, `/accounting`, `/reviews`,
+|         `/complaints`, `/bi`, `/notifications`, `/users`,
+|         `/roles`, `/invitations`, `/sessions`, `/audit-logs`).
+|         Chaque bloc existe aussi dans `api.establishment.php`
+|         sous le préfixe `/establishment/*` — la version
+|         établissement est canonique (middleware
+|         `ScopeToCurrentEstablishment` posé ; E-2). Conservées ici
+|         le temps que les tests Pest soient migrés.
+|         → cible : `/establishment/<ressource>`.
+|
+| La règle d'architecture (C-37) « une fiche module se met à jour
+| dans le même lot que le code qu'elle décrit » vaut aussi pour
+| les tests : **aucune URL ne sera retirée avant que les tests
+| qui s'y appuient n'aient été migrés**. Cf. audit :
+| `docs/05-execution/audit-api-routes-duplications-2026-08-09.md`.
+|
 */
 
 Route::middleware(['auth:sanctum'])->group(function (): void {
@@ -660,28 +703,18 @@ Route::prefix('subscription')->group(function (): void {
 });
 
 // ─── Platform admin console (Vol.1 §Module 7) ───────────────────
-// Cross-tenant read + admin actions. All routes here go through
-// `auth:sanctum` AND `platform.admin` (EnsurePlatformAdmin).
-Route::middleware(['auth:sanctum', 'platform.admin'])
-    ->prefix('platform')
-    ->group(function (): void {
-        Route::get('kpis', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'kpis']);
-        Route::get('tenants', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'tenants']);
-        Route::get('groups', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'groups']);
-        Route::get('subscriptions', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'subscriptions']);
-        Route::post('subscriptions/{id}/suspend', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'suspendSubscription']);
-        Route::post('subscriptions/{id}/reactivate', [\App\Http\Controllers\Api\V1\Platform\PlatformController::class, 'reactivateSubscription']);
-    });
+// Cross-tenant read + admin actions. **Surface plateforme supprimée
+// d'ici** (audit C-1 du 9 août 2026). Toutes ces routes sont
+// désormais dans `routes/api.platform.php`, sous le même préfixe et
+// le même middleware `auth:sanctum + platform.admin`. Le présent
+// fichier ne porte plus aucune route plateforme — la séparation
+// (ADR-0031) est explicite : un audit ne cherche plus `platform/*`
+// dans deux fichiers.
 
 // Vendor team management — only super_admins can access.
-Route::middleware(['auth:sanctum', 'vendor:super_admin'])
-    ->prefix('platform/team')
-    ->group(function (): void {
-        Route::get('/', [\App\Http\Controllers\Api\V1\Platform\PlatformTeamController::class, 'index']);
-        Route::post('/', [\App\Http\Controllers\Api\V1\Platform\PlatformTeamController::class, 'store']);
-        Route::match(['put', 'patch'], '{id}', [\App\Http\Controllers\Api\V1\Platform\PlatformTeamController::class, 'update']);
-        Route::delete('{id}', [\App\Http\Controllers\Api\V1\Platform\PlatformTeamController::class, 'destroy']);
-    });
+// **Surface plateforme supprimée d'ici** (audit C-1 du 9 août 2026).
+// Ces routes sont désormais uniquement dans `routes/api.platform.php`.
+// La plateforme ne se gère pas depuis `api.php`.
 
     // Customer support — owner-facing (Sprint 6B-3).
 Route::middleware(['auth:sanctum'])->prefix('support')->group(function (): void {
@@ -734,17 +767,10 @@ Route::middleware(['auth:sanctum'])->prefix('notifications')->group(function ():
     Route::post('read-all', [\App\Http\Controllers\Api\V1\Notification\NotificationController::class, 'markAllAsRead']);
 });
 
-// Vendor support console — cross-tenant (Sprint 6B-3). super_admin,
-// support and engineering roles can access; sales and finance
-// cannot (they have other /platform/* surfaces).
-Route::middleware(['auth:sanctum', 'vendor:super_admin,support,engineering'])
-    ->prefix('platform/support')
-    ->group(function (): void {
-        Route::get('tickets', [\App\Http\Controllers\Api\V1\Platform\PlatformSupportController::class, 'index']);
-        Route::get('tickets/{id}', [\App\Http\Controllers\Api\V1\Platform\PlatformSupportController::class, 'show']);
-        Route::post('tickets/{id}/messages', [\App\Http\Controllers\Api\V1\Platform\PlatformSupportController::class, 'reply']);
-        Route::patch('tickets/{id}/status', [\App\Http\Controllers\Api\V1\Platform\PlatformSupportController::class, 'changeStatus']);
-    });
+// Vendor support console — cross-tenant (Sprint 6B-3).
+// **Surface plateforme supprimée d'ici** (audit C-1 du 9 août 2026).
+// Ces routes sont désormais uniquement dans `routes/api.platform.php`.
+// Le support éditeur ne se gère pas depuis `api.php`.
 
 // ─── Module 6 — Configuration & Paramétrage (Vol.1 §Module 6) ─────
 // Named, reusable business rules (policies) that other modules

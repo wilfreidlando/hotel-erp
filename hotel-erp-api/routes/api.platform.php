@@ -26,12 +26,11 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Auth\PlatformAuthController;
 use App\Http\Controllers\Api\V1\Platform\PlatformController;
+use App\Http\Controllers\Api\V1\Platform\PlatformGroupController;
 use App\Http\Controllers\Api\V1\Platform\PlatformRbacController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSupportController;
 use App\Http\Controllers\Api\V1\Platform\PlatformTeamController;
 use App\Http\Controllers\Api\V1\Subscription\PlanController;
-use App\Http\Controllers\Api\V1\Subscription\SubscriptionController;
-use App\Domain\Establishment\Models\Group;
 use Illuminate\Support\Facades\Route;
 
 // =====================================================================
@@ -52,22 +51,20 @@ Route::prefix('platform/auth')->group(function (): void {
 Route::middleware(['auth:sanctum', 'platform.admin'])
     ->prefix('platform/groups')
     ->group(function (): void {
+        // Collection — liste agrégée (établissements, MRR, plan
+        // primaire). Conservée sur `PlatformController::groups()` car
+        // elle mutualise la requête d'agrégation avec le tableau de
+        // bord SaaS.
         Route::get('/', [PlatformController::class, 'groups']);
-        // Note : le contrôleur Platform\PlatformController::groups()
-        // est l'entrée plateforme. La collection CRUD plateforme est
-        // ici pour l'éditeur (création de fiche groupe à blanc pour
-        // migration legacy, suspend, archive).
-        Route::get('{id}', function (string $id) {
-            $group = Group::query()->findOrFail($id);
 
-            return response()->json(['data' => $group]);
-        });
-        Route::patch('{id}', function (string $id) {
-            $group = Group::query()->findOrFail($id);
-            $group->update(request()->only(['name', 'legal_name', 'tax_id', 'country_code', 'status']));
-
-            return response()->json(['data' => $group->fresh()]);
-        });
+        // Fiche détaillée + édition — extraites du closure inline
+        // (audit E-1 du 9 août 2026) vers `PlatformGroupController`.
+        // L'action `UpdatePlatformGroupAction` valide les 5 champs
+        // autorisés (`name`, `legal_name`, `tax_id`, `country_code`,
+        // `status`) — `status` est réservé à l'éditeur (cf. ADR-0031
+        // §portails structurellement séparés).
+        Route::get('{id}', [PlatformGroupController::class, 'show']);
+        Route::patch('{id}', [PlatformGroupController::class, 'update']);
     });
 
 // =====================================================================
