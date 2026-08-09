@@ -79,11 +79,32 @@ final class ScopeToCurrentEstablishment
 
             // Push the same value into the Postgres session so the
             // RLS policies on every operational table see it.
+            //
+            // Écart trouvé le 9 août 2026 (session parcours-portails,
+            // M-EX-11 — la conséquence la plus large de toute la
+            // session) : `is_local = true` (le 3ᵉ argument de
+            // `set_config`, comme `SET LOCAL`) ne survit qu'à la
+            // TRANSACTION Postgres courante. Cette méthode ne tourne
+            // dans aucune transaction explicite — en autocommit,
+            // chaque requête Eloquent qui suit (celle du contrôleur,
+            // dans `$next($request)`) est SA PROPRE transaction
+            // implicite : la valeur pourtant "juste posée" ne
+            // survivait pas jusqu'à la première requête utile, et
+            // retombait qui plus est sur `''` (chaîne vide) plutôt
+            // que sur l'état "non défini", faisant échouer tout
+            // cast `current_setting(...)::uuid` rencontré ensuite
+            // (reproduit en direct pendant cette session). C'est
+            // très probablement la cause du plus gros des échecs
+            // silencieux attribués jusqu'ici à d'autres causes sur
+            // les routes établissement. `is_local = false` (SET de
+            // session) : correct tant que la connexion PDO n'est
+            // pas persistante entre requêtes (vérifié :
+            // config/database.php ne définit aucun
+            // PDO::ATTR_PERSISTENT pour `pgsql`).
             \DB::statement(
-                "SELECT set_config('app.current_establishment_id', ?, true)",
+                "SELECT set_config('app.current_establishment_id', ?, false)",
                 [$establishmentId]
             );
-            \DB::statement("SET LOCAL app.bypass_rls = 'false'");
         }
 
         return $next($request);
@@ -145,12 +166,27 @@ final class ScopeToCurrentEstablishment
             return $candidate;
         }
 
-        $hasAccess = UserEstablishment::query()
-            ->where('user_id', $user->getKey())
-            ->where('establishment_id', $candidate)
-            ->where('active', true)
-            ->whereNull('left_at')
-            ->exists();
+        // Écart trouvé le 9 août 2026 (session parcours-portails,
+        // M-EX-10 — même famille que M-EX-05/06/08 côté groupe) :
+        // à ce stade, aucun `current_establishment_id` de session
+        // n'est encore posé — c'est justement ce que cette méthode
+        // doit résoudre. Sans bypass, la RLS sur `user_establishment`
+        // bloque la lecture du rattachement de l'utilisateur à
+        // lui-même : `No establishment access for this user.` même
+        // pour un utilisateur réellement rattaché. Un utilisateur
+        // doit toujours pouvoir lire SES PROPRES rattachements.
+        $hasAccess = \DB::transaction(function () use ($user, $candidate): bool {
+            if (\DB::getDriverName() === 'pgsql') {
+                \DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            }
+
+            return UserEstablishment::query()
+                ->where('user_id', $user->getKey())
+                ->where('establishment_id', $candidate)
+                ->where('active', true)
+                ->whereNull('left_at')
+                ->exists();
+        });
 
         if (! $hasAccess) {
             abort(403, 'You do not have access to the requested establishment.');
@@ -168,12 +204,19 @@ final class ScopeToCurrentEstablishment
      */
     private function resolveFromPivot(User $user): string
     {
-        $establishmentIds = UserEstablishment::query()
-            ->where('user_id', $user->getKey())
-            ->where('active', true)
-            ->whereNull('left_at')
-            ->pluck('establishment_id')
-            ->all();
+        // Voir M-EX-10 ci-dessus — même bypass, même raison.
+        $establishmentIds = \DB::transaction(function () use ($user): array {
+            if (\DB::getDriverName() === 'pgsql') {
+                \DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            }
+
+            return UserEstablishment::query()
+                ->where('user_id', $user->getKey())
+                ->where('active', true)
+                ->whereNull('left_at')
+                ->pluck('establishment_id')
+                ->all();
+        });
 
         $count = count($establishmentIds);
 

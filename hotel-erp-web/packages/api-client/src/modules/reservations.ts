@@ -49,7 +49,7 @@ export class ReservationsClient {
    * reservation to display the price to the guest.
    */
   public async quote(input: ReservationQuoteRequest): Promise<ApiResponse<ReservationQuote>> {
-    return this.http.fetchJson<ApiResponse<ReservationQuote>>(`/reservations/quote`, {
+    return this.http.fetchJson<ApiResponse<ReservationQuote>>(`/establishment/reservations/quote`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -62,7 +62,7 @@ export class ReservationsClient {
    */
   public async availability(query: AvailabilityQuery): Promise<ApiResponse<AvailabilityResponse>> {
     const qs = `?${new URLSearchParams(query as unknown as Record<string, string>)}`;
-    return this.http.fetchJson<ApiResponse<AvailabilityResponse>>(`/reservations/availability${qs}`, {
+    return this.http.fetchJson<ApiResponse<AvailabilityResponse>>(`/establishment/reservations/availability${qs}`, {
       method: "GET",
     });
   }
@@ -70,21 +70,21 @@ export class ReservationsClient {
   // ---- CRUD ------------------------------------------------------------
   public async list(args?: ListReservationsArgs): Promise<PaginatedResult<Reservation>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Reservation>>(`/reservations${qs}`);
+    return this.http.fetchJson<PaginatedResult<Reservation>>(`/establishment/reservations${qs}`);
   }
 
   public async get(id: string): Promise<ApiResponse<Reservation>> {
-    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}`);
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/${id}`);
   }
 
   public async getByReference(reference: string): Promise<ApiResponse<Reservation>> {
     return this.http.fetchJson<ApiResponse<Reservation>>(
-      `/reservations/by-reference/${encodeURIComponent(reference)}`,
+      `/establishment/reservations/by-reference/${encodeURIComponent(reference)}`,
     );
   }
 
   public async create(input: CreateReservationInput): Promise<ApiResponse<Reservation>> {
-    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations`, {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -94,7 +94,7 @@ export class ReservationsClient {
     id: string,
     input: UpdateReservationInput,
   ): Promise<ApiResponse<Reservation>> {
-    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}`, {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
@@ -104,7 +104,7 @@ export class ReservationsClient {
     id: string,
     input: CancelReservationInput,
   ): Promise<ApiResponse<Reservation>> {
-    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/cancel`, {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/${id}/cancel`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -116,7 +116,7 @@ export class ReservationsClient {
    * (M6 `GuaranteePolicy`). Emits `ReservationConfirmed`.
    */
   public async confirm(id: string): Promise<ApiResponse<Reservation>> {
-    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/confirm`, {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/${id}/confirm`, {
       method: "POST",
     });
   }
@@ -130,7 +130,7 @@ export class ReservationsClient {
     id: string,
     input: { amount: string; provider_reference: string },
   ): Promise<ApiResponse<Reservation>> {
-    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/guarantee`, {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/${id}/guarantee`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -145,7 +145,7 @@ export class ReservationsClient {
     id: string,
     input: { reason?: string } = {},
   ): Promise<ApiResponse<Reservation>> {
-    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/no-show`, {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/${id}/no-show`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -159,7 +159,7 @@ export class ReservationsClient {
     id: string,
     input: { new_check_out_date: string; reason?: string },
   ): Promise<ApiResponse<Reservation>> {
-    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/extend`, {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/${id}/extend`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -174,7 +174,7 @@ export class ReservationsClient {
     id: string,
     input: { to_room_id: string; reason: string },
   ): Promise<ApiResponse<Reservation>> {
-    return this.http.fetchJson<ApiResponse<Reservation>>(`/reservations/${id}/transfer`, {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/${id}/transfer`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -192,7 +192,7 @@ export class ReservationsClient {
     input: { room_id: string; idempotency_key?: string },
   ): Promise<ApiResponse<Reservation>> {
     return this.http.fetchJson<ApiResponse<Reservation>>(
-      `/reservations/${id}/check-in`,
+      `/establishment/reservations/${id}/check-in`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -210,7 +210,7 @@ export class ReservationsClient {
     input: { idempotency_key?: string } = {},
   ): Promise<ApiResponse<Reservation>> {
     return this.http.fetchJson<ApiResponse<Reservation>>(
-      `/reservations/${id}/check-out`,
+      `/establishment/reservations/${id}/check-out`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -228,11 +228,11 @@ export class ReservationsClient {
     establishment_id?: UUID;
   }): Promise<ApiResponse<GuestMatch[]>> {
     const qs = `?${new URLSearchParams(query as Record<string, string>)}`;
-    return this.http.fetchJson<ApiResponse<GuestMatch[]>>(`/guests/search${qs}`);
+    return this.http.fetchJson<ApiResponse<GuestMatch[]>>(`/establishment/guests/search${qs}`);
   }
 
   public async getGuest(id: UUID): Promise<ApiResponse<Guest>> {
-    return this.http.fetchJson<ApiResponse<Guest>>(`/guests/${id}`);
+    return this.http.fetchJson<ApiResponse<Guest>>(`/establishment/guests/${id}`);
   }
 
   // ---- Audit -----------------------------------------------------------
@@ -248,7 +248,7 @@ export class ReservationsClient {
       Object.fromEntries(Object.entries(args).filter(([, v]) => v != null)) as Record<string, string>,
     )}`;
     return this.http.fetchJson<ApiResponse<Array<Record<string, unknown>>>>(
-      `/reservations/${args.reservation_id}/audit${qs}`,
+      `/establishment/reservations/${args.reservation_id}/audit${qs}`,
     );
   }
 
@@ -264,7 +264,7 @@ export class ReservationsClient {
     reservations: unknown[];
     terminal_id?: string | null;
   }): Promise<unknown> {
-    return this.http.fetchJson(`/sync/reservations`, {
+    return this.http.fetchJson(`/establishment/sync/reservations`, {
       method: "POST",
       body: JSON.stringify(payload),
     });

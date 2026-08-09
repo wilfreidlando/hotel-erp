@@ -44,7 +44,7 @@ export class RoomCategoriesClient {
     args?: ListRoomCategoriesArgs,
   ): Promise<PaginatedResult<RoomCategory>> {
     return this.http.fetchJson<PaginatedResult<RoomCategory>>(
-      `/room-categories`,
+      `/establishment/room-categories`,
       {},
       { params: (args ?? {}) as Record<string, unknown> },
     );
@@ -52,14 +52,14 @@ export class RoomCategoriesClient {
 
   public async get(id: UUID): Promise<ApiResponse<RoomCategory>> {
     return this.http.fetchJson<ApiResponse<RoomCategory>>(
-      `/room-categories/${id}`,
+      `/establishment/room-categories/${id}`,
     );
   }
 
   public async create(
     input: CreateRoomCategoryInput,
   ): Promise<ApiResponse<RoomCategory>> {
-    return this.http.fetchJson<ApiResponse<RoomCategory>>(`/room-categories`, {
+    return this.http.fetchJson<ApiResponse<RoomCategory>>(`/establishment/room-categories`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -70,13 +70,13 @@ export class RoomCategoriesClient {
     input: UpdateRoomCategoryInput,
   ): Promise<ApiResponse<RoomCategory>> {
     return this.http.fetchJson<ApiResponse<RoomCategory>>(
-      `/room-categories/${id}`,
+      `/establishment/room-categories/${id}`,
       { method: "PATCH", body: JSON.stringify(input) },
     );
   }
 
   public async delete(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/room-categories/${id}`, {
+    await this.http.fetchJson<null>(`/establishment/room-categories/${id}`, {
       method: "DELETE",
     });
   }
@@ -86,7 +86,7 @@ export class RoomCategoriesClient {
     args: ChangeRoomCategoryArgs,
   ): Promise<ApiResponse<Room>> {
     return this.http.fetchJson<ApiResponse<Room>>(
-      `/room-categories/change-room`,
+      `/establishment/room-categories/change-room`,
       { method: "POST", body: JSON.stringify(args) },
     );
   }
@@ -95,7 +95,7 @@ export class RoomCategoriesClient {
   public async listEquipment(
     categoryId: UUID,
   ): Promise<ApiResponse<Array<{ id: UUID; name: string; quantity: number }>>> {
-    return this.http.fetchJson(`/room-categories/${categoryId}/equipment`);
+    return this.http.fetchJson(`/establishment/room-categories/${categoryId}/equipment`);
   }
 
   /** POST /room-categories/{categoryId}/equipment — replaces the full set. */
@@ -104,7 +104,7 @@ export class RoomCategoriesClient {
     payload: SyncEquipmentInput,
   ): Promise<ApiResponse<unknown>> {
     return this.http.fetchJson<ApiResponse<unknown>>(
-      `/room-categories/${categoryId}/equipment`,
+      `/establishment/room-categories/${categoryId}/equipment`,
       { method: "POST", body: JSON.stringify(payload) },
     );
   }
@@ -115,7 +115,7 @@ export class RoomCategoriesClient {
     payload: AddPhotoInput,
   ): Promise<ApiResponse<unknown>> {
     return this.http.fetchJson<ApiResponse<unknown>>(
-      `/room-categories/${categoryId}/photos`,
+      `/establishment/room-categories/${categoryId}/photos`,
       { method: "POST", body: JSON.stringify(payload) },
     );
   }
@@ -126,7 +126,7 @@ export class RoomCategoriesClient {
     photoId: UUID,
   ): Promise<void> {
     await this.http.fetchJson<null>(
-      `/room-categories/${categoryId}/photos/${photoId}`,
+      `/establishment/room-categories/${categoryId}/photos/${photoId}`,
       { method: "DELETE" },
     );
   }
@@ -137,7 +137,7 @@ export class RoomCategoriesClient {
     orderedIds: UUID[],
   ): Promise<ApiResponse<unknown>> {
     return this.http.fetchJson<ApiResponse<unknown>>(
-      `/room-categories/${categoryId}/photos/reorder`,
+      `/establishment/room-categories/${categoryId}/photos/reorder`,
       { method: "PUT", body: JSON.stringify({ ordered_ids: orderedIds }) },
     );
   }
@@ -145,7 +145,7 @@ export class RoomCategoriesClient {
   /** GET /room-categories/{categoryId}/upgrade-rules */
   public async listUpgradeRules(categoryId: UUID): Promise<ApiResponse<unknown>> {
     return this.http.fetchJson<ApiResponse<unknown>>(
-      `/room-categories/${categoryId}/upgrade-rules`,
+      `/establishment/room-categories/${categoryId}/upgrade-rules`,
     );
   }
 }

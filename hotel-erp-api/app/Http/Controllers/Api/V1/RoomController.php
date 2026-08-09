@@ -69,7 +69,7 @@ final class RoomController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        $room = Room::with(['category', 'statusHistory'])->findOrFail($id);
+        $room = Room::with(['category' => fn ($q) => $q->withCount('equipment'), 'statusHistory'])->findOrFail($id);
 
         return (new RoomResource($room))->response();
     }
@@ -79,7 +79,7 @@ final class RoomController extends Controller
         $input = CreateRoomInput::fromRequest($request);
         $room = $action->execute($input);
 
-        return (new RoomResource($room->load('category')))
+        return (new RoomResource($room->load(['category' => fn ($q) => $q->withCount('equipment')])))
             ->response()
             ->setStatusCode(201);
     }
@@ -90,7 +90,7 @@ final class RoomController extends Controller
         $input = UpdateRoomInput::fromRequest($request);
         $updated = $action->execute($room, $input);
 
-        return (new RoomResource($updated->load('category')))->response();
+        return (new RoomResource($updated->load(['category' => fn ($q) => $q->withCount('equipment')])))->response();
     }
 
     public function destroy(Request $request, string $id): JsonResponse

@@ -9,6 +9,25 @@ import { z } from "zod";
 import { Hotel, ArrowRight, ShieldCheck, AlertCircle, KeyRound, ArrowLeft } from "lucide-react";
 import { Button, Input, Field, Card } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
+import type { Session } from "@hotel-erp/auth";
+
+/**
+ * Écart trouvé le 9 août 2026 (session parcours-portails, front) :
+ * cette page redirigeait TOUJOURS vers `/dashboard` (établissement)
+ * après connexion, quel que soit le compte. Un `is_platform_admin`
+ * n'a aucun établissement — il atterrissait sur un back-office vide,
+ * et `/platform/dashboard` le renvoyait lui-même vers `/dashboard`
+ * (cf. correctif de `app/platform/layout.tsx`). Même défaut pour un
+ * rôle groupe pur (aucun établissement). Établissement reste le
+ * choix par défaut pour un compte qui en a un (la vue groupe se
+ * rejoint depuis le sélecteur d'établissement — voir
+ * `establishment-switcher.tsx`, A18).
+ */
+function resolvePostLoginPath(user: Session["user"]): string {
+  if (user.is_platform_admin) return "/platform/dashboard";
+  if (user.group_id && (user.establishments?.length ?? 0) === 0) return "/group/dashboard";
+  return "/dashboard";
+}
 
 const credentialsSchema = z.object({
   email: z.string().email("Email invalide"),
@@ -36,7 +55,7 @@ export default function LoginPage() {
   const [mfa, setMfa] = React.useState<{ token: string; email: string } | null>(null);
 
   React.useEffect(() => {
-    if (hydrated && session) router.replace("/dashboard");
+    if (hydrated && session) router.replace(resolvePostLoginPath(session.user));
   }, [hydrated, session, router]);
 
   const onCredentials = async (values: CredentialsValues) => {
@@ -49,7 +68,7 @@ export default function LoginPage() {
         setSubmitting(false);
         return;
       }
-      router.replace("/dashboard");
+      router.replace(resolvePostLoginPath(result.session.user));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur inconnue");
     } finally {
@@ -64,7 +83,7 @@ export default function LoginPage() {
     try {
       const result = await verifyMfa(mfa.token, values.code);
       if (result.kind === "ok") {
-        router.replace("/dashboard");
+        router.replace(resolvePostLoginPath(result.session.user));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Code invalide");

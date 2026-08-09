@@ -88,17 +88,17 @@ export class RoomsClient {
 
   /** GET /rooms — paginated list. */
   public async listRooms(args?: ListRoomsArgs): Promise<PaginatedResult<Room>> {
-    return this.http.fetchJson<PaginatedResult<Room>>("/rooms", {}, { params: args as Record<string, unknown> });
+    return this.http.fetchJson<PaginatedResult<Room>>("/establishment/rooms", {}, { params: args as Record<string, unknown> });
   }
 
   /** GET /rooms/{id} — single room with category loaded. */
   public async getRoom(id: UUID): Promise<ApiResponse<Room>> {
-    return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}`);
+    return this.http.fetchJson<ApiResponse<Room>>(`/establishment/rooms/${id}`);
   }
 
   /** POST /rooms — create a room. */
   public async createRoom(input: CreateRoomInput): Promise<ApiResponse<Room>> {
-    return this.http.fetchJson<ApiResponse<Room>>("/rooms", {
+    return this.http.fetchJson<ApiResponse<Room>>("/establishment/rooms", {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -106,7 +106,7 @@ export class RoomsClient {
 
   /** PATCH /rooms/{id} — update. */
   public async updateRoom(id: UUID, input: UpdateRoomInput): Promise<ApiResponse<Room>> {
-    return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}`, {
+    return this.http.fetchJson<ApiResponse<Room>>(`/establishment/rooms/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
@@ -114,12 +114,12 @@ export class RoomsClient {
 
   /** DELETE /rooms/{id} — soft delete. */
   public async deleteRoom(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/rooms/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/rooms/${id}`, { method: "DELETE" });
   }
 
   /** POST /rooms/{id}/status — change status (with Lamport check). */
   public async setStatus(id: UUID, args: ChangeStatusArgs): Promise<ApiResponse<Room>> {
-    return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/status`, {
+    return this.http.fetchJson<ApiResponse<Room>>(`/establishment/rooms/${id}/status`, {
       method: "POST",
       body: JSON.stringify(args),
     });
@@ -127,7 +127,7 @@ export class RoomsClient {
 
   /** POST /rooms/{id}/block — block a room with reason + optional end date. */
   public async block(id: UUID, args: BlockArgs): Promise<ApiResponse<Room>> {
-    return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/block`, {
+    return this.http.fetchJson<ApiResponse<Room>>(`/establishment/rooms/${id}/block`, {
       method: "POST",
       body: JSON.stringify(args),
     });
@@ -135,7 +135,7 @@ export class RoomsClient {
 
   /** POST /rooms/{id}/unblock — clear the block. */
   public async unblock(id: UUID, reason?: string | null): Promise<ApiResponse<Room>> {
-    return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/unblock`, {
+    return this.http.fetchJson<ApiResponse<Room>>(`/establishment/rooms/${id}/unblock`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
@@ -143,7 +143,7 @@ export class RoomsClient {
 
   /** POST /rooms/{id}/assign — pre-assign a room to a guest. */
   public async assign(id: UUID, args: AssignArgs): Promise<ApiResponse<Room>> {
-    return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/assign`, {
+    return this.http.fetchJson<ApiResponse<Room>>(`/establishment/rooms/${id}/assign`, {
       method: "POST",
       body: JSON.stringify(args),
     });
@@ -151,7 +151,7 @@ export class RoomsClient {
 
   /** POST /rooms/{id}/housekeeping/done — mark room as cleaned. */
   public async markHousekeepingDone(id: UUID): Promise<ApiResponse<Room>> {
-    return this.http.fetchJson<ApiResponse<Room>>(`/rooms/${id}/housekeeping/done`, {
+    return this.http.fetchJson<ApiResponse<Room>>(`/establishment/rooms/${id}/housekeeping/done`, {
       method: "POST",
     });
   }
@@ -159,7 +159,7 @@ export class RoomsClient {
   /** GET /rooms/{id}/history — status change history. */
   public async getRoomHistory(id: UUID, limit?: number): Promise<ApiResponse<RoomStatusHistoryEntry[]>> {
     return this.http.fetchJson<ApiResponse<RoomStatusHistoryEntry[]>>(
-      `/rooms/${id}/history`,
+      `/establishment/rooms/${id}/history`,
       {},
       { params: limit ? { limit } : undefined },
     );

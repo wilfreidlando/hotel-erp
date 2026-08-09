@@ -70,11 +70,16 @@ class PlatformSeeder extends Seeder
 
         // Demo vendor staff — one per role, for testing the /platform
         // role-based gating. Password is the role name for clarity.
+        // Écart trouvé le 9 août 2026 (session parcours-portails) : les
+        // slugs ci-dessous ne correspondaient à aucun cas de
+        // App\Domain\Identity\Enums\VendorRole (catalogue fermé D-011)
+        // — le seeder plantait sur le premier `firstOrCreate` avec un
+        // ValueError. Corrigé pour référencer le catalogue réel.
         $demoStaff = [
-            ['email' => 'sales@hotel-erp.local', 'name' => 'Camille Ventes', 'vendor_role' => 'sales', 'password' => 'Demo1234!'],
-            ['email' => 'support@hotel-erp.local', 'name' => 'Léo Support', 'vendor_role' => 'support', 'password' => 'Demo1234!'],
-            ['email' => 'finance@hotel-erp.local', 'name' => 'Ana Finance', 'vendor_role' => 'finance', 'password' => 'Demo1234!'],
-            ['email' => 'engineering@hotel-erp.local', 'name' => 'Noa Ingénierie', 'vendor_role' => 'engineering', 'password' => 'Demo1234!'],
+            ['email' => 'sales@hotel-erp.local', 'name' => 'Camille Ventes', 'vendor_role' => \App\Domain\Identity\Enums\VendorRole::COMMERCIAL_EDITOR->value, 'password' => 'Demo1234!'],
+            ['email' => 'support@hotel-erp.local', 'name' => 'Léo Support', 'vendor_role' => \App\Domain\Identity\Enums\VendorRole::SUPPORT_PLATFORM->value, 'password' => 'Demo1234!'],
+            ['email' => 'finance@hotel-erp.local', 'name' => 'Ana Finance', 'vendor_role' => \App\Domain\Identity\Enums\VendorRole::FINANCE_EDITOR->value, 'password' => 'Demo1234!'],
+            ['email' => 'engineering@hotel-erp.local', 'name' => 'Noa Ingénierie', 'vendor_role' => \App\Domain\Identity\Enums\VendorRole::ENGINEERING_PLATFORM->value, 'password' => 'Demo1234!'],
         ];
         foreach ($demoStaff as $member) {
             User::firstOrCreate(

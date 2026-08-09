@@ -5,7 +5,8 @@
  * Mounted in the (terminal) route group only. Back-office skips this.
  *
  * Lifecycle:
- *   1. On mount, fetch a short-lived PowerSync JWT from /api/v1/sync/token.
+ *   1. On mount, fetch a short-lived PowerSync JWT from
+ *      /api/v1/establishment/sync/token.
  *   2. Open the local SQLite database.
  *   3. connect() with the JWT.
  *   4. Status changes go through the offline store.
@@ -55,7 +56,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
       try {
         setOfflineSync({ kind: "connecting" });
         const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
-        const tokenRes = await fetch(`${apiBase}/sync/token`, {
+        const tokenRes = await fetch(`${apiBase}/establishment/sync/token`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

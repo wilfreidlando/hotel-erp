@@ -69,6 +69,45 @@ final class EnsureGroupContext
         // chaque requête — résultat vide silencieux.
         app(GroupContext::class)->set($groupContextId);
 
+        // Écart trouvé le 9 août 2026 (session parcours-portails,
+        // M-EX-06) : contrairement à ScopeToCurrentEstablishment
+        // (son analogue établissement), ce middleware ne poussait
+        // JAMAIS `app.current_group_id` côté Postgres — seule la
+        // barrière applicative (GroupScope) était alimentée. La RLS
+        // (ADR-0033 §2.2, deuxième barrière indépendante) ne voyait
+        // donc jamais le périmètre groupe et bloquait silencieusement
+        // toute lecture group-scopée (dont `user_roles`, empêchant
+        // le moteur RBAC de trouver le moindre rôle groupe — 403
+        // systématique malgré un rôle réellement accordé).
+        //
+        // `is_local = true` (SET LOCAL / set_config(..., true)) est
+        // scopé à la transaction PostgreSQL courante. Hors
+        // transaction explicite, chaque requête Eloquent est sa
+        // propre transaction implicite (autocommit) : la valeur ne
+        // survit PAS jusqu'à la requête suivante — pire, elle
+        // retombe sur `''` (chaîne vide) plutôt que sur l'état
+        // « non défini », ce qui fait échouer tout cast
+        // `current_setting(...)::uuid` rencontré ensuite (constaté
+        // en reproduisant en direct). C'est très probablement le
+        // même écart, non détecté jusqu'ici, dans
+        // ScopeToCurrentEstablishment — silencieux là-bas parce que
+        // ses policies RLS n'ont qu'une seule branche de cast (échec
+        // fermé sur NULL, jamais d'erreur), alors que la policy
+        // mixte de `user_roles` (establishment_id OU group_id) fait
+        // remonter l'erreur. Voir M-EX-07 (backlog synthèse 8.5) —
+        // à traiter par ADR avant de généraliser au portail
+        // établissement. Ici, `is_local = false` (SET de session,
+        // pas SET LOCAL) : correct pour ce pattern tant que la
+        // connexion PDO n'est pas persistante entre requêtes
+        // (vérifié : config/database.php ne définit aucun
+        // PDO::ATTR_PERSISTENT pour `pgsql`).
+        if (\DB::getDriverName() === 'pgsql') {
+            \DB::statement(
+                "SELECT set_config('app.current_group_id', ?, false)",
+                [$groupContextId]
+            );
+        }
+
         return $next($request);
     }
 

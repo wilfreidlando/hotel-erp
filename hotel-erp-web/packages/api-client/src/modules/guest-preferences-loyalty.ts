@@ -47,7 +47,7 @@ export class GuestPreferenceAndLoyaltyClient {
 
   public async listPreferences(guestId: string): Promise<ApiResponse<GuestPreferenceDTO[]>> {
     return this.http.fetchJson<ApiResponse<GuestPreferenceDTO[]>>(
-      `/guests/${guestId}/preferences`,
+      `/establishment/guests/${guestId}/preferences`,
     );
   }
 
@@ -56,7 +56,7 @@ export class GuestPreferenceAndLoyaltyClient {
     input: { category: string; key: string; value: string; origin?: PreferenceOrigin },
   ): Promise<ApiResponse<GuestPreferenceDTO>> {
     return this.http.fetchJson<ApiResponse<GuestPreferenceDTO>>(
-      `/guests/${guestId}/preferences`,
+      `/establishment/guests/${guestId}/preferences`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -66,7 +66,7 @@ export class GuestPreferenceAndLoyaltyClient {
     key: string,
   ): Promise<{ data: { deleted: number } }> {
     return this.http.fetchJson<{ data: { deleted: number } }>(
-      `/guests/${guestId}/preferences/${encodeURIComponent(key)}`,
+      `/establishment/guests/${guestId}/preferences/${encodeURIComponent(key)}`,
       { method: "DELETE" },
     );
   }
@@ -74,7 +74,7 @@ export class GuestPreferenceAndLoyaltyClient {
   // ─── Loyalty ─────────────────────────────────────────────────────────
 
   public async loyaltyProfile(guestId: string): Promise<ApiResponse<LoyaltyProfileDTO>> {
-    return this.http.fetchJson<ApiResponse<LoyaltyProfileDTO>>(`/guests/${guestId}/loyalty`);
+    return this.http.fetchJson<ApiResponse<LoyaltyProfileDTO>>(`/establishment/guests/${guestId}/loyalty`);
   }
 
   public async redeem(input: {
@@ -83,7 +83,7 @@ export class GuestPreferenceAndLoyaltyClient {
     reason: string;
   }): Promise<ApiResponse<{ id: string; points_delta: number }>> {
     return this.http.fetchJson<ApiResponse<{ id: string; points_delta: number }>>(
-      "/loyalty/redeem",
+      "/establishment/loyalty/redeem",
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -101,6 +101,6 @@ export class GuestPreferenceAndLoyaltyClient {
       points_per_euro: number;
       tiers: LoyaltyTierDTO[];
       benefits: Record<string, unknown> | null;
-    }>>("/loyalty/tiers");
+    }>>("/establishment/loyalty/tiers");
   }
 }

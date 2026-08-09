@@ -3,7 +3,7 @@
  *
  * HOTFIX-CHECKLIST Sprint HF1bis CK-T8:
  *   The previous version of this file targeted fictional endpoints
- *   (`/check-ins`, `/check-outs`, `/shifts/*`) that don't exist on the
+ *   (`/establishment/check-ins`, `/establishment/check-outs`, `/shifts/*`) that don't exist on the
  *   backend. This rewrite points at the real endpoints:
  *
  *     - check-in  → POST /reservations/{id}/check-in
@@ -127,11 +127,11 @@ export class CheckInClient {
   // ---- Cash session (real endpoints) -------------------------------------
 
   public async getCurrentCashSession(): Promise<ApiResponse<CashSessionDto | null>> {
-    return this.http.fetchJson<ApiResponse<CashSessionDto | null>>(`/pos/cash-session/current`);
+    return this.http.fetchJson<ApiResponse<CashSessionDto | null>>(`/establishment/pos/cash-session/current`);
   }
 
   public async openCashSession(input: OpenCashSessionInput): Promise<ApiResponse<CashSessionDto>> {
-    return this.http.fetchJson<ApiResponse<CashSessionDto>>(`/pos/cash-session/open`, {
+    return this.http.fetchJson<ApiResponse<CashSessionDto>>(`/establishment/pos/cash-session/open`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -141,7 +141,7 @@ export class CheckInClient {
     id: UUID,
     input: CloseCashSessionInput,
   ): Promise<ApiResponse<CashSessionDto>> {
-    return this.http.fetchJson<ApiResponse<CashSessionDto>>(`/pos/cash-session/${id}/close`, {
+    return this.http.fetchJson<ApiResponse<CashSessionDto>>(`/establishment/pos/cash-session/${id}/close`, {
       method: "POST",
       body: JSON.stringify(input),
     });

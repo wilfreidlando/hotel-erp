@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -154,14 +155,35 @@ class User extends Authenticatable
      */
     public function groupContextId(): ?string
     {
-        $pivot = UserEstablishmentGroup::query()
-            ->where('user_id', $this->id)
-            ->where('active', true)
-            ->whereNull('left_at')
-            ->whereNull('revoked_at')
-            ->first();
+        // Écart trouvé le 9 août 2026 (session parcours-portails) :
+        // la RLS de `user_groups` filtre par
+        // `group_id = current_setting('app.current_group_id')`. Or
+        // CETTE méthode sert justement à RÉSOUDRE ce group_id avant
+        // qu'il existe dans la session (login, /group/auth/me) —
+        // sans bypass, la requête est fermée par construction et ne
+        // voit jamais le rattachement de l'utilisateur à lui-même.
+        // Un utilisateur doit toujours pouvoir lire SES PROPRES
+        // rattachements ; c'est le même principe que le bypass déjà
+        // posé dans SignupAction/EnsureEstablishmentActive pour la
+        // même raison (pas de contexte tenant avant résolution).
+        // Voir M-EX-05 (backlog synthèse 8.5) pour la question plus
+        // large : ces trois tables pivot (user_establishment,
+        // user_roles, user_groups) devraient-elles être lisibles par
+        // `user_id = utilisateur courant` plutôt que par périmètre ?
+        return DB::transaction(function (): ?string {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            }
 
-        return $pivot?->group_id !== null ? (string) $pivot->group_id : null;
+            $pivot = UserEstablishmentGroup::query()
+                ->where('user_id', $this->id)
+                ->where('active', true)
+                ->whereNull('left_at')
+                ->whereNull('revoked_at')
+                ->first();
+
+            return $pivot?->group_id !== null ? (string) $pivot->group_id : null;
+        });
     }
 
     /**

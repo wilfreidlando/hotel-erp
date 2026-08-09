@@ -46,42 +46,42 @@ export class ServicesClient {
   // ===================================================================
   public async listRoomServiceItems(establishmentId: UUID): Promise<PaginatedResult<RoomServiceItem>> {
     return this.http.fetchJson<PaginatedResult<RoomServiceItem>>(
-      "/services/room-service/items",
+      "/establishment/services/room-service/items",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
   public async listRoomServiceOrders(args?: ListRoomServiceOrdersArgs): Promise<PaginatedResult<ServiceOrder>> {
     return this.http.fetchJson<PaginatedResult<ServiceOrder>>(
-      "/services/room-service/orders",
+      "/establishment/services/room-service/orders",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async getRoomServiceOrder(id: UUID): Promise<ApiResponse<ServiceOrder>> {
-    return this.http.fetchJson<ApiResponse<ServiceOrder>>(`/services/room-service/orders/${id}`);
+    return this.http.fetchJson<ApiResponse<ServiceOrder>>(`/establishment/services/room-service/orders/${id}`);
   }
   public async createRoomServiceOrder(input: CreateRoomServiceOrderInput): Promise<ApiResponse<ServiceOrder>> {
-    return this.http.fetchJson<ApiResponse<ServiceOrder>>(`/services/room-service/orders`, {
+    return this.http.fetchJson<ApiResponse<ServiceOrder>>(`/establishment/services/room-service/orders`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async updateRoomServiceOrderStatus(id: UUID, status: ServiceOrderStatus): Promise<ApiResponse<ServiceOrder>> {
     return this.http.fetchJson<ApiResponse<ServiceOrder>>(
-      `/services/room-service/orders/${id}/status`,
+      `/establishment/services/room-service/orders/${id}/status`,
       { method: "PATCH", body: JSON.stringify({ status }) },
     );
   }
   public async deliverRoomServiceOrder(id: UUID): Promise<ApiResponse<ServiceOrder>> {
     return this.http.fetchJson<ApiResponse<ServiceOrder>>(
-      `/services/room-service/orders/${id}/deliver`,
+      `/establishment/services/room-service/orders/${id}/deliver`,
       { method: "POST" },
     );
   }
   public async postRoomServiceOrderToFolio(id: UUID): Promise<ApiResponse<ServiceOrder>> {
     return this.http.fetchJson<ApiResponse<ServiceOrder>>(
-      `/services/room-service/orders/${id}/post-to-folio`,
+      `/establishment/services/room-service/orders/${id}/post-to-folio`,
       { method: "POST" },
     );
   }
@@ -91,14 +91,14 @@ export class ServicesClient {
   // ===================================================================
   public async listMinibarInventory(establishmentId: UUID): Promise<PaginatedResult<MinibarInventoryItem>> {
     return this.http.fetchJson<PaginatedResult<MinibarInventoryItem>>(
-      "/services/minibar/inventory",
+      "/establishment/services/minibar/inventory",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
   public async listMinibarConsumptions(args?: ListMinibarConsumptionsArgs): Promise<PaginatedResult<MinibarConsumption>> {
     return this.http.fetchJson<PaginatedResult<MinibarConsumption>>(
-      "/services/minibar/consumptions",
+      "/establishment/services/minibar/consumptions",
       {},
       { params: args as Record<string, unknown> },
     );
@@ -106,7 +106,7 @@ export class ServicesClient {
   public async declareMinibarConsumption(
     input: CreateMinibarConsumptionInput,
   ): Promise<ApiResponse<MinibarConsumption>> {
-    return this.http.fetchJson<ApiResponse<MinibarConsumption>>(`/services/minibar/consumptions`, {
+    return this.http.fetchJson<ApiResponse<MinibarConsumption>>(`/establishment/services/minibar/consumptions`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -117,22 +117,22 @@ export class ServicesClient {
   // ===================================================================
   public async listLaundryOrders(args?: ListLaundryOrdersArgs): Promise<PaginatedResult<LaundryOrder>> {
     return this.http.fetchJson<PaginatedResult<LaundryOrder>>(
-      "/services/laundry/orders",
+      "/establishment/services/laundry/orders",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async getLaundryOrder(id: UUID): Promise<ApiResponse<LaundryOrder>> {
-    return this.http.fetchJson<ApiResponse<LaundryOrder>>(`/services/laundry/orders/${id}`);
+    return this.http.fetchJson<ApiResponse<LaundryOrder>>(`/establishment/services/laundry/orders/${id}`);
   }
   public async createLaundryOrder(input: CreateLaundryOrderInput): Promise<ApiResponse<LaundryOrder>> {
-    return this.http.fetchJson<ApiResponse<LaundryOrder>>(`/services/laundry/orders`, {
+    return this.http.fetchJson<ApiResponse<LaundryOrder>>(`/establishment/services/laundry/orders`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async updateLaundryOrderStatus(id: UUID, status: ServiceOrderStatus): Promise<ApiResponse<LaundryOrder>> {
-    return this.http.fetchJson<ApiResponse<LaundryOrder>>(`/services/laundry/orders/${id}/status`, {
+    return this.http.fetchJson<ApiResponse<LaundryOrder>>(`/establishment/services/laundry/orders/${id}/status`, {
       method: "PATCH",
       body: JSON.stringify({ status }),
     });
@@ -143,34 +143,34 @@ export class ServicesClient {
   // ===================================================================
   public async listSpaResources(establishmentId: UUID): Promise<PaginatedResult<SpaResource>> {
     return this.http.fetchJson<PaginatedResult<SpaResource>>(
-      "/services/spa/resources",
+      "/establishment/services/spa/resources",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
   public async listSpaPractitioners(establishmentId: UUID): Promise<PaginatedResult<SpaPractitioner>> {
     return this.http.fetchJson<PaginatedResult<SpaPractitioner>>(
-      "/services/spa/practitioners",
+      "/establishment/services/spa/practitioners",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
   public async listSpaServices(establishmentId: UUID): Promise<PaginatedResult<SpaService>> {
     return this.http.fetchJson<PaginatedResult<SpaService>>(
-      "/services/spa/services",
+      "/establishment/services/spa/services",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
   public async listSpaBookings(args?: ListSpaBookingsArgs): Promise<PaginatedResult<SpaBooking>> {
     return this.http.fetchJson<PaginatedResult<SpaBooking>>(
-      "/services/spa/bookings",
+      "/establishment/services/spa/bookings",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async createSpaBooking(input: CreateSpaBookingInput): Promise<ApiResponse<SpaBooking>> {
-    return this.http.fetchJson<ApiResponse<SpaBooking>>(`/services/spa/bookings`, {
+    return this.http.fetchJson<ApiResponse<SpaBooking>>(`/establishment/services/spa/bookings`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -181,20 +181,20 @@ export class ServicesClient {
   // ===================================================================
   public async listConferenceRooms(establishmentId: UUID): Promise<PaginatedResult<ConferenceRoom>> {
     return this.http.fetchJson<PaginatedResult<ConferenceRoom>>(
-      "/services/conference/rooms",
+      "/establishment/services/conference/rooms",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
   public async listConferenceBookings(args?: ListConferenceBookingsArgs): Promise<PaginatedResult<ConferenceBooking>> {
     return this.http.fetchJson<PaginatedResult<ConferenceBooking>>(
-      "/services/conference/bookings",
+      "/establishment/services/conference/bookings",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async createConferenceBooking(input: CreateConferenceBookingInput): Promise<ApiResponse<ConferenceBooking>> {
-    return this.http.fetchJson<ApiResponse<ConferenceBooking>>(`/services/conference/bookings`, {
+    return this.http.fetchJson<ApiResponse<ConferenceBooking>>(`/establishment/services/conference/bookings`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -205,13 +205,13 @@ export class ServicesClient {
   // ===================================================================
   public async listEvents(args?: ListEventsArgs): Promise<PaginatedResult<Event>> {
     return this.http.fetchJson<PaginatedResult<Event>>(
-      "/services/events",
+      "/establishment/services/events",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async createEvent(input: CreateEventInput): Promise<ApiResponse<Event>> {
-    return this.http.fetchJson<ApiResponse<Event>>(`/services/events`, {
+    return this.http.fetchJson<ApiResponse<Event>>(`/establishment/services/events`, {
       method: "POST",
       body: JSON.stringify(input),
     });

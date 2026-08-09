@@ -2,7 +2,7 @@
  * Module 5 — Integrations (third-party connectors, credentials, webhooks, incidents).
  *
  * Mirrors `hotel-erp-api/app/Http/Controllers/Api/V1/Integration/IntegrationController.php`
- * exposed at `/integrations` (see routes/api.php lines 178-193).
+ * exposed at `/establishment/integrations` (see routes/api.php lines 178-193).
  */
 
 import type { HttpClient } from "../http-client";
@@ -37,18 +37,18 @@ export class IntegrationsClient {
 
   public async list(args?: ListIntegrationsArgs): Promise<PaginatedResult<Integration>> {
     return this.http.fetchJson<PaginatedResult<Integration>>(
-      `/integrations`,
+      `/establishment/integrations`,
       {},
       { params: (args ?? {}) as Record<string, unknown> },
     );
   }
 
   public async get(id: string): Promise<ApiResponse<Integration>> {
-    return this.http.fetchJson<ApiResponse<Integration>>(`/integrations/${id}`);
+    return this.http.fetchJson<ApiResponse<Integration>>(`/establishment/integrations/${id}`);
   }
 
   public async create(input: CreateIntegrationInput): Promise<ApiResponse<Integration>> {
-    return this.http.fetchJson<ApiResponse<Integration>>(`/integrations`, {
+    return this.http.fetchJson<ApiResponse<Integration>>(`/establishment/integrations`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -58,14 +58,14 @@ export class IntegrationsClient {
     id: string,
     input: UpdateIntegrationInput,
   ): Promise<ApiResponse<Integration>> {
-    return this.http.fetchJson<ApiResponse<Integration>>(`/integrations/${id}`, {
+    return this.http.fetchJson<ApiResponse<Integration>>(`/establishment/integrations/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
 
   public async delete(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/integrations/${id}`, {
+    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/establishment/integrations/${id}`, {
       method: "DELETE",
     });
   }
@@ -74,7 +74,7 @@ export class IntegrationsClient {
     id: string,
   ): Promise<ApiResponse<{ success: boolean; message: string }>> {
     return this.http.fetchJson<ApiResponse<{ success: boolean; message: string }>>(
-      `/integrations/${id}/test`,
+      `/establishment/integrations/${id}/test`,
       { method: "POST" },
     );
   }
@@ -84,7 +84,7 @@ export class IntegrationsClient {
   ): Promise<PaginatedResult<IntegrationIncident>> {
     const { integration_id, ...params } = args;
     return this.http.fetchJson<PaginatedResult<IntegrationIncident>>(
-      `/integrations/${integration_id}/incidents`,
+      `/establishment/integrations/${integration_id}/incidents`,
       {},
       { params: params as Record<string, unknown> },
     );

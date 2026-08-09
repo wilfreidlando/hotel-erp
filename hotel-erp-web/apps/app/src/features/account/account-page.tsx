@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -56,6 +57,7 @@ import type { Session } from "@hotel-erp/domain-types";
  *   4. Sessions (list active, revoke one or all)
  */
 export default function AccountPage() {
+  const router = useRouter();
   const { session, hydrated, refresh, signOut } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
@@ -135,7 +137,9 @@ export default function AccountPage() {
             variant="ghost"
             size="sm"
             leftIcon={<LogOut className="h-3.5 w-3.5" />}
-            onClick={() => void signOut()}
+            onClick={() => {
+              void signOut().then(() => router.push("/login"));
+            }}
           >
             Se déconnecter
           </Button>

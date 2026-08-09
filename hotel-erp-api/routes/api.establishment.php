@@ -32,6 +32,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Accounting\AccountingController;
 use App\Http\Controllers\Api\V1\Billing\BillingController;
+use App\Http\Middleware\ScopeToCurrentEstablishment;
 use App\Http\Controllers\Api\V1\Bi\BiController;
 use App\Http\Controllers\Api\V1\Complaint\ComplaintController;
 use App\Http\Controllers\Api\V1\Configuration\CurrencyController;

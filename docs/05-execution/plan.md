@@ -5,7 +5,7 @@
 >
 > **Règle absolue** : l'état d'un chantier se met à jour **dans le même lot** que le code. Un avancement mis à jour « plus tard » est faux dès le lendemain — c'est exactement ce qui a périmé le plan précédent.
 
-**Dernière mise à jour** : 9 août 2026 · **Branche de travail** : `develop`
+**Dernière mise à jour** : 9 août 2026 (après-midi — preuve d'exécution des 4 portails, chantier 7) · **Branche de travail** : `develop`
 
 ---
 
@@ -381,7 +381,7 @@ En creusant la preuve de non-transitivité, plusieurs défauts bloquants ont ét
 | 5 | Tout `abort()` (403/404/400) non explicitement mappé dans `bootstrap/app.php` retombait dans le `INTERNAL_ERROR` 500 générique — masquant un refus d'autorisation légitime derrière une erreur serveur, y compris pour `ScopeToCurrentEstablishment` | Élevée | Filet ajouté : tout `HttpExceptionInterface` conserve son vrai code HTTP |
 | 6 | Le commit `66e741e` avait rendu `DomainEvent` `abstract readonly class` pour 5 événements RBAC, cassant **en fatal PHP** la quasi-totalité des ~100 autres événements du domaine (réservation, facturation, housekeeping, stocks…) qui en héritent sans être eux-mêmes `readonly` — régression app-wide non détectée faute de test l'ayant exercée | **Critique** | `DomainEvent` redevenu non-readonly ; les 5 événements RBAC gardent leur immuabilité via des propriétés `readonly` individuelles plutôt qu'un `readonly` de classe |
 
-**Écart résiduel, non résolu** : `GetGroupDashboardAction` retourne `rooms_total = 0` alors que les chambres créées correspondent bien à `establishment_id` (vérifié par requête directe dans la même transaction, RLS bypass confirmé actif au moment de la requête) — cause non identifiée. Les deux tests concernés de `GroupDashboardApiTest` sont marqués `skip` avec le détail. **Sans lien avec la séparation des niveaux** : l'authentification, le périmètre et le refus 403/200 sont corrects ; seule la valeur agrégée des chambres est fausse.
+**Écart résiduel `rooms_total = 0` — résolu par exécution le 9 août 2026 (après-midi).** Cause identifiée : `GetGroupDashboardAction` ne posait aucun bypass RLS pour son agrégation cross-établissement (légitime — le groupe consolide ses propres établissements), et son calcul des totaux utilisait `array_column($items, 'rooms.total')` — notation pointée non supportée par `array_column()`, qui retournait silencieusement une liste de `null`. Les deux causes corrigées ; `GetGroupDashboardAction` renvoie désormais les vrais totaux, reprouvé par exécution réelle (voir preuve d'exécution ci-dessous). Les tests `GroupDashboardApiTest` marqués `skip` sont à réactiver dans un prochain lot.
 
 **Fondation posée le 9 août 2026, dans le même chantier.** Trois livrables transverses qui rendent le chantier 7 — et tous les chantiers à venir — opérables :
 
@@ -392,7 +392,29 @@ En creusant la preuve de non-transitivité, plusieurs défauts bloquants ont ét
 | **Routing des tâches** — pour chaque type de tâche, l'endroit précis du dépôt à modifier | [`03-developpement/task-routing.md`](../03-developpement/task-routing.md) | Cadre opérationnel — répond à « chaque petite tâche guidée à un endroit précis » |
 | **ADR-0033 + D-042** — `TenantContext` + traits `BelongsToEstablishment` / `BelongsToGroup` / `HasLamportClock` + scopes Eloquent | [`decisions/0033-tenant-global-scopes.md`](../decisions/0033-tenant-global-scopes.md), [D-042](../00-vision/journal-decisions.md#d-042) | Deuxième barrière d'isolation au niveau modèle — règle C11 tenue |
 
-**Ce qui reste avant de pouvoir clore ce chantier** : l'annuaire de correspondance (le volet le plus gros, non entamé), le portail groupe côté écran (Next.js — surface `(group)` livrée, six autres écrans de la Vague A à produire), l'écart résiduel `rooms_total`, et deux défauts pré-existants sans rapport avec ce chantier découverts en chemin — `Reservation::factory()` ne résout pas sa factory (convention de nommage) et `ScopeToCurrentEstablishmentTest`/`SignupApiTest` échouent pour des raisons antérieures au 18 juillet 2026. Le catalogue de rôles (M4-É7), la contrainte de périmètre (V49) et le moteur RBAC (vague 0.9, désormais 11/11 verte) sont en revanche solidement posés et prouvés.
+#### Preuve d'exécution du 9 août 2026 (après-midi) — les quatre portails, réellement exercés
+
+`audit-portals-coverage-2026-08-09.md` (matin) établissait la présence du code — routes, middleware, RBAC — mais **aucun portail n'avait été réellement exercé de bout en bout**. Une session dédiée l'a fait : login réel, lecture, action tracée, isolement, déconnexion, contre l'API démarrée, sur les quatre portails. Synthèse complète : [`05-execution/synthese-parcours-portails-2026-08-09.md`](synthese-parcours-portails-2026-08-09.md).
+
+**Le résultat contredit l'audit du matin sur trois portails sur quatre.** Quinze écarts trouvés par l'exécution, dont trois **critiques bloquants** non détectables par lecture de code ni par la suite Pest existante (qui bypasse la RLS globalement en test, voir §6 de la synthèse) :
+
+- **Le portail groupe était inatteignable par tout compte** — la vérification d'éligibilité elle-même bloquée par la RLS qu'elle doit traverser (rattachement `user_groups` jamais lisible avant que le contexte existe).
+- **~350 routes établissement (la quasi-totalité du portail) répondaient 500** — un import de classe manquant dans `routes/api.establishment.php`, jamais détecté faute d'avoir été exercé.
+- **L'invariant ADR-0004 (Lamport) était inversé** dans la remontée hors-ligne — une écriture plus récente était ignorée, une écriture périmée pouvait écraser une donnée plus fraîche.
+
+Onze écarts corrigés dans la session (patch ciblé, cause certaine), quatre documentés pour arbitrage ou chantier séparé — dont la question d'architecture non tranchée sur le chantier 7 lui-même : **`user_groups` (éligibilité au portail) et `user_roles.group_id` (permissions RBAC réelles) sont deux mécanismes déconnectés** ; le seeder de démonstration alimente désormais les deux, mais la question de fond (faut-il les fusionner ?) reste ouverte. Détail complet, table des écarts M-EX-01 à M-EX-15, 4 tests Pest ajoutés (un par portail) : voir la synthèse.
+
+#### Deuxième vague, même journée — l'épreuve navigateur (front réel)
+
+La preuve ci-dessus rejouait chaque parcours par `curl` contre l'API — jamais depuis l'écran. Sur demande explicite du porteur produit (« on doit pouvoir se connecter et tout est bien structuré »), la session s'est poursuivie avec un navigateur réel (Playwright/Chromium) contre le front Next.js démarré, parlant au vrai back-end.
+
+**Constat, plus sévère que la première vague** : au premier essai, **aucun compte plate-forme ni groupe ne pouvait atteindre son portail depuis l'écran**, malgré les preuves API ci-dessus qui fonctionnaient correctement. La garde serveur de `app/platform/layout.tsx` et `app/group/layout.tsx` transmettait des **cookies** de session — la session n'est stockée qu'en `localStorage`, aucun cookie n'existe jamais. La garde échouait donc systématiquement, et la page de connexion redirigeait ensuite tout utilisateur déjà connecté vers `/dashboard` (établissement), sans exception pour les autres portails.
+
+Dix-sept écarts supplémentaires trouvés par cette deuxième vague (M-EX-16 à M-EX-32), dont **la plus large portée de toute la session** : environ 25 méthodes du client API établissement appelaient l'API sans le préfixe `/establishment`, conséquence directe du nettoyage des routes legacy du matin (S-É8) sans mise à jour du front — 404 systématique sur la quasi-totalité de la donnée du back-office. Onze corrigés, six documentés (routes backend manquantes ou cassées, hors portée d'un patch d'une ligne). Détail complet en §9 de [`synthese-parcours-portails-2026-08-09.md`](synthese-parcours-portails-2026-08-09.md).
+
+**Résultat vérifié en navigateur, à la fin des deux vagues** : les quatre portails se connectent, naviguent (aucun lien mort sur 8+5+20+2 écrans testés) et se déconnectent correctement depuis l'écran. La donnée métier reste incomplète sur l'établissement (M-EX-27 à M-EX-30) — chantier de raccordement à part, pas un défaut de connexion.
+
+**Ce qui reste avant de pouvoir clore ce chantier** : l'annuaire de correspondance (le volet le plus gros, non entamé), la question d'architecture `user_groups`/`user_roles` ci-dessus, les six écarts M-EX-27 à M-EX-32 (routes backend manquantes/cassées, écran KDS, mauvais composant sur `/platform/subscriptions`), et deux défauts pré-existants sans rapport avec ce chantier découverts en chemin — `Reservation::factory()` ne résout pas sa factory (convention de nommage) et `ScopeToCurrentEstablishmentTest`/`SignupApiTest` échouent pour des raisons antérieures au 18 juillet 2026. Le catalogue de rôles (M4-É7), la contrainte de périmètre (V49) et le moteur RBAC (vague 0.9, désormais 11/11 verte) sont en revanche solidement posés et prouvés — et, depuis cette journée, réellement exercés en API **et** en navigateur sur les quatre portails.
 
 **Sous-lot ajouté** : la migration des 10 modèles les plus touchés (`Room`, `Reservation`, `Folio`, `Payment`, `PosOrder`, `HousekeepingTask`, `MaintenanceTicket`, `InventoryMovement`, `Establishment`, `Group`) vers le pattern trait + scope (ADR-0033 §5). Sans ce sous-lot, l'ADR-0033 reste un document ; avec lui, l'isolation devient *involontairement correcte* — un modèle sans trait sera refusé en CI par `tests/Architecture/TenantScopeCoverageTest.php`.
 

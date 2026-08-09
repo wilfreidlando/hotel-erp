@@ -43,15 +43,15 @@ export class FoliosClient {
 
   public async listFolios(args?: ListFoliosArgs): Promise<ApiResponse<Folio[]>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<ApiResponse<Folio[]>>(`/folios${qs}`);
+    return this.http.fetchJson<ApiResponse<Folio[]>>(`/establishment/folios${qs}`);
   }
 
   public async getFolio(id: UUID): Promise<ApiResponse<Folio>> {
-    return this.http.fetchJson<ApiResponse<Folio>>(`/folios/${id}`);
+    return this.http.fetchJson<ApiResponse<Folio>>(`/establishment/folios/${id}`);
   }
 
   public async getFolioLines(folioId: UUID): Promise<ApiResponse<FolioLine[]>> {
-    return this.http.fetchJson<ApiResponse<FolioLine[]>>(`/folios/${folioId}/lines`);
+    return this.http.fetchJson<ApiResponse<FolioLine[]>>(`/establishment/folios/${folioId}/lines`);
   }
 
   // ---- Mutations -------------------------------------------------------
@@ -65,7 +65,7 @@ export class FoliosClient {
     input: PostChargeInput,
   ): Promise<ApiResponse<FolioLine>> {
     return this.http.fetchJson<ApiResponse<FolioLine>>(
-      `/folios/${folioId}/charges`,
+      `/establishment/folios/${folioId}/charges`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -80,7 +80,7 @@ export class FoliosClient {
     input: RecordPaymentInput,
   ): Promise<ApiResponse<{ folio_id: UUID; balance_cents: number }>> {
     return this.http.fetchJson<ApiResponse<{ folio_id: UUID; balance_cents: number }>>(
-      `/folios/${folioId}/payments`,
+      `/establishment/folios/${folioId}/payments`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -90,7 +90,7 @@ export class FoliosClient {
    * (`FolioNotBalancedException` → 409 FOLIO_NOT_BALANCED).
    */
   public async closeFolio(id: UUID): Promise<ApiResponse<Folio>> {
-    return this.http.fetchJson<ApiResponse<Folio>>(`/folios/${id}/close`, {
+    return this.http.fetchJson<ApiResponse<Folio>>(`/establishment/folios/${id}/close`, {
       method: "POST",
     });
   }
@@ -100,6 +100,6 @@ export class FoliosClient {
   public async getFolioAudit(
     folioId: UUID,
   ): Promise<ApiResponse<AuditLogEntry[]>> {
-    return this.http.fetchJson<ApiResponse<AuditLogEntry[]>>(`/folios/${folioId}/audit`);
+    return this.http.fetchJson<ApiResponse<AuditLogEntry[]>>(`/establishment/folios/${folioId}/audit`);
   }
 }

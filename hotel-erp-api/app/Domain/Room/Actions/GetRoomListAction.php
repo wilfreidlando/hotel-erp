@@ -20,7 +20,7 @@ final class GetRoomListAction
         int $perPage = 20,
     ): LengthAwarePaginator {
         $query = Room::query()
-            ->with('category')
+            ->with(['category' => fn ($q) => $q->withCount('equipment')])
             ->orderBy('building')
             ->orderBy('floor')
             ->orderBy('number');

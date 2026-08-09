@@ -1,3 +1,4 @@
+import { GroupShell } from "@/presentation/layouts/group/group-shell";
 import { EstablishmentDetailPage } from "./establishment-detail-page";
 
 /**
@@ -6,6 +7,8 @@ import { EstablishmentDetailPage } from "./establishment-detail-page";
  * Le rendu réel est porté par le Client Component
  * `EstablishmentDetailPage`, qui consomme
  * `GroupClient.getEstablishment(id)`. Aucune logique métier ici.
+ * Enveloppé dans `GroupShell` (garde + sidebar) — voir le correctif
+ * du 9 août 2026 sur `establishments/page.tsx`.
  */
 export default async function Page({
   params,
@@ -13,5 +16,9 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <EstablishmentDetailPage id={id} />;
+  return (
+    <GroupShell>
+      <EstablishmentDetailPage id={id} />
+    </GroupShell>
+  );
 }

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Resources;
+namespace App\Http\Resources\Integration;
+
+use App\Http\Resources\ApiResource;
 
 use App\Domain\Integration\Models\Integration;
 use App\Support\Integration\IntegrationDispatcher;

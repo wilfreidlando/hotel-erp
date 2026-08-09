@@ -24,6 +24,7 @@ import { setActiveEstablishment, useNetworkStatus } from "@hotel-erp/state";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useGroupDashboard } from "@/features/dashboard/use-group-dashboard";
 import { useT } from "@/i18n/i18n";
+import { GroupShell } from "@/presentation/layouts/group/group-shell";
 import type { GroupDashboardEstablishment, GroupDashboardRoomStats } from "@hotel-erp/domain-types";
 
 /**
@@ -51,8 +52,22 @@ import type { GroupDashboardEstablishment, GroupDashboardRoomStats } from "@hote
  *   Rafraîchir).
  * - **Motion sobre** — un seul `animate-spin` (sur le bouton recharger)
  *   pendant un refetch. Pas de reveal, pas de fade.
+ *
+ * Écart trouvé le 9 août 2026 (session parcours-portails, front) :
+ * cette page ne rendait aucune enveloppe (`GroupShell`) — aucune
+ * sidebar, aucun bouton de déconnexion sur l'écran le plus consulté
+ * du portail groupe. Voir le correctif du même jour sur
+ * `establishments/page.tsx` pour le contexte complet.
  */
 export default function GroupDashboardPage() {
+  return (
+    <GroupShell>
+      <GroupDashboardContent />
+    </GroupShell>
+  );
+}
+
+function GroupDashboardContent() {
   const router = useRouter();
   const t = useT();
   const { session, hydrated } = useSessionContext();

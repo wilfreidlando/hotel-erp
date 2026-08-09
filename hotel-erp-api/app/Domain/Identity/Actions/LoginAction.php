@@ -48,6 +48,26 @@ final class LoginAction extends BaseAction
     public function execute(LoginInput $input): array
     {
         return $this->transaction(function () use ($input): array {
+            // Écart trouvé le 9 août 2026 (session parcours-portails,
+            // M-EX-08 — même famille que M-EX-05/M-EX-06 côté groupe) :
+            // à ce stade il n'existe encore aucun
+            // `current_establishment_id`/`current_group_id` de
+            // session — le login est justement ce qui doit le
+            // déterminer. Sans bypass, la RLS sur `user_roles` et
+            // `establishments` bloque `loadMissing(['userRoles.role',
+            // 'establishments'])` plus bas : la réponse de connexion
+            // renvoyait systématiquement `roles: []` et
+            // `establishments: []`, et `pickDefaultEstablishmentId()`
+            // ne trouvait jamais rien — la session posée ne portait
+            // alors aucun établissement par défaut. Un utilisateur
+            // doit toujours pouvoir résoudre SES PROPRES
+            // rattachements pour se connecter (même principe que
+            // SignupAction). `SET LOCAL` est correct ici : on est
+            // déjà dans la transaction explicite de `$this->transaction()`.
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            }
+
             $user = User::query()
                 ->where('email', $input->email)
                 ->first();
@@ -166,7 +186,17 @@ final class LoginAction extends BaseAction
         ));
 
         return [
-            'user' => $user->refresh(),
+            // Écart trouvé le 9 août 2026 (session parcours-portails,
+            // M-EX-09) : `refresh()` recharge chaque relation
+            // marquée comme chargée (`userRoles`, `establishments`)
+            // avec SA requête par défaut — sans la contrainte
+            // imbriquée `.role` posée par le `loadMissing` plus haut.
+            // Restait invisible tant que M-EX-08 bloquait ces
+            // relations (collections vides, rien à charger en
+            // lazy). Une fois les données réelles remontées, l'accès
+            // à `$userRole->role` dans UserResource déclenchait une
+            // LazyLoadingViolationException.
+            'user' => $user->refresh()->loadMissing(['userRoles.role', 'establishments']),
             'token' => $tokenPlain,
             'session' => $session,
         ];

@@ -83,7 +83,7 @@ export class ReputationComplaintBiClient {
     if (opts.from) params.from = opts.from;
     if (opts.to) params.to = opts.to;
     if (opts.min_score !== undefined) params.min_score = String(opts.min_score);
-    return this.http.fetchJson<ApiResponse<ReviewDTO[]>>("/reviews", {}, { params });
+    return this.http.fetchJson<ApiResponse<ReviewDTO[]>>("/establishment/reviews", {}, { params });
   }
 
   public async reviewAggregate(): Promise<ApiResponse<{
@@ -95,12 +95,12 @@ export class ReputationComplaintBiClient {
       by_source: Array<{ source: ReviewSource; avg_score: number; n: number }>;
       trend_12mo: Array<{ month: string; avg_score: number }>;
       nps: { score: number | null; sample: number; promoters: number; detractors: number };
-    }>>("/reviews/aggregate");
+    }>>("/establishment/reviews/aggregate");
   }
 
   public async respondToReview(id: string, responseText: string): Promise<ApiResponse<ReviewDTO>> {
     return this.http.fetchJson<ApiResponse<ReviewDTO>>(
-      `/reviews/${id}/respond`,
+      `/establishment/reviews/${id}/respond`,
       { method: "POST", body: JSON.stringify({ response_text: responseText }) },
     );
   }
@@ -117,7 +117,7 @@ export class ReputationComplaintBiClient {
     external_id?: string | null;
   }): Promise<ApiResponse<ReviewDTO>> {
     return this.http.fetchJson<ApiResponse<ReviewDTO>>(
-      "/reviews",
+      "/establishment/reviews",
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -133,7 +133,7 @@ export class ReputationComplaintBiClient {
     if (opts.status) params.status = opts.status;
     if (opts.severity) params.severity = opts.severity;
     if (opts.overdue) params.overdue = "1";
-    return this.http.fetchJson<ApiResponse<ComplaintDTO[]>>("/complaints", {}, { params });
+    return this.http.fetchJson<ApiResponse<ComplaintDTO[]>>("/establishment/complaints", {}, { params });
   }
 
   public async openComplaint(input: {
@@ -146,28 +146,28 @@ export class ReputationComplaintBiClient {
     assigned_to_user_id?: string | null;
   }): Promise<ApiResponse<ComplaintDTO>> {
     return this.http.fetchJson<ApiResponse<ComplaintDTO>>(
-      "/complaints",
+      "/establishment/complaints",
       { method: "POST", body: JSON.stringify(input) },
     );
   }
 
   public async transitionComplaint(id: string, status: ComplaintStatus, resolution_notes?: string): Promise<ApiResponse<ComplaintDTO>> {
     return this.http.fetchJson<ApiResponse<ComplaintDTO>>(
-      `/complaints/${id}/status`,
+      `/establishment/complaints/${id}/status`,
       { method: "PATCH", body: JSON.stringify({ status, resolution_notes }) },
     );
   }
 
   public async assignComplaint(id: string, assigned_to_user_id: string): Promise<ApiResponse<ComplaintDTO>> {
     return this.http.fetchJson<ApiResponse<ComplaintDTO>>(
-      `/complaints/${id}/assign`,
+      `/establishment/complaints/${id}/assign`,
       { method: "POST", body: JSON.stringify({ assigned_to_user_id }) },
     );
   }
 
   public async resolveComplaint(id: string, resolution_notes: string): Promise<ApiResponse<ComplaintDTO>> {
     return this.http.fetchJson<ApiResponse<ComplaintDTO>>(
-      `/complaints/${id}/resolve`,
+      `/establishment/complaints/${id}/resolve`,
       { method: "POST", body: JSON.stringify({ resolution_notes }) },
     );
   }
@@ -178,14 +178,14 @@ export class ReputationComplaintBiClient {
     const params: Record<string, string> = {};
     if (opts.from) params.from = opts.from;
     if (opts.to) params.to = opts.to;
-    return this.http.fetchJson<ApiResponse<KpiSnapshotDTO[]>>("/bi/kpis", {}, { params });
+    return this.http.fetchJson<ApiResponse<KpiSnapshotDTO[]>>("/establishment/bi/kpis", {}, { params });
   }
 
   public async runKpiSnapshot(date?: string): Promise<ApiResponse<KpiSnapshotDTO[]>> {
     const params: Record<string, string> = {};
     if (date) params.date = date;
     return this.http.fetchJson<ApiResponse<KpiSnapshotDTO[]>>(
-      "/bi/kpis/run",
+      "/establishment/bi/kpis/run",
       { method: "POST", body: JSON.stringify({}) },
     );
   }
@@ -207,6 +207,6 @@ export class ReputationComplaintBiClient {
     const params: Record<string, string> = {};
     if (opts.from) params.from = opts.from;
     if (opts.to) params.to = opts.to;
-    return this.http.fetchJson("/bi/reports/revenue-breakdown", {}, { params });
+    return this.http.fetchJson("/establishment/bi/reports/revenue-breakdown", {}, { params });
   }
 }

@@ -37,62 +37,62 @@ export class BillingClient {
   // ---- Invoices --------------------------------------------------------
   public async listInvoices(args?: ListInvoicesArgs): Promise<PaginatedResult<Invoice>> {
     return this.http.fetchJson<PaginatedResult<Invoice>>(
-      "/billing/invoices",
+      "/establishment/billing/invoices",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async getInvoice(id: UUID): Promise<ApiResponse<Invoice>> {
-    return this.http.fetchJson<ApiResponse<Invoice>>(`/billing/invoices/${id}`);
+    return this.http.fetchJson<ApiResponse<Invoice>>(`/establishment/billing/invoices/${id}`);
   }
   public async createInvoice(input: CreateInvoiceInput): Promise<ApiResponse<Invoice>> {
-    return this.http.fetchJson<ApiResponse<Invoice>>(`/billing/invoices`, {
+    return this.http.fetchJson<ApiResponse<Invoice>>(`/establishment/billing/invoices`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async issueInvoice(id: UUID): Promise<ApiResponse<Invoice>> {
-    return this.http.fetchJson<ApiResponse<Invoice>>(`/billing/invoices/${id}/issue`, {
+    return this.http.fetchJson<ApiResponse<Invoice>>(`/establishment/billing/invoices/${id}/issue`, {
       method: "POST",
     });
   }
   public async cancelInvoice(id: UUID, reason: string): Promise<ApiResponse<Invoice>> {
-    return this.http.fetchJson<ApiResponse<Invoice>>(`/billing/invoices/${id}/cancel`, {
+    return this.http.fetchJson<ApiResponse<Invoice>>(`/establishment/billing/invoices/${id}/cancel`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
   }
   public async downloadInvoicePdf(id: UUID): Promise<Blob> {
-    return this.http.fetchJson<Blob>(`/billing/invoices/${id}/pdf`);
+    return this.http.fetchJson<Blob>(`/establishment/billing/invoices/${id}/pdf`);
   }
 
   // ---- Credit notes (avoirs) ------------------------------------------
   public async createCreditNote(input: CreateCreditNoteInput): Promise<ApiResponse<CreditNote>> {
-    return this.http.fetchJson<ApiResponse<CreditNote>>(`/billing/credit-notes`, {
+    return this.http.fetchJson<ApiResponse<CreditNote>>(`/establishment/billing/credit-notes`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async getCreditNote(id: UUID): Promise<ApiResponse<CreditNote>> {
-    return this.http.fetchJson<ApiResponse<CreditNote>>(`/billing/credit-notes/${id}`);
+    return this.http.fetchJson<ApiResponse<CreditNote>>(`/establishment/billing/credit-notes/${id}`);
   }
 
   // ---- Payments --------------------------------------------------------
   public async listPayments(args?: ListPaymentsArgs): Promise<PaginatedResult<Payment>> {
     return this.http.fetchJson<PaginatedResult<Payment>>(
-      "/billing/payments",
+      "/establishment/billing/payments",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async createPayment(input: CreatePaymentInput): Promise<ApiResponse<Payment>> {
-    return this.http.fetchJson<ApiResponse<Payment>>(`/billing/payments`, {
+    return this.http.fetchJson<ApiResponse<Payment>>(`/establishment/billing/payments`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async refundPayment(id: UUID, reason: string): Promise<ApiResponse<Payment>> {
-    return this.http.fetchJson<ApiResponse<Payment>>(`/billing/payments/${id}/refund`, {
+    return this.http.fetchJson<ApiResponse<Payment>>(`/establishment/billing/payments/${id}/refund`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
@@ -101,18 +101,18 @@ export class BillingClient {
   // ---- Receivables (créances) ----------------------------------------
   public async listReceivables(args?: ListReceivablesArgs): Promise<PaginatedResult<Receivable>> {
     return this.http.fetchJson<PaginatedResult<Receivable>>(
-      "/billing/receivables",
+      "/establishment/billing/receivables",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async sendReminder(id: UUID): Promise<ApiResponse<Receivable>> {
-    return this.http.fetchJson<ApiResponse<Receivable>>(`/billing/receivables/${id}/remind`, {
+    return this.http.fetchJson<ApiResponse<Receivable>>(`/establishment/billing/receivables/${id}/remind`, {
       method: "POST",
     });
   }
   public async writeOff(id: UUID, reason: string): Promise<ApiResponse<Receivable>> {
-    return this.http.fetchJson<ApiResponse<Receivable>>(`/billing/receivables/${id}/write-off`, {
+    return this.http.fetchJson<ApiResponse<Receivable>>(`/establishment/billing/receivables/${id}/write-off`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
@@ -121,18 +121,18 @@ export class BillingClient {
   // ---- City ledger -----------------------------------------------------
   public async listCityLedger(args?: ListCityLedgerArgs): Promise<PaginatedResult<CityLedgerAccount>> {
     return this.http.fetchJson<PaginatedResult<CityLedgerAccount>>(
-      "/billing/city-ledger",
+      "/establishment/billing/city-ledger",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async getCityLedgerAccount(id: UUID): Promise<ApiResponse<CityLedgerAccount>> {
-    return this.http.fetchJson<ApiResponse<CityLedgerAccount>>(`/billing/city-ledger/${id}`);
+    return this.http.fetchJson<ApiResponse<CityLedgerAccount>>(`/establishment/billing/city-ledger/${id}`);
   }
   public async createCityLedgerAccount(
     input: CreateCityLedgerAccountInput,
   ): Promise<ApiResponse<CityLedgerAccount>> {
-    return this.http.fetchJson<ApiResponse<CityLedgerAccount>>(`/billing/city-ledger`, {
+    return this.http.fetchJson<ApiResponse<CityLedgerAccount>>(`/establishment/billing/city-ledger`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -141,7 +141,7 @@ export class BillingClient {
     id: UUID,
     input: Partial<CreateCityLedgerAccountInput>,
   ): Promise<ApiResponse<CityLedgerAccount>> {
-    return this.http.fetchJson<ApiResponse<CityLedgerAccount>>(`/billing/city-ledger/${id}`, {
+    return this.http.fetchJson<ApiResponse<CityLedgerAccount>>(`/establishment/billing/city-ledger/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
@@ -150,24 +150,24 @@ export class BillingClient {
   // ---- Cash session (Module 31) --------------------------------------
   public async getCurrentCashSession(establishmentId: UUID): Promise<ApiResponse<CashSession | null>> {
     return this.http.fetchJson<ApiResponse<CashSession | null>>(
-      `/billing/cash-sessions/current`,
+      `/establishment/billing/cash-sessions/current`,
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
   public async openCashSession(input: OpenCashSessionInput): Promise<ApiResponse<CashSession>> {
-    return this.http.fetchJson<ApiResponse<CashSession>>(`/billing/cash-sessions`, {
+    return this.http.fetchJson<ApiResponse<CashSession>>(`/establishment/billing/cash-sessions`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async closeCashSession(id: UUID, input: CloseCashSessionInput): Promise<ApiResponse<CashSession>> {
-    return this.http.fetchJson<ApiResponse<CashSession>>(`/billing/cash-sessions/${id}/close`, {
+    return this.http.fetchJson<ApiResponse<CashSession>>(`/establishment/billing/cash-sessions/${id}/close`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async getCashSession(id: UUID): Promise<ApiResponse<CashSession>> {
-    return this.http.fetchJson<ApiResponse<CashSession>>(`/billing/cash-sessions/${id}`);
+    return this.http.fetchJson<ApiResponse<CashSession>>(`/establishment/billing/cash-sessions/${id}`);
   }
 }

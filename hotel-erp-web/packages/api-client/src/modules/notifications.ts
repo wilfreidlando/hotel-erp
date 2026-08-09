@@ -36,26 +36,26 @@ export class NotificationsClient {
       per_page: String(opts.per_page ?? 50),
     };
     return this.http.fetchJson<ApiResponse<NotificationDTO[]>>(
-      "/notifications",
+      "/establishment/notifications",
       {},
       { params },
     );
   }
 
   public async unreadCount(): Promise<{ data: { count: number } }> {
-    return this.http.fetchJson<{ data: { count: number } }>("/notifications/unread-count");
+    return this.http.fetchJson<{ data: { count: number } }>("/establishment/notifications/unread-count");
   }
 
   public async markAsRead(id: string): Promise<ApiResponse<NotificationDTO>> {
     return this.http.fetchJson<ApiResponse<NotificationDTO>>(
-      `/notifications/${id}/read`,
+      `/establishment/notifications/${id}/read`,
       { method: "POST" },
     );
   }
 
   public async markAllAsRead(): Promise<{ data: { count: number } }> {
     return this.http.fetchJson<{ data: { count: number } }>(
-      "/notifications/read-all",
+      "/establishment/notifications/read-all",
       { method: "POST" },
     );
   }

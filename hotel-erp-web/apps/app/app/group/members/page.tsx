@@ -1,3 +1,4 @@
+import { GroupShell } from "@/presentation/layouts/group/group-shell";
 import MembersPage from "./members-page";
 
 /**
@@ -10,7 +11,13 @@ import MembersPage from "./members-page";
  * (cf. `app/group/layout.tsx`).
  *
  * Surface `(group)` — portail siège client. Module M4. ADR-0031.
+ * Enveloppé dans `GroupShell` (garde + sidebar) — voir le correctif
+ * du 9 août 2026 sur `establishments/page.tsx` pour le contexte.
  */
 export default function Page() {
-  return <MembersPage />;
+  return (
+    <GroupShell>
+      <MembersPage />
+    </GroupShell>
+  );
 }

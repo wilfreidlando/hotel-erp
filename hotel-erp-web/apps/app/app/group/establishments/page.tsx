@@ -1,3 +1,4 @@
+import { GroupShell } from "@/presentation/layouts/group/group-shell";
 import { EstablishmentsListingPage } from "./establishments-page";
 
 /**
@@ -5,13 +6,19 @@ import { EstablishmentsListingPage } from "./establishments-page";
  *
  * Le rendu réel est porté par le Client Component qui consomme
  * `GroupClient.listEstablishments()` (cf. `features/group-establishments/`).
- * Le shell serveur `app/group/layout.tsx` filtre déjà les sessions
- * sans rattachement groupe ; ce fichier ne ré-effectue pas la garde.
  *
- * Aucune logique métier ici — par construction, un Server Component
- * ne peut pas appeler `useSessionContext` ni `GroupClient` (le client
- * HTTP est lié à la session navigateur).
+ * Écart trouvé le 9 août 2026 (session parcours-portails, front) :
+ * ce fichier ne rendait aucune enveloppe — l'ancien commentaire
+ * supposait que `app/group/layout.tsx` fournissait à la fois la garde
+ * ET la sidebar. Il ne faisait ni l'un ni l'autre (garde cassée par
+ * cookie, jamais de sidebar — voir le commentaire de
+ * `app/group/layout.tsx`). Aligné sur `subscription/page.tsx`, seul
+ * écran groupe déjà correctement enveloppé.
  */
 export default function EstablishmentsPage() {
-  return <EstablishmentsListingPage />;
+  return (
+    <GroupShell>
+      <EstablishmentsListingPage />
+    </GroupShell>
+  );
 }

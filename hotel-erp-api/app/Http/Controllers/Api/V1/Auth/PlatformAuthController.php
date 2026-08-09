@@ -12,7 +12,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Identity\LoginRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -86,9 +85,16 @@ final class PlatformAuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        // Écart trouvé le 9 août 2026 (session parcours-portails) :
+        // ce portail est stateless (Sanctum Bearer, pas de session
+        // HTTP) — `Auth::guard('web')->logout()` +
+        // `$request->session()` levait une exception (« Session
+        // store not set on request ») et, avant même ça, ne
+        // révoquait jamais le token. Le token restait valide
+        // indéfiniment après déconnexion. Aligné sur le pattern
+        // correct d'AuthController::logout() (établissement).
+        // Voir M-EX-04 (backlog synthèse 8.5).
+        $request->user()?->currentAccessToken()?->delete();
 
         return response()->json(['data' => ['logged_out' => true]]);
     }

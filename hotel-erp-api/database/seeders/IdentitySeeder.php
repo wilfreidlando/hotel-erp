@@ -6,9 +6,12 @@ namespace Database\Seeders;
 
 use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Establishment\Models\Group;
-use App\Domain\Identity\Models\Permission;
+use App\Domain\Identity\Enums\EstablishmentRole;
+use App\Domain\Identity\Enums\GroupRole;
+use App\Domain\Identity\Enums\RoleScope;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
+use App\Domain\Identity\Models\UserEstablishmentGroup;
 use App\Domain\Identity\Models\UserRole;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -16,18 +19,25 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Identity catalogue + first owner user (Module 4).
+ * First owner user (Module 4), pour la démo et l'épreuve manuelle
+ * des portails.
  *
- *   1. Seeds the global role + permission catalogue (matches the
- *      constants declared on the Role and Permission models).
- *   2. Grants each role its default permission set via
- *      `role_permissions`.
- *   3. Creates an "owner" demo account:
- *        owner@hotel-erp.local / owner
- *      bound to the Sunrise Hospitality group with two formal
- *      role grants (group_admin + establishment_admin) AND a
- *      legacy `user_establishment` pivot row. The hotel owner
- *      is the canonical user the rest of the demo journey tests.
+ *   owner@hotel-erp.local / Demo1234!
+ *   bound to the Sunrise Hospitality group with :
+ *     - un rattachement `user_groups` (role_slug group_admin) — périmètre groupe
+ *     - un rôle `user_roles` (establishment_admin) sur l'établissement — périmètre établissement
+ *     - une ligne `user_establishment` legacy
+ *
+ * Écart trouvé le 9 août 2026 (session parcours-portails) : ce
+ * fichier référençait un catalogue de rôles/permissions codé en
+ * dur (`Role::SLUG_*`, `Permission::USERS_MANAGE`, …) qui n'a
+ * jamais existé comme constantes de classe — code mort depuis le
+ * passage au catalogue enum de l'ADR-0032. Le catalogue réel est
+ * désormais seedé par `RoleAndPermissionCatalogSeeder` (appelé
+ * avant ce seeder dans `DatabaseSeeder`). Ce fichier ne fait plus
+ * que créer les comptes de démonstration et leurs rattachements,
+ * en référençant les rôles catalogue par leur slug d'enum réel.
+ * Voir M-EX-01 (backlog synthèse 8.5).
  *
  * Idempotent: every entry uses `firstOrCreate` / `updateOrCreate`.
  * MUST run inside a transaction with `app.bypass_rls = true` (set
@@ -37,257 +47,7 @@ class IdentitySeeder extends Seeder
 {
     public function run(): void
     {
-        $this->seedPermissions();
-        $rolesBySlug = $this->seedRoles();
-        $this->bindRolePermissions($rolesBySlug);
         $this->seedOwner();
-    }
-
-    /**
-     * @return array<string, array{slug:string, permissions:array<int,string>}>
-     */
-    private function seedRoles(): array
-    {
-        $definitions = [
-            [
-                'slug' => Role::SLUG_GROUP_ADMIN,
-                'name' => 'Administrateur de groupe',
-                'description' => 'Pilote un groupe hôtelier (multi-établissements). Accès complet au périmètre du groupe.',
-                'priority' => 100,
-                'permissions' => [
-                    Permission::USERS_MANAGE,
-                    Permission::USERS_VIEW,
-                    Permission::ROLES_MANAGE,
-                    Permission::ROLES_VIEW,
-                    Permission::INVITATIONS_MANAGE,
-                    Permission::INVITATIONS_VIEW,
-                    Permission::SESSIONS_MANAGE,
-                    Permission::SESSIONS_VIEW,
-                    Permission::AUDIT_VIEW,
-                ],
-            ],
-            [
-                'slug' => Role::SLUG_ESTABLISHMENT_ADMIN,
-                'name' => "Directeur d'établissement",
-                'description' => "Pilote un établissement unique. Accès complet à son périmètre.",
-                'priority' => 80,
-                'permissions' => [
-                    Permission::USERS_MANAGE,
-                    Permission::USERS_VIEW,
-                    Permission::ROLES_MANAGE,
-                    Permission::ROLES_VIEW,
-                    Permission::INVITATIONS_MANAGE,
-                    Permission::INVITATIONS_VIEW,
-                    Permission::SESSIONS_MANAGE,
-                    Permission::SESSIONS_VIEW,
-                    Permission::AUDIT_VIEW,
-                ],
-            ],
-            [
-                'slug' => Role::SLUG_DIRECTOR,
-                'name' => 'Directeur général',
-                'description' => 'Vision globale de l\'établissement, validation des seuils (remises, annulations, no-show).',
-                'priority' => 60,
-                'permissions' => [
-                    Permission::USERS_VIEW,
-                    Permission::ROLES_VIEW,
-                    Permission::INVITATIONS_VIEW,
-                    Permission::SESSIONS_VIEW,
-                    Permission::AUDIT_VIEW,
-                ],
-            ],
-            [
-                'slug' => Role::SLUG_MANAGER,
-                'name' => 'Manager de service',
-                'description' => 'Responsable d\'un département (réception, étages, technique, etc.).',
-                'priority' => 50,
-                'permissions' => [
-                    Permission::USERS_VIEW,
-                    Permission::ROLES_VIEW,
-                    Permission::INVITATIONS_VIEW,
-                    Permission::SESSIONS_VIEW,
-                ],
-            ],
-            [
-                'slug' => Role::SLUG_RECEPTIONIST,
-                'name' => 'Réceptionniste',
-                'description' => 'Front desk — check-in / check-out / folio client.',
-                'priority' => 30,
-                'permissions' => [
-                    Permission::USERS_VIEW,
-                    Permission::SESSIONS_VIEW,
-                ],
-            ],
-            [
-                'slug' => Role::SLUG_HOUSEKEEPER,
-                'name' => 'Gouvernante / Étages',
-                'description' => 'Personnel d\'étage — gestion du planning de nettoyage.',
-                'priority' => 25,
-                'permissions' => [
-                    Permission::USERS_VIEW,
-                ],
-            ],
-            [
-                'slug' => Role::SLUG_MAINTENANCE,
-                'name' => 'Service technique',
-                'description' => 'Maintenance — tickets techniques et signalements.',
-                'priority' => 25,
-                'permissions' => [
-                    Permission::USERS_VIEW,
-                ],
-            ],
-            [
-                'slug' => Role::SLUG_ACCOUNTANT,
-                'name' => 'Comptabilité',
-                'description' => 'Back-office comptable — facturation, paiements, remises en banque.',
-                'priority' => 40,
-                'permissions' => [
-                    Permission::USERS_VIEW,
-                    Permission::AUDIT_VIEW,
-                ],
-            ],
-            [
-                'slug' => Role::SLUG_RATE_MANAGER,
-                'name' => 'Revenue Manager',
-                'description' => 'Yield management — plans tarifaires, restrictions, surcharges.',
-                'priority' => 45,
-                'permissions' => [
-                    Permission::USERS_VIEW,
-                    Permission::AUDIT_VIEW,
-                ],
-            ],
-            [
-                'slug' => Role::SLUG_NIGHT_AUDITOR,
-                'name' => 'Auditeur de nuit',
-                'description' => 'Night audit — clôture journalière, contrôle cohérence folios.',
-                'priority' => 35,
-                'permissions' => [
-                    Permission::USERS_VIEW,
-                    Permission::SESSIONS_VIEW,
-                    Permission::AUDIT_VIEW,
-                ],
-            ],
-        ];
-
-        $bySlug = [];
-        foreach ($definitions as $def) {
-            $role = Role::updateOrCreate(
-                ['slug' => $def['slug']],
-                [
-                    'name' => $def['name'],
-                    'description' => $def['description'],
-                    'is_system' => true,
-                    'priority' => $def['priority'],
-                    'metadata' => null,
-                ],
-            );
-            $bySlug[$def['slug']] = $role;
-        }
-        return $bySlug;
-    }
-
-    private function seedPermissions(): void
-    {
-        $permissions = [
-            [Permission::USERS_MANAGE, 'Gérer les utilisateurs', 'Identité'],
-            [Permission::USERS_VIEW, 'Voir les utilisateurs', 'Identité'],
-            [Permission::ROLES_MANAGE, 'Gérer les rôles', 'Identité'],
-            [Permission::ROLES_VIEW, 'Voir les rôles', 'Identité'],
-            [Permission::INVITATIONS_MANAGE, 'Gérer les invitations', 'Identité'],
-            [Permission::INVITATIONS_VIEW, 'Voir les invitations', 'Identité'],
-            [Permission::SESSIONS_MANAGE, 'Gérer les sessions', 'Identité'],
-            [Permission::SESSIONS_VIEW, 'Voir les sessions', 'Identité'],
-            [Permission::AUDIT_VIEW, 'Voir le journal d\'audit', 'Audit'],
-        ];
-        foreach ($permissions as [$slug, $name, $group]) {
-            Permission::updateOrCreate(
-                ['slug' => $slug],
-                [
-                    'name' => $name,
-                    'group' => $group,
-                    'description' => null,
-                    'is_system' => true,
-                ],
-            );
-        }
-    }
-
-    /**
-     * @param array<string, Role> $rolesBySlug
-     */
-    private function bindRolePermissions(array $rolesBySlug): void
-    {
-        $definitions = [
-            Role::SLUG_GROUP_ADMIN => [
-                Permission::USERS_MANAGE,
-                Permission::USERS_VIEW,
-                Permission::ROLES_MANAGE,
-                Permission::ROLES_VIEW,
-                Permission::INVITATIONS_MANAGE,
-                Permission::INVITATIONS_VIEW,
-                Permission::SESSIONS_MANAGE,
-                Permission::SESSIONS_VIEW,
-                Permission::AUDIT_VIEW,
-            ],
-            Role::SLUG_ESTABLISHMENT_ADMIN => [
-                Permission::USERS_MANAGE,
-                Permission::USERS_VIEW,
-                Permission::ROLES_MANAGE,
-                Permission::ROLES_VIEW,
-                Permission::INVITATIONS_MANAGE,
-                Permission::INVITATIONS_VIEW,
-                Permission::SESSIONS_MANAGE,
-                Permission::SESSIONS_VIEW,
-                Permission::AUDIT_VIEW,
-            ],
-            Role::SLUG_DIRECTOR => [
-                Permission::USERS_VIEW,
-                Permission::ROLES_VIEW,
-                Permission::INVITATIONS_VIEW,
-                Permission::SESSIONS_VIEW,
-                Permission::AUDIT_VIEW,
-            ],
-            Role::SLUG_MANAGER => [
-                Permission::USERS_VIEW,
-                Permission::ROLES_VIEW,
-                Permission::INVITATIONS_VIEW,
-                Permission::SESSIONS_VIEW,
-            ],
-            Role::SLUG_RECEPTIONIST => [
-                Permission::USERS_VIEW,
-                Permission::SESSIONS_VIEW,
-            ],
-            Role::SLUG_HOUSEKEEPER => [Permission::USERS_VIEW],
-            Role::SLUG_MAINTENANCE => [Permission::USERS_VIEW],
-            Role::SLUG_ACCOUNTANT => [Permission::USERS_VIEW, Permission::AUDIT_VIEW],
-            Role::SLUG_RATE_MANAGER => [Permission::USERS_VIEW, Permission::AUDIT_VIEW],
-            Role::SLUG_NIGHT_AUDITOR => [
-                Permission::USERS_VIEW,
-                Permission::SESSIONS_VIEW,
-                Permission::AUDIT_VIEW,
-            ],
-        ];
-
-        $now = Carbon::now();
-        foreach ($definitions as $roleSlug => $perms) {
-            $role = $rolesBySlug[$roleSlug] ?? null;
-            if ($role === null) {
-                continue;
-            }
-            foreach ($perms as $permSlug) {
-                $perm = Permission::findBySlug($permSlug);
-                if ($perm === null) {
-                    continue;
-                }
-                DB::table('role_permissions')->updateOrInsert(
-                    [
-                        'role_id' => $role->id,
-                        'permission_id' => $perm->id,
-                    ],
-                    ['granted_at' => $now],
-                );
-            }
-        }
     }
 
     /**
@@ -358,22 +118,21 @@ class IdentitySeeder extends Seeder
             ],
         );
 
-        // --- Formal RBAC grants (user_roles) ----------------------------
-        // We use firstOrCreate() (not updateOrCreate) because the
-        // 3-column unique constraint + the eloquent
-        // `updateOrCreate()` race in a nested-transaction context
-        // can fire a duplicate INSERT that silently fails and
-        // rolls back the parent transaction (the seeder still
-        // reports "DONE" because the exception is caught at the
-        // framework boundary). firstOrCreate is safe + idempotent.
-        $groupAdmin = Role::where('slug', Role::SLUG_GROUP_ADMIN)->first();
-        $estAdmin = Role::where('slug', Role::SLUG_ESTABLISHMENT_ADMIN)->first();
+        // --- Rôle établissement (catalogue ADR-0032) ---------------------
+        // Un rôle groupe (group_admin) ne vit JAMAIS dans `user_roles`
+        // (P4 — non-transitivité) : seul `user_groups` porte le
+        // périmètre groupe, voir plus bas.
+        $estAdmin = Role::query()
+            ->where('slug', EstablishmentRole::ADMINISTRATOR->value)
+            ->where('scope', RoleScope::ESTABLISHMENT->value)
+            ->where('is_custom', false)
+            ->first();
 
-        if ($groupAdmin !== null) {
+        if ($estAdmin !== null) {
             UserRole::firstOrCreate(
                 [
                     'user_id' => $owner->id,
-                    'role_id' => $groupAdmin->id,
+                    'role_id' => $estAdmin->id,
                     'establishment_id' => $establishment->id,
                 ],
                 [
@@ -386,14 +145,60 @@ class IdentitySeeder extends Seeder
                 ],
             );
         }
-        if ($estAdmin !== null) {
+
+        // --- Rattachement périmètre groupe (user_groups) -----------------
+        // Écart trouvé le 9 août 2026 (session parcours-portails) :
+        // aucun compte seedé ne portait de ligne `user_groups`, or
+        // `EnsureGroupContext` / `GroupAuthController` n'acceptent que
+        // les comptes ayant un rattachement actif — sans cette ligne,
+        // impossible de se connecter au portail groupe. Voir M-EX-01.
+        UserEstablishmentGroup::firstOrCreate(
+            [
+                'user_id' => $owner->id,
+                'group_id' => $group->id,
+                'role_slug' => GroupRole::GROUP_ADMIN->value,
+            ],
+            [
+                'active' => true,
+                'joined_at' => Carbon::now(),
+                'left_at' => null,
+                'granted_by' => null,
+                'revoked_by' => null,
+                'revoked_at' => null,
+                'revoked_reason' => null,
+            ],
+        );
+
+        // --- Rôle groupe (catalogue ADR-0032, user_roles.group_id) -------
+        // Écart trouvé le 9 août 2026 (session parcours-portails), plus
+        // profond que le précédent : `user_groups` (ci-dessus) contrôle
+        // l'ÉLIGIBILITÉ à se connecter au portail groupe, mais
+        // `PermissionChecker::computeEffectivePermissions` (le moteur
+        // RBAC réel, ADR-0032) lit exclusivement `user_roles` filtré
+        // par `group_id`/`establishment_id` — il ignore totalement
+        // `user_groups`. Deux mécanismes parallèles et déconnectés :
+        // un compte peut se connecter au portail groupe (via
+        // user_groups) et se voir refuser TOUTE permission (via
+        // user_roles), ce qui est exactement ce qui se produisait ici.
+        // Faute d'ADR tranchant lequel des deux doit être la source de
+        // vérité, ce seeder alimente maintenant les deux, à l'identique
+        // de ce que fait déjà seedOwner() côté établissement. Voir
+        // M-EX-05 (backlog synthèse 8.5) — question à arbitrer avant le
+        // prochain chantier qui touche au RBAC groupe.
+        $groupAdminCatalogRole = Role::query()
+            ->where('slug', GroupRole::GROUP_ADMIN->value)
+            ->where('scope', RoleScope::GROUP->value)
+            ->where('is_custom', false)
+            ->first();
+        if ($groupAdminCatalogRole !== null) {
             UserRole::firstOrCreate(
                 [
                     'user_id' => $owner->id,
-                    'role_id' => $estAdmin->id,
-                    'establishment_id' => $establishment->id,
+                    'role_id' => $groupAdminCatalogRole->id,
+                    'group_id' => $group->id,
                 ],
                 [
+                    'establishment_id' => null,
                     'department_id' => null,
                     'granted_at' => Carbon::now(),
                     'granted_by' => null,
@@ -430,9 +235,13 @@ class IdentitySeeder extends Seeder
                 'created_at' => Carbon::now(),
             ],
         );
-        $recepRole = Role::findBySlug(Role::SLUG_RECEPTIONIST);
+        $recepRole = Role::query()
+            ->where('slug', EstablishmentRole::RECEPTIONIST->value)
+            ->where('scope', RoleScope::ESTABLISHMENT->value)
+            ->where('is_custom', false)
+            ->first();
         if ($recepRole !== null) {
-            UserRole::updateOrCreate(
+            UserRole::firstOrCreate(
                 [
                     'user_id' => $reception->id,
                     'role_id' => $recepRole->id,

@@ -52,25 +52,25 @@ export class InventoryClient {
 
   public async listWarehouses(args?: ListStockWarehousesArgs): Promise<PaginatedResult<StockWarehouse>> {
     return this.http.fetchJson<PaginatedResult<StockWarehouse>>(
-      "/inventory/warehouses",
+      "/establishment/inventory/warehouses",
       {},
       { params: args as Record<string, unknown> },
     );
   }
 
   public async createWarehouse(input: CreateStockWarehouseInput): Promise<ApiResponse<StockWarehouse>> {
-    return this.http.fetchJson<ApiResponse<StockWarehouse>>("/inventory/warehouses", {
+    return this.http.fetchJson<ApiResponse<StockWarehouse>>("/establishment/inventory/warehouses", {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
 
   public async getWarehouse(id: UUID): Promise<ApiResponse<StockWarehouse>> {
-    return this.http.fetchJson<ApiResponse<StockWarehouse>>(`/inventory/warehouses/${id}`);
+    return this.http.fetchJson<ApiResponse<StockWarehouse>>(`/establishment/inventory/warehouses/${id}`);
   }
 
   public async updateWarehouse(id: UUID, input: Partial<CreateStockWarehouseInput>): Promise<ApiResponse<StockWarehouse>> {
-    return this.http.fetchJson<ApiResponse<StockWarehouse>>(`/inventory/warehouses/${id}`, {
+    return this.http.fetchJson<ApiResponse<StockWarehouse>>(`/establishment/inventory/warehouses/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
@@ -80,37 +80,37 @@ export class InventoryClient {
 
   public async listItems(args?: ListStockItemsArgs): Promise<PaginatedResult<StockItem>> {
     return this.http.fetchJson<PaginatedResult<StockItem>>(
-      "/inventory/items",
+      "/establishment/inventory/items",
       {},
       { params: args as Record<string, unknown> },
     );
   }
 
   public async getItem(id: UUID): Promise<ApiResponse<StockItem>> {
-    return this.http.fetchJson<ApiResponse<StockItem>>(`/inventory/items/${id}`);
+    return this.http.fetchJson<ApiResponse<StockItem>>(`/establishment/inventory/items/${id}`);
   }
 
   public async createItem(input: CreateStockItemInput): Promise<ApiResponse<StockItem>> {
-    return this.http.fetchJson<ApiResponse<StockItem>>("/inventory/items", {
+    return this.http.fetchJson<ApiResponse<StockItem>>("/establishment/inventory/items", {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
 
   public async updateItem(id: UUID, input: Partial<CreateStockItemInput>): Promise<ApiResponse<StockItem>> {
-    return this.http.fetchJson<ApiResponse<StockItem>>(`/inventory/items/${id}`, {
+    return this.http.fetchJson<ApiResponse<StockItem>>(`/establishment/inventory/items/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
 
   public async getItemLevels(id: UUID): Promise<PaginatedResult<StockLevel>> {
-    return this.http.fetchJson<PaginatedResult<StockLevel>>(`/inventory/items/${id}/levels`);
+    return this.http.fetchJson<PaginatedResult<StockLevel>>(`/establishment/inventory/items/${id}/levels`);
   }
 
   public async getItemMovements(id: UUID, args?: ListStockMovementsArgs): Promise<PaginatedResult<StockMovement>> {
     return this.http.fetchJson<PaginatedResult<StockMovement>>(
-      `/inventory/items/${id}/movements`,
+      `/establishment/inventory/items/${id}/movements`,
       {},
       { params: args as Record<string, unknown> },
     );
@@ -118,7 +118,7 @@ export class InventoryClient {
 
   public async listItemsNeedingReorder(args: { establishment_id: UUID }): Promise<PaginatedResult<StockItem>> {
     return this.http.fetchJson<PaginatedResult<StockItem>>(
-      "/inventory/items-needing-reorder",
+      "/establishment/inventory/items-needing-reorder",
       {},
       { params: args as Record<string, unknown> },
     );
@@ -127,7 +127,7 @@ export class InventoryClient {
   // ---- Movements ---------------------------------------------------------
 
   public async recordMovement(input: RecordStockMovementInput): Promise<ApiResponse<StockMovement>> {
-    return this.http.fetchJson<ApiResponse<StockMovement>>("/inventory/movements", {
+    return this.http.fetchJson<ApiResponse<StockMovement>>("/establishment/inventory/movements", {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -137,62 +137,62 @@ export class InventoryClient {
 
   public async listTransfers(establishmentId: UUID): Promise<PaginatedResult<StockTransfer>> {
     return this.http.fetchJson<PaginatedResult<StockTransfer>>(
-      "/inventory/transfers",
+      "/establishment/inventory/transfers",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
 
   public async createTransfer(input: CreateStockTransferInput): Promise<ApiResponse<StockTransfer>> {
-    return this.http.fetchJson<ApiResponse<StockTransfer>>("/inventory/transfers", {
+    return this.http.fetchJson<ApiResponse<StockTransfer>>("/establishment/inventory/transfers", {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
 
   public async getTransfer(id: UUID): Promise<ApiResponse<StockTransfer>> {
-    return this.http.fetchJson<ApiResponse<StockTransfer>>(`/inventory/transfers/${id}`);
+    return this.http.fetchJson<ApiResponse<StockTransfer>>(`/establishment/inventory/transfers/${id}`);
   }
 
   // ---- Inventory counts --------------------------------------------------
 
   public async listInventoryCounts(establishmentId: UUID): Promise<PaginatedResult<InventoryCount>> {
     return this.http.fetchJson<PaginatedResult<InventoryCount>>(
-      "/inventory/inventory-counts",
+      "/establishment/inventory/inventory-counts",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
 
   public async createInventoryCount(input: CreateInventoryCountInput): Promise<ApiResponse<InventoryCount>> {
-    return this.http.fetchJson<ApiResponse<InventoryCount>>("/inventory/inventory-counts", {
+    return this.http.fetchJson<ApiResponse<InventoryCount>>("/establishment/inventory/inventory-counts", {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
 
   public async getInventoryCount(id: UUID): Promise<ApiResponse<InventoryCount>> {
-    return this.http.fetchJson<ApiResponse<InventoryCount>>(`/inventory/inventory-counts/${id}`);
+    return this.http.fetchJson<ApiResponse<InventoryCount>>(`/establishment/inventory/inventory-counts/${id}`);
   }
 
   public async saveInventoryCountLines(
     id: UUID,
     input: SaveInventoryCountLinesInput,
   ): Promise<ApiResponse<InventoryCount>> {
-    return this.http.fetchJson<ApiResponse<InventoryCount>>(`/inventory/inventory-counts/${id}/lines`, {
+    return this.http.fetchJson<ApiResponse<InventoryCount>>(`/establishment/inventory/inventory-counts/${id}/lines`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
 
   public async validateInventoryCount(id: UUID): Promise<ApiResponse<InventoryCount>> {
-    return this.http.fetchJson<ApiResponse<InventoryCount>>(`/inventory/inventory-counts/${id}/validate`, {
+    return this.http.fetchJson<ApiResponse<InventoryCount>>(`/establishment/inventory/inventory-counts/${id}/validate`, {
       method: "POST",
     });
   }
 
   public async cancelInventoryCount(id: UUID): Promise<ApiResponse<InventoryCount>> {
-    return this.http.fetchJson<ApiResponse<InventoryCount>>(`/inventory/inventory-counts/${id}/cancel`, {
+    return this.http.fetchJson<ApiResponse<InventoryCount>>(`/establishment/inventory/inventory-counts/${id}/cancel`, {
       method: "POST",
     });
   }
@@ -201,7 +201,7 @@ export class InventoryClient {
 
   public async getValuation(establishmentId: UUID): Promise<InventoryValuation> {
     return this.http.fetchJson<InventoryValuation>(
-      "/inventory/valuation",
+      "/establishment/inventory/valuation",
       {},
       { params: { establishment_id: establishmentId } },
     );
@@ -209,7 +209,7 @@ export class InventoryClient {
 
   public async getDashboard(establishmentId: UUID): Promise<InventoryDashboard> {
     return this.http.fetchJson<InventoryDashboard>(
-      "/inventory/dashboard",
+      "/establishment/inventory/dashboard",
       {},
       { params: { establishment_id: establishmentId } },
     );

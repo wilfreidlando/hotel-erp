@@ -16,7 +16,7 @@ export class PowerSyncClient {
   public constructor(private readonly http: HttpClient) {}
 
   public async issueCredentials(): Promise<ApiResponse<PowerSyncCredentialsResponse>> {
-    return this.http.fetchJson<ApiResponse<PowerSyncCredentialsResponse>>(`/sync/token`, {
+    return this.http.fetchJson<ApiResponse<PowerSyncCredentialsResponse>>(`/establishment/sync/token`, {
       method: "POST",
     });
   }

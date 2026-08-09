@@ -81,16 +81,16 @@ export class ConfigurationClient {
   // ---- Policies ----------------------------------------------------------
   public async listPolicies(args?: ListPoliciesArgs): Promise<PaginatedResult<Policy>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Policy>>(`/configuration/policies${qs}`);
+    return this.http.fetchJson<PaginatedResult<Policy>>(`/establishment/configuration/policies${qs}`);
   }
   public async getPolicy(type: PolicyType, id: string): Promise<ApiResponse<Policy>> {
-    return this.http.fetchJson<ApiResponse<Policy>>(`/configuration/policies/${type}/${id}`);
+    return this.http.fetchJson<ApiResponse<Policy>>(`/establishment/configuration/policies/${type}/${id}`);
   }
   public async createPolicy(
     type: PolicyType,
     input: Omit<CreatePolicyInput, "type">,
   ): Promise<ApiResponse<Policy>> {
-    return this.http.fetchJson<ApiResponse<Policy>>(`/configuration/policies/${type}`, {
+    return this.http.fetchJson<ApiResponse<Policy>>(`/establishment/configuration/policies/${type}`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -100,13 +100,13 @@ export class ConfigurationClient {
     id: string,
     input: UpdatePolicyInput,
   ): Promise<ApiResponse<Policy>> {
-    return this.http.fetchJson<ApiResponse<Policy>>(`/configuration/policies/${type}/${id}`, {
+    return this.http.fetchJson<ApiResponse<Policy>>(`/establishment/configuration/policies/${type}/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async deletePolicy(type: PolicyType, id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/configuration/policies/${type}/${id}`, {
+    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/establishment/configuration/policies/${type}/${id}`, {
       method: "DELETE",
     });
   }
@@ -117,13 +117,13 @@ export class ConfigurationClient {
   ): Promise<PaginatedResult<DocumentSequence>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
     return this.http.fetchJson<PaginatedResult<DocumentSequence>>(
-      `/configuration/document-sequences${qs}`,
+      `/establishment/configuration/document-sequences${qs}`,
     );
   }
   public async createDocumentSequence(
     input: CreateDocumentSequenceInput,
   ): Promise<ApiResponse<DocumentSequence>> {
-    return this.http.fetchJson<ApiResponse<DocumentSequence>>(`/configuration/document-sequences`, {
+    return this.http.fetchJson<ApiResponse<DocumentSequence>>(`/establishment/configuration/document-sequences`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -133,13 +133,13 @@ export class ConfigurationClient {
     input: UpdateDocumentSequenceInput,
   ): Promise<ApiResponse<DocumentSequence>> {
     return this.http.fetchJson<ApiResponse<DocumentSequence>>(
-      `/configuration/document-sequences/${id}`,
+      `/establishment/configuration/document-sequences/${id}`,
       { method: "PATCH", body: JSON.stringify(input) },
     );
   }
   public async deleteDocumentSequence(id: string): Promise<ApiResponse<{ id: string }>> {
     return this.http.fetchJson<ApiResponse<{ id: string }>>(
-      `/configuration/document-sequences/${id}`,
+      `/establishment/configuration/document-sequences/${id}`,
       { method: "DELETE" },
     );
   }
@@ -150,13 +150,13 @@ export class ConfigurationClient {
   ): Promise<PaginatedResult<PaymentMethod>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
     return this.http.fetchJson<PaginatedResult<PaymentMethod>>(
-      `/configuration/payment-methods${qs}`,
+      `/establishment/configuration/payment-methods${qs}`,
     );
   }
   public async createPaymentMethod(
     input: CreatePaymentMethodInput,
   ): Promise<ApiResponse<PaymentMethod>> {
-    return this.http.fetchJson<ApiResponse<PaymentMethod>>(`/configuration/payment-methods`, {
+    return this.http.fetchJson<ApiResponse<PaymentMethod>>(`/establishment/configuration/payment-methods`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -165,13 +165,13 @@ export class ConfigurationClient {
     id: string,
     input: UpdatePaymentMethodInput,
   ): Promise<ApiResponse<PaymentMethod>> {
-    return this.http.fetchJson<ApiResponse<PaymentMethod>>(`/configuration/payment-methods/${id}`, {
+    return this.http.fetchJson<ApiResponse<PaymentMethod>>(`/establishment/configuration/payment-methods/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async deletePaymentMethod(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/configuration/payment-methods/${id}`, {
+    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/establishment/configuration/payment-methods/${id}`, {
       method: "DELETE",
     });
   }
@@ -179,22 +179,22 @@ export class ConfigurationClient {
   // ---- Currencies -------------------------------------------------------
   public async listTaxes(args?: ListTaxesArgs): Promise<PaginatedResult<Tax>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Tax>>(`/configuration/taxes${qs}`);
+    return this.http.fetchJson<PaginatedResult<Tax>>(`/establishment/configuration/taxes${qs}`);
   }
   public async createTax(input: CreateTaxInput): Promise<ApiResponse<Tax>> {
-    return this.http.fetchJson<ApiResponse<Tax>>(`/configuration/taxes`, {
+    return this.http.fetchJson<ApiResponse<Tax>>(`/establishment/configuration/taxes`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async updateTax(id: string, input: UpdateTaxInput): Promise<ApiResponse<Tax>> {
-    return this.http.fetchJson<ApiResponse<Tax>>(`/configuration/taxes/${id}`, {
+    return this.http.fetchJson<ApiResponse<Tax>>(`/establishment/configuration/taxes/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async deleteTax(id: string): Promise<ApiResponse<{ id: string }>> {
-    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/configuration/taxes/${id}`, {
+    return this.http.fetchJson<ApiResponse<{ id: string }>>(`/establishment/configuration/taxes/${id}`, {
       method: "DELETE",
     });
   }
@@ -203,15 +203,15 @@ export class ConfigurationClient {
 
   public async listCurrencies(args?: ListCurrenciesArgs): Promise<PaginatedResult<Currency>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
-    return this.http.fetchJson<PaginatedResult<Currency>>(`/configuration/currencies${qs}`);
+    return this.http.fetchJson<PaginatedResult<Currency>>(`/establishment/configuration/currencies${qs}`);
   }
 
   public async getCurrency(id: string): Promise<ApiResponse<Currency>> {
-    return this.http.fetchJson<ApiResponse<Currency>>(`/configuration/currencies/${id}`);
+    return this.http.fetchJson<ApiResponse<Currency>>(`/establishment/configuration/currencies/${id}`);
   }
 
   public async createCurrency(input: CreateCurrencyInput): Promise<ApiResponse<Currency>> {
-    return this.http.fetchJson<ApiResponse<Currency>>(`/configuration/currencies`, {
+    return this.http.fetchJson<ApiResponse<Currency>>(`/establishment/configuration/currencies`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -222,13 +222,13 @@ export class ConfigurationClient {
     input: UpdateCurrencyInput,
   ): Promise<ApiResponse<Currency>> {
     return this.http.fetchJson<ApiResponse<Currency>>(
-      `/configuration/currencies/${id}`,
+      `/establishment/configuration/currencies/${id}`,
       { method: "PATCH", body: JSON.stringify(input) },
     );
   }
 
   public async deleteCurrency(id: string): Promise<void> {
-    await this.http.fetchJson<null>(`/configuration/currencies/${id}`, {
+    await this.http.fetchJson<null>(`/establishment/configuration/currencies/${id}`, {
       method: "DELETE",
     });
   }
@@ -240,19 +240,19 @@ export class ConfigurationClient {
   ): Promise<PaginatedResult<RatePeriod>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
     return this.http.fetchJson<PaginatedResult<RatePeriod>>(
-      `/configuration/rate-periods${qs}`,
+      `/establishment/configuration/rate-periods${qs}`,
     );
   }
 
   public async getRatePeriod(id: string): Promise<ApiResponse<RatePeriod>> {
-    return this.http.fetchJson<ApiResponse<RatePeriod>>(`/configuration/rate-periods/${id}`);
+    return this.http.fetchJson<ApiResponse<RatePeriod>>(`/establishment/configuration/rate-periods/${id}`);
   }
 
   public async createRatePeriod(
     input: CreateRatePeriodInput,
   ): Promise<ApiResponse<RatePeriod>> {
     return this.http.fetchJson<ApiResponse<RatePeriod>>(
-      `/configuration/rate-periods`,
+      `/establishment/configuration/rate-periods`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -262,13 +262,13 @@ export class ConfigurationClient {
     input: UpdateRatePeriodInput,
   ): Promise<ApiResponse<RatePeriod>> {
     return this.http.fetchJson<ApiResponse<RatePeriod>>(
-      `/configuration/rate-periods/${id}`,
+      `/establishment/configuration/rate-periods/${id}`,
       { method: "PATCH", body: JSON.stringify(input) },
     );
   }
 
   public async deleteRatePeriod(id: string): Promise<void> {
-    await this.http.fetchJson<null>(`/configuration/rate-periods/${id}`, {
+    await this.http.fetchJson<null>(`/establishment/configuration/rate-periods/${id}`, {
       method: "DELETE",
     });
   }
@@ -280,7 +280,7 @@ export class ConfigurationClient {
   ): Promise<PaginatedResult<DocumentTemplate>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
     return this.http.fetchJson<PaginatedResult<DocumentTemplate>>(
-      `/configuration/document-templates${qs}`,
+      `/establishment/configuration/document-templates${qs}`,
     );
   }
 
@@ -288,7 +288,7 @@ export class ConfigurationClient {
     id: string,
   ): Promise<ApiResponse<DocumentTemplate>> {
     return this.http.fetchJson<ApiResponse<DocumentTemplate>>(
-      `/configuration/document-templates/${id}`,
+      `/establishment/configuration/document-templates/${id}`,
     );
   }
 
@@ -296,7 +296,7 @@ export class ConfigurationClient {
     input: CreateDocumentTemplateInput,
   ): Promise<ApiResponse<DocumentTemplate>> {
     return this.http.fetchJson<ApiResponse<DocumentTemplate>>(
-      `/configuration/document-templates`,
+      `/establishment/configuration/document-templates`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -306,13 +306,13 @@ export class ConfigurationClient {
     input: UpdateDocumentTemplateInput,
   ): Promise<ApiResponse<DocumentTemplate>> {
     return this.http.fetchJson<ApiResponse<DocumentTemplate>>(
-      `/configuration/document-templates/${id}`,
+      `/establishment/configuration/document-templates/${id}`,
       { method: "PATCH", body: JSON.stringify(input) },
     );
   }
 
   public async deleteDocumentTemplate(id: string): Promise<void> {
-    await this.http.fetchJson<null>(`/configuration/document-templates/${id}`, {
+    await this.http.fetchJson<null>(`/establishment/configuration/document-templates/${id}`, {
       method: "DELETE",
     });
   }
@@ -324,7 +324,7 @@ export class ConfigurationClient {
   ): Promise<PaginatedResult<RoleThreshold>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
     return this.http.fetchJson<PaginatedResult<RoleThreshold>>(
-      `/configuration/role-thresholds${qs}`,
+      `/establishment/configuration/role-thresholds${qs}`,
     );
   }
 
@@ -332,7 +332,7 @@ export class ConfigurationClient {
     input: CreateRoleThresholdInput,
   ): Promise<ApiResponse<RoleThreshold>> {
     return this.http.fetchJson<ApiResponse<RoleThreshold>>(
-      `/configuration/role-thresholds`,
+      `/establishment/configuration/role-thresholds`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -342,13 +342,13 @@ export class ConfigurationClient {
     input: UpdateRoleThresholdInput,
   ): Promise<ApiResponse<RoleThreshold>> {
     return this.http.fetchJson<ApiResponse<RoleThreshold>>(
-      `/configuration/role-thresholds/${id}`,
+      `/establishment/configuration/role-thresholds/${id}`,
       { method: "PATCH", body: JSON.stringify(input) },
     );
   }
 
   public async deleteRoleThreshold(id: string): Promise<void> {
-    await this.http.fetchJson<null>(`/configuration/role-thresholds/${id}`, {
+    await this.http.fetchJson<null>(`/establishment/configuration/role-thresholds/${id}`, {
       method: "DELETE",
     });
   }
@@ -359,7 +359,7 @@ export class ConfigurationClient {
     args?: ListEmailTemplatesArgs,
   ): Promise<PaginatedResult<EmailTemplate>> {
     return this.http.fetchJson<PaginatedResult<EmailTemplate>>(
-      `/configuration/email-templates`,
+      `/establishment/configuration/email-templates`,
       {},
       { params: (args ?? {}) as Record<string, unknown> },
     );
@@ -369,7 +369,7 @@ export class ConfigurationClient {
     id: string,
   ): Promise<ApiResponse<EmailTemplate>> {
     return this.http.fetchJson<ApiResponse<EmailTemplate>>(
-      `/configuration/email-templates/${id}`,
+      `/establishment/configuration/email-templates/${id}`,
     );
   }
 
@@ -377,7 +377,7 @@ export class ConfigurationClient {
     input: CreateEmailTemplateInput,
   ): Promise<ApiResponse<EmailTemplate>> {
     return this.http.fetchJson<ApiResponse<EmailTemplate>>(
-      `/configuration/email-templates`,
+      `/establishment/configuration/email-templates`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -387,13 +387,13 @@ export class ConfigurationClient {
     input: UpdateEmailTemplateInput,
   ): Promise<ApiResponse<EmailTemplate>> {
     return this.http.fetchJson<ApiResponse<EmailTemplate>>(
-      `/configuration/email-templates/${id}`,
+      `/establishment/configuration/email-templates/${id}`,
       { method: "PATCH", body: JSON.stringify(input) },
     );
   }
 
   public async deleteEmailTemplate(id: string): Promise<void> {
-    await this.http.fetchJson<null>(`/configuration/email-templates/${id}`, {
+    await this.http.fetchJson<null>(`/establishment/configuration/email-templates/${id}`, {
       method: "DELETE",
     });
   }

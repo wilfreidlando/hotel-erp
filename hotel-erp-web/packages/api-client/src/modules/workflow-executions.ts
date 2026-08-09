@@ -35,19 +35,19 @@ export class WorkflowExecutionsClient {
   public async list(args?: ListWorkflowExecutionsArgs): Promise<ApiResponse<WorkflowExecutionWithDefinition[]>> {
     const qs = args ? `?${new URLSearchParams(args as Record<string, string>)}` : "";
     return this.http.fetchJson<ApiResponse<WorkflowExecutionWithDefinition[]>>(
-      `/configuration/workflow-executions${qs}`,
+      `/establishment/configuration/workflow-executions${qs}`,
     );
   }
 
   public async get(id: UUID): Promise<ApiResponse<WorkflowExecutionWithDefinition>> {
     return this.http.fetchJson<ApiResponse<WorkflowExecutionWithDefinition>>(
-      `/configuration/workflow-executions/${id}`,
+      `/establishment/configuration/workflow-executions/${id}`,
     );
   }
 
   public async listLogs(id: UUID): Promise<ApiResponse<WorkflowStepLog[]>> {
     return this.http.fetchJson<ApiResponse<WorkflowStepLog[]>>(
-      `/configuration/workflow-executions/${id}/logs`,
+      `/establishment/configuration/workflow-executions/${id}/logs`,
     );
   }
 
@@ -55,7 +55,7 @@ export class WorkflowExecutionsClient {
 
   public async approve(input: ApproveWorkflowStepInput): Promise<ApiResponse<WorkflowExecutionWithDefinition>> {
     return this.http.fetchJson<ApiResponse<WorkflowExecutionWithDefinition>>(
-      `/configuration/workflow-executions/${input.execution_id}/approve`,
+      `/establishment/configuration/workflow-executions/${input.execution_id}/approve`,
       {
         method: "POST",
         body: JSON.stringify({
@@ -68,7 +68,7 @@ export class WorkflowExecutionsClient {
 
   public async reject(input: RejectWorkflowStepInput): Promise<ApiResponse<WorkflowExecutionWithDefinition>> {
     return this.http.fetchJson<ApiResponse<WorkflowExecutionWithDefinition>>(
-      `/configuration/workflow-executions/${input.execution_id}/reject`,
+      `/establishment/configuration/workflow-executions/${input.execution_id}/reject`,
       {
         method: "POST",
         body: JSON.stringify({

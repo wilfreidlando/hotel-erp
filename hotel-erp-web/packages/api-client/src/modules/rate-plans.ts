@@ -41,35 +41,35 @@ export class RatePlansClient {
 
   // ---- Rate plans -------------------------------------------------------
   public async list(args?: ListRatePlansArgs): Promise<PaginatedResult<RatePlan>> {
-    return this.http.fetchJson<PaginatedResult<RatePlan>>("/rate-plans", {}, { params: args as Record<string, unknown> });
+    return this.http.fetchJson<PaginatedResult<RatePlan>>("/establishment/rate-plans", {}, { params: args as Record<string, unknown> });
   }
   public async get(id: UUID): Promise<ApiResponse<RatePlan>> {
-    return this.http.fetchJson<ApiResponse<RatePlan>>(`/rate-plans/${id}`);
+    return this.http.fetchJson<ApiResponse<RatePlan>>(`/establishment/rate-plans/${id}`);
   }
   public async create(input: CreateRatePlanInput): Promise<ApiResponse<RatePlan>> {
-    return this.http.fetchJson<ApiResponse<RatePlan>>(`/rate-plans`, {
+    return this.http.fetchJson<ApiResponse<RatePlan>>(`/establishment/rate-plans`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async update(id: UUID, input: UpdateRatePlanInput): Promise<ApiResponse<RatePlan>> {
-    return this.http.fetchJson<ApiResponse<RatePlan>>(`/rate-plans/${id}`, {
+    return this.http.fetchJson<ApiResponse<RatePlan>>(`/establishment/rate-plans/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async delete(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/rate-plans/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/rate-plans/${id}`, { method: "DELETE" });
   }
   public async attachRoomCategories(id: UUID, roomCategoryIds: UUID[]): Promise<ApiResponse<RatePlan>> {
-    return this.http.fetchJson<ApiResponse<RatePlan>>(`/rate-plans/${id}/room-categories`, {
+    return this.http.fetchJson<ApiResponse<RatePlan>>(`/establishment/rate-plans/${id}/room-categories`, {
       method: "PUT",
       body: JSON.stringify({ room_category_ids: roomCategoryIds }),
     });
   }
   public async setDailyRate(ratePlanId: UUID, payload: CreateDailyRateInput): Promise<ApiResponse<DailyRate>> {
     return this.http.fetchJson<ApiResponse<DailyRate>>(
-      `/rate-plans/${ratePlanId}/daily-rates`,
+      `/establishment/rate-plans/${ratePlanId}/daily-rates`,
       { method: "POST", body: JSON.stringify(payload) },
     );
   }
@@ -78,7 +78,7 @@ export class RatePlansClient {
     payload: SetBulkDailyRatesInput,
   ): Promise<ApiResponse<DailyRate[]>> {
     return this.http.fetchJson<ApiResponse<DailyRate[]>>(
-      `/rate-plans/${ratePlanId}/daily-rates/bulk`,
+      `/establishment/rate-plans/${ratePlanId}/daily-rates/bulk`,
       { method: "POST", body: JSON.stringify(payload) },
     );
   }
@@ -87,7 +87,7 @@ export class RatePlansClient {
     request: { check_in_date: string; check_out_date: string; room_category_id: UUID; adults: number; children?: number },
   ): Promise<ApiResponse<unknown>> {
     return this.http.fetchJson<ApiResponse<unknown>>(
-      `/rate-plans/${ratePlanId}/calculate`,
+      `/establishment/rate-plans/${ratePlanId}/calculate`,
       { method: "POST", body: JSON.stringify(request) },
     );
   }
@@ -95,99 +95,99 @@ export class RatePlansClient {
   // ---- Rate periods (Configuration module) -------------------------------
   public async listRatePeriods(args?: ListRatePeriodsArgs): Promise<PaginatedResult<RatePeriod>> {
     return this.http.fetchJson<PaginatedResult<RatePeriod>>(
-      "/configuration/rate-periods",
+      "/establishment/configuration/rate-periods",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async createRatePeriod(input: CreateRatePeriodInput): Promise<ApiResponse<RatePeriod>> {
-    return this.http.fetchJson<ApiResponse<RatePeriod>>(`/configuration/rate-periods`, {
+    return this.http.fetchJson<ApiResponse<RatePeriod>>(`/establishment/configuration/rate-periods`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async updateRatePeriod(id: UUID, input: UpdateRatePeriodInput): Promise<ApiResponse<RatePeriod>> {
-    return this.http.fetchJson<ApiResponse<RatePeriod>>(`/configuration/rate-periods/${id}`, {
+    return this.http.fetchJson<ApiResponse<RatePeriod>>(`/establishment/configuration/rate-periods/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async deleteRatePeriod(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/configuration/rate-periods/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/configuration/rate-periods/${id}`, { method: "DELETE" });
   }
 
   // ---- Taxes (Configuration module) -------------------------------------
   public async listTaxes(args?: ListTaxesArgs): Promise<PaginatedResult<Tax>> {
     return this.http.fetchJson<PaginatedResult<Tax>>(
-      "/configuration/taxes",
+      "/establishment/configuration/taxes",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async createTax(input: CreateTaxInput): Promise<ApiResponse<Tax>> {
-    return this.http.fetchJson<ApiResponse<Tax>>(`/configuration/taxes`, {
+    return this.http.fetchJson<ApiResponse<Tax>>(`/establishment/configuration/taxes`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async updateTax(id: UUID, input: UpdateTaxInput): Promise<ApiResponse<Tax>> {
-    return this.http.fetchJson<ApiResponse<Tax>>(`/configuration/taxes/${id}`, {
+    return this.http.fetchJson<ApiResponse<Tax>>(`/establishment/configuration/taxes/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async deleteTax(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/configuration/taxes/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/configuration/taxes/${id}`, { method: "DELETE" });
   }
 
   // ---- Promo codes ------------------------------------------------------
   public async listPromoCodes(args?: ListPromoCodesArgs): Promise<PaginatedResult<PromoCode>> {
     return this.http.fetchJson<PaginatedResult<PromoCode>>(
-      "/configuration/promo-codes",
+      "/establishment/configuration/promo-codes",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async getPromoCode(id: UUID): Promise<ApiResponse<PromoCode>> {
-    return this.http.fetchJson<ApiResponse<PromoCode>>(`/configuration/promo-codes/${id}`);
+    return this.http.fetchJson<ApiResponse<PromoCode>>(`/establishment/configuration/promo-codes/${id}`);
   }
   public async createPromoCode(input: CreatePromoCodeInput): Promise<ApiResponse<PromoCode>> {
-    return this.http.fetchJson<ApiResponse<PromoCode>>(`/configuration/promo-codes`, {
+    return this.http.fetchJson<ApiResponse<PromoCode>>(`/establishment/configuration/promo-codes`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async updatePromoCode(id: UUID, input: UpdatePromoCodeInput): Promise<ApiResponse<PromoCode>> {
-    return this.http.fetchJson<ApiResponse<PromoCode>>(`/configuration/promo-codes/${id}`, {
+    return this.http.fetchJson<ApiResponse<PromoCode>>(`/establishment/configuration/promo-codes/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async deletePromoCode(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/configuration/promo-codes/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/configuration/promo-codes/${id}`, { method: "DELETE" });
   }
 
   // ---- Yield rules ------------------------------------------------------
   public async listYieldRules(args?: ListYieldRulesArgs): Promise<PaginatedResult<YieldRule>> {
     return this.http.fetchJson<PaginatedResult<YieldRule>>(
-      "/configuration/yield-rules",
+      "/establishment/configuration/yield-rules",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async createYieldRule(input: CreateYieldRuleInput): Promise<ApiResponse<YieldRule>> {
-    return this.http.fetchJson<ApiResponse<YieldRule>>(`/configuration/yield-rules`, {
+    return this.http.fetchJson<ApiResponse<YieldRule>>(`/establishment/configuration/yield-rules`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async updateYieldRule(id: UUID, input: Partial<CreateYieldRuleInput>): Promise<ApiResponse<YieldRule>> {
-    return this.http.fetchJson<ApiResponse<YieldRule>>(`/configuration/yield-rules/${id}`, {
+    return this.http.fetchJson<ApiResponse<YieldRule>>(`/establishment/configuration/yield-rules/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async deleteYieldRule(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/configuration/yield-rules/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/configuration/yield-rules/${id}`, { method: "DELETE" });
   }
 }

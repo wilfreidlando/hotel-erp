@@ -13,7 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Identity\LoginRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -56,12 +56,20 @@ final class GroupAuthController extends Controller
             ]);
         }
 
-        $hasGroupRole = UserEstablishmentGroup::query()
-            ->where('user_id', $user->id)
-            ->where('active', true)
-            ->whereNull('left_at')
-            ->whereNull('revoked_at')
-            ->exists();
+        // Bypass nécessaire : pas encore de group_id de contexte à ce
+        // stade (voir M-EX-05, même écart que User::groupContextId()).
+        $hasGroupRole = DB::transaction(function () use ($user): bool {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            }
+
+            return UserEstablishmentGroup::query()
+                ->where('user_id', $user->id)
+                ->where('active', true)
+                ->whereNull('left_at')
+                ->whereNull('revoked_at')
+                ->exists();
+        });
 
         if (! $hasGroupRole) {
             throw ValidationException::withMessages([
@@ -105,9 +113,10 @@ final class GroupAuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        // Même écart et même correction que PlatformAuthController
+        // (M-EX-04) : portail stateless, le token doit être révoqué
+        // explicitement, pas une session HTTP qui n'existe pas ici.
+        $request->user()?->currentAccessToken()?->delete();
 
         return response()->json(['data' => ['logged_out' => true]]);
     }
@@ -116,12 +125,19 @@ final class GroupAuthController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $hasGroupRole = UserEstablishmentGroup::query()
-            ->where('user_id', $user->id)
-            ->where('active', true)
-            ->whereNull('left_at')
-            ->whereNull('revoked_at')
-            ->exists();
+        // Bypass nécessaire : voir M-EX-05.
+        $hasGroupRole = DB::transaction(function () use ($user): bool {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            }
+
+            return UserEstablishmentGroup::query()
+                ->where('user_id', $user->id)
+                ->where('active', true)
+                ->whereNull('left_at')
+                ->whereNull('revoked_at')
+                ->exists();
+        });
 
         if (! $hasGroupRole) {
             return response()->json([

@@ -31,73 +31,73 @@ export class PosClient {
   // ---- Floor plan / tables -------------------------------------------
   public async listTables(args?: ListPosTablesArgs): Promise<PaginatedResult<PosTable>> {
     return this.http.fetchJson<PaginatedResult<PosTable>>(
-      "/pos/tables",
+      "/establishment/pos/tables",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async createTable(input: CreatePosTableInput): Promise<ApiResponse<PosTable>> {
-    return this.http.fetchJson<ApiResponse<PosTable>>(`/pos/tables`, {
+    return this.http.fetchJson<ApiResponse<PosTable>>(`/establishment/pos/tables`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async updateTable(id: UUID, input: Partial<CreatePosTableInput>): Promise<ApiResponse<PosTable>> {
-    return this.http.fetchJson<ApiResponse<PosTable>>(`/pos/tables/${id}`, {
+    return this.http.fetchJson<ApiResponse<PosTable>>(`/establishment/pos/tables/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async deleteTable(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/pos/tables/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/pos/tables/${id}`, { method: "DELETE" });
   }
 
   // ---- Items (catalog) -----------------------------------------------
   public async listItems(args?: ListPosItemsArgs): Promise<PaginatedResult<PosItem>> {
     return this.http.fetchJson<PaginatedResult<PosItem>>(
-      "/pos/items",
+      "/establishment/pos/items",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async getItem(id: UUID): Promise<ApiResponse<PosItem>> {
-    return this.http.fetchJson<ApiResponse<PosItem>>(`/pos/items/${id}`);
+    return this.http.fetchJson<ApiResponse<PosItem>>(`/establishment/pos/items/${id}`);
   }
   public async createItem(input: CreatePosItemInput): Promise<ApiResponse<PosItem>> {
-    return this.http.fetchJson<ApiResponse<PosItem>>(`/pos/items`, {
+    return this.http.fetchJson<ApiResponse<PosItem>>(`/establishment/pos/items`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async updateItem(id: UUID, input: Partial<CreatePosItemInput>): Promise<ApiResponse<PosItem>> {
-    return this.http.fetchJson<ApiResponse<PosItem>>(`/pos/items/${id}`, {
+    return this.http.fetchJson<ApiResponse<PosItem>>(`/establishment/pos/items/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async deleteItem(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/pos/items/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/pos/items/${id}`, { method: "DELETE" });
   }
 
   // ---- Sales (multivente) ---------------------------------------------
   public async listSales(args?: ListPosSalesArgs): Promise<PaginatedResult<PosSale>> {
     return this.http.fetchJson<PaginatedResult<PosSale>>(
-      "/pos/sales",
+      "/establishment/pos/sales",
       {},
       { params: args as Record<string, unknown> },
     );
   }
   public async getSale(id: UUID): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${id}`);
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales/${id}`);
   }
   public async openSale(input: OpenPosSaleInput): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales`, {
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
   public async addLine(input: AddPosLineInput): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${input.sale_id}/lines`, {
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales/${input.sale_id}/lines`, {
       method: "POST",
       body: JSON.stringify({
         item_id: input.item_id,
@@ -108,13 +108,13 @@ export class PosClient {
     });
   }
   public async updateLine(lineId: UUID, input: UpdatePosLineInput): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/lines/${lineId}`, {
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales/lines/${lineId}`, {
       method: "PATCH",
       body: JSON.stringify(input),
     });
   }
   public async voidLine(lineId: UUID, reason: string): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/lines/${lineId}/void`, {
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales/lines/${lineId}/void`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
@@ -124,7 +124,7 @@ export class PosClient {
 // There is no bulk endpoint. The caller iterates over the draft lines.
 public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<PosSale>> {
     return this.http.fetchJson<ApiResponse<PosSale>>(
-      `/pos/sales/${saleId}/lines/${lineId}/send-to-kitchen`,
+      `/establishment/pos/sales/${saleId}/lines/${lineId}/send-to-kitchen`,
       { method: "POST" },
     );
   }
@@ -149,25 +149,25 @@ public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<
 
   public async markLineServed(saleId: UUID, lineId: UUID): Promise<ApiResponse<PosSale>> {
     return this.http.fetchJson<ApiResponse<PosSale>>(
-      `/pos/sales/${saleId}/lines/${lineId}/serve`,
+      `/establishment/pos/sales/${saleId}/lines/${lineId}/serve`,
       { method: "POST" },
     );
   }
   public async settleSale(input: SettlePosSaleInput): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${input.sale_id}/settle`, {
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales/${input.sale_id}/settle`, {
       method: "POST",
       body: JSON.stringify({ payments: input.payments }),
     });
   }
   public async transferSaleToFolio(saleId: UUID): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${saleId}/transfer-to-folio`, {
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales/${saleId}/transfer-to-folio`, {
       method: "POST",
     });
   }
 
   public async splitBill(input: { sale_id: UUID; splits: Array<{ line_ids: string[]; target_server_user_id?: string; target_table_id?: string }> }): Promise<ApiResponse<{ parent: PosSale; sub_sales: PosSale[] }>> {
     return this.http.fetchJson<ApiResponse<{ parent: PosSale; sub_sales: PosSale[] }>>(
-      `/pos/sales/${input.sale_id}/split`,
+      `/establishment/pos/sales/${input.sale_id}/split`,
       {
         method: "POST",
         body: JSON.stringify({ splits: input.splits }),
@@ -176,13 +176,13 @@ public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<
   }
 
   public async transferTable(saleId: UUID, targetTableId: UUID | null): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${saleId}/transfer-table`, {
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales/${saleId}/transfer-table`, {
       method: "POST",
       body: JSON.stringify({ target_table_id: targetTableId }),
     });
   }
   public async cancelSale(saleId: UUID, reason: string): Promise<ApiResponse<PosSale>> {
-    return this.http.fetchJson<ApiResponse<PosSale>>(`/pos/sales/${saleId}/cancel`, {
+    return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales/${saleId}/cancel`, {
       method: "POST",
       body: JSON.stringify({ reason }),
     });
@@ -191,34 +191,34 @@ public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<
   // ---- Cash session (Z/X report) -----------------------------------
   public async currentCashSession(establishmentId: UUID): Promise<{ data: import("@hotel-erp/domain-types").CashSession | null; meta?: unknown }> {
     return this.http.fetchJson<{ data: import("@hotel-erp/domain-types").CashSession | null }>(
-      "/pos/cash-session/current",
+      "/establishment/pos/cash-session/current",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
 
   public async openCashSession(input: { establishment_id: UUID; opening_float: string; notes?: string | null }): Promise<ApiResponse<unknown>> {
-    return this.http.fetchJson<ApiResponse<unknown>>("/pos/cash-session/open", {
+    return this.http.fetchJson<ApiResponse<unknown>>("/establishment/pos/cash-session/open", {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
 
   public async closeCashSession(id: UUID, input: { closing_actual: string; notes?: string | null }): Promise<ApiResponse<unknown>> {
-    return this.http.fetchJson<ApiResponse<unknown>>(`/pos/cash-session/${id}/close`, {
+    return this.http.fetchJson<ApiResponse<unknown>>(`/establishment/pos/cash-session/${id}/close`, {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
 
   public async zReport(id: UUID): Promise<ApiResponse<unknown>> {
-    return this.http.fetchJson<ApiResponse<unknown>>(`/pos/cash-session/${id}/z-report`);
+    return this.http.fetchJson<ApiResponse<unknown>>(`/establishment/pos/cash-session/${id}/z-report`);
   }
 
   // ---- Kitchen Display System ---------------------------------------
   public async listKitchenTickets(station?: string): Promise<KitchenTicket[]> {
     return this.http.fetchJson<KitchenTicket[]>(
-      "/pos/kitchen/tickets",
+      "/establishment/pos/kitchen/tickets",
       {},
       { params: station ? { station, establishment_id: "" /* set by caller */ } : undefined },
     );
@@ -231,7 +231,7 @@ public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<
    */
   public async bumpKitchenLine(lineId: UUID): Promise<ApiResponse<{ id: UUID; status: string }>> {
     return this.http.fetchJson<ApiResponse<{ id: UUID; status: string }>>(
-      `/pos/kitchen/tickets/${lineId}/bump`,
+      `/establishment/pos/kitchen/tickets/${lineId}/bump`,
       { method: "POST" },
     );
   }

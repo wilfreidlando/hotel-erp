@@ -45,6 +45,45 @@ final class GetGroupDashboardAction extends BaseAction
      */
     public function execute(string $groupId): array
     {
+        // Écart trouvé et corrigé le 9 août 2026 (session
+        // parcours-portails, M-EX-07) — cause réelle du
+        // `rooms_total = 0` documenté ci-dessus comme « non
+        // élucidé » : `withoutTenancy()` ne retire que la barrière
+        // APPLICATIVE (Eloquent global scope). La RLS Postgres sur
+        // `establishments`/`rooms` (ADR-0033 §2.2, deuxième barrière
+        // indépendante) filtre par `id`/`establishment_id` =
+        // `current_establishment_id` — une seule fiche à la fois,
+        // jamais toutes celles d'un groupe. Une consolidation
+        // inter-établissements est par nature une lecture
+        // cross-tenant légitime (le pendant, côté groupe, de ce que
+        // le portail plateforme fait pour tous les groupes) : elle a
+        // besoin d'un bypass RLS explicite, tracé par le
+        // middleware/permission qui protège déjà cette route
+        // (`group.context` + `require.permission:group.dashboard.view`),
+        // pas d'un contournement silencieux. Même pattern que
+        // SignupAction (`SET LOCAL`, scopé à la transaction — se
+        // referme seul, aucun risque de fuite sur une connexion
+        // réutilisée).
+        return DB::transaction(function () use ($groupId): array {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            }
+
+            return $this->aggregate($groupId);
+        });
+    }
+
+    /**
+     * @return array{
+     *   group_id: string,
+     *   group_name: string,
+     *   as_of: string,
+     *   establishments: list<array<string, mixed>>,
+     *   totals: array<string, mixed>
+     * }
+     */
+    private function aggregate(string $groupId): array
+    {
         $now = Carbon::now();
         $today = $now->toDateString();
 
@@ -172,14 +211,23 @@ final class GetGroupDashboardAction extends BaseAction
         })->all();
 
         // Group-wide totals = sum of per-establishment.
+        //
+        // Écart trouvé le 9 août 2026 (M-EX-07, second volet) :
+        // `array_column()` ne comprend pas la notation pointée
+        // (`'rooms.total'`) — `$items[n]['rooms']` est un tableau
+        // imbriqué, pas une clé plate `'rooms.total'`. Chaque appel
+        // retournait donc une liste de `null`, et `array_sum` de
+        // `null` vaut 0 : les compteurs par établissement étaient
+        // corrects, seule l'agrégation groupe retombait à 0.
+        $roomsColumns = array_column($items, 'rooms');
         $totals = [
-            'rooms_total' => array_sum(array_column($items, 'rooms.total')),
-            'rooms_vacant_clean' => array_sum(array_column($items, 'rooms.vacant_clean')),
-            'rooms_vacant_dirty' => array_sum(array_column($items, 'rooms.vacant_dirty')),
-            'rooms_occupied' => array_sum(array_column($items, 'rooms.occupied')),
-            'rooms_inspected' => array_sum(array_column($items, 'rooms.inspected')),
-            'rooms_blocked' => array_sum(array_column($items, 'rooms.blocked')),
-            'rooms_out_of_service' => array_sum(array_column($items, 'rooms.out_of_service')),
+            'rooms_total' => array_sum(array_column($roomsColumns, 'total')),
+            'rooms_vacant_clean' => array_sum(array_column($roomsColumns, 'vacant_clean')),
+            'rooms_vacant_dirty' => array_sum(array_column($roomsColumns, 'vacant_dirty')),
+            'rooms_occupied' => array_sum(array_column($roomsColumns, 'occupied')),
+            'rooms_inspected' => array_sum(array_column($roomsColumns, 'inspected')),
+            'rooms_blocked' => array_sum(array_column($roomsColumns, 'blocked')),
+            'rooms_out_of_service' => array_sum(array_column($roomsColumns, 'out_of_service')),
             'arrivals_today' => array_sum(array_column($items, 'arrivals_today')),
             'departures_today' => array_sum(array_column($items, 'departures_today')),
         ];

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Domain\Establishment\Models\Establishment;
-use App\Domain\Identity\Models\Group;
+use App\Domain\Establishment\Models\Group;
 use App\Domain\Subscription\Actions\ReactivateSubscriptionAction;
 use App\Domain\Subscription\Actions\SuspendSubscriptionAction;
 use App\Domain\Subscription\Models\Plan;

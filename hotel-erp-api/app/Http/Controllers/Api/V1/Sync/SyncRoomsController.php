@@ -69,11 +69,19 @@ final class SyncRoomsController extends Controller
         ]);
 
         $terminalId = $validated['terminal_id'] ?? null;
+        // Écart trouvé le 9 août 2026 (session parcours-portails,
+        // M-EX-13) : les deux appels plus bas passaient le littéral
+        // `'sync'` comme `actor_id`, alors que la colonne
+        // `room_status_history.changed_by_user_id` est une FK UUID —
+        // la remontée hors-ligne échouait dès qu'un changement de
+        // statut réel transitait par ici (jamais exercé avant cette
+        // session, cf. M-EX-11/12 qui bloquaient tout ce qui précède).
+        $actorId = (string) $request->user()?->getAuthIdentifier();
         $results = [];
 
-        DB::transaction(function () use ($validated, $terminalId, &$results): void {
+        DB::transaction(function () use ($validated, $terminalId, $actorId, &$results): void {
             foreach ($validated['rooms'] as $roomData) {
-                $results[] = $this->syncRoom($roomData, $terminalId);
+                $results[] = $this->syncRoom($roomData, $terminalId, $actorId);
             }
         });
 
@@ -90,7 +98,7 @@ final class SyncRoomsController extends Controller
      *
      * @param array<string, mixed> $roomData
      */
-    private function syncRoom(array $roomData, ?string $terminalId): Room
+    private function syncRoom(array $roomData, ?string $terminalId, string $actorId): Room
     {
         $roomId = $roomData['id'] ?? null;
         $existingRoom = $roomId ? Room::find($roomId) : null;
@@ -102,8 +110,18 @@ final class SyncRoomsController extends Controller
                 'updated_at' => $roomData['synced_at'] ?? now()->toDateTimeString(),
             ];
 
-            if ($existingRoom->isNewerThan($incoming)) {
-                // Incoming is older — skip
+            // Écart trouvé et corrigé le 9 août 2026 (session
+            // parcours-portails, M-EX-12 — invariant ADR-0004 violé
+            // à l'exécution) : `Room::isNewerThan($incoming)` retourne
+            // true quand L'ENTRANT est plus récent (voir son
+            // docblock : « return true if incoming data is newer »).
+            // Cette condition était inversée : une écriture entrante
+            // plus récente (lamport_seq supérieur) était ignorée en
+            // silence, et une écriture périmée pouvait écraser une
+            // donnée plus fraîche — l'exact inverse de la
+            // convergence par horloge logique voulue.
+            if (! $existingRoom->isNewerThan($incoming)) {
+                // Incoming is not newer — skip
                 return $existingRoom;
             }
 
@@ -127,7 +145,7 @@ final class SyncRoomsController extends Controller
             if ($newStatus && $newStatus !== $existingRoom->status->value) {
                 $changeInput = new ChangeRoomStatusInput(
                     new_status: RoomStatus::from($newStatus),
-                    actor_id: 'sync',
+                    actor_id: $actorId,
                     terminal_id: $terminalId,
                     reason: 'Sync from offline terminal',
                     lamport_seq: $roomData['lamport_seq'] ?? null,
@@ -156,7 +174,7 @@ final class SyncRoomsController extends Controller
             notes: $roomData['notes'] ?? null,
             created_offline: true,
             terminal_id: $terminalId,
-            actor_id: 'sync',
+            actor_id: $actorId,
         );
 
         return $this->createAction->execute($createInput);

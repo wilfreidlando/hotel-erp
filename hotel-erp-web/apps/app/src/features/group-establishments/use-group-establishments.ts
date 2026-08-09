@@ -28,6 +28,7 @@ import type { GroupEstablishment } from "@hotel-erp/domain-types";
 export const groupEstablishmentsKeys = {
   all: ["group-establishments"] as const,
   list: () => [...groupEstablishmentsKeys.all, "list"] as const,
+  detail: (id: string) => [...groupEstablishmentsKeys.all, "detail", id] as const,
 };
 
 export function useGroupEstablishments() {

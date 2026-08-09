@@ -41,6 +41,10 @@ class DatabaseSeeder extends Seeder
     private function seedDemo(): void
     {
         $this->withBypass(function (): void {
+            // ADR-0032 — catalogue RBAC (permissions + rôles plateforme/
+            // groupe/établissement). MUST run before IdentitySeeder,
+            // qui rattache le compte de démo aux rôles de ce catalogue.
+            $this->call(RoleAndPermissionCatalogSeeder::class);
             // Identity catalogue + the demo owner user (Module 4).
             // MUST run BEFORE DemoDataSeeder so the owner can be linked
             // to the establishment the demo seeder creates.

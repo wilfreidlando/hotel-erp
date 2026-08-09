@@ -62,10 +62,16 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
     router.push("/login");
   }, [signOut, router]);
 
-  if (!hydrated || !session) {
-    return <PageSpinner label="Chargement de la session…" />;
-  }
-
+  // Écart trouvé le 9 août 2026 (session parcours-portails, front) :
+  // ce hook vivait après le `return` anticipé ci-dessous. Au premier
+  // rendu (session présente), il s'exécutait ; après déconnexion
+  // (session devient null), le rendu s'arrêtait avant de l'atteindre
+  // — nombre de hooks différent d'un rendu à l'autre, ce que React
+  // interdit (« Rendered fewer hooks than expected »). L'erreur
+  // faisait planter `BackofficeShell` au moment précis de la
+  // déconnexion, avant que `router.push("/login")` ait pu aboutir :
+  // le bouton semblait ne rien faire. Remonté avant le retour
+  // anticipé pour respecter les Rules of Hooks.
   const breadcrumbs = React.useMemo(() => {
     const map: Record<string, string> = {
       dashboard: t("nav.dashboard"),
@@ -94,6 +100,10 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
         })),
     ];
   }, [pathname, t]);
+
+  if (!hydrated || !session) {
+    return <PageSpinner label="Chargement de la session…" />;
+  }
 
   return (
     <div className="min-h-screen bg-canvas-subtle">

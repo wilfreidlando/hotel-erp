@@ -74,7 +74,7 @@ export class AccountingClient {
 
   public async chartOfAccounts(): Promise<ApiResponse<ChartOfAccountDTO[]>> {
     return this.http.fetchJson<ApiResponse<ChartOfAccountDTO[]>>(
-      "/accounting/chart-of-accounts",
+      "/establishment/accounting/chart-of-accounts",
     );
   }
 
@@ -90,7 +90,7 @@ export class AccountingClient {
     if (opts.to) params.to = opts.to;
     if (opts.fiscal_year !== undefined) params.fiscal_year = String(opts.fiscal_year);
     return this.http.fetchJson<ApiResponse<AccountingEntryDTO[]>>(
-      "/accounting/general-ledger",
+      "/establishment/accounting/general-ledger",
       {},
       { params },
     );
@@ -100,7 +100,7 @@ export class AccountingClient {
     const params: Record<string, string> = {};
     if (opts.fiscal_year !== undefined) params.fiscal_year = String(opts.fiscal_year);
     return this.http.fetchJson<ApiResponse<TrialBalanceRow[]>>(
-      "/accounting/trial-balance",
+      "/establishment/accounting/trial-balance",
       {},
       { params },
     );
@@ -114,7 +114,7 @@ export class AccountingClient {
     if (opts.from) params.from = opts.from;
     if (opts.to) params.to = opts.to;
     return this.http.fetchJson<ApiResponse<AccountingEntryDTO[]>>(
-      `/accounting/journal/${id}`,
+      `/establishment/accounting/journal/${id}`,
       {},
       { params },
     );
@@ -135,14 +135,14 @@ export class AccountingClient {
     }>;
   }): Promise<ApiResponse<{ debit: AccountingEntryDTO; credit: AccountingEntryDTO }>> {
     return this.http.fetchJson<ApiResponse<{ debit: AccountingEntryDTO; credit: AccountingEntryDTO }>>(
-      "/accounting/entries",
+      "/establishment/accounting/entries",
       { method: "POST", body: JSON.stringify(input) },
     );
   }
 
   public async lettrage(accountCode: string): Promise<ApiResponse<AccountingLetteringDTO[]>> {
     return this.http.fetchJson<ApiResponse<AccountingLetteringDTO[]>>(
-      `/accounting/lettrage/${encodeURIComponent(accountCode)}`,
+      `/establishment/accounting/lettrage/${encodeURIComponent(accountCode)}`,
       { method: "POST" },
     );
   }
@@ -155,6 +155,6 @@ export class AccountingClient {
     const params = new URLSearchParams();
     if (opts.fiscal_year !== undefined) params.set("fiscal_year", String(opts.fiscal_year));
     const qs = params.toString();
-    return qs ? `/accounting/export/fec?${qs}` : "/accounting/export/fec";
+    return qs ? `/establishment/accounting/export/fec?${qs}` : "/establishment/accounting/export/fec";
   }
 }

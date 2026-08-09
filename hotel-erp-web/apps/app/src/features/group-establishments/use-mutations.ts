@@ -5,7 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
-import { groupEstablishmentsKeys, groupEstablishmentKeys } from "./use-group-establishments";
+import { groupEstablishmentsKeys } from "./use-group-establishments";
 import type {
   CreateGroupEstablishmentInput,
   GroupEstablishment,
@@ -32,7 +32,7 @@ import type {
 function invalidate(client: ReturnType<typeof useQueryClient>, id?: string) {
   client.invalidateQueries({ queryKey: groupEstablishmentsKeys.list() });
   if (id) {
-    client.invalidateQueries({ queryKey: groupEstablishmentKeys.detail(id) });
+    client.invalidateQueries({ queryKey: groupEstablishmentsKeys.detail(id) });
   }
 }
 

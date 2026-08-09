@@ -301,13 +301,6 @@ function Header({
 }
 
 // ---------------------------------------------------------------------------
-// Carte importée — Card / CardContent pour respecter la convention du
-// tableau de bord groupe.
-// ---------------------------------------------------------------------------
-
-import { Card, CardContent } from "@/presentation/primitives";
-
-// ---------------------------------------------------------------------------
 // Ligne du répertoire — pastille bicolore + nom + meta.
 // ---------------------------------------------------------------------------
 
