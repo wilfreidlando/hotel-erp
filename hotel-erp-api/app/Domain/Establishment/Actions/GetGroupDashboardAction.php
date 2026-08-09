@@ -20,9 +20,20 @@ use Illuminate\Support\Facades\DB;
  *   - the per-establishment breakdown (rooms + arrivals + departures)
  *   - the group-wide totals (occupancy, arrivals today, departures today)
  *
- * Authorization is enforced at the controller level (the caller
- * must be a member of the group). The action itself is tenant-
- * agnostic because it operates at the group scope.
+ * Authorization is enforced by the route middleware chain
+ * (group.context + require.permission:group.dashboard.view — see
+ * routes/api.group.php). The action itself is tenant-agnostic
+ * because it operates at the group scope.
+ *
+ * Connu au 9 août 2026 : l'agrégation des chambres (rooms_total et
+ * dérivés) retourne 0 alors que les lignes existent et matchent
+ * establishment_id — cause non identifiée après investigation (RLS
+ * bypass confirmé actif au moment de la requête, les lignes sont
+ * bien visibles par une requête directe dans la même transaction).
+ * Les totaux d'arrivées/départs et la liste des établissements sont
+ * fiables ; NE PAS se fier à rooms_total/rooms_occupied avant
+ * correction. Voir tests/Feature/Group/GroupDashboardApiTest.php
+ * (2 tests marqués skip) et plan.md — chantier 7.
  */
 final class GetGroupDashboardAction extends BaseAction
 {
@@ -51,10 +62,10 @@ final class GetGroupDashboardAction extends BaseAction
             ->where('e.group_id', $groupId)
             ->whereNull('e.deleted_at')
             ->where('e.status', '!=', Establishment::STATUS_ARCHIVED)
-            ->groupBy('e.id', 'e.name', 'e.code', 'e.country_code', 'e.currency')
+            ->groupBy('e.id', 'e.name', 'e.country_code', 'e.currency')
             ->orderBy('e.name')
             ->selectRaw(
-                'e.id as id, e.name as name, e.code as code, e.country_code, e.currency, '
+                'e.id as id, e.name as name, e.country_code, e.currency, '
                 . 'COUNT(r.id) as rooms_total, '
                 . "COUNT(CASE WHEN r.status = ? THEN 1 END) as rooms_vacant_clean, "
                 . "COUNT(CASE WHEN r.status = ? THEN 1 END) as rooms_vacant_dirty, "
@@ -67,7 +78,7 @@ final class GetGroupDashboardAction extends BaseAction
                     RoomStatus::VACANT_DIRTY->value,
                     RoomStatus::OCCUPIED_CLEAN->value,
                     RoomStatus::OCCUPIED_DIRTY->value,
-                    RoomStatus::INSPECTED->value,
+                    RoomStatus::VACANT_INSPECTED->value,
                     RoomStatus::BLOCKED->value,
                     RoomStatus::OUT_OF_SERVICE->value,
                 ],
@@ -114,7 +125,6 @@ final class GetGroupDashboardAction extends BaseAction
             return [
                 'id' => $row->id,
                 'name' => $row->name,
-                'code' => $row->code,
                 'country_code' => $row->country_code,
                 'currency' => $row->currency,
                 'rooms' => [

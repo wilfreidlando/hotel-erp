@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Resources\Establishment;
+namespace App\Http\Resources\Group;
 
 use App\Http\Resources\ApiResource;
 
 /**
- * Shape returned by `GET /api/v1/groups/{id}/dashboard`.
+ * Shape returned by `GET /api/v1/group/dashboard`.
  * Plain transformer — the action already pre-aggregates the data
  * and the controller hands it a flat array.
  */

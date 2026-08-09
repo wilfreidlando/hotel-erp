@@ -92,17 +92,26 @@ final class PermissionChecker
      */
     private function computeEffectivePermissions(User $user, ?string $perimeterId): array
     {
-        // 1. user_roles actifs
+        // Périmètre non résolu → échec fermé (V4, permissions §2 —
+        // non-transitivité). Avant cette correction, un $perimeterId
+        // null désactivait purement et simplement le filtre de
+        // périmètre ci-dessous : la fonction renvoyait alors l'UNION
+        // de tous les rôles de l'utilisateur, tous établissements et
+        // tous groupes confondus — exactement le mécanisme
+        // transversal que le cadre interdit. Un appelant qui n'a pas
+        // pu déterminer un périmètre ne doit obtenir aucune
+        // permission, jamais toutes.
+        if ($perimeterId === null) {
+            return [];
+        }
+
+        // 1. user_roles actifs, strictement dans ce périmètre
         $userRoles = UserRole::query()
             ->where('user_id', $user->id)
             ->whereNull('revoked_at')
-            ->where(function ($q) use ($perimeterId) {
-                if ($perimeterId !== null) {
-                    $q->where(function ($q2) use ($perimeterId) {
-                        $q2->where('group_id', $perimeterId)
-                            ->orWhere('establishment_id', $perimeterId);
-                    });
-                }
+            ->where(function ($q2) use ($perimeterId) {
+                $q2->where('group_id', $perimeterId)
+                    ->orWhere('establishment_id', $perimeterId);
             })
             ->get(['id', 'role_id', 'group_id', 'establishment_id']);
 

@@ -11,10 +11,10 @@ use App\Domain\Support\DomainEvent;
  * ADR-0032 — Émis à la révocation d'un override. Le retrait devient
  * inactif mais la ligne reste en base (append-only, D-021 §3).
  */
-final readonly class PermissionOverrideRevoked extends DomainEvent
+final class PermissionOverrideRevoked extends DomainEvent
 {
     public function __construct(
-        public UserRolePermissionOverride $override,
-        public string $actor_id,
+        public readonly UserRolePermissionOverride $override,
+        public readonly string $actor_id,
     ) {}
 }

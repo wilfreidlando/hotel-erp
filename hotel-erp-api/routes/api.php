@@ -64,12 +64,15 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::delete('{id}', [GroupController::class, 'destroy']);
     });
 
-    // Group-level chain dashboard (Sprint "Chain Dashboard"). Owner-
-    // scoped: the user must be a member of the target group. Bypasses
-    // the tenant scope middleware because it's a group-level query.
-    Route::middleware(['auth:sanctum'])
-        ->withoutMiddleware([\App\Http\Middleware\ScopeToCurrentEstablishment::class])
-        ->get('groups/{id}/dashboard', [\App\Http\Controllers\Api\V1\Establishment\GroupDashboardController::class, 'show']);
+    // Le tableau de bord groupe vivait ici, en doublon de
+    // /api/v1/group/dashboard (routes/api.group.php), sans middleware
+    // group.context ni vérification de permission RBAC — seulement
+    // `auth:sanctum` + une re-vérification d'appartenance à la main
+    // dans le contrôleur (voir GR-É2, corrigé le 9 août 2026).
+    // Retiré : cette surface générique `api.php` n'a plus vocation à
+    // porter de route de niveau groupe depuis ADR-0031 (trois portails
+    // structurellement séparés). L'unique route vivante est désormais
+    // `GET /api/v1/group/dashboard`, dans routes/api.group.php.
 
     // Brands are group-scoped. Most actions are platform-admin only.
     Route::prefix('brands')->group(function (): void {

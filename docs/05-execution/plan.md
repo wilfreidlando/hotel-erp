@@ -5,7 +5,7 @@
 >
 > **Règle absolue** : l'état d'un chantier se met à jour **dans le même lot** que le code. Un avancement mis à jour « plus tard » est faux dès le lendemain — c'est exactement ce qui a périmé le plan précédent.
 
-**Dernière mise à jour** : 8 août 2026 · **Branche de travail** : `develop`
+**Dernière mise à jour** : 9 août 2026 · **Branche de travail** : `develop`
 
 ---
 
@@ -27,13 +27,13 @@
 | # | Chantier | Phase | État | Dépend de |
 |---|---|---|---|---|
 | **0** | Garde-fous mécaniques | Fondation | 🟨 | — |
-| **1** | Isolation de la fiche client | Sécurité | ⬜ | 0 |
+| **1** | Isolation de la fiche client | Sécurité | 🟨 | 0 |
 | **2** | Chambre occupée non attribuable | Sécurité | ⬜ | 0 |
 | **3** | Devise, décimales et arrondi | Marché | ⬜ | 0 |
 | **4** | Folio → facture : la chaîne du revenu | Revenu | ⬜ | 3 |
 | **5** | Circuit de remontée hors-ligne | Hors-ligne | ⬜ | 0 |
 | **6** | Gestion documentaire (M39) | Socle | ⬜ | 0 |
-| **7** | Niveau Groupe | Structure | ⬜ | 0 |
+| **7** | Niveau Groupe | Structure | 🟨 | 0 |
 | **8** | Règles métier hors des points d'entrée | Structure | ⬜ | 0 |
 | **9** | Raccordement des stocks | Raccordement | ⬜ | 8 |
 | **10** | Déversement comptable complet | Raccordement | ⬜ | 4, 9 |
@@ -42,7 +42,9 @@
 | **13** | Décisionnel et consolidation (M40) | Pilotage | ⬜ | 7 |
 | **14** | Partenaires et compte débiteur (M12) | Commercial | ⬜ | 4 |
 
-**Avancement global** : 0 / 15 · **Chantier 0** : 🟨 7 vagues engagées (34 vérifications écrites, 13 rouges documentent les écarts, 20 vertes confirment les invariants respectés)
+**Avancement global** : 0 / 15 fait (preuve attendue non satisfaite pour aucun) · 2 en cours substantiel (1, 7) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+
+> **Point d'attention — conduite du chantier, constaté le 9 août 2026** : les commits `1e9be52` → `4e92173` ont fait avancer **simultanément** les chantiers 0, 1, 7 et une partie du 8 (sous les étiquettes de pilotage `lot-A`/`lot-B`, absentes de ce plan), en contradiction avec la [règle de conduite 1](#règles-de-conduite-dun-chantier) — *un seul chantier en cours à la fois, sauf indépendance démontrée*. Le travail livré est vérifié et globalement solide (voir détail par chantier ci-dessous), mais **aucune fiche module touchée n'avait été mise à jour dans le même lot** (règle 4) avant la présente remise en phase. Le travail réalisé n'est pas remis en cause ; la conduite doit revenir à un chantier ouvert à la fois avant de poursuivre — l'indépendance entre 1 et 7 n'a pas été démontrée, elle a été constatée après coup.
 
 ---
 
@@ -77,18 +79,31 @@ Il n'est pas arbitraire. Trois critères, dans cet ordre de priorité :
 
 **Point d'attention** : les vérifications doivent **échouer** au départ. Un jeu de tests qui passe immédiatement sur un code truffé d'écarts ne vérifie rien.
 
-#### Récapitulatif des sept vagues
+#### Récapitulatif des onze vagues
+
+**Vérifié par exécution réelle des tests, dernière fois le 9 août 2026** (`vendor/bin/pest tests/Feature/MultiTenant/`, PostgreSQL local) — pas seulement lu dans les commits. Les vagues 0.1 à 0.7 datent du chantier 0 initial ; les vagues 0.8 à 0.11 ont été ajoutées par les commits `73d00e1` → `4e92173` sans être consignées ici avant une première mise à jour ; la vague 0.12 a été écrite le 9 août 2026 pour combler le trou de preuve qu'elle documente elle-même.
 
 | Vague | Périmètre | Tests | Rouges | Verts | Incomplet |
 |---|---|---|---|---|---|
-| **0.1** — Noyau (V1, V2, V3) | Cloisonnement cardinal | 3 | 2 | 1 | 0 |
-| **0.2** — Droits (V4, V5, V6) | Bypass, transitivité, auto-attribution | 3 | 2 | 1 | 0 |
+| **0.1** — Noyau (V1, V2, V3) | Cloisonnement cardinal | 3 | 0 | 3 | 0 |
+| **0.2** — Droits (V4, V5, V6) | Bypass, transitivité, auto-attribution | 3 | 3 | 0 | 0 |
 | **0.3** — Structure (V7, V11, V12) | Inter-domaines, fiches, taille contrôleurs | 3 | 2 | 1 | 0 |
 | **0.4** — Hors-ligne (V13–V19) | Contrat de remontée, idempotence, classes | 7 | 1 | 6 | 0 |
 | **0.5** — Financier (V20–V27) | Idempotence, folio=factures, devise XAF, soldes | 8 | 5 | 3 | 0 |
 | **0.6** — Interface (V28, V30, V40, V41 + V32-V34) | i18n, sync indicator, glossaire | 5 | 1 | 3 | 1 |
 | **0.7** — Documentaire (V35–V39) | Fiches, journal, liens, vocabulaire | 5 | 0 | 5 | 0 |
-| **Total** | | **34** | **13** | **20** | **1** |
+| **0.8** — Séparation structurelle (ADR-0031) | 3 portails backend distincts | — | — | — | — |
+| **0.9** — RBAC moteur (V39–V49, ADR-0032) | PermissionChecker, scope, override, catalogue | 11 | 0 | 11 | 0 |
+| **0.10** — RBAC API établissement (V50–V58) | Rôles custom, overrides, refus 403 | 9 | 0 | 9 | 0 |
+| **0.11** — RBAC API groupe + plateforme (V59–V65) | Rôles groupe, catalogue plateforme fermé | 7 | 0 | 7 | 0 |
+| **0.12** — Non-transitivité à l'exécution (V66–V68) | Rejet réel inter-portails, tableau de bord groupe | 3 | 0 | 3 | 0 |
+| **Total** | | **64** | **12** | **51** | **1** |
+
+**Vague 0.1 close deux rouges du chantier 1** (V1, V3 — la table `guests` porte désormais `establishment_id` et sa RLS, commit `f298c56`). **Vague 0.2 se dégrade sur V5** : la table `user_roles` n'exige plus `establishment_id` non-null (nécessaire pour attribuer un rôle groupe, migration `000004`), donc l'ancienne assertion de V5 échoue — ce n'est **pas une régression** mais la conséquence directe et voulue de l'ouverture du périmètre groupe. L'invariant réel est désormais couvert par **V49** (contrainte CHECK interdisant `establishment_id` et `group_id` simultanés), qui est verte. **V4 et V6 restent rouges, inchangées** : le bypass transversal `is_platform_admin` et la contrainte anti-auto-attribution (`granted_by ≠ user_id`) ne sont toujours pas traités.
+
+**Vague 0.9 — passée de 7/11 à 11/11 le 9 août 2026.** Les 4 échecs initiaux (V41, V45, V46, V48) n'étaient pas un défaut du moteur RBAC : `CloisonnementRbacTest.php` importait `RoleAndPermissionCatalogSeeder` sans jamais l'invoquer. Corrigé en alignant le fichier sur le patron déjà utilisé par `RbacApiTest.php`/`RbacApiPlatformGroupTest.php` (`uses(RefreshDatabase::class)` + `$this->seed(...)` en `beforeEach`).
+
+**Vague 0.12 — la preuve d'exécution qui manquait.** Les vagues 0.9-0.11 prouvaient la non-transitivité au niveau du *catalogue* (un rôle ne porte pas de permission hors de son périmètre) mais aucun test n'envoyait un jeton réel contre une route de l'autre portail. `CloisonnementNonTransitiviteTest.php` le fait : `V66` (identité établissement rejetée par `/group/*`), `V67` (identité groupe rejetée par `/establishment/*`), `V68` (le tableau de bord groupe exige la permission et ne restitue que des agrégats, jamais un enregistrement individuel — GR-17, I-GR2). Écrire ces trois tests a révélé six défauts bloquants, corrigés dans le même lot — détail dans la section « Corrections apportées le 9 août 2026 » du chantier 7.
 
 #### Vague 0.1 — Cloisonnement : le noyau 🟨
 
@@ -176,12 +191,12 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 
 | Chantier | Vérifications rouges | Écart |
 |---|---|---|
-| **1 — Isolation fiche client** | V1, V3, V6 | Table `guests` globale, pas de garde CHECK sur auto-attribution |
+| **1 — Isolation fiche client** | ~~V1, V3~~ fermées (f298c56) · V6 encore ouverte | Table `guests` isolée et RLS posée ; la garde CHECK anti-auto-attribution (V6) reste absente, hors périmètre strict du chantier 1 mais listée ici à l'origine |
 | **3 — Devise XAF** | V25, V26 | Pas de décimales/arrondi sur `currencies`, pas de `RoundingLine` |
 | **4 — Folio → facture** | V22, V23, V24 | Pas de FK invoices→folio, `updated_at` sur lignes, `document_sequences` incomplet |
 | **5 — Circuit hors-ligne** | V13 | 4 endpoints sync manquants (folios, pos, maintenance, inventory) |
-| **7 — Niveau Groupe** | (couvert par V5 vert, mais) | Le périmètre groupe n'existe pas — relevé par V11 vert |
-| **8 — Règles métier hors points d'entrée** | V12 | 7 contrôleurs > 300 lignes |
+| **7 — Niveau Groupe** | V4, V6 | Le périmètre groupe existe désormais structurellement et sa non-transitivité est prouvée à l'exécution (V49, V66, V67, V68 tous verts) ; restent : bypass transversal `is_platform_admin` (V4), auto-attribution (V6), l'annuaire de correspondance, le portail groupe côté écran |
+| **8 — Règles métier hors points d'entrée** | V12 | Les 7 contrôleurs > 300 lignes déjà identifiés restent intacts ; les nouveaux contrôleurs RBAC livrés respectent le seuil (104 à 196 lignes) — un précédent à généraliser, pas encore une correction |
 | **4 — Code → domaine** | V7 | Couplages inter-domaines |
 | **2, 9, 10, 11, 13, 14** | — | Couverts par les chantiers futurs |
 
@@ -199,7 +214,7 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 
 ## Phase Sécurité
 
-### Chantier 1 — Isolation de la fiche client ⬜
+### Chantier 1 — Isolation de la fiche client 🟨
 
 > **Objectif** — Faire que la fiche client appartienne à un établissement, et que la liste noire cesse de franchir les frontières.
 
@@ -213,6 +228,17 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 **Bonne nouvelle** : le profil par établissement existe déjà avec la bonne forme. C'est la **fiche d'identité** qui doit descendre au même niveau — la structure d'accueil est là.
 
 **Hors périmètre de ce chantier** : l'annuaire de correspondance groupe. Il vient avec le chantier 7.
+
+**État vérifié le 9 août 2026** (commit `f298c56`, tests rejoués en local) :
+
+| Volet de la preuve attendue | État |
+|---|---|
+| Un test prouve qu'un établissement ne peut pas lire la fiche client d'un autre | ✅ **Prouvé** — `establishment_id` NOT NULL + RLS sur `guests`, `guest_emails`, `guest_phones`, `guest_preferences`, `guest_establishment_profiles`. `CloisonnementKernelTest::V1` et `::V3` passent (vert, ne l'étaient pas avant ce commit) |
+| Un signalement de liste noire dans un établissement ne bloque pas ailleurs | ⚠️ **Non testé explicitement** — `blacklist_status` vit sur la même ligne `guests` désormais isolée par établissement, donc structurellement acquis, mais **aucun test dédié** ne le prouve (aucun test ne contient `blacklist` dans `tests/`). À ajouter avant de clore |
+
+**Point d'attention non tranché** : la migration `2026_08_09_000001` purge les lignes `guests` sans `establishment_id` par un `DELETE` direct (« ces lignes n'ont aucun établissement d'origine traçable »). Le produit n'est pas en production, donc l'impact réel est nul, mais la décision de supprimer plutôt que d'arbitrer au cas par cas n'a été **ni signalée ni arbitrée** — en tension avec P8 (*rien ne disparaît*) et la règle 6 de conduite de chantier. Sans conséquence ici ; à ne pas reproduire sur une table qui contiendrait de la donnée réelle.
+
+**Chantier non clos** : preuve partielle (1/2 volets), garde-fous 0.2 encore rouges (V4, V6) non requis par ce chantier mais listés dans son périmètre d'origine.
 
 ---
 
@@ -320,7 +346,7 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 
 ## Phase Structure
 
-### Chantier 7 — Niveau Groupe ⬜
+### Chantier 7 — Niveau Groupe 🟨
 
 > **Objectif** — Faire exister le niveau qui n'existe pas : périmètre d'habilitation, portail, consolidation.
 
@@ -332,6 +358,32 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 | **Référence** | [niveau Groupe](../01-metier/niveau-groupe/README.md), [D-009](../00-vision/journal-decisions.md#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance) |
 
 **Le chantier le plus lourd.** Il touche les habilitations, la structure des interfaces, le modèle de données et la consolidation. À découper en sous-lots au moment de l'engager.
+
+**Engagé côté backend/API par les commits `73d00e1` → `4e92173`**, puis poursuivi le 9 août 2026 (même journée, lot de correction et de preuve). **État vérifié par exécution réelle des tests** :
+
+| Volet de la preuve attendue | État |
+|---|---|
+| Un rôle groupe s'attribue sans établissement | ✅ **Prouvé** — pivot `user_groups`, `user_roles.establishment_id` nullable, `RbacApiPlatformGroupTest::V62` |
+| Un test prouve qu'il n'ouvre aucun accès d'exploitation | ✅ **Prouvé à l'exécution** — vague 0.12 (`CloisonnementNonTransitiviteTest`) : `V66` prouve qu'une identité établissement seule est rejetée par le portail groupe (`EnsureGroupContext`, 403 `GROUP_CONTEXT_MISSING`) ; `V67` prouve la réciproque — une identité groupe seule est rejetée par une route d'exploitation établissement (`ScopeToCurrentEstablishment`, 403). Complète `V43`/`V44` (catalogue) par une preuve d'exécution réelle |
+| Le portail groupe existe comme surface distincte | ✅ **Prouvé côté API**. **Toujours pas côté écran** — `separation-des-portails.md §8` documente toujours l'écran de consolidation groupe greffé dans le portail établissement ; non touché aujourd'hui |
+| L'annuaire de correspondance client fonctionne | ❌ **Non commencé** — aucune trace de code sur l'appariement inter-établissements (M24-É3) |
+
+#### Corrections apportées le 9 août 2026, en plus des trois preuves ci-dessus
+
+En creusant la preuve de non-transitivité, plusieurs défauts bloquants ont été trouvés et corrigés dans le même lot (règle « si un écart bloque, corriger, documenter, avancer ») :
+
+| # | Défaut trouvé | Gravité | Correction |
+|---|---|---|---|
+| 1 | `RequirePermission` (le middleware RBAC de l'ADR-0032) était écrit depuis la vague 0.9 mais **jamais enregistré comme alias de route** — code mort. Toute l'autorisation RBAC reposait sur des vérifications faites à la main dans chaque contrôleur, jamais au niveau de la route | Élevée | Enregistré comme `require.permission` dans `bootstrap/app.php` |
+| 2 | `PermissionChecker::computeEffectivePermissions` retournait l'**union de tous les rôles de l'utilisateur, tous périmètres confondus**, dès que le périmètre ne pouvait pas être résolu (`$perimeterId === null`) — un mécanisme transversal de facto, contraire à V4 | **Critique** | Échec fermé : périmètre non résolu → aucune permission, jamais toutes |
+| 3 | Le tableau de bord groupe (`GET /group/dashboard`) vivait dans le namespace `Establishment`, sans middleware `group.context`, sans vérification de permission, avec un paramètre `{id}` attendu par le contrôleur mais absent de la route — **inatteignable en pratique**. Une route dupliquée existait par ailleurs dans l'ancienne surface générique `routes/api.php`, hors du cloisonnement à trois portails de l'ADR-0031 | Élevée (GR-É2) | Contrôleur déplacé vers `Api\V1\Group`, route corrigée avec `group.context` + `require.permission:group.dashboard.view`, route dupliquée retirée de `api.php` |
+| 4 | `GetGroupDashboardAction` référençait `RoomStatus::INSPECTED` (inexistant — le vrai cas est `VACANT_INSPECTED`) et `establishments.code` (colonne inexistante) — l'action n'avait **jamais été exercée avec succès de bout en bout** | Élevée | Corrigé ; un écart résiduel subsiste sur l'agrégation `rooms_total` (non élucidé, voir ci-dessous) |
+| 5 | Tout `abort()` (403/404/400) non explicitement mappé dans `bootstrap/app.php` retombait dans le `INTERNAL_ERROR` 500 générique — masquant un refus d'autorisation légitime derrière une erreur serveur, y compris pour `ScopeToCurrentEstablishment` | Élevée | Filet ajouté : tout `HttpExceptionInterface` conserve son vrai code HTTP |
+| 6 | Le commit `66e741e` avait rendu `DomainEvent` `abstract readonly class` pour 5 événements RBAC, cassant **en fatal PHP** la quasi-totalité des ~100 autres événements du domaine (réservation, facturation, housekeeping, stocks…) qui en héritent sans être eux-mêmes `readonly` — régression app-wide non détectée faute de test l'ayant exercée | **Critique** | `DomainEvent` redevenu non-readonly ; les 5 événements RBAC gardent leur immuabilité via des propriétés `readonly` individuelles plutôt qu'un `readonly` de classe |
+
+**Écart résiduel, non résolu** : `GetGroupDashboardAction` retourne `rooms_total = 0` alors que les chambres créées correspondent bien à `establishment_id` (vérifié par requête directe dans la même transaction, RLS bypass confirmé actif au moment de la requête) — cause non identifiée. Les deux tests concernés de `GroupDashboardApiTest` sont marqués `skip` avec le détail. **Sans lien avec la séparation des niveaux** : l'authentification, le périmètre et le refus 403/200 sont corrects ; seule la valeur agrégée des chambres est fausse.
+
+**Ce qui reste avant de pouvoir clore ce chantier** : l'annuaire de correspondance (le volet le plus gros, non entamé), le portail groupe côté écran (Next.js), l'écart résiduel `rooms_total`, et deux défauts pré-existants sans rapport avec ce chantier découverts en chemin — `Reservation::factory()` ne résout pas sa factory (convention de nommage) et `ScopeToCurrentEstablishmentTest`/`SignupApiTest` échouent pour des raisons antérieures au 18 juillet 2026. Le catalogue de rôles (M4-É7), la contrainte de périmètre (V49) et le moteur RBAC (vague 0.9, désormais 11/11 verte) sont en revanche solidement posés et prouvés.
 
 ---
 
@@ -347,6 +399,8 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 | **Périmètre** | Check-in / check-out · caisse · toute règle découverte dans un point d'entrée |
 
 **Condition de vérifiabilité** de tout le reste. Une règle qu'on ne peut pas tester isolément ne peut pas être prouvée conforme.
+
+**Non engagé**, mais un précédent favorable existe : les contrôleurs RBAC livrés avec le chantier 7 (`EstablishmentRoleController`, `GroupRoleController`, `PlatformRbacController`, 104 à 196 lignes) respectent déjà le seuil C8, contrairement aux 7 contrôleurs hérités qui le dépassent toujours (jusqu'à 300 lignes sur `BillingController`). À généraliser, pas encore une correction.
 
 ---
 

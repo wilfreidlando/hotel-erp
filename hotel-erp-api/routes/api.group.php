@@ -34,9 +34,9 @@ use App\Http\Controllers\Api\V1\Auth\GroupAuthController;
 use App\Http\Controllers\Api\V1\Establishment\BrandController;
 use App\Http\Controllers\Api\V1\Establishment\DepartmentController;
 use App\Http\Controllers\Api\V1\Establishment\EstablishmentController;
-use App\Http\Controllers\Api\V1\Establishment\GroupDashboardController;
 use App\Http\Controllers\Api\V1\Establishment\TerminalController;
 use App\Http\Controllers\Api\V1\Establishment\UserEstablishmentController;
+use App\Http\Controllers\Api\V1\Group\GroupDashboardController;
 use App\Http\Controllers\Api\V1\Group\GroupMemberController;
 use App\Http\Controllers\Api\V1\Group\GroupRoleController;
 use App\Http\Controllers\Api\V1\Subscription\SubscriptionController;
@@ -83,8 +83,13 @@ Route::middleware(['auth:sanctum', 'group.context'])
             return response()->json(['data' => $group->fresh()]);
         });
 
-        // Tableau de bord groupe (consolidation inter-établissements)
-        Route::get('dashboard', [GroupDashboardController::class, 'show']);
+        // Tableau de bord groupe (consolidation inter-établissements).
+        // GR-É2 — corrigé le 9 août 2026 : vivait auparavant dans le
+        // namespace Establishment, sans permission RBAC, avec un
+        // paramètre {id} attendu par le contrôleur mais absent de la
+        // route (endpoint inatteignable en pratique).
+        Route::get('dashboard', [GroupDashboardController::class, 'show'])
+            ->middleware('require.permission:group.dashboard.view');
 
         // Souscription côté client — le groupe agit sur SA souscription
         Route::get('subscription', [SubscriptionController::class, 'show']);

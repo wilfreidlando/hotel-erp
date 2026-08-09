@@ -28,6 +28,16 @@ use App\Domain\Identity\Models\UserRole;
 use App\Domain\Identity\Models\UserRolePermissionOverride;
 use App\Domain\Identity\Services\PermissionChecker;
 use Database\Seeders\RoleAndPermissionCatalogSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+// Correction du 9 août 2026 (audit chantier 7) : ce fichier importait
+// RoleAndPermissionCatalogSeeder sans jamais l'invoquer. V41, V45,
+// V46 et V48 échouaient donc sur un catalogue vide (0 rôle en base),
+// pas sur un défaut du moteur RBAC — voir plan.md, vague 0.9.
+uses(RefreshDatabase::class);
+uses()->beforeEach(function () {
+    $this->seed(RoleAndPermissionCatalogSeeder::class);
+});
 
 /**
  * V39 — L'enum Permission est la source unique du catalogue.

@@ -27,8 +27,15 @@ Les plus importantes. Une seule qui manque, et l'isolation redevient une convent
 | **V4** | **Aucun mécanisme ne neutralise** l'isolation de façon transversale | Le contournement « juste pour l'éditeur » |
 | **V5** | Un rôle de **périmètre groupe** n'ouvre **aucun accès d'exploitation** | La transitivité des droits |
 | **V6** | **Aucune auto-attribution** d'habilitation n'est possible | L'élévation de privilège |
+| **V66** | Une **identité établissement seule** est refusée par le portail groupe | Qu'un rôle riche côté exploitation donne un accès groupe non accordé |
+| **V67** | Une **identité groupe seule** est refusée par une route d'exploitation établissement | La transitivité des droits, **prouvée à l'exécution** et non au seul catalogue |
+| **V68** | Une consolidation groupe **exige sa permission** et ne restitue **jamais un enregistrement individuel** | Qu'une agrégation devienne une fuite de détail nominatif |
 
 **V3 est la vérification cardinale.** Si une seule doit exister, c'est celle-là.
+
+**V5, telle qu'écrite à l'origine, teste une forme de schéma (`user_roles.establishment_id` non-null) devenue caduque depuis que le périmètre groupe existe — voir chantier 7.** L'invariant qu'elle visait est désormais couvert autrement : par la contrainte CHECK anti-double-périmètre côté schéma, et surtout par **V66/V67**, qui le prouvent à l'exécution plutôt qu'au niveau de la forme des données. V5 reste listée par fidélité à l'historique ; sa version actuelle est un doublon obsolète, pas une preuve manquante.
+
+**V42 à V65 (catalogue et API RBAC, ADR-0032) ne sont pas encore formellement enregistrées dans ce document**, bien qu'écrites et exécutées (`CloisonnementRbacTest`, `RbacApiTest`, `RbacApiPlatformGroupTest` — voir [plan.md, vagues 0.9-0.11](plan.md#récapitulatif-des-onze-vagues)). Dette documentaire à combler : la prochaine main qui touche au RBAC doit les intégrer ici avant d'ajouter une V69.
 
 ---
 

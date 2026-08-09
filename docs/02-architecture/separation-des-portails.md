@@ -150,9 +150,9 @@ Constatés le 8 août 2026, en lecture seule.
 
 | # | Écart constaté | Interdit violé | Gravité |
 |---|---|---|---|
-| **S-É1** | Le seul écran de consolidation groupe est **greffé dans le portail établissement** et **désactive l'isolation** pour fonctionner. | X3 + X2 | **Élevée** |
+| **S-É1** | Le seul écran de consolidation groupe est **greffé dans le portail établissement** et **désactive l'isolation** pour fonctionner. | X3 + X2 | **Élevée — inchangé au 9 août 2026.** Le backend a gagné trois fichiers de routes distincts (`api.establishment.php`, `api.group.php`, `api.platform.php`, ADR-0031), mais l'écran (Next.js) n'a pas été touché : la greffe côté interface subsiste |
 | **S-É2** | L'accès de l'éditeur est un **mécanisme transversal** appliqué à l'ensemble des routes d'exploitation, et non une habilitation. | X2 | **Élevée** |
-| **S-É3** | L'administration du groupe est **réservée au portail éditeur** : le responsable de groupe n'a aucun accès à son propre niveau. | X3 | **Élevée** |
+| **S-É3** | L'administration du groupe est **réservée au portail éditeur** : le responsable de groupe n'a aucun accès à son propre niveau. | X3 | 🟨 **En correction (9 août 2026)** — `routes/api.group.php` et `GroupRoleController`/`GroupMemberController` donnent au responsable de groupe un accès API à son propre périmètre (rôles, membres). Côté écran, non vérifié |
 | **S-É4** | Les deux modes de l'établissement (back-office et terminal) existent bien comme parties distinctes — **c'est la seule frontière correctement posée aujourd'hui**. | — | Conforme |
 | **S-É5** | Le socle partagé mélange des éléments réellement communs (composants visuels, types, outillage) et des éléments qui décident du cloisonnement (choix du mode d'accès aux données selon le contexte). | S3, X5 | **Moyenne** |
 

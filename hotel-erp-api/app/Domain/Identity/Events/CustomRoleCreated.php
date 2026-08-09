@@ -11,10 +11,10 @@ use App\Domain\Support\DomainEvent;
  * ADR-0032 — Émis à la création d'un rôle custom par un client
  * (groupe ou établissement). Source du journal d'audit.
  */
-final readonly class CustomRoleCreated extends DomainEvent
+final class CustomRoleCreated extends DomainEvent
 {
     public function __construct(
-        public Role $role,
-        public string $actor_id,
+        public readonly Role $role,
+        public readonly string $actor_id,
     ) {}
 }

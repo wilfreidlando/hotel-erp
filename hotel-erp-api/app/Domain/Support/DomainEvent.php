@@ -23,7 +23,23 @@ use Illuminate\Queue\SerializesModels;
  * Every listener that does heavy work (email, recompute, third-party
  * call) MUST implement ShouldQueue — never block the request thread.
  */
-abstract readonly class DomainEvent
+// Note du 9 août 2026 (audit chantier 7) : ce fichier a brièvement
+// porté `abstract readonly class` (commit 66e741e, pour les 5
+// événements RBAC de l'ADR-0032). Cela cassait en fatal PHP la
+// quasi-totalité des ~100 autres événements du domaine (réservation,
+// facturation, housekeeping, stocks, etc.) qui étendent cette classe
+// sans être eux-mêmes déclarés `readonly` — PHP interdit qu'une
+// classe non-readonly hérite d'une classe readonly. La réciproque
+// est également vraie (vérifié empiriquement) : une classe readonly
+// ne peut PAS non plus étendre une classe non-readonly. Le PHP RFC
+// exige que toute la chaîne d'héritage partage le même statut
+// readonly. Fixé en gardant cette base non-readonly (immuabilité
+// obtenue au niveau de chaque propriété, voir `$establishmentId`
+// ci-dessous) et en retirant `readonly` des 5 classes d'événement
+// RBAC, où chaque propriété promue porte désormais `readonly`
+// individuellement — même garantie d'immuabilité, compatible avec
+// une base non-readonly.
+abstract class DomainEvent
 {
     use Dispatchable;
     use SerializesModels;

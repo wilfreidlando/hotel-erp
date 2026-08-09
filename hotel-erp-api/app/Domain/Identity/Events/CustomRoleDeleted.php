@@ -11,12 +11,12 @@ use App\Domain\Support\DomainEvent;
  * suppression, les user_roles qui pointent dessus sont révoqués
  * (event séparé) — cet event marque la fin de vie du rôle.
  */
-final readonly class CustomRoleDeleted extends DomainEvent
+final class CustomRoleDeleted extends DomainEvent
 {
     public function __construct(
-        public string $role_id,
-        public string $role_slug,
-        public string $owner_establishment_id,
-        public string $actor_id,
+        public readonly string $role_id,
+        public readonly string $role_slug,
+        public readonly string $owner_establishment_id,
+        public readonly string $actor_id,
     ) {}
 }

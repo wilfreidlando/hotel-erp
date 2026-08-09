@@ -23,6 +23,7 @@ use App\Http\Middleware\EnsureEstablishmentActive;
 use App\Http\Middleware\EnsureGroupContext;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureTerminalActive;
+use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\ScopeToCurrentEstablishment;
 use App\Http\Middleware\SetRequestContext;
 use Illuminate\Foundation\Application;
@@ -102,6 +103,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'platform.admin' => EnsurePlatformAdmin::class,
             'group.context' => EnsureGroupContext::class,
             'vendor' => \App\Http\Middleware\EnsureVendorRole::class,
+            // ADR-0032 — moteur RBAC granulaire. Écrit avec la vague 0.9
+            // mais jamais enregistré comme alias : jusqu'ici aucune route
+            // ne pouvait le référencer, et l'application s'appuyait
+            // uniquement sur des vérifications PermissionChecker faites
+            // à la main dans chaque contrôleur RBAC. Restauré ici pour
+            // les routes qui n'ont pas de contrôleur dédié (ex. tableau
+            // de bord groupe) et pour rendre le périmètre vérifiable
+            // au niveau de la route, pas seulement du contrôleur.
+            'require.permission' => RequirePermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -310,6 +320,37 @@ return Application::configure(basePath: dirname(__DIR__))
                         ),
                     ],
                 ], Response::HTTP_FORBIDDEN);
+            }
+
+            // Filet pour tout abort() (403/404/400/...) non explicitement
+            // mappé ci-dessus. Sans lui, un abort(403, 'raison métier')
+            // — c'est exactement le mécanisme qu'utilise
+            // ScopeToCurrentEstablishment pour refuser un accès
+            // inter-établissement — retombait dans le INTERNAL_ERROR 500
+            // générique juste en dessous, masquant un refus
+            // d'autorisation légitime derrière une erreur serveur.
+            // Trouvé le 9 août 2026 en écrivant la preuve d'exécution de
+            // la non-transitivité (chantier 7, V67).
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                $code = match ($e->getStatusCode()) {
+                    404 => ErrorCode::RESOURCE_NOT_FOUND,
+                    422 => ErrorCode::VALIDATION_FAILED,
+                    default => ErrorCode::FORBIDDEN,
+                };
+
+                return response()->json([
+                    'data' => null,
+                    'errors' => [[
+                        'code' => $code->value,
+                        'message' => $e->getMessage() !== '' ? $e->getMessage() : 'Requête refusée.',
+                    ]],
+                    'meta' => [
+                        'request_id' => $request->headers->get(
+                            'X-Request-Id',
+                            (string) \Illuminate\Support\Str::ulid()
+                        ),
+                    ],
+                ], $e->getStatusCode());
             }
 
             return response()->json([
