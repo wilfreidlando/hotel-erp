@@ -1,0 +1,515 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+|--------------------------------------------------------------------------
+| API Routes — Établissement (exploitation)
+// |--------------------------------------------------------------------------
+// |
+// | Surface /api/v1/establishment/* — personnel d'exploitation.
+// | Middleware : auth:sanctum + ScopeToCurrentEstablishment.
+// |
+// | Ce qui se gère ici :
+// |   - Toute l'exploitation hôtelière d'un établissement
+// |   - Configuration métier (taxes, politiques, tarifs, modèles)
+// |   - Structure physique (chambres, équipements)
+// |   - Personnel (rôles internes, départements, terminaux)
+// |   - Données d'exploitation (réservations, folios, POS, stocks, etc.)
+// |
+// | Ce qui n'est PAS ici :
+// |   - Configuration plateforme (catalogue plans) — c'est /platform/*
+// |   - Souscription — c'est /group/*
+// |   - Consolidation inter-établissements — c'est /group/*
+// |   - Édition des marques — c'est /group/brands/*
+// |
+// | Le périmètre établissement se subdivise en deux modes :
+// |   - Back-office en ligne (navigation web depuis un poste)
+// |   - Terminal hors-ligne (tablette de terrain)
+// | Les deux partagent le même middleware stack ; le terminal passe
+// | par PowerSync avec un JWT dédié (Sync\IssuePowerSyncTokenController).
+*/
+
+use App\Http\Controllers\Api\V1\Accounting\AccountingController;
+use App\Http\Controllers\Api\V1\Billing\BillingController;
+use App\Http\Controllers\Api\V1\Bi\BiController;
+use App\Http\Controllers\Api\V1\Complaint\ComplaintController;
+use App\Http\Controllers\Api\V1\Configuration\CurrencyController;
+use App\Http\Controllers\Api\V1\Configuration\DocumentSequenceController;
+use App\Http\Controllers\Api\V1\Configuration\DocumentTemplateController;
+use App\Http\Controllers\Api\V1\Configuration\EmailTemplateController;
+use App\Http\Controllers\Api\V1\Configuration\PolicyController;
+use App\Http\Controllers\Api\V1\Configuration\RatePeriodController;
+use App\Http\Controllers\Api\V1\Configuration\RoleThresholdController;
+use App\Http\Controllers\Api\V1\Configuration\SmsTemplateController;
+use App\Http\Controllers\Api\V1\Configuration\TaxController;
+use App\Http\Controllers\Api\V1\Configuration\WorkflowController;
+use App\Http\Controllers\Api\V1\Guest\GuestController;
+use App\Http\Controllers\Api\V1\Guest\GuestPreferenceAndLoyaltyController;
+use App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController;
+use App\Http\Controllers\Api\V1\Identity\AuthController;
+use App\Http\Controllers\Api\V1\Identity\AuditLogController;
+use App\Http\Controllers\Api\V1\Identity\InvitationController;
+use App\Http\Controllers\Api\V1\Identity\RoleController;
+use App\Http\Controllers\Api\V1\Identity\SessionController;
+use App\Http\Controllers\Api\V1\Identity\UserController;
+use App\Http\Controllers\Api\V1\Integration\IntegrationController;
+use App\Http\Controllers\Api\V1\Inventory\InventoryController;
+use App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController;
+use App\Http\Controllers\Api\V1\Notification\NotificationController;
+use App\Http\Controllers\Api\V1\Pos\PosController;
+use App\Http\Controllers\Api\V1\Purchasing\PurchasingController;
+use App\Http\Controllers\Api\V1\Rate\PromoCodeController;
+use App\Http\Controllers\Api\V1\Rate\RatePlanController;
+use App\Http\Controllers\Api\V1\Rate\YieldRuleController;
+use App\Http\Controllers\Api\V1\Reputation\ReviewController;
+use App\Http\Controllers\Api\V1\Reservation\CheckInOutController;
+use App\Http\Controllers\Api\V1\ReservationController;
+use App\Http\Controllers\Api\V1\RoomCategoryController;
+use App\Http\Controllers\Api\V1\RoomCategoryEquipmentController;
+use App\Http\Controllers\Api\V1\RoomCategoryPhotoController;
+use App\Http\Controllers\Api\V1\RoomController;
+use App\Http\Controllers\Api\V1\Services\MinibarController;
+use App\Http\Controllers\Api\V1\Services\RoomServiceController;
+use App\Http\Controllers\Api\V1\Services\SpaController;
+use App\Http\Controllers\Api\V1\Sync\IssuePowerSyncTokenController;
+use App\Http\Controllers\Api\V1\Sync\SyncReservationsController;
+use App\Http\Controllers\Api\V1\Sync\SyncRoomsController;
+use Illuminate\Support\Facades\Route;
+
+// =====================================================================
+// Configuration métier (M6) — taxes, politiques, modèles, etc.
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/configuration')
+    ->group(function (): void {
+        Route::prefix('policies/{type}')->group(function (): void {
+            Route::get('/', [PolicyController::class, 'index']);
+            Route::post('/', [PolicyController::class, 'store']);
+            Route::get('{id}', [PolicyController::class, 'show']);
+            Route::match(['put', 'patch'], '{id}', [PolicyController::class, 'update']);
+            Route::delete('{id}', [PolicyController::class, 'destroy']);
+        });
+
+        Route::apiResource('taxes', TaxController::class);
+        Route::apiResource('currencies', CurrencyController::class);
+        Route::apiResource('rate-periods', RatePeriodController::class);
+        Route::apiResource('document-templates', DocumentTemplateController::class);
+        Route::apiResource('email-templates', EmailTemplateController::class);
+        Route::apiResource('sms-templates', SmsTemplateController::class);
+        Route::apiResource('workflows', WorkflowController::class);
+        Route::post('workflows/{id}/evaluate', [WorkflowController::class, 'evaluate']);
+        Route::apiResource('role-thresholds', RoleThresholdController::class);
+
+        Route::apiResource('document-sequences', DocumentSequenceController::class)
+            ->except(['destroy']);
+        Route::post('document-sequences/next', [DocumentSequenceController::class, 'next']);
+
+        Route::apiResource('promo-codes', PromoCodeController::class);
+        Route::apiResource('yield-rules', YieldRuleController::class);
+    });
+
+// =====================================================================
+// Chambres et catégories (M2 + M3)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/room-categories')
+    ->group(function (): void {
+        Route::apiResource('/', RoomCategoryController::class, ['as' => 'room-category']);
+        Route::post('change-room', [RoomCategoryController::class, 'changeRoomCategory']);
+        Route::apiResource('{categoryId}/equipment', RoomCategoryEquipmentController::class);
+        Route::post('{categoryId}/photos', [RoomCategoryPhotoController::class, 'store']);
+        Route::delete('{categoryId}/photos/{photoId}', [RoomCategoryPhotoController::class, 'destroy']);
+        Route::put('{categoryId}/photos/reorder', [RoomCategoryPhotoController::class, 'reorder']);
+    });
+
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/rooms')
+    ->group(function (): void {
+        Route::apiResource('/', RoomController::class, ['as' => 'room']);
+        Route::post('{id}/status', [RoomController::class, 'changeStatus']);
+        Route::post('{id}/block', [RoomController::class, 'block']);
+        Route::post('{id}/unblock', [RoomController::class, 'unblock']);
+        Route::get('{id}/history', [RoomController::class, 'history']);
+        Route::post('{id}/assign', [RoomController::class, 'assign']);
+        Route::post('{id}/housekeeping/done', [RoomController::class, 'markHousekeepingDone']);
+        Route::get('rack', [RoomController::class, 'rack']);
+        Route::get('cleaning-board', [RoomController::class, 'cleaningBoard']);
+        Route::get('cartography', [RoomController::class, 'cartography']);
+    });
+
+// =====================================================================
+// Réservations et séjours (M9 + M14)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/reservations')
+    ->group(function (): void {
+        Route::get('/', [ReservationController::class, 'index']);
+        Route::post('/', [ReservationController::class, 'store']);
+        Route::get('availability', [ReservationController::class, 'availability']);
+        Route::post('quote', [ReservationController::class, 'quote']);
+        Route::get('by-reference/{reference}', [ReservationController::class, 'showByReference']);
+        Route::get('{id}', [ReservationController::class, 'show']);
+        Route::patch('{id}', [ReservationController::class, 'update']);
+        Route::post('{id}/confirm', [ReservationController::class, 'confirm']);
+        Route::post('{id}/cancel', [ReservationController::class, 'cancel']);
+        Route::post('{id}/no-show', [ReservationController::class, 'markNoShow']);
+        Route::post('{id}/extend', [ReservationController::class, 'extend']);
+        Route::post('{id}/transfer', [ReservationController::class, 'transfer']);
+        Route::post('{id}/guarantee', [ReservationController::class, 'takeGuarantee']);
+        Route::get('{id}/audit', [ReservationController::class, 'audit']);
+        Route::post('{id}/check-in', [CheckInOutController::class, 'checkIn']);
+        Route::post('{id}/check-out', [CheckInOutController::class, 'checkOut']);
+    });
+
+// =====================================================================
+// Clients hébergés (M24) — fiche par établissement, isolation stricte
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/guests')
+    ->group(function (): void {
+        Route::get('search', [GuestController::class, 'search']);
+        Route::get('{id}', [GuestController::class, 'show']);
+        Route::post('/', [GuestController::class, 'create']);
+        Route::post('{id}/blacklist', [GuestController::class, 'blacklist']);
+        Route::post('{id}/lift-blacklist', [GuestController::class, 'liftBlacklist']);
+
+        // Préférences + fidélité (M25 + M26)
+        Route::get('{id}/preferences', [GuestPreferenceAndLoyaltyController::class, 'listPreferences']);
+        Route::post('{id}/preferences', [GuestPreferenceAndLoyaltyController::class, 'upsertPreference']);
+        Route::delete('{id}/preferences/{key}', [GuestPreferenceAndLoyaltyController::class, 'deletePreference']);
+        Route::get('{id}/loyalty', [GuestPreferenceAndLoyaltyController::class, 'loyaltyProfile']);
+        Route::post('loyalty/redeem', [GuestPreferenceAndLoyaltyController::class, 'redeem']);
+        Route::get('loyalty/tiers', [GuestPreferenceAndLoyaltyController::class, 'tiers']);
+    });
+
+// =====================================================================
+// Opérations hôtelières (M15 + M16 + M17 + M18)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/housekeeping-tasks')
+    ->group(function (): void {
+        Route::get('/', [HousekeepingTaskController::class, 'index']);
+        Route::post('/', [HousekeepingTaskController::class, 'store']);
+        Route::post('generate-daily', [HousekeepingTaskController::class, 'generateDaily']);
+        Route::get('{id}', [HousekeepingTaskController::class, 'show']);
+        Route::post('{id}/start', [HousekeepingTaskController::class, 'start']);
+        Route::post('{id}/complete', [HousekeepingTaskController::class, 'complete']);
+        Route::post('{id}/inspect', [HousekeepingTaskController::class, 'inspect']);
+        Route::post('{id}/reject', [HousekeepingTaskController::class, 'reject']);
+        Route::post('{id}/reassign', [HousekeepingTaskController::class, 'reassign']);
+        Route::post('{id}/signal-anomaly', [HousekeepingTaskController::class, 'signalAnomaly']);
+        Route::post('{id}/cancel', [HousekeepingTaskController::class, 'cancel']);
+    });
+
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/maintenance-tickets')
+    ->group(function (): void {
+        Route::get('/', [MaintenanceTicketController::class, 'index']);
+        Route::post('/', [MaintenanceTicketController::class, 'store']);
+        Route::get('{id}', [MaintenanceTicketController::class, 'show']);
+        Route::post('{id}/start', [MaintenanceTicketController::class, 'start']);
+        Route::post('{id}/resolve', [MaintenanceTicketController::class, 'resolve']);
+        Route::post('{id}/cancel', [MaintenanceTicketController::class, 'cancel']);
+        Route::post('{id}/close', [MaintenanceTicketController::class, 'close']);
+    });
+
+// =====================================================================
+// Tarification (M8)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/rate-plans')
+    ->group(function (): void {
+        Route::get('/', [RatePlanController::class, 'index']);
+        Route::post('/', [RatePlanController::class, 'store']);
+        Route::get('{id}', [RatePlanController::class, 'show']);
+        Route::match(['put', 'patch'], '{id}', [RatePlanController::class, 'update']);
+        Route::delete('{id}', [RatePlanController::class, 'destroy']);
+        Route::put('{id}/room-categories', [RatePlanController::class, 'attachRoomCategories']);
+        Route::post('{id}/daily-rates', [RatePlanController::class, 'setDailyRate']);
+        Route::get('{id}/calculate', [RatePlanController::class, 'calculate']);
+    });
+
+// =====================================================================
+// Intégrations (M5) — référentiel des connecteurs activés localement
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/integrations')
+    ->group(function (): void {
+        Route::get('/', [IntegrationController::class, 'index']);
+        Route::post('/', [IntegrationController::class, 'store']);
+        Route::get('{id}', [IntegrationController::class, 'show']);
+        Route::patch('{id}', [IntegrationController::class, 'update']);
+        Route::delete('{id}', [IntegrationController::class, 'destroy']);
+        Route::post('{id}/test', [IntegrationController::class, 'test']);
+        Route::get('{id}/incidents', [IntegrationController::class, 'incidents']);
+        Route::get('{id}/health', [IntegrationController::class, 'health']);
+        Route::put('{id}/credentials/{key_name}', [IntegrationController::class, 'setCredential']);
+        Route::delete('{id}/credentials/{key_name}', [IntegrationController::class, 'deleteCredential']);
+        Route::get('{id}/webhooks', [IntegrationController::class, 'listWebhooks']);
+        Route::post('{id}/webhooks', [IntegrationController::class, 'createWebhook']);
+        Route::delete('{id}/webhooks/{webhook_id}', [IntegrationController::class, 'deleteWebhook']);
+    });
+
+// =====================================================================
+// POS (M19) — restauration, bar, room service
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/pos')
+    ->group(function (): void {
+        Route::apiResource('tables', PosController::class);
+        Route::apiResource('items', PosController::class);
+        Route::post('sales', [PosController::class, 'openSale']);
+        Route::get('sales', [PosController::class, 'listSales']);
+        Route::get('sales/{id}', [PosController::class, 'getSale']);
+        Route::post('sales/{id}/lines', [PosController::class, 'addLine']);
+        Route::post('sales/{id}/lines/{lineId}/send-to-kitchen', [PosController::class, 'sendLineToKitchen']);
+        Route::post('sales/{id}/lines/{lineId}/void', [PosController::class, 'voidLine']);
+        Route::post('sales/{id}/lines/{lineId}/serve', [PosController::class, 'markLineServed']);
+        Route::post('sales/{id}/adjustments', [PosController::class, 'applyAdjustment']);
+        Route::post('sales/{id}/settle', [PosController::class, 'settle']);
+        Route::post('sales/{id}/transfer-to-folio', [PosController::class, 'transferToFolio']);
+        Route::post('sales/{id}/cancel', [PosController::class, 'cancel']);
+        Route::post('sales/{id}/split', [PosController::class, 'splitSale']);
+        Route::post('sales/{id}/transfer-table', [PosController::class, 'transferTable']);
+        Route::post('sales/{targetSaleId}/merge/{pivotSaleId}', [PosController::class, 'mergeSales']);
+        Route::get('kitchen/tickets', [PosController::class, 'listKitchenTickets']);
+        Route::post('kitchen/tickets/{lineId}/bump', [PosController::class, 'bumpKitchenLine']);
+        Route::get('cash-session/current', [PosController::class, 'currentCashSession']);
+        Route::post('cash-session/open', [PosController::class, 'openCashSession']);
+        Route::post('cash-session/{id}/close', [PosController::class, 'closeCashSession']);
+        Route::get('cash-session/{id}/z-report', [PosController::class, 'zReport']);
+    });
+
+// =====================================================================
+// Facturation et caisse (M30 + M31)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/billing')
+    ->group(function (): void {
+        Route::get('invoices', [BillingController::class, 'listInvoices']);
+        Route::get('invoices/{id}', [BillingController::class, 'getInvoice']);
+        Route::get('invoices/{id}/pdf', [BillingController::class, 'downloadPdf']);
+        Route::post('invoices/{id}/issue', [BillingController::class, 'issueInvoice']);
+        Route::get('folios/{id}/split', [BillingController::class, 'splitFolio']);
+        Route::get('folios/{id}/summary', [BillingController::class, 'folioSummary']);
+        Route::get('payments', [BillingController::class, 'listPayments']);
+        Route::post('payments', [BillingController::class, 'recordPayment']);
+        Route::post('payments/{id}/refund', [BillingController::class, 'refundPayment']);
+        Route::post('invoices/{id}/credit-notes', [BillingController::class, 'createCreditNote']);
+        Route::get('receivables', [BillingController::class, 'listReceivables']);
+        Route::post('receivables/{id}/remind', [BillingController::class, 'sendReminder']);
+        Route::post('receivables/{id}/write-off', [BillingController::class, 'writeOff']);
+        Route::get('city-ledger', [BillingController::class, 'listCityLedger']);
+        Route::post('city-ledger', [BillingController::class, 'createCityLedger']);
+        Route::patch('city-ledger/{id}', [BillingController::class, 'updateCityLedger']);
+        Route::get('cash-sessions/current', [BillingController::class, 'currentCashSession']);
+        Route::post('cash-sessions', [BillingController::class, 'openCashSession']);
+        Route::post('cash-sessions/{id}/close', [BillingController::class, 'closeCashSession']);
+    });
+
+// =====================================================================
+// Services (M17 + M18 + M20 + M21)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/services')
+    ->group(function (): void {
+        Route::get('room-service/items', [RoomServiceController::class, 'listItems']);
+        Route::get('room-service/orders', [RoomServiceController::class, 'listOrders']);
+        Route::post('room-service/orders', [RoomServiceController::class, 'createOrder']);
+
+        Route::get('minibar/inventory', [MinibarController::class, 'listInventory']);
+        Route::get('minibar/consumptions', [MinibarController::class, 'listConsumptions']);
+        Route::post('minibar/consumptions', [MinibarController::class, 'declareConsumption']);
+
+        Route::get('spa/resources', [SpaController::class, 'listResources']);
+        Route::get('spa/practitioners', [SpaController::class, 'listPractitioners']);
+        Route::get('spa/services', [SpaController::class, 'listServices']);
+        Route::get('spa/bookings', [SpaController::class, 'listBookings']);
+        Route::post('spa/bookings', [SpaController::class, 'createBooking']);
+    });
+
+// =====================================================================
+// Stocks (M34)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/inventory')
+    ->group(function (): void {
+        Route::apiResource('warehouses', InventoryController::class);
+        Route::apiResource('items', InventoryController::class);
+        Route::get('items-needing-reorder', [InventoryController::class, 'itemsNeedingReorder']);
+        Route::get('items/{id}/levels', [InventoryController::class, 'itemLevels']);
+        Route::get('items/{id}/movements', [InventoryController::class, 'itemMovements']);
+        Route::post('movements', [InventoryController::class, 'recordMovement']);
+        Route::apiResource('transfers', InventoryController::class);
+        Route::apiResource('inventory-counts', InventoryController::class);
+        Route::post('inventory-counts/{id}/lines', [InventoryController::class, 'saveInventoryCountLines']);
+        Route::post('inventory-counts/{id}/validate', [InventoryController::class, 'validateInventoryCount']);
+        Route::post('inventory-counts/{id}/cancel', [InventoryController::class, 'cancelInventoryCount']);
+        Route::get('valuation', [InventoryController::class, 'valuation']);
+        Route::get('dashboard', [InventoryController::class, 'dashboard']);
+    });
+
+// =====================================================================
+// Achats (M33)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/purchasing')
+    ->group(function (): void {
+        Route::apiResource('suppliers', PurchasingController::class);
+        Route::apiResource('purchase-requests', PurchasingController::class);
+        Route::post('purchase-requests/{id}/submit', [PurchasingController::class, 'submitPurchaseRequest']);
+        Route::post('purchase-requests/{id}/approve', [PurchasingController::class, 'approvePurchaseRequest']);
+        Route::post('purchase-requests/{id}/reject', [PurchasingController::class, 'rejectPurchaseRequest']);
+        Route::post('purchase-requests/{id}/convert-to-po', [PurchasingController::class, 'convertToPo']);
+        Route::apiResource('purchase-orders', PurchasingController::class);
+        Route::post('purchase-orders/{id}/approve', [PurchasingController::class, 'approvePurchaseOrder']);
+        Route::post('purchase-orders/{id}/send', [PurchasingController::class, 'sendPurchaseOrder']);
+        Route::post('purchase-orders/{id}/cancel', [PurchasingController::class, 'cancelPurchaseOrder']);
+        Route::apiResource('goods-receipts', PurchasingController::class);
+        Route::post('goods-receipts/{id}/validate', [PurchasingController::class, 'validateGoodsReceipt']);
+        Route::apiResource('supplier-invoices', PurchasingController::class);
+        Route::post('supplier-invoices/{id}/three-way-match', [PurchasingController::class, 'threeWayMatch']);
+        Route::post('supplier-invoices/{id}/approve', [PurchasingController::class, 'approveSupplierInvoice']);
+        Route::post('supplier-invoices/{id}/dispute', [PurchasingController::class, 'disputeSupplierInvoice']);
+        Route::post('supplier-invoices/{id}/pay', [PurchasingController::class, 'paySupplierInvoice']);
+        Route::get('dashboard', [PurchasingController::class, 'dashboard']);
+    });
+
+// =====================================================================
+// Comptabilité (M32)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/accounting')
+    ->group(function (): void {
+        Route::get('chart-of-accounts', [AccountingController::class, 'chartOfAccounts']);
+        Route::get('general-ledger', [AccountingController::class, 'generalLedger']);
+        Route::get('trial-balance', [AccountingController::class, 'trialBalance']);
+        Route::get('journal/{id}', [AccountingController::class, 'showJournal']);
+        Route::post('entries', [AccountingController::class, 'postEntry']);
+        Route::post('lettrage/{accountCode}', [AccountingController::class, 'lettrage']);
+        Route::get('export/fec', [AccountingController::class, 'exportFec']);
+    });
+
+// =====================================================================
+// Réputation et réclamations (M27 + M28)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/reviews')
+    ->group(function (): void {
+        Route::get('/', [ReviewController::class, 'index']);
+        Route::post('/', [ReviewController::class, 'store']);
+        Route::get('aggregate', [ReviewController::class, 'aggregate']);
+        Route::post('{id}/respond', [ReviewController::class, 'respond']);
+    });
+
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/complaints')
+    ->group(function (): void {
+        Route::get('/', [ComplaintController::class, 'index']);
+        Route::post('/', [ComplaintController::class, 'store']);
+        Route::patch('{id}/status', [ComplaintController::class, 'transition']);
+        Route::post('{id}/assign', [ComplaintController::class, 'assign']);
+        Route::post('{id}/resolve', [ComplaintController::class, 'resolve']);
+    });
+
+// =====================================================================
+// Décisionnel local (M40 — BI établissement)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/bi')
+    ->group(function (): void {
+        Route::get('kpis', [BiController::class, 'kpis']);
+        Route::post('kpis/run', [BiController::class, 'runSnapshot']);
+        Route::get('reports/revenue-breakdown', [BiController::class, 'revenueBreakdown']);
+    });
+
+// =====================================================================
+// Notifications (M41)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/notifications')
+    ->group(function (): void {
+        Route::get('/', [NotificationController::class, 'index']);
+        Route::get('unread-count', [NotificationController::class, 'unreadCount']);
+        Route::post('{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::post('read-all', [NotificationController::class, 'markAllAsRead']);
+    });
+
+// =====================================================================
+// Personnel — utilisateurs d'établissement, rôles, invitations, sessions
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/users')
+    ->group(function (): void {
+        Route::get('/', [UserController::class, 'index']);
+        Route::get('me', [UserController::class, 'me']);
+        Route::post('/', [UserController::class, 'store']);
+        Route::get('{id}', [UserController::class, 'show']);
+        Route::patch('{id}', [UserController::class, 'update']);
+        Route::delete('{id}', [UserController::class, 'destroy']);
+        Route::post('{id}/password', [UserController::class, 'changePassword']);
+        Route::post('{userId}/roles', [RoleController::class, 'assignRole']);
+        Route::delete('{userId}/roles/{userRoleId}', [RoleController::class, 'revokeRole']);
+    });
+
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/roles')
+    ->group(function (): void {
+        Route::get('/', [RoleController::class, 'index']);
+        Route::get('{id}', [RoleController::class, 'show']);
+    });
+
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/invitations')
+    ->group(function (): void {
+        Route::get('/', [InvitationController::class, 'index']);
+        Route::post('/', [InvitationController::class, 'store']);
+        Route::get('{id}', [InvitationController::class, 'show']);
+        Route::delete('{id}', [InvitationController::class, 'destroy']);
+    });
+
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/sessions')
+    ->group(function (): void {
+        Route::get('/', [SessionController::class, 'index']);
+        Route::delete('{id}', [SessionController::class, 'destroy']);
+        Route::post('revoke-others', [SessionController::class, 'revokeOthers']);
+    });
+
+// =====================================================================
+// Journal d'audit — établissement scopé par X-Establishment-Id
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/audit-logs')
+    ->group(function (): void {
+        Route::get('/', [AuditLogController::class, 'index']);
+    });
+
+// =====================================================================
+// Hors-ligne — PowerSync JWT, sync rooms, sync reservations
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment/sync')
+    ->group(function (): void {
+        Route::post('token', [IssuePowerSyncTokenController::class, 'issue']);
+        Route::post('rooms', [SyncRoomsController::class, 'upsert']);
+        Route::post('reservations', [SyncReservationsController::class, 'upsert']);
+    });
+
+// =====================================================================
+// Auth self-service — login établissement (personnel d'exploitation)
+// =====================================================================
+Route::prefix('establishment/auth')->group(function (): void {
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('mfa/challenge', [AuthController::class, 'mfaChallenge'])->middleware('throttle:mfa-challenge');
+    Route::post('password/request-reset', [AuthController::class, 'requestPasswordReset'])->middleware('throttle:password-reset');
+    Route::post('password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset');
+    Route::post('invitations/accept', [AuthController::class, 'acceptInvitation'])->middleware('throttle:invitation-accept');
+    Route::post('logout', [AuthController::class, 'logout']);
+    Route::post('refresh', [AuthController::class, 'refresh']);
+    Route::get('me', [AuthController::class, 'me']);
+    Route::post('mfa/enable', [AuthController::class, 'enableMfa']);
+    Route::post('mfa/verify-setup', [AuthController::class, 'verifyMfaSetup']);
+    Route::delete('mfa', [AuthController::class, 'disableMfa']);
+});

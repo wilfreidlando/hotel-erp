@@ -20,6 +20,7 @@ use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureEstablishmentActive;
+use App\Http\Middleware\EnsureGroupContext;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureTerminalActive;
 use App\Http\Middleware\ScopeToCurrentEstablishment;
@@ -55,7 +56,17 @@ use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        api: __DIR__.'/../routes/api.php',
+        // ADR-0031 — Trois portails structurellement séparés.
+        // Chaque fichier de routes porte sa propre chaîne de
+        // middleware (platform.admin / group.context / ScopeToCurrentEstablishment).
+        // Aucun chemin transversal : un token émis sur l'un des
+        // portails ne peut pas fonctionner sur un autre.
+        api: [
+            __DIR__.'/../routes/api.platform.php',
+            __DIR__.'/../routes/api.group.php',
+            __DIR__.'/../routes/api.establishment.php',
+            __DIR__.'/../routes/api.php',
+        ],
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         apiPrefix: 'api/v1',
@@ -75,13 +86,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // the headers are present in the audit report.
         $middleware->append(AddSecurityHeaders::class);
 
-        // ScopeToCurrentEstablishment needs the authenticated user to
-        // resolve the establishment (header check + pivot fallback)
-        // and therefore runs AFTER `auth:sanctum`. We add it to the
-        // `api` middleware group (run by routes/api.php) right after
-        // Laravel's own `SubstituteBindings` step so auth has resolved
-        // before we look at `$request->user()`.
-        $middleware->appendToGroup('api', ScopeToCurrentEstablishment::class);
+        // ADR-0031 — Le ScopeToCurrentEstablishment n'est PLUS
+        // appliqué globalement au groupe `api`. Chaque surface
+        // (platform, group, establishment) déclare son propre
+        // middleware, ce qui rend la frontière visible et
+        // vérifiable mécaniquement.
 
         $middleware->alias([
             'tenant' => ScopeToCurrentEstablishment::class,
@@ -91,6 +100,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => CheckPermission::class,
             'subscription.active' => \App\Http\Middleware\EnsureSubscriptionActive::class,
             'platform.admin' => EnsurePlatformAdmin::class,
+            'group.context' => EnsureGroupContext::class,
             'vendor' => \App\Http\Middleware\EnsureVendorRole::class,
         ]);
     })

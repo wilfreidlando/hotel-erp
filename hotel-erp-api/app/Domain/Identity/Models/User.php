@@ -143,6 +143,44 @@ class User extends Authenticatable
     }
 
     /**
+     * Résout le group_id actif pour le portail groupe.
+     *
+     * Stratégie : on retourne le group_id du premier rattachement
+     * utilisateur-groupe actif. Si l'utilisateur est rattaché à
+     * plusieurs groupes (multi-groupe), il faudra trancher — pour
+     * l'instant on prend le premier, et le contrôleur peut affiner.
+     *
+     * Source : ADR-0031 (séparation structurelle des trois niveaux).
+     */
+    public function groupContextId(): ?string
+    {
+        $pivot = UserEstablishmentGroup::query()
+            ->where('user_id', $this->id)
+            ->where('active', true)
+            ->whereNull('left_at')
+            ->whereNull('revoked_at')
+            ->first();
+
+        return $pivot?->group_id !== null ? (string) $pivot->group_id : null;
+    }
+
+    /**
+     * Vérifie si l'utilisateur a un rôle de périmètre groupe sur un
+     * group_id donné.
+     */
+    public function hasGroupRoleOn(string $groupId, string $roleSlug): bool
+    {
+        return UserEstablishmentGroup::query()
+            ->where('user_id', $this->id)
+            ->where('group_id', $groupId)
+            ->where('role_slug', $roleSlug)
+            ->where('active', true)
+            ->whereNull('left_at')
+            ->whereNull('revoked_at')
+            ->exists();
+    }
+
+    /**
      * Check if the user has a given role on a specific establishment
      * (formal RBAC path — Module 4).
      */

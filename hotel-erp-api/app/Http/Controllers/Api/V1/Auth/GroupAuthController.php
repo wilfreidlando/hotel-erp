@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Auth;
+
+use App\Domain\Identity\Actions\LoginAction;
+use App\Domain\Identity\Actions\Inputs\LoginInput;
+use App\Domain\Identity\Models\User;
+use App\Domain\Identity\Models\UserEstablishmentGroup;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Identity\LoginRequest;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Authentification du portail Groupe (siège client).
+ *
+ * Source : ADR-0031 (Trois portails structurellement séparés) +
+ * P4 (non-transitivité) + permissions §2 (périmètre groupe).
+ *
+ * Différences avec l'auth établissement :
+ *   - accepte uniquement les comptes détenant un rattachement
+ *     `user_groups` actif (responsable de groupe, etc.)
+ *   - redirige vers le portail `/group` après succès
+ *   - le token Sanctum NE DONNE PAS accès à l'exploitation d'un
+ *     établissement (P4, G3 — un rôle groupe n'accorde aucun droit
+ *     opérationnel). Pour exploiter, l'utilisateur doit détenir
+ *     un rattachement établissement distinct.
+ *
+ * Règle appliquée :
+ *   - Un échec sur ce portail ne doit pas confirmer l'existence
+ *     d'un compte utilisateur.
+ */
+final class GroupAuthController extends Controller
+{
+    public function __construct(
+        private readonly LoginAction $login,
+    ) {}
+
+    public function login(LoginRequest $request): JsonResponse
+    {
+        $payload = $request->validated();
+
+        /** @var User|null $user */
+        $user = User::query()->where('email', $payload['email'])->first();
+
+        // Le compte doit exister ET avoir un rattachement de
+        // périmètre groupe actif.
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'email' => __('Identifiants invalides.'),
+            ]);
+        }
+
+        $hasGroupRole = UserEstablishmentGroup::query()
+            ->where('user_id', $user->id)
+            ->where('active', true)
+            ->whereNull('left_at')
+            ->whereNull('revoked_at')
+            ->exists();
+
+        if (! $hasGroupRole) {
+            throw ValidationException::withMessages([
+                'email' => __('Identifiants invalides.'),
+            ]);
+        }
+
+        $token = $this->login->execute(new LoginInput(
+            email: $payload['email'],
+            password: $payload['password'],
+            device_name: $request->userAgent() ?? 'group-portal',
+            establishment_id: null,
+            ip_address: $request->ip(),
+            user_agent: $request->userAgent(),
+        ));
+
+        if (! isset($token['token'])) {
+            throw ValidationException::withMessages([
+                'email' => __('Identifiants invalides.'),
+            ]);
+        }
+
+        $groupContextId = $user->groupContextId();
+
+        return response()->json([
+            'data' => [
+                'token' => $token['token'],
+                'portal' => 'group',
+                'user' => [
+                    'id' => $user->id,
+                    'email' => $user->email,
+                    'is_platform_admin' => false,
+                    'group_id' => $groupContextId,
+                ],
+            ],
+            'meta' => [
+                'redirect_to' => '/group',
+            ],
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return response()->json(['data' => ['logged_out' => true]]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $hasGroupRole = UserEstablishmentGroup::query()
+            ->where('user_id', $user->id)
+            ->where('active', true)
+            ->whereNull('left_at')
+            ->whereNull('revoked_at')
+            ->exists();
+
+        if (! $hasGroupRole) {
+            return response()->json([
+                'data' => null,
+                'errors' => [['code' => 'GROUP_ONLY', 'message' => 'Portail groupe requis.']],
+            ], 403);
+        }
+
+        return response()->json([
+            'data' => [
+                'id' => $user->id,
+                'email' => $user->email,
+                'portal' => 'group',
+                'group_id' => $user->groupContextId(),
+            ],
+        ]);
+    }
+}
