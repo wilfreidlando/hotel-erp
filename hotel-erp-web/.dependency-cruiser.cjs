@@ -72,16 +72,32 @@
       }
     },
     {
-      "name": "no-cross-portal-imports",
+      "name": "no-cross-portal-imports-platform",
       "severity": "warn",
-      "comment": "Les portails éditeur / groupe / établissement / terminal sont structurellement séparés (P14, ADR-0031). Aucune route (group) ne peut importer directement d'une route (backoffice), (platform) ou (terminal), et inversement. Le partage entre portails passe par packages/* ou apps/app/src/presentation/.",
-      "from": {
-        "path": "^apps/app/app/\\(([^/]+)\\)/.*"
-      },
-      "to": {
-        "path": "^apps/app/app/\\(([^/]+)\\)/.*",
-        "pathNot": "^apps/app/app/\\($1\\)/.*"
-      }
+      "comment": "P14 / ADR-0031. Le portail éditeur (apps/app/app/platform/) ne peut importer directement d'un autre portail. Le partage passe par packages/* ou apps/app/src/presentation/.",
+      "from": { "path": "^apps/app/app/platform/.*" },
+      "to":   { "path": "^apps/app/app/(group|\\((backoffice|terminal)\\))/.*" }
+    },
+    {
+      "name": "no-cross-portal-imports-group",
+      "severity": "warn",
+      "comment": "P14 / ADR-0031. Le portail groupe (apps/app/app/group/) ne peut importer directement d'un autre portail. Le partage passe par packages/* ou apps/app/src/presentation/.",
+      "from": { "path": "^apps/app/app/group/.*" },
+      "to":   { "path": "^apps/app/app/(platform|\\((backoffice|terminal)\\))/.*" }
+    },
+    {
+      "name": "no-cross-portal-imports-backoffice",
+      "severity": "warn",
+      "comment": "P14 / ADR-0031. Le portail back-office (apps/app/app/(backoffice)/) ne peut importer directement d'un autre portail. Le partage passe par packages/* ou apps/app/src/presentation/.",
+      "from": { "path": "^apps/app/app/\\(backoffice\\)/.*" },
+      "to":   { "path": "^apps/app/app/(platform|group|\\(terminal\\))/.*" }
+    },
+    {
+      "name": "no-cross-portal-imports-terminal",
+      "severity": "warn",
+      "comment": "P14 / ADR-0031. Le portail terminal (apps/app/app/(terminal)/) ne peut importer directement d'un autre portail. Le partage passe par packages/* ou apps/app/src/presentation/.",
+      "from": { "path": "^apps/app/app/\\(terminal\\)/.*" },
+      "to":   { "path": "^apps/app/app/(platform|group|\\(backoffice\\))/.*" }
     }
   ]
 }

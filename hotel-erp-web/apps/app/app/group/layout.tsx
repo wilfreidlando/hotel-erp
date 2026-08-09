@@ -4,6 +4,12 @@ import { headers, cookies } from "next/headers";
 /**
  * Server-side auth gate for the /group/* routes (siège client).
  *
+ * Sits at `app/group/layout.tsx` — a **literal folder** (not a route
+ * group in parentheses) so the URL prefix `/group` is preserved. The
+ * back-office uses a route group (`(backoffice)/`) because its routes
+ * have no prefix; the platform portal uses a literal folder too
+ * (`app/platform/`) — both conventions coexist by design.
+ *
  * Forwards the request cookies to the backend `/group/auth/me`
  * endpoint and:
  *   - 200 → user is authenticated AND has a group perimeter

@@ -99,3 +99,197 @@ export interface UpdateGroupProfileInput {
   tax_id?: string | null;
   country_code?: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// Établissements du groupe — vus par le portail groupe
+// ---------------------------------------------------------------------------
+//
+// Source : `api.group.php` lignes 103-107 (routes CRUD) +
+// `Api/V1/Establishment/EstablishmentController` (méthodes).
+//
+// ⚠️ **Ces écrans ne sont PAS une vue fusionnée inter-périmètres**
+// (A18). Le portail groupe liste les établissements du groupe comme
+// le groupe les connaît ; pour exploiter un établissement, l'écran
+// renvoie vers le portail établissement.
+
+export interface GroupEstablishment {
+  id: UUID;
+  name: string;
+  legal_name: string | null;
+  tax_id: string | null;
+  country_code: string | null;
+  currency: string;
+  timezone: string | null;
+  star_rating: number | null;
+  category: string | null;
+  brand_id: UUID | null;
+  group_id: UUID;
+  status: "draft" | "active" | "paused" | "archived";
+  check_in_time: string | null;
+  check_out_time: string | null;
+  settings: Record<string, unknown> | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export interface GroupEstablishmentSummary {
+  id: UUID;
+  name: string;
+  status: "draft" | "active" | "paused" | "archived";
+  country_code: string | null;
+  brand_id: UUID | null;
+  brand_name: string | null;
+  room_count: number | null;
+  created_at: ISODateString;
+}
+
+export type CreateGroupEstablishmentInput = {
+  name: string;
+  legal_name?: string | null;
+  tax_id?: string | null;
+  country_code: string;
+  currency: string;
+  timezone?: string | null;
+  star_rating?: number | null;
+  category?: string | null;
+  brand_id?: UUID | null;
+  address?: Record<string, unknown> | null;
+  coordinates?: Record<string, unknown> | null;
+  check_in_time?: string | null;
+  check_out_time?: string | null;
+  settings?: Record<string, unknown> | null;
+  plan_code?: "starter" | "professional" | "enterprise" | null;
+};
+
+export type UpdateGroupEstablishmentInput = Partial<CreateGroupEstablishmentInput>;
+
+// ---------------------------------------------------------------------------
+// Marques du groupe — attribut de regroupement (D-006)
+// ---------------------------------------------------------------------------
+
+export interface GroupBrand {
+  id: UUID;
+  group_id: UUID;
+  name: string;
+  slug: string | null;
+  description: string | null;
+  charter: {
+    primary_color: string | null;
+    secondary_color: string | null;
+    typography: string | null;
+  } | null;
+  status: "active" | "paused" | "archived";
+  establishment_count: number | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export type CreateGroupBrandInput = {
+  name: string;
+  slug?: string | null;
+  description?: string | null;
+  charter?: GroupBrand["charter"];
+};
+
+export type UpdateGroupBrandInput = Partial<CreateGroupBrandInput>;
+
+// ---------------------------------------------------------------------------
+// Rattachements utilisateur-groupe (RH groupe, collaborateurs mutualisés)
+// Source : `GroupMemberController` + `UserEstablishmentGroup` pivot.
+// ---------------------------------------------------------------------------
+
+export type GroupRoleSlug =
+  | "responsable_groupe"
+  | "controleur_gestion_groupe"
+  | "revenue_manager_groupe"
+  | "rh_groupe"
+  | "lecteur_groupe";
+
+export interface GroupMember {
+  id: UUID;
+  user_id: UUID;
+  group_id: UUID;
+  role_slug: GroupRoleSlug | string;
+  /** Email dénormalisé côté ressource pour éviter un second fetch. */
+  email: string | null;
+  joined_at: ISODateString | null;
+  granted_by: UUID | null;
+  active: boolean;
+  left_at: ISODateString | null;
+  revoked_at: ISODateString | null;
+  revoked_by: UUID | null;
+  revoked_reason: string | null;
+}
+
+export interface AttachGroupMemberInput {
+  email: string;
+  role_slug: GroupRoleSlug | string;
+}
+
+// ---------------------------------------------------------------------------
+// Rôles au périmètre groupe (catalogue + customs)
+// Source : `GroupRoleController` + ADR-0032 §2.4.
+// ---------------------------------------------------------------------------
+
+export interface GroupRole {
+  id: UUID;
+  slug: string;
+  name: string;
+  description: string | null;
+  scope: "group";
+  is_custom: boolean;
+  is_system: boolean;
+  priority: number;
+  permissions_count: number | null;
+  owner_group_id: UUID | null;
+  permissions: GroupRolePermission[];
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export interface GroupRolePermission {
+  id: UUID;
+  slug: string;
+  name: string;
+  group: string | null;
+}
+
+export interface CreateGroupRoleInput {
+  name: string;
+  description?: string | null;
+  permissions: string[];
+}
+
+export interface UpdateGroupRolePermissionsInput {
+  /** Permissions à ajouter au rôle. */
+  add?: string[];
+  /** Permissions à retirer. */
+  remove?: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Souscription (état actuel + actions)
+// ⚠️ **Câblage backend non-aligné (audit du 9 août 2026, C-1)** :
+// `GET /group/subscription` est câblé sur `SubscriptionController::show`,
+// qui attend `X-Establishment-Id` (header que le portail groupe
+// n'émet pas). L'écran côté front doit afficher un état vide motivé
+// tant que le backend n'a pas été corrigé.
+// ---------------------------------------------------------------------------
+
+export interface GroupSubscription {
+  id: UUID;
+  group_id: UUID | null;
+  status: "active" | "trialing" | "suspended" | "canceled" | "expired";
+  plan: import("./subscription").SubscriptionPlan | null;
+  trial_ends_at: ISODateString | null;
+  current_period_ends_at: ISODateString | null;
+  cancel_at_period_end: boolean;
+  suspended_at: ISODateString | null;
+  suspension_reason: string | null;
+}
+
+export interface GroupSubscriptionListItem {
+  establishment_id: UUID;
+  establishment_name: string;
+  subscription: import("./subscription").CurrentSubscription | null;
+}

@@ -20,11 +20,24 @@
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
+  AttachGroupMemberInput,
+  CreateGroupBrandInput,
+  CreateGroupEstablishmentInput,
+  CreateGroupRoleInput,
+  GroupBrand,
   GroupDashboard,
+  GroupEstablishment,
+  GroupEstablishmentSummary,
   GroupLoginResponse,
+  GroupMember,
   GroupMe,
   GroupProfile,
+  GroupRole,
+  GroupSubscription,
+  UpdateGroupBrandInput,
+  UpdateGroupEstablishmentInput,
   UpdateGroupProfileInput,
+  UpdateGroupRolePermissionsInput,
 } from "@hotel-erp/domain-types";
 
 export interface GroupLoginArgs {
@@ -135,5 +148,211 @@ export class GroupClient {
    */
   public async dashboard(): Promise<ApiResponse<GroupDashboard>> {
     return this.http.fetchJson<ApiResponse<GroupDashboard>>("/group/dashboard");
+  }
+
+  // ---- Établissements du groupe -----------------------------------------
+
+  /**
+   * GET `/api/v1/group/establishments` — auth:sanctum + group.context.
+   *
+   * Renvoie les établissements rattachés au groupe courant. La forme
+   * est `ApiResponse<GroupEstablishment[]>` (pas de pagination
+   * cursor — cohérent avec le contrôleur établissement, qui retourne
+   * un cursor `PaginatedResult`). Pour le portail groupe, le besoin
+   * est un **inventaire** ; si la liste dépasse 50 établissements,
+   * l'écran le signalera explicitement.
+   */
+  public async listEstablishments(): Promise<ApiResponse<GroupEstablishment[]>> {
+    return this.http.fetchJson<ApiResponse<GroupEstablishment[]>>(
+      "/group/establishments",
+    );
+  }
+
+  /**
+   * Variante résumée — utilisée par le tableau de bord et les listes
+   * inter-écrans. Mêmes données, sans le détail complet.
+   */
+  public async listEstablishmentsSummary(): Promise<
+    ApiResponse<GroupEstablishmentSummary[]>
+  > {
+    return this.http.fetchJson<ApiResponse<GroupEstablishmentSummary[]>>(
+      "/group/establishments",
+      {},
+      { params: { summary: "1" } as Record<string, unknown> },
+    );
+  }
+
+  public async getEstablishment(
+    id: string,
+  ): Promise<ApiResponse<GroupEstablishment>> {
+    return this.http.fetchJson<ApiResponse<GroupEstablishment>>(
+      `/group/establishments/${encodeURIComponent(id)}`,
+    );
+  }
+
+  public async createEstablishment(
+    input: CreateGroupEstablishmentInput,
+  ): Promise<ApiResponse<GroupEstablishment>> {
+    return this.http.fetchJson<ApiResponse<GroupEstablishment>>(
+      "/group/establishments",
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  public async updateEstablishment(
+    id: string,
+    input: UpdateGroupEstablishmentInput,
+  ): Promise<ApiResponse<GroupEstablishment>> {
+    return this.http.fetchJson<ApiResponse<GroupEstablishment>>(
+      `/group/establishments/${encodeURIComponent(id)}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deleteEstablishment(id: string): Promise<void> {
+    await this.http.fetchJson<null>(
+      `/group/establishments/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  // ---- Marques du groupe ------------------------------------------------
+
+  public async listBrands(): Promise<ApiResponse<GroupBrand[]>> {
+    return this.http.fetchJson<ApiResponse<GroupBrand[]>>("/group/brands");
+  }
+
+  public async getBrand(id: string): Promise<ApiResponse<GroupBrand>> {
+    return this.http.fetchJson<ApiResponse<GroupBrand>>(
+      `/group/brands/${encodeURIComponent(id)}`,
+    );
+  }
+
+  public async createBrand(
+    input: CreateGroupBrandInput,
+  ): Promise<ApiResponse<GroupBrand>> {
+    return this.http.fetchJson<ApiResponse<GroupBrand>>("/group/brands", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async updateBrand(
+    id: string,
+    input: UpdateGroupBrandInput,
+  ): Promise<ApiResponse<GroupBrand>> {
+    return this.http.fetchJson<ApiResponse<GroupBrand>>(
+      `/group/brands/${encodeURIComponent(id)}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deleteBrand(id: string): Promise<void> {
+    await this.http.fetchJson<null>(
+      `/group/brands/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  // ---- Rattachements utilisateur-groupe ---------------------------------
+
+  public async listMembers(): Promise<ApiResponse<GroupMember[]>> {
+    return this.http.fetchJson<ApiResponse<GroupMember[]>>("/group/members");
+  }
+
+  public async attachMember(
+    input: AttachGroupMemberInput,
+  ): Promise<ApiResponse<GroupMember>> {
+    return this.http.fetchJson<ApiResponse<GroupMember>>("/group/members", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async detachMember(userId: string): Promise<ApiResponse<GroupMember>> {
+    return this.http.fetchJson<ApiResponse<GroupMember>>(
+      `/group/members/${encodeURIComponent(userId)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  // ---- Rôles au périmètre groupe ----------------------------------------
+
+  public async listRoles(): Promise<ApiResponse<GroupRole[]>> {
+    return this.http.fetchJson<ApiResponse<GroupRole[]>>("/group/roles");
+  }
+
+  public async createRole(
+    input: CreateGroupRoleInput,
+  ): Promise<ApiResponse<GroupRole>> {
+    return this.http.fetchJson<ApiResponse<GroupRole>>("/group/roles", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async updateRolePermissions(
+    id: string,
+    input: UpdateGroupRolePermissionsInput,
+  ): Promise<ApiResponse<GroupRole>> {
+    return this.http.fetchJson<ApiResponse<GroupRole>>(
+      `/group/roles/${encodeURIComponent(id)}/permissions`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deleteRole(id: string): Promise<void> {
+    await this.http.fetchJson<null>(
+      `/group/roles/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  // ---- Souscription -----------------------------------------------------
+  //
+  // ⚠️ **Audit 9 août 2026, C-1** — `GET /group/subscription` est câblé
+  // sur `SubscriptionController::show` qui lit `X-Establishment-Id`,
+  // header que le portail groupe n'émet pas. Tant que le backend n'est
+  // pas corrigé, l'écran affiche un état vide motivé par un libellé
+  // métier (« La souscription du groupe n'est pas encore consolidée »).
+
+  public async getSubscription(): Promise<ApiResponse<GroupSubscription>> {
+    return this.http.fetchJson<ApiResponse<GroupSubscription>>(
+      "/group/subscription",
+    );
+  }
+
+  public async changePlan(
+    planId: string,
+  ): Promise<ApiResponse<GroupSubscription>> {
+    return this.http.fetchJson<ApiResponse<GroupSubscription>>(
+      "/group/subscription/change-plan",
+      { method: "POST", body: JSON.stringify({ plan_id: planId }) },
+    );
+  }
+
+  public async suspendSubscription(
+    reason: string,
+  ): Promise<ApiResponse<GroupSubscription>> {
+    return this.http.fetchJson<ApiResponse<GroupSubscription>>(
+      "/group/subscription/suspend",
+      { method: "POST", body: JSON.stringify({ reason }) },
+    );
+  }
+
+  public async reactivateSubscription(): Promise<ApiResponse<GroupSubscription>> {
+    return this.http.fetchJson<ApiResponse<GroupSubscription>>(
+      "/group/subscription/reactivate",
+      { method: "POST" },
+    );
+  }
+
+  public async cancelSubscription(
+    reason?: string,
+  ): Promise<ApiResponse<GroupSubscription>> {
+    return this.http.fetchJson<ApiResponse<GroupSubscription>>(
+      "/group/subscription/cancel",
+      { method: "POST", body: JSON.stringify({ reason }) },
+    );
   }
 }
