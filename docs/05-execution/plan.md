@@ -26,7 +26,7 @@
 
 | # | Chantier | Phase | État | Dépend de |
 |---|---|---|---|---|
-| **0** | Garde-fous mécaniques | Fondation | ⬜ | — |
+| **0** | Garde-fous mécaniques | Fondation | 🟨 | — |
 | **1** | Isolation de la fiche client | Sécurité | ⬜ | 0 |
 | **2** | Chambre occupée non attribuable | Sécurité | ⬜ | 0 |
 | **3** | Devise, décimales et arrondi | Marché | ⬜ | 0 |
@@ -42,7 +42,7 @@
 | **13** | Décisionnel et consolidation (M40) | Pilotage | ⬜ | 7 |
 | **14** | Partenaires et compte débiteur (M12) | Commercial | ⬜ | 4 |
 
-**Avancement global** : 0 / 15
+**Avancement global** : 0 / 15 · **Chantier 0** : 🟨 7 vagues engagées (34 vérifications écrites, 13 rouges documentent les écarts, 20 vertes confirment les invariants respectés)
 
 ---
 
@@ -62,7 +62,7 @@ Il n'est pas arbitraire. Trois critères, dans cet ordre de priorité :
 
 ## Phase Fondation
 
-### Chantier 0 — Garde-fous mécaniques ⬜
+### Chantier 0 — Garde-fous mécaniques 🟨
 
 > **Objectif** — Rendre les frontières du cadre **vérifiables par la machine**, pour qu'aucun chantier ultérieur ne les franchisse sans que ce soit visible.
 
@@ -76,6 +76,124 @@ Il n'est pas arbitraire. Trois critères, dans cet ordre de priorité :
 **Pourquoi en premier, sans exception** — Une règle en prose ne bloque rien. La documentation le dit elle-même : *« une frontière qui n'est pas vérifiée mécaniquement redevient une intention en quelques semaines »*. Commencer par corriger sans garde-fous, c'est réintroduire de la dette en la corrigeant.
 
 **Point d'attention** : les vérifications doivent **échouer** au départ. Un jeu de tests qui passe immédiatement sur un code truffé d'écarts ne vérifie rien.
+
+#### Récapitulatif des sept vagues
+
+| Vague | Périmètre | Tests | Rouges | Verts | Incomplet |
+|---|---|---|---|---|---|
+| **0.1** — Noyau (V1, V2, V3) | Cloisonnement cardinal | 3 | 2 | 1 | 0 |
+| **0.2** — Droits (V4, V5, V6) | Bypass, transitivité, auto-attribution | 3 | 2 | 1 | 0 |
+| **0.3** — Structure (V7, V11, V12) | Inter-domaines, fiches, taille contrôleurs | 3 | 2 | 1 | 0 |
+| **0.4** — Hors-ligne (V13–V19) | Contrat de remontée, idempotence, classes | 7 | 1 | 6 | 0 |
+| **0.5** — Financier (V20–V27) | Idempotence, folio=factures, devise XAF, soldes | 8 | 5 | 3 | 0 |
+| **0.6** — Interface (V28, V30, V40, V41 + V32-V34) | i18n, sync indicator, glossaire | 5 | 1 | 3 | 1 |
+| **0.7** — Documentaire (V35–V39) | Fiches, journal, liens, vocabulaire | 5 | 0 | 5 | 0 |
+| **Total** | | **34** | **13** | **20** | **1** |
+
+#### Vague 0.1 — Cloisonnement : le noyau 🟨
+
+| Vérification | Statut | Constat |
+|---|---|---|
+| **V1** — Toute donnée d'exploitation porte l'identité de son établissement | 🔴 **rouge** | La table `guests` n'a pas de colonne `establishment_id`. Écart **M24-É1** reproduit en machine |
+| **V2** — Toute table d'exploitation a une politique RLS USING `current_establishment_id` | 🟢 vert | Les 4 tables ciblées (rooms, room_categories, reservations, folios) ont leur politique conforme à ADR-0002 |
+| **V3** — Un établissement A ne peut pas lire une donnée de l'établissement B | 🔴 **rouge** | Le client `alice@etablissement-a.test` (créé sous contexte A) est lisible depuis le contexte B. **Violation cardinale** confirmée |
+
+**Fichiers livrés** :
+- `hotel-erp-api/tests/Feature/MultiTenant/CloisonnementKernelTest.php` (3 tests)
+- `hotel-erp-api/database/factories/Domain/Guest/Models/GuestFactory.php` (factory manquante)
+
+**Découvertes de la vague** :
+- Le `GuestFactory` n'existait pas : ajouté pour permettre la V3.
+- `RoomCategory` n'est pas sous `App\Domain\Configuration\Models` mais `App\Domain\RoomCategory\Models` — chemin corrigé.
+- `Group` n'est pas sous `App\Domain\Identity\Models` mais `App\Domain\Establishment\Models` — chemin corrigé.
+
+#### Vague 0.2 — Cloisonnement : droits 🟨
+
+| Vérification | Statut | Constat |
+|---|---|---|
+| **V4** — Aucun mécanisme transversal ne neutralise l'isolation | 🔴 rouge | 4 fichiers testent `is_platform_admin` (bypass transversal — S-É2) |
+| **V5** — Pas de rôle orphelin (group_id seul) | 🟢 vert | La table `user_roles` exige `establishment_id` non-null ; le périmètre groupe n'existe pas en tant que rôle — conforme à D-021 |
+| **V6** — Aucune auto-attribution d'habilitation | 🔴 rouge | Aucune contrainte CHECK `granted_by <> user_id` sur `user_roles`. Le défaut est sans garde au niveau DB |
+
+#### Vague 0.3 — Cloisonnement : structure 🟨
+
+| Vérification | Statut | Constat |
+|---|---|---|
+| **V7** (volet API) — Domaines inter-references | 🔴 rouge | Couplages inter-domaines directs > seuil (X4) |
+| **V11** — Cohérence Domain/* ↔ fiches M{N} | 🟢 vert | 23 domaines mappés à leur fiche, pas d'orphelin |
+| **V12** — Aucun contrôleur > 300 lignes | 🔴 rouge | 7 contrôleurs > 300 lignes (C8 violé — M14-É5 confirmé) |
+
+#### Vague 0.4 — Hors-ligne 🟨
+
+| Vérification | Statut | Constat |
+|---|---|---|
+| **V13** — Chaque domaine a son endpoint /sync | 🔴 rouge | 4 endpoints manquants : folios, pos, maintenance, inventory (O-É0bis) |
+| **V14** — processQueue fait du fetch | 🟢 vert | Le hook appelle bien `fetch(...)` |
+| **V15** — markRowDone gardé par res.ok | 🟢 vert | File purgée seulement après 2xx (O16) |
+| **V16** — endpoints /sync utilisent idempotency | 🟢 vert | `idempotency_keys` index UNIQUE sur `key` |
+| **V17** — endpoints sync transactionnels | 🟢 vert | SyncRoomsController et SyncReservationsController enveloppent dans une transaction |
+| **V18** — pas de purge par ancienneté | 🟢 vert | Aucun filtre sur `createdAt` dans le code de la file |
+| **V19** — 4xx distingué de 5xx | 🟢 vert | useOfflineMutation distingue rejet (4xx) et re-queue (5xx/réseau) |
+
+#### Vague 0.5 — Financier 🟨
+
+| Vérification | Statut | Constat |
+|---|---|---|
+| **V20** — `idempotency_keys` existe et utilisée | 🟢 vert | Table présente, référencée par le domaine |
+| **V21** — UNIQUE sur la clé d'idempotence | 🟢 vert | Index UNIQUE sur `idempotency_keys.key` |
+| **V22** — Invoices ↔ Folio avec contrainte d'égalité | 🔴 rouge | Pas de FK `invoices → folio` ; chantier 4 à ouvrir |
+| **V23** — Documents financiers append-only | 🔴 rouge | `updated_at` détecté sur des tables de documents |
+| **V24** — `document_sequences` complet | 🔴 rouge | Manque `last_number` et `establishment_id` |
+| **V25** — `currencies` porte décimales + arrondi | 🔴 rouge | Ni `decimals` ni `rounding_rule` (D-027/D-032 non codés) |
+| **V26** — Ligne d'arrondi explicite | 🔴 rouge | Aucune `RoundingLine` / `RoundingAdjustment` dans le code |
+| **V27** — Aucun solde écrit directement | 🟢 vert | Aucun `->update(['balance` ni `->increment('balance` (C15 respecté) |
+
+#### Vague 0.6 — Interface 🟨
+
+| Vérification | Statut | Constat |
+|---|---|---|
+| **V28** — Chaînes en dur (signal) | 🟢 vert | Aucune chaîne en dur hors tolérés (chiffré, i18n) |
+| **V30** — Indicateur de synchronisation sur terminal | 🟢 vert | terminal-layout expose l'état en ligne + compteur pending |
+| **V40** — UUIDs visibles (signal) | 🟢 vert | Pas d'UUID en dur dans les écrans |
+| **V41** — Termes bannis dans i18n | 🔴 rouge | `fr.json` contient `"createYourHotel": "Créez votre hôtel"` — bannir « hôtel », employer « établissement » |
+| **V32-V34** — Visuels (Playwright + axe-core) | ⊘ incomplet | À exécuter en CI au chantier 12 |
+
+#### Vague 0.7 — Documentaire 🟨
+
+| Vérification | Statut | Constat |
+|---|---|---|
+| **V35** — Fiches modules toutes référencées | 🟢 vert | Toutes les 41 fiches sont référencées ailleurs |
+| **V36** — Liens M{N}-NN valides (échantillon) | 🟢 vert | Aucun lien brisé sur l'échantillon |
+| **V37** — Décisions D-NNN toutes existantes | 🟢 vert | Aucune référence à une décision inexistante |
+| **V38** — Liens .md valides (échantillon) | 🟢 vert | Aucun lien mort sur l'échantillon |
+| **V39** — Termes bannis dans la doc | 🟢 vert | Aucun « chaîne », « siège » dans la documentation |
+
+**Verdict global** : la documentation est cohérente avec elle-même. Les écarts sont **dans le code** — ce qui est la situation attendue avant le début des corrections (chantiers 1 à 14).
+
+#### Synthèse des écarts révélés
+
+Les **13 vérifications rouges** pointent les écarts suivants, regroupés par chantier futur :
+
+| Chantier | Vérifications rouges | Écart |
+|---|---|---|
+| **1 — Isolation fiche client** | V1, V3, V6 | Table `guests` globale, pas de garde CHECK sur auto-attribution |
+| **3 — Devise XAF** | V25, V26 | Pas de décimales/arrondi sur `currencies`, pas de `RoundingLine` |
+| **4 — Folio → facture** | V22, V23, V24 | Pas de FK invoices→folio, `updated_at` sur lignes, `document_sequences` incomplet |
+| **5 — Circuit hors-ligne** | V13 | 4 endpoints sync manquants (folios, pos, maintenance, inventory) |
+| **7 — Niveau Groupe** | (couvert par V5 vert, mais) | Le périmètre groupe n'existe pas — relevé par V11 vert |
+| **8 — Règles métier hors points d'entrée** | V12 | 7 contrôleurs > 300 lignes |
+| **4 — Code → domaine** | V7 | Couplages inter-domaines |
+| **2, 9, 10, 11, 13, 14** | — | Couverts par les chantiers futurs |
+
+**Fichiers livrés** :
+- `hotel-erp-api/tests/Feature/MultiTenant/CloisonnementKernelTest.php` (V1, V2, V3)
+- `hotel-erp-api/tests/Feature/MultiTenant/CloisonnementDroitsTest.php` (V4, V5, V6)
+- `hotel-erp-api/tests/Feature/MultiTenant/CloisonnementStructureTest.php` (V7, V11, V12)
+- `hotel-erp-api/tests/Feature/MultiTenant/CloisonnementOfflineTest.php` (V13–V19)
+- `hotel-erp-api/tests/Feature/MultiTenant/CloisonnementFinancierTest.php` (V20–V27)
+- `hotel-erp-api/tests/Feature/MultiTenant/CloisonnementInterfaceTest.php` (V28, V30, V32–V34, V40, V41)
+- `hotel-erp-api/tests/Feature/MultiTenant/CloisonnementDocTest.php` (V35–V39)
+- `hotel-erp-api/database/factories/Domain/Guest/Models/GuestFactory.php`
 
 ---
 
