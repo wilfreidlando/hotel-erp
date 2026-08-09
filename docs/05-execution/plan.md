@@ -383,7 +383,18 @@ En creusant la preuve de non-transitivité, plusieurs défauts bloquants ont ét
 
 **Écart résiduel, non résolu** : `GetGroupDashboardAction` retourne `rooms_total = 0` alors que les chambres créées correspondent bien à `establishment_id` (vérifié par requête directe dans la même transaction, RLS bypass confirmé actif au moment de la requête) — cause non identifiée. Les deux tests concernés de `GroupDashboardApiTest` sont marqués `skip` avec le détail. **Sans lien avec la séparation des niveaux** : l'authentification, le périmètre et le refus 403/200 sont corrects ; seule la valeur agrégée des chambres est fausse.
 
-**Ce qui reste avant de pouvoir clore ce chantier** : l'annuaire de correspondance (le volet le plus gros, non entamé), le portail groupe côté écran (Next.js), l'écart résiduel `rooms_total`, et deux défauts pré-existants sans rapport avec ce chantier découverts en chemin — `Reservation::factory()` ne résout pas sa factory (convention de nommage) et `ScopeToCurrentEstablishmentTest`/`SignupApiTest` échouent pour des raisons antérieures au 18 juillet 2026. Le catalogue de rôles (M4-É7), la contrainte de périmètre (V49) et le moteur RBAC (vague 0.9, désormais 11/11 verte) sont en revanche solidement posés et prouvés.
+**Fondation posée le 9 août 2026, dans le même chantier.** Trois livrables transverses qui rendent le chantier 7 — et tous les chantiers à venir — opérables :
+
+| Livrable | Référence | Rôle |
+|---|---|---|
+| **Sync rules PowerSync** filtrant par `establishment_id = jwt.claims.establishment_id`, buckets typés par rôle, tables financières en `idempotency_reject` | [`docs/architecture/powersync-sync-rules.yml`](../architecture/powersync-sync-rules.yml) | Hors-ligne sûr — invariants 1, 2, 3, 4 |
+| **Audit middleware** des 4 fichiers de routes — 18 blocs × ~160 routes d'`api.php` exposées sans `ScopeToCurrentEstablishment` (E-2) ; cartographie complète des gaps | [`05-execution/audit-api-middleware-2026-08-09.md`](audit-api-middleware-2026-08-09.md) | Sécurité HTTP — fond du lot 2 de S-É8 |
+| **Routing des tâches** — pour chaque type de tâche, l'endroit précis du dépôt à modifier | [`03-developpement/task-routing.md`](../03-developpement/task-routing.md) | Cadre opérationnel — répond à « chaque petite tâche guidée à un endroit précis » |
+| **ADR-0033 + D-042** — `TenantContext` + traits `BelongsToEstablishment` / `BelongsToGroup` / `HasLamportClock` + scopes Eloquent | [`decisions/0033-tenant-global-scopes.md`](../decisions/0033-tenant-global-scopes.md), [D-042](../00-vision/journal-decisions.md#d-042) | Deuxième barrière d'isolation au niveau modèle — règle C11 tenue |
+
+**Ce qui reste avant de pouvoir clore ce chantier** : l'annuaire de correspondance (le volet le plus gros, non entamé), le portail groupe côté écran (Next.js — surface `(group)` livrée, six autres écrans de la Vague A à produire), l'écart résiduel `rooms_total`, et deux défauts pré-existants sans rapport avec ce chantier découverts en chemin — `Reservation::factory()` ne résout pas sa factory (convention de nommage) et `ScopeToCurrentEstablishmentTest`/`SignupApiTest` échouent pour des raisons antérieures au 18 juillet 2026. Le catalogue de rôles (M4-É7), la contrainte de périmètre (V49) et le moteur RBAC (vague 0.9, désormais 11/11 verte) sont en revanche solidement posés et prouvés.
+
+**Sous-lot ajouté** : la migration des 10 modèles les plus touchés (`Room`, `Reservation`, `Folio`, `Payment`, `PosOrder`, `HousekeepingTask`, `MaintenanceTicket`, `InventoryMovement`, `Establishment`, `Group`) vers le pattern trait + scope (ADR-0033 §5). Sans ce sous-lot, l'ADR-0033 reste un document ; avec lui, l'isolation devient *involontairement correcte* — un modèle sans trait sera refusé en CI par `tests/Architecture/TenantScopeCoverageTest.php`.
 
 ---
 

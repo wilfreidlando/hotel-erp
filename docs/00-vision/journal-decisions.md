@@ -844,6 +844,43 @@ Cela couvre quatre familles :
 
 ---
 
+### D-042 — L'isolation multi-tenant vit à deux barrières indépendantes : middleware HTTP **et** Global Scope Eloquent
+
+**Statut** : Acté
+
+**Contexte** — L'isolation par établissement repose aujourd'hui sur le seul middleware HTTP `ScopeToCurrentEstablishment` ([audit-api-middleware-2026-08-09.md](../05-execution/audit-api-middleware-2026-08-09.md) §2.4). Le middleware publie `current_establishment_id` dans la requête, mais **ne pose aucune clause SQL** — chaque contrôleur, chaque action, chaque test doit appliquer manuellement `->where('establishment_id', current('establishment_id'))`. Un oubli = traversée de frontière silencieuse. La règle C11 d'`AGENTS.md` exige pourtant « une isolation à deux niveaux indépendants ». Le niveau middleware existe ; le deuxième niveau, au modèle, manque.
+
+Le passage à trois niveaux (plateforme / groupe / établissement, ADR-0031) aggrave le risque : il y a maintenant trois contextes à propager, trois barrières à empiler, et la consolidation groupe impose des lectures cross-établissements qu'il faut **expliciter** plutôt que de les autoriser par défaut.
+
+**Décision** — Adopter l'architecture décrite par [ADR-0033](../decisions/0033-tenant-global-scopes.md) :
+
+1. **Un contexte applicatif thread-local** `TenantContext` (singleton Laravel, pas statique PHP) peuplé par `SetRequestContext` à partir des middlewares `EnsurePlatformAdmin`, `EnsureGroupContext`, `ScopeToCurrentEstablishment`.
+2. **Trois Global Scopes Eloquent** — `EstablishmentScope`, `GroupScope`, et un `PlatformScope` inexistant (la plateforme agit par rôle + permission, pas par filtre).
+3. **Trois traits** — `BelongsToEstablishment`, `BelongsToGroup`, `HasLamportClock` — qui enregistrent leur scope au boot du modèle et posent les colonnes `establishment_id` / `group_id` / `lamport_seq` automatiquement au `creating` / `updating`.
+4. **Trois exceptions** autorisées au `withoutGlobalScope(EstablishmentScope::class)` — audit plateforme, consolidation groupe via **read model** dédié, support sous habilitation temporaire `SupportGrant`. Chacune tracée, chacune commentée `@audit-grant-id`.
+5. **Échec de contexte = exception**, pas résultat vide. Un `WHERE establishment_id = NULL` retourne toujours zéro row — c'est un faux positif d'isolation. Une `MissingTenantContextException` (500) remonte en CI et en monitoring.
+
+**Raisons retenues** :
+
+| Alternative | Pourquoi rejetée |
+|---|---|
+| Middleware Eloquent (`addEloquentListener('select')`) | Fragile, magic, incompatible avec `withoutGlobalScopes()` légitimes |
+| Repository pattern obligatoire | Double le nombre de classes, ne protège pas des `Model::query()` directs accidentels |
+| Row-Level Security Postgres | Multiplie les contextes de connexion, ne couvre pas le terminal (SQLite local) |
+| Trait seul sans scope global | Un trait qui wrap chaque méthode n'empêche pas `Room::query()->get()` direct |
+
+**Conséquences** —
+
+- Tout modèle portant `establishment_id` **doit** utiliser `BelongsToEstablishment`. La couverture est vérifiée par `tests/Architecture/TenantScopeCoverageTest.php` (à ajouter au lot suivant).
+- Les jobs queue, commandes artisan, seeders, et tests doivent amorcer le `TenantContext` — soit via `TenantContextBootServiceProvider`, soit dans le setUp du test.
+- Le chantier 7 (niveau groupe) **gagne un nouveau sous-lot** : migration des 10 modèles les plus touchés (`Room`, `Reservation`, `Folio`, `Payment`, `PosOrder`, `HousekeepingTask`, `MaintenanceTicket`, `InventoryMovement`, `Establishment`, `Group`) sur le pattern trait + scope.
+- `task-routing.md §3.1` documente le pattern pour que chaque nouvelle tâche sache où poser le trait.
+- `powersync-sync-rules.yml` (côté serveur, déjà corrigé le 9 août 2026) **et** le scope Eloquent **s'alignent** : les deux filtrent par `establishment_id`, mais à deux endroits distincts. Aucun des deux ne sait qu'il y a un autre filtre. C'est la définition de l'indépendance exigée par C11.
+
+**Reste ouvert** — Le read model de consolidation groupe (`GroupRoomConsolidation` et ses sœurs) n'est pas encore conçu. Si la consolidation dépasse 10 fichiers de code au lot suivant, on remet en cause la stratégie (signal probable qu'un module dédié `M-Group-Consolidation` est nécessaire, plutôt qu'une rustine sur les Global Scopes).
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

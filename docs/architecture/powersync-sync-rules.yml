@@ -4,160 +4,286 @@
 #
 # ADR-0004 / Volume 3 §8 — Offline-first sync configuration.
 #
-# These rules define what data is streamed to each terminal bucket.
-# Each terminal authenticates with a JWT that contains:
-#   - establishment_id  → primary tenant isolation key
-#   - terminal_id        → device identifier for audit trail
+# Ces règles définissent ce qui est streamé dans le bucket de chaque terminal.
+# Chaque terminal s'authentifie avec un JWT qui contient :
+#   - establishment_id  → clé primaire d'isolation du tenant
+#   - terminal_id       → identifiant de l'appareil pour la trace d'audit
+#   - roles[]           → rôles RBAC du porteur (réception, étages, technique…)
+#   - permissions[]     → permissions effectives résolues par `PermissionChecker`
 #
-# PowerSync streams from PostgreSQL WAL via the `powersync_slot` replication
-# slot (defined in docker/postgres/init/02-app-user-and-extensions.sql).
+# **Invariants** (validés par `tests/Feature/MultiTenant/PowerSyncIsolationTest.php`
+# et rappelés dans les règles `dependency-cruiser no-cross-portal-imports-*`) :
 #
-# The terminal receives a SQLite local db that mirrors the subset of
-# Postgres rows relevant to its establishment. Sync direction is:
-#   - Initial sync:    Postgres → SQLite (full establishment snapshot)
-#   - Ongoing:         Postgres → SQLite (streaming via WAL)
-#   - Uploads:         SQLite → Postgres (idempotent upsert via /api/v1/sync/*)
-#
-# Conflict resolution: Last-Write-Wins (LWW) using per-establishment
-# Lamport sequence numbers (lamport_seq column). See ADR-0004 §Solution.
-#
-# Schema reference: PowerSync v1 sync rules format.
-# https://docs.powersync.com/guide/usage/sync-rules
+#   1. **Tout bucket filtre par `establishment_id = jwt.claims.establishment_id`.**
+#      Aucun row ne franchit la frontière d'un établissement.
+#   2. **Tout bucket est typé par rôle** : un terminal ne reçoit QUE les
+#      buckets dont son rôle dispose. Si le rôle n'est pas listé, le bucket
+#      n'est pas streamé.
+#   3. **Aucune donnée financière n'utilise `last_write_wins`.**
+#      Les paiements, folios, factures, POS sales, mouvements de stock,
+#      écritures comptables portent une `idempotency_key`. Conflit = rejet
+#      côté serveur, jamais écrasement (AGENTS.md, règle absolue).
+#   4. **PowerSync ne mute jamais la base** — il streame des rows. Toutes
+#      les écritures locales remontent via `/api/v1/sync/*`, validé par
+#      une Action `Domain/<Context>/Actions/`, jamais par le contrôleur.
 #
 # =============================================================================
 
-# PowerSync instance configuration (mirrored in docker/powersync/config.yml)
 instance:
-  # App-level schema name (public is the default)
   schema: public
 
 # ---------------------------------------------------------------------------
-# Bucket definitions — one bucket per terminal, scoped to establishment
+# Paramètres JWT — alignés sur `config/powersync.php`
 # ---------------------------------------------------------------------------
 #
-# A "bucket" is the unit of data that a terminal can access. The terminal's
-# JWT claims (`establishment_id`) are injected into the sync rules at runtime.
-# The same binary runs on every terminal; the sync rules enforce isolation.
+# Ces claims sont injectés par `IssuePowerSyncTokenAction` et validés par
+# PowerSync à chaque `/sync/*`. Toute divergence entre l'enum `Permission`
+# (autorité) et ces règles (exécution) est un défaut à corriger dans le
+# même lot — cf. règle C37 des règles de travail.
+# ---------------------------------------------------------------------------
+
+jwt:
+  audience: powersync
+  issuer: "${APP_URL}"
+  claims:
+    establishment_id:
+      required: true
+      type: uuid
+      description: "Tenant unique. Filtre toutes les règles `where`."
+    terminal_id:
+      required: true
+      type: string
+      description: "Identifiant d'appareil pour audit et traces."
+    user_id:
+      required: true
+      type: uuid
+    roles:
+      required: true
+      type: string[]
+      description: "Rôles catalogue présents au moment de l'émission du JWT."
+    permissions:
+      required: true
+      type: string[]
+      description: "Permissions effectives résolues par `PermissionChecker::computeEffectivePermissions`."
+
+# ---------------------------------------------------------------------------
+# Buckets — un bucket = (ressources streamées) + (rôles autorisés)
+# ---------------------------------------------------------------------------
 #
-# Phase 0 covers: rooms, room_categories, room_status_history,
-#                  maintenance_tickets, rate_plans, daily_rates.
-# Phase 1+ will add: reservations, folio_lines, products, etc.
+# Chaque bucket liste :
+#   - `roles[]`        : rôles catalogue qui peuvent recevoir ce bucket.
+#                        Vide ⇒ bucket indisponible (référence future).
+#   - `permissions[]`  : permissions **minimales** requises. Le terminal doit
+#                        porter TOUTES les permissions listées pour recevoir
+#                        le bucket. Vérifié côté PowerSync à chaque sync.
+#   - `sync_rules[]`   : tables + colonnes + WHERE.
+#
+# Convention de nommage : `<scope>_<usage>_<role_principal>`
 # ---------------------------------------------------------------------------
 
 buckets:
-  # ── Operational: rooms & HK ────────────────────────────────────────────────
+
+  # ── Réception : chambres, statuts, planning séjour ─────────────────────
   #
-  # Terminals at reception and housekeeping need the full room inventory
-  # (status, HK timestamps, coordinates) plus the cleaning board view.
-  # Writes flow back via POST /api/v1/sync/rooms (idempotent upsert).
+  # Rôles autorisés : réceptionniste, directeur, admin établissement.
+  # Permissions minimales : voir + changer statut chambre + consulter séjour.
   #
-  - name: "operational_rooms"
-    description: "Room inventory + status for reception and housekeeping terminals"
+  - name: "establishment_front_desk_rooms"
+    description: "Room rack + statuts chambres pour la réception"
+    roles: ["receptionist", "director", "admin"]
+    permissions:
+      - "establishment.room.read"
+      - "establishment.room.change_status"
+      - "establishment.reservation.list"
     sync_rules:
-      - source_tables:
-          - "rooms"
+      - source_tables: ["rooms"]
         columns: "*"
-        # Exclude soft-deleted rows from offline view
         rows:
-          where: "deleted_at IS NULL"
-        # Conflict resolution: per-row Lamport LWW
-        # PowerSync can use a vector clock column; the upsert endpoint
-        # (SyncRoomsController) applies LWW server-side on upload.
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
+        # Le statut d'une chambre n'est pas financier, mais peut être écrasé
+        # par deux terminaux différents (réception + étages). LWW via
+        # `lamport_seq` est acceptable ici — la cohérence est garantie par
+        # le dernier qui a touché la chambre, pas par un horodatage.
         conflict_resolution: "last_write_wins"
 
-      - source_tables:
-          - "room_status_history"
+      - source_tables: ["room_status_history"]
         columns: "*"
         rows:
-          where: "deleted_at IS NULL"
-        # History is append-only; no conflict resolution needed.
-        # Include full history for the last 90 days for HK context.
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
         retention:
-          days: 90
+          days: 30
+        # Append-only : pas de conflit possible.
 
-  # ── Reference: room categories & equipment ─────────────────────────────────
+      - source_tables: ["room_categories"]
+        columns:
+          - "id"
+          - "name"
+          - "code"
+          - "max_occupancy"
+          - "base_price"
+          - "status"
+        rows:
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
+
+      - source_tables: ["reservations"]
+        columns: "*"
+        rows:
+          where: "establishment_id = jwt.claims.establishment_id AND deleted_at IS NULL"
+        # Les réservations portent un identifiant client-stable et une
+        # `idempotency_key`. Conflit = rejet, pas écrasement.
+
+  # ── Étages : housekeeping + inspection ────────────────────────────────
   #
-  # Cached read-only on terminals. No writes from terminals.
-  # Room category defines pricing tier, equipment, photos.
+  # Rôles : personnel d'étage, gouvernante, réceptionniste (inspection).
+  # Permissions : voir tâches d'étage + planifier + inspecter + rejeter.
   #
-  - name: "reference_room_categories"
-    description: "Room category catalog (read-only cache on terminals)"
+  - name: "establishment_housekeeping_tasks"
+    description: "Planning et suivi des tâches d'étages"
+    roles: ["housekeeping", "gouvernante", "receptionist", "director", "admin"]
+    permissions:
+      - "establishment.housekeeping.read"
+      - "establishment.housekeeping.plan"
+      - "establishment.housekeeping.assign"
+      - "establishment.housekeeping.inspect"
+      - "establishment.housekeeping.reject"
     sync_rules:
-      - source_tables:
-          - "room_categories"
+      - source_tables: ["housekeeping_tasks"]
         columns: "*"
         rows:
-          where: "deleted_at IS NULL"
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
+        conflict_resolution: "last_write_wins"
 
-      - source_tables:
-          - "room_category_equipment"
-        columns: "*"
-        # Equipment rows filtered through the parent category
-
-      - source_tables:
-          - "room_category_photos"
-        columns: "*"
+      - source_tables: ["rooms"]
+        columns:
+          - "id"
+          - "number"
+          - "floor"
+          - "status"
+          - "hk_status"
+          - "hk_notes"
         rows:
-          where: "deleted_at IS NULL"
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
 
-      - source_tables:
-          - "equipment"
-        columns: "*"
-        rows:
-          where: "deleted_at IS NULL"
-
-  # ── Operational: maintenance tickets ──────────────────────────────────────
+  # ── Maintenance : tickets techniques ─────────────────────────────────
   #
-  # Housekeeping and technical staff create/close maintenance tickets
-  # from their terminal. Full offline write support with LWW.
+  # Rôles : technicien, directeur, admin. **Pas** réceptionniste ni étages.
   #
-  - name: "operational_maintenance"
-    description: "Maintenance tickets for technical and HK terminals"
+  - name: "establishment_maintenance_tickets"
+    description: "Tickets de maintenance pour l'équipe technique"
+    roles: ["technician", "director", "admin"]
+    permissions:
+      - "establishment.maintenance.read"
+      - "establishment.maintenance.create"
+      - "establishment.maintenance.resolve"
+      - "establishment.maintenance.close"
     sync_rules:
-      - source_tables:
-          - "maintenance_tickets"
+      - source_tables: ["maintenance_tickets"]
         columns: "*"
         rows:
-          where: "deleted_at IS NULL"
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
+        conflict_resolution: "last_write_wins"
 
-  # ── Reference: rate plans & daily rates ────────────────────────────────────
+  # ── POS : tables, articles, ventes en cours (sans données financières)
   #
-  # Cached on terminals for pricing display (not written by terminals).
-  # Rate plans are tenant-scoped and change infrequently.
+  # Rôles : serveur, barman, caissier, directeur, admin.
+  # Permissions : ouvrir vente, ajouter ligne, encaisser.
+  # **Exclut** : paiements validés, tickets Z, sessions de caisse fermées.
   #
-  - name: "reference_rates"
-    description: "Rate plans and daily rate overrides (read-only on terminals)"
+  - name: "establishment_pos_operations"
+    description: "Tables, articles et ventes ouvertes (encaissement = API en ligne)"
+    roles: ["server", "bartender", "cashier", "director", "admin"]
+    permissions:
+      - "establishment.pos.open_sale"
+      - "establishment.pos.add_line"
+      - "establishment.pos.void_line"
+      - "establishment.pos.settle"
+      - "establishment.pos.transfer_to_folio"
     sync_rules:
-      - source_tables:
-          - "rate_plans"
+      - source_tables: ["pos_tables"]
         columns: "*"
         rows:
-          where: "deleted_at IS NULL"
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
 
-      - source_tables:
-          - "rate_plan_room_categories"
+      - source_tables: ["pos_items"]
         columns: "*"
-        # Many-to-many join table
-
-      - source_tables:
-          - "daily_rates"
-        columns: "*"
-        # Large table — only sync rates for the next 90 days.
-        # Past rates are not needed offline.
         rows:
-          where: "date >= CURRENT_DATE AND date <= CURRENT_DATE + INTERVAL '90 days'"
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
 
-  # ── Reference: establishment config ────────────────────────────────────────
+      - source_tables: ["pos_sales"]
+        columns: "*"
+        rows:
+          # Seules les ventes OUVERTES descendent — une vente clôturée n'est
+          # jamais modifiée hors-ligne. Le statut `open` est l'autorisation
+          # d'écriture locale.
+          where: "establishment_id = jwt.claims.establishment_id AND deleted_at IS NULL AND status = 'open'"
+        # Aucune vente ouverte ne devrait être en conflit : un seul
+        # terminal ouvre une vente à la fois. Si conflit, le serveur tranche
+        # par `lamport_seq`.
+
+  # ── Minibar : déclarations de consommation ────────────────────────────
   #
-  # Establishment-level settings needed by terminals:
-  # check-in/out times, timezone, currency, active policies.
-  # Read-only on terminals.
+  # Rôles : réceptionniste, gouvernante, directeur, admin.
+  # Permission : déclarer une consommation.
   #
-  - name: "reference_establishment"
-    description: "Establishment configuration for terminals (read-only cache)"
+  - name: "establishment_minibar_declarations"
+    description: "Déclarations de consommation minibar"
+    roles: ["receptionist", "housekeeping", "gouvernante", "director", "admin"]
+    permissions:
+      - "establishment.minibar.declare"
     sync_rules:
-      - source_tables:
-          - "establishments"
+      - source_tables: ["rooms"]
+        columns:
+          - "id"
+          - "number"
+          - "floor"
+          - "hk_status"
+        rows:
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
+
+  # ── Référence : catalogue tarifaire et politiques ─────────────────────
+  #
+  # Lu en cache sur les terminaux (jamais écrit depuis un terminal).
+  # Permissions minimales : `establishment.config.read`.
+  #
+  - name: "establishment_reference_config"
+    description: "Configuration locale en lecture (tarifs, politiques, modèles)"
+    roles: ["receptionist", "housekeeping", "technician", "cashier", "server", "bartender", "director", "admin"]
+    permissions:
+      - "establishment.config.read"
+    sync_rules:
+      - source_tables: ["rate_plans"]
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
+
+      - source_tables: ["daily_rates"]
+        columns: "*"
+        rows:
+          where: "establishment_id = jwt.claims.establishment_id AND date >= CURRENT_DATE AND date <= CURRENT_DATE + INTERVAL '90 days'"
+
+      - source_tables: ["policies"]
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL AND is_active = true AND establishment_id = jwt.claims.establishment_id"
+
+      - source_tables: ["taxes"]
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
+
+      - source_tables: ["currencies"]
+        columns: "*"
+        # Table de référence globale ISO 4217 (XAF, EUR, USD, …) — non
+        # scopée par établissement. Une seule instance par devise, lue par
+        # tous les terminaux. Toute tentative d'y ajouter un filtre
+        # `establishment_id` doit être rejetée en relecture.
+
+      - source_tables: ["rate_periods"]
+        columns: "*"
+        rows:
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
+
+      - source_tables: ["establishments"]
         columns:
           - "id"
           - "name"
@@ -167,83 +293,75 @@ buckets:
           - "currency"
           - "status"
           - "settings"
-          - "address"
         rows:
-          # Each terminal only sees its own establishment
+          where: "id = jwt.claims.establishment_id AND deleted_at IS NULL"
 
-      - source_tables:
-          - "departments"
+      - source_tables: ["departments"]
         columns: "*"
         rows:
-          where: "deleted_at IS NULL"
-
-  # ── Reference: policies ──────────────────────────────────────────────────
-  #
-  # Hotel policies that affect front-desk decisions:
-  # cancellation, guarantee, no-show, early/late check-in, etc.
-  # Cached read-only on terminals.
-  #
-  - name: "reference_policies"
-    description: "Active hotel policies for front-desk reference"
-    sync_rules:
-      - source_tables:
-          - "policies"
-        columns: "*"
-        rows:
-          where: "deleted_at IS NULL AND is_active = true"
-
-      - source_tables:
-          - "rate_periods"
-        columns: "*"
-        rows:
-          where: "deleted_at IS NULL"
-
-      - source_tables:
-          - "taxes"
-        columns: "*"
-        rows:
-          where: "deleted_at IS NULL"
-
-      - source_tables:
-          - "currencies"
-        columns: "*"
+          where: "deleted_at IS NULL AND establishment_id = jwt.claims.establishment_id"
 
 # ---------------------------------------------------------------------------
-# Conflict resolution strategy (global default, overridden per table above)
+# Tables EXPLICITEMENT EXCLUES du mode hors-ligne
 # ---------------------------------------------------------------------------
 #
-# All offline-writable tables carry a `lamport_seq BIGINT NOT NULL DEFAULT 0`
-# column. On upload, the server applies Last-Write-Wins:
+# Conformément à la règle « un solde ne s'écrit jamais, on écrit un fait »
+# et « jamais d'écrasement sur une donnée financière », les tables suivantes
+# ne descendent JAMAIS dans un bucket PowerSync. Toute écriture passe par
+# l'API en ligne, validée par une Action et tracée dans le journal d'audit.
 #
-#   IF incoming.lamport_seq > current.lamport_seq THEN
-#     accept incoming row
-#   ELSE
-#     reject (keep current server state)
-#   END IF
+excluded_tables:
+  - table: "payments"
+    reason: "Financier — `idempotency_key` obligatoire, jamais LWW."
+    enforcement: "Aucune règle sync_rules ne référence cette table ; la requête upload `/api/v1/sync/payments` rejette toute mutation hors session de caisse en ligne."
+  - table: "folios"
+    reason: "Solde financier calculé ; toute mutation doit passer par `Establishment\\Folio\\Actions\\*`."
+    enforcement: "Pas de bucket. Lecture seule via API pour les rôles autorisés."
+  - table: "invoices"
+    reason: "Document émis immuable ; correction par avoir."
+    enforcement: "Pas de bucket."
+  - table: "credit_notes"
+    reason: "Comme invoices."
+    enforcement: "Pas de bucket."
+  - table: "cash_sessions"
+    reason: "Session de caisse — jamais ouverte hors-ligne (contrôle Z/X obligatoire)."
+    enforcement: "Pas de bucket. Endpoint `/api/v1/establishment/billing/cash-sessions` toujours en ligne."
+  - table: "inventory_movements"
+    reason: "Mouvement de stock = fait. Conflit = rejet par Lamport, pas écrasement."
+    enforcement: "Pas de bucket. Upload via `/api/v1/sync/inventory-movements` avec `idempotency_key`."
+  - table: "accounting_entries"
+    reason: "Écriture comptable — règle C-3 du domaine comptable."
+    enforcement: "Pas de bucket. Toujours en ligne."
+
+# ---------------------------------------------------------------------------
+# Stratégie globale de résolution de conflit
+# ---------------------------------------------------------------------------
 #
-# This is enforced server-side in the sync controller, NOT by PowerSync.
-# PowerSync's own conflict handling is disabled for these tables.
+# Par défaut : `server_wins` côté serveur. Le serveur applique LWW sur la
+# base du `lamport_seq` (cf. ADR-0004). Le terminal ne mute jamais les
+# tables listées dans `excluded_tables`.
+#
+# **Règle absolue** : aucune résolution de conflit par écrasement sur une
+# donnée financière. Les paiements, factures, folios, mouvements de stock
+# et écritures comptables portent une `idempotency_key`. Si la clé est
+# déjà connue, le serveur **rejette** la mutation (200 + `idempotent_replay`)
+# ou **rejette** (409 + `IDEMPOTENCY_CONFLICT`). Voir
+# `App\Http\Errors\ErrorCode` pour la liste des codes stables.
 #
 default_conflict_resolution: "server_wins"
+financial_conflict_resolution: "idempotency_reject"
 
 # ---------------------------------------------------------------------------
-# JWT claim injection
+# Garantie d'isolation — test obligatoire
 # ---------------------------------------------------------------------------
 #
-# At sync-request time, the terminal presents a JWT with these claims:
-#   - establishment_id: UUID — the primary tenant key
-#   - terminal_id:       string — the device identifier
+# `tests/Feature/MultiTenant/PowerSyncIsolationTest.php` doit prouver, pour
+# chaque bucket, qu'un JWT `establishment_id=A` ne reçoit **aucune** row
+# où `establishment_id=B`. Le test est exécuté à chaque `vendor/bin/pest`
+# (cf. vague 0.12 du chantier 0).
 #
-# PowerSync injects these into the WHERE clauses via the `sync_rules.rows.where`
-# substitutions. The placeholder format is specific to PowerSync.
-# In PowerSync v1 (self-hosted), the mechanism uses a `sync_state` table
-# and `current_user` context. The exact injection syntax depends on version.
-#
-# For hotel-erp Phase 0 (self-hosted PowerSync):
-#   - The sync endpoint /api/v1/sync/token issues a signed JWT
-#   - PowerSync validates the JWT and extracts establishment_id
-#   - Sync rules use `establishment_id = jwt.establishment_id` implicitly
-#
-# This file serves as the authoritative specification; the docker/powersync/
-# config.yml references it as the source of truth.
+# Toute nouvelle entrée dans `buckets.*.sync_rules` sans clause `where`
+# filtrant par `establishment_id = jwt.claims.establishment_id` est
+# **rejetée en CI** par le linter `tests/Architecture/SyncRulesLintTest.php`
+# (à écrire au lot suivant).
 # ---------------------------------------------------------------------------

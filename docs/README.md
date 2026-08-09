@@ -16,6 +16,7 @@ Selon ce que vous venez faire.
 | **Comprendre le produit** en 30 minutes | [Vision produit](00-vision/vision-produit.md) → [Principes directeurs](00-vision/principes-directeurs.md) → [Glossaire](04-glossaire.md) |
 | **Développer** un module | [Cadre de développement](03-developpement/) → la [fiche du module](01-metier/modules/) → [Liaisons](01-metier/liaisons-modules.md) |
 | **Créer un écran** | [Cadrage UI/UX](03-developpement/ui-ux.md) → [Structure cible](03-developpement/structure-cible.md) |
+| **Savoir où poser un changement** | ⭐ [Routing des tâches](03-developpement/task-routing.md) — chaque type de tâche → endroit précis |
 | **Déclarer un travail terminé** | [Définition de terminé](03-developpement/definition-of-done.md) |
 | **Savoir où on en est et quoi faire** | ⭐ [Plan d'exécution](05-execution/plan.md) — **la source de vérité de l'avancement** |
 | **Décider par quoi commencer** | [Plan d'exécution](05-execution/plan.md), puis [Liaisons §6](01-metier/liaisons-modules.md#6-ordre-de-construction-déduit-des-dépendances) |
@@ -64,7 +65,7 @@ specs/                    Les 3 cahiers des charges d'origine — intention, pas
 |---|---|
 | [Vision produit](00-vision/vision-produit.md) | Positionnement, marché cible, périmètre des 42 modules, hors-scope |
 | [Principes directeurs](00-vision/principes-directeurs.md) | **14 règles non négociables** et ce qu'elles interdisent |
-| [Journal des décisions](00-vision/journal-decisions.md) | **41 arbitrages** tracés chronologiquement, avec leur raisonnement |
+| [Journal des décisions](00-vision/journal-decisions.md) | **42 arbitrages** tracés chronologiquement, avec leur raisonnement |
 | [Glossaire](04-glossaire.md) | Vocabulaire figé, correspondance code, termes bannis |
 
 ## Les trois niveaux
@@ -91,6 +92,7 @@ specs/                    Les 3 cahiers des charges d'origine — intention, pas
 |---|---|
 | [Cadre de travail](03-developpement/README.md) | Le déroulé d'un travail, les quatre oublis systématiques, par quoi commencer |
 | [Structure cible](03-developpement/structure-cible.md) | Quatre surfaces, un socle, où sont les frontières dans le code |
+| [Routing des tâches](03-developpement/task-routing.md) | Pour chaque type de tâche, l'endroit précis du dépôt à modifier |
 | [Cadrage UI/UX](03-developpement/ui-ux.md) | Deux échelles, six états obligatoires, l'indicateur de synchronisation |
 | [Définition de terminé](03-developpement/definition-of-done.md) | Ce qu'il faut vérifier **avant** de dire « c'est fait » |
 
@@ -102,6 +104,8 @@ specs/                    Les 3 cahiers des charges d'origine — intention, pas
 | [Vérifications automatiques](05-execution/verifications-automatiques.md) | Les 39 contrôles qui doivent bloquer mécaniquement — contenu du chantier 0 |
 | [Audit groupe — 9 août 2026](05-execution/audit-group-backend-2026-08-09.md) | Constat d'écart sur les API groupe avant la Vague A.2 — 11 findings, 2 critiques, fond du chantier 7 |
 | [Audit routes API — 9 août 2026](05-execution/audit-api-routes-duplications-2026-08-09.md) | Duplications silencieuses entre `api.php` et les surfaces splittées (C-1, E-1, E-2) — fond de S-É8 |
+| [Audit middleware — 9 août 2026](05-execution/audit-api-middleware-2026-08-09.md) | 18 blocs × ~160 routes dans `api.php` exposées sans `ScopeToCurrentEstablishment` — fond de S-É8 lot 2 |
+| [ADR-0033 — Stratégie Global Scopes](decisions/0033-tenant-global-scopes.md) | Deuxième barrière d'isolation au niveau modèle : `TenantContext` + traits `BelongsToEstablishment` / `BelongsToGroup` / `HasLamportClock` |
 
 Le dossier `.claude/` porte le cadre pour les sessions assistées : instructions, règles à portée de fichiers, et six procédures invocables (`/module`, `/ecran`, `/adr`, `/conformite`, `/frontend-design`, `/webapp-testing`).
 
