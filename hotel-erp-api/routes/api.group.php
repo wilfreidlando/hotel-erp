@@ -35,13 +35,13 @@ use App\Http\Controllers\Api\V1\Establishment\BrandController;
 use App\Http\Controllers\Api\V1\Establishment\DepartmentController;
 use App\Http\Controllers\Api\V1\Establishment\EstablishmentController;
 use App\Http\Controllers\Api\V1\Establishment\TerminalController;
-use App\Http\Controllers\Api\V1\Establishment\UserEstablishmentController;
 use App\Http\Controllers\Api\V1\Group\GroupDashboardController;
+use App\Http\Controllers\Api\V1\Group\GroupDirectorController;
+use App\Http\Controllers\Api\V1\Group\GroupIdentityController;
 use App\Http\Controllers\Api\V1\Group\GroupMemberController;
 use App\Http\Controllers\Api\V1\Group\GroupRoleController;
+use App\Http\Controllers\Api\V1\Group\GroupTerminalController;
 use App\Http\Controllers\Api\V1\Subscription\SubscriptionController;
-use App\Domain\Establishment\Models\Group;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // =====================================================================
@@ -64,24 +64,8 @@ Route::middleware(['auth:sanctum', 'group.context'])
     ->group(function (): void {
         // L'identité juridique du groupe est lue par le rattachement
         // utilisateur-groupe. Un endpoint /group/me renvoie la fiche.
-        Route::get('me', function () {
-            /** @var \App\Domain\Identity\Models\User $user */
-            $user = request()->user();
-            $groupId = $user->groupContextId();
-            $group = Group::query()->findOrFail($groupId);
-
-            return response()->json(['data' => $group]);
-        });
-        Route::patch('me', function () {
-            /** @var \App\Domain\Identity\Models\User $user */
-            $user = request()->user();
-            $group = Group::query()->findOrFail($user->groupContextId());
-            $group->update(request()->only([
-                'name', 'legal_name', 'tax_id', 'country_code',
-            ]));
-
-            return response()->json(['data' => $group->fresh()]);
-        });
+        Route::get('me', [GroupIdentityController::class, 'show']);
+        Route::patch('me', [GroupIdentityController::class, 'update']);
 
         // Tableau de bord groupe (consolidation inter-établissements).
         // GR-É2 — corrigé le 9 août 2026 : vivait auparavant dans le
@@ -92,6 +76,11 @@ Route::middleware(['auth:sanctum', 'group.context'])
             ->middleware('require.permission:group.dashboard.view');
 
         // Souscription côté client — le groupe agit sur SA souscription
+        // ⚠️ Audit du 9 août 2026, C-1 : `SubscriptionController::show`
+        // lit `X-Establishment-Id` (header que le portail groupe
+        // n'émet pas). Ces routes sont à recâbler sur un
+        // `GroupSubscriptionController` dédié — chantier de remédiation
+        // séparé (cf. `docs/05-execution/audit-group-backend-2026-08-09.md`).
         Route::get('subscription', [SubscriptionController::class, 'show']);
         Route::post('subscription/subscribe', [SubscriptionController::class, 'subscribe']);
         Route::post('subscription/change-plan', [SubscriptionController::class, 'changePlan']);
@@ -106,50 +95,14 @@ Route::middleware(['auth:sanctum', 'group.context'])
         Route::patch('establishments/{id}', [EstablishmentController::class, 'update']);
         Route::delete('establishments/{id}', [EstablishmentController::class, 'destroy']);
 
-        // Désignation du directeur d'établissement (G4 — D-020 :
-        // le responsable de groupe désigne le directeur, et lui seul)
-        // Cette opération écrit dans `user_roles` avec role_slug = 'director'
-        // et établissement = l'établissement cible.
-        Route::post('establishments/{id}/designate-director', function (
-            Request $request,
-            string $id,
-        ) {
-            $payload = $request->validate([
-                'email' => 'required|email',
-            ]);
-            $groupId = $request->attributes->get('current_group_id');
-            $establishment = \App\Domain\Establishment\Models\Establishment::query()
-                ->where('id', $id)
-                ->where('group_id', $groupId)
-                ->firstOrFail();
-            $user = \App\Domain\Identity\Models\User::query()
-                ->where('email', $payload['email'])
-                ->firstOrFail();
-
-            // Crée le role 'director' chez cet établissement.
-            $role = \App\Domain\Identity\Models\Role::query()
-                ->where('slug', 'director')
-                ->firstOrFail();
-
-            $pivot = \App\Domain\Identity\Models\UserRole::query()
-                ->where('user_id', $user->id)
-                ->where('role_id', $role->id)
-                ->where('establishment_id', $establishment->id)
-                ->first();
-            if ($pivot) {
-                $pivot->update(['revoked_at' => null, 'revoked_by' => null, 'granted_at' => now()]);
-            } else {
-                $pivot = \App\Domain\Identity\Models\UserRole::create([
-                    'user_id' => $user->id,
-                    'role_id' => $role->id,
-                    'establishment_id' => $establishment->id,
-                    'granted_at' => now(),
-                    'granted_by' => $request->user()?->id,
-                ]);
-            }
-
-            return response()->json(['data' => $pivot->fresh()], 201);
-        });
+        // Désignation du directeur d'établissement (G4 — D-020).
+        // La permission `group.establishment.designate_director` est
+        // imposée par middleware (rôle `responsable_groupe` au minimum,
+        // cf. ADR-0032). L'action `DesignateDirectorAction`
+        // ré-applique côté serveur l'appartenance
+        // établissement↔groupe (cf. audit E-3 du 9 août 2026).
+        Route::post('establishments/{id}/designate-director', [GroupDirectorController::class, 'designate'])
+            ->middleware('require.permission:group.establishment.designate_director');
 
         // Structure physique des établissements (bâtiments, ailes, étages)
         Route::prefix('establishments/{establishmentId}/structure')->group(function (): void {
@@ -176,23 +129,10 @@ Route::middleware(['auth:sanctum', 'group.context'])
         Route::post('members', [GroupMemberController::class, 'attach']);
         Route::delete('members/{userId}', [GroupMemberController::class, 'detach']);
 
-        // Terminaux (visibilité groupe — listage à travers les établissements)
-        // Le contrôleur TerminalController::index est établissement-scopé ;
-        // pour la vue groupe, on agrège les terminaux des établissements du groupe.
-        Route::get('terminals', function (Request $request) {
-            $groupId = $request->attributes->get('current_group_id');
-            if (! $groupId) {
-                return response()->json(['data' => null, 'errors' => [['code' => 'GROUP_CONTEXT_MISSING']]], 403);
-            }
-            $establishmentIds = \App\Domain\Establishment\Models\Establishment::query()
-                ->where('group_id', $groupId)
-                ->pluck('id');
-            $terminals = \App\Domain\Establishment\Models\Terminal::query()
-                ->whereIn('establishment_id', $establishmentIds)
-                ->get();
-
-            return response()->json(['data' => $terminals]);
-        });
+        // Terminaux (visibilité groupe — listage à travers les établissements).
+        // `GroupTerminalController::index` agrège et pagine ; les actions
+        // de cycle de vie restent sur `TerminalController` (établissement-scopé).
+        Route::get('terminals', [GroupTerminalController::class, 'index']);
         Route::post('terminals/register', [TerminalController::class, 'register']);
         Route::post('terminals/{id}/revoke', [TerminalController::class, 'revoke']);
         Route::post('terminals/{id}/decommission', [TerminalController::class, 'decommission']);
