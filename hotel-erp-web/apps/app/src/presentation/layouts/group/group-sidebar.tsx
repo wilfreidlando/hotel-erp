@@ -35,12 +35,14 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/group/dashboard", labelKey: "group.nav.dashboard", icon: LayoutDashboard, enabled: true },
-  // Vague A.2 — entrées annoncées dans niveau-groupe/README.md §7 :
-  // réservées (enabled: false) tant que les écrans ne sont pas livrés.
-  { href: "/group/establishments", labelKey: "group.nav.establishments", icon: Building2, enabled: false },
-  { href: "/group/brands", labelKey: "group.nav.brands", icon: Tags, enabled: false },
-  { href: "/group/subscription", labelKey: "group.nav.subscription", icon: CreditCard, enabled: false },
-  { href: "/group/members", labelKey: "group.nav.members", icon: Users, enabled: false },
+  // Vague A.2 — 9 août 2026 : 4 écrans livrés (établissements,
+  // marques, souscription, membres). L'écran « Journal d'audit »
+  // reste différé tant que la route `/group/audit-logs` n'existe
+  // pas côté backend (cf. audit C-2 du 9 août 2026).
+  { href: "/group/establishments", labelKey: "group.nav.establishments", icon: Building2, enabled: true },
+  { href: "/group/brands", labelKey: "group.nav.brands", icon: Tags, enabled: true },
+  { href: "/group/subscription", labelKey: "group.nav.subscription", icon: CreditCard, enabled: true },
+  { href: "/group/members", labelKey: "group.nav.members", icon: Users, enabled: true },
 ];
 
 export interface GroupSidebarProps {

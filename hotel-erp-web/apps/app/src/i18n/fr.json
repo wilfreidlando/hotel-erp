@@ -322,6 +322,329 @@
         "title": "Données potentiellement périmées",
         "since": "Dernière mise à jour : {date}"
       }
+    },
+    "establishments": {
+      "title": "Établissements du groupe",
+      "subtitle": "Inventaire des établissements rattachés au groupe. Le groupe ne possède aucune donnée d'exploitation : ces fiches décrivent la structure, pas l'activité quotidienne.",
+      "kicker": "Siège",
+      "count": "{count} établissement(s) rattaché(s)",
+      "refresh": "Actualiser",
+      "add": "Ajouter un établissement",
+      "edit": "Modifier",
+      "delete": "Supprimer",
+      "back": "Retour à la liste",
+      "loading": "Chargement des établissements du groupe…",
+      "noGroup": {
+        "title": "Aucun groupe n'est rattaché à votre compte",
+        "description": "Pour consulter les établissements du groupe, demandez à votre responsable d'établissement de vous attribuer un rôle de périmètre groupe.",
+        "action": "Revenir au tableau de bord"
+      },
+      "empty": {
+        "title": "Aucun établissement rattaché",
+        "description": "Le groupe n'a encore aucun établissement rattaché. Ajoutez votre premier établissement pour démarrer.",
+        "action": "Ajouter un établissement"
+      },
+      "error": {
+        "title": "Inventaire momentanément indisponible",
+        "description": "Les établissements du groupe n'ont pas pu être chargés.",
+        "retry": "Réessayer"
+      },
+      "denied": {
+        "title": "Accès non autorisé",
+        "description": "Vous n'avez pas les droits nécessaires pour consulter les établissements du groupe. Adressez-vous au responsable de groupe.",
+        "action": "Revenir au tableau de bord"
+      },
+      "offline": {
+        "title": "Connexion perdue",
+        "description": "Le portail groupe nécessite une connexion pour consulter l'inventaire des établissements.",
+        "retry": "Réessayer"
+      },
+      "outdated": {
+        "title": "Données en cours d'actualisation",
+        "refreshing": "Actualisation…"
+      },
+      "table": {
+        "name": "Établissement",
+        "country": "Pays",
+        "currency": "Devise",
+        "status": "État",
+        "brand": "Enseigne",
+        "category": "Catégorie",
+        "actions": "Actions"
+      },
+      "status": {
+        "draft": "Brouillon",
+        "active": "Actif",
+        "paused": "En pause",
+        "archived": "Archivé",
+        "unknown": "État non renseigné"
+      },
+      "form": {
+        "createTitle": "Ajouter un établissement",
+        "editTitle": "Modifier l'établissement",
+        "deleteTitle": "Supprimer l'établissement",
+        "deleteDescription": "Cette action retire l'établissement du groupe. Les données passées sont conservées et restent consultables depuis les rapports consolidés.",
+        "name": "Nom commercial",
+        "namePlaceholder": "Hôtel de la Plage",
+        "country": "Pays",
+        "currency": "Devise",
+        "starRating": "Classement",
+        "category": "Catégorie",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "saving": "Enregistrement…",
+        "deleting": "Suppression…",
+        "confirmDelete": "Supprimer définitivement"
+      },
+      "detail": {
+        "kicker": "Fiche établissement",
+        "loading": "Chargement de l'établissement…",
+        "notFound": {
+          "title": "Cet établissement n'existe pas",
+          "description": "Il a peut-être été archivé ou rattaché à un autre groupe.",
+          "action": "Retour à la liste"
+        },
+        "identity": {
+          "title": "Identité",
+          "commercialName": "Nom commercial",
+          "legalName": "Raison sociale",
+          "taxId": "Identifiant fiscal",
+          "country": "Pays",
+          "category": "Catégorie"
+        },
+        "operation": {
+          "title": "Exploitation",
+          "currency": "Devise",
+          "timezone": "Fuseau horaire",
+          "checkIn": "Arrivée standard",
+          "checkOut": "Départ standard",
+          "starRating": "Classement"
+        },
+        "status": {
+          "title": "État",
+          "description": "L'état reflète la disponibilité opérationnelle de l'établissement. Un établissement en pause n'accepte pas de nouvelles réservations ; un établissement archivé reste visible dans les consolidations historiques."
+        },
+        "danger": {
+          "title": "Zone sensible",
+          "deleteDescription": "Retirer cet établissement du groupe. Action irréversible côté UI — les données restent consultables via l'export de la consolidation groupe."
+        }
+      }
+    },
+    "subscription": {
+      "kicker": "Vue groupe",
+      "title": "Souscription du groupe",
+      "planUnset": "Aucun plan négocié n'est encore attaché au groupe.",
+      "loading": "Chargement de la souscription…",
+      "fields": {
+        "status": "État",
+        "periodEnd": "Fin de période",
+        "trialEnd": "Fin d'essai",
+        "suspendedAt": "Suspendue le",
+        "suspensionReason": "Motif de suspension",
+        "cancelAtPeriodEnd": "Résiliation programmée",
+        "notSet": "Non renseigné",
+        "yes": "Oui",
+        "no": "Non"
+      },
+      "status": {
+        "active": "Active",
+        "trialing": "En essai",
+        "suspended": "Suspendue",
+        "canceled": "Résiliée",
+        "expired": "Expirée"
+      },
+      "actions": {
+        "title": "Actions de cycle de vie",
+        "disabledHint": "Le changement de plan, la suspension, la réactivation et la résiliation passent par votre interlocuteur commercial. Ces actions seront disponibles ici lorsque la consolidation de votre souscription sera effective.",
+        "disabledBadge": "Indisponible — consolidation en cours",
+        "changePlan": "Changer de plan",
+        "suspend": "Suspendre",
+        "reactivate": "Réactiver",
+        "cancel": "Résilier"
+      },
+      "action": {
+        "refresh": "Actualiser",
+        "retry": "Réessayer"
+      },
+      "empty": {
+        "title": "Souscription non encore consolidée",
+        "description": "La souscription du groupe n'est pas encore consolidée. Adressez-vous à votre interlocuteur commercial pour obtenir un tableau de bord de votre abonnement. Le portail affichera automatiquement l'état de votre abonnement dès que la consolidation sera effective.",
+        "action": "Contacter le support"
+      },
+      "error": {
+        "title": "Souscription momentanément indisponible",
+        "description": "L'état de votre souscription n'a pas pu être chargé. Le service revient normalement dans quelques instants.",
+        "retry": "Réessayer"
+      },
+      "offline": {
+        "title": "Connexion indisponible",
+        "description": "La souscription du groupe ne peut pas être consultée sans connexion au serveur. Les données affichées ici seront reprises automatiquement au retour du réseau."
+      },
+      "outdated": {
+        "title": "Souscription potentiellement périmée",
+        "since": "Dernière mise à jour : {date}"
+      },
+      "denied": {
+        "title": "Vous n'avez pas accès à cette souscription",
+        "description": "Votre rôle actuel ne vous permet pas de consulter la souscription du groupe. Demandez à votre responsable d'établissement de vous attribuer un rôle de périmètre groupe.",
+        "noGroup": {
+          "title": "Aucun groupe n'est rattaché à votre compte",
+          "description": "Votre rattachement actif est un établissement. Pour accéder à l'espace groupe, demandez à votre responsable d'établissement de vous attribuer un rôle de périmètre groupe.",
+          "action": "Revenir au tableau de bord"
+        }
+      }
+    },
+    "brands": {
+      "kicker": "Répertoire des marques",
+      "title": "Marques",
+      "subtitle": "Identités commerciales regroupant visuellement plusieurs établissements du groupe.",
+      "loading": "Chargement des marques du groupe…",
+      "stats": {
+        "total": "Marques déclarées",
+        "active": "En activité"
+      },
+      "list": {
+        "title": "Répertoire",
+        "subtitle": "Une marque n'a ni portail ni rôles — elle porte uniquement une charte graphique.",
+        "noDescription": "Aucune description",
+        "establishments": "{count} établissement(s) rattaché(s)",
+        "open": "Voir"
+      },
+      "empty": {
+        "title": "Aucune marque n'a encore été créée dans ce groupe",
+        "description": "Une marque regroupe visuellement plusieurs établissements. Créez une première marque pour poser une identité commerciale.",
+        "action": "Créer une marque"
+      },
+      "error": {
+        "title": "Répertoire momentanément indisponible",
+        "description": "Les marques du groupe n'ont pas pu être chargées.",
+        "retry": "Réessayer"
+      },
+      "denied": {
+        "title": "Droits insuffisants",
+        "description": "Vous n'avez pas les droits pour gérer les marques du groupe.",
+        "action": "Revenir au tableau de bord"
+      },
+      "offline": {
+        "title": "Connexion perdue",
+        "description": "Le portail groupe nécessite une connexion pour consulter le répertoire des marques.",
+        "retry": "Réessayer"
+      },
+      "create": {
+        "title": "Nouvelle marque",
+        "description": "Déclarez une identité commerciale — nom, description, charte graphique."
+      },
+      "edit": {
+        "title": "Modifier la marque",
+        "description": "Mettez à jour l'identité et la charte graphique."
+      },
+      "form": {
+        "name": "Nom de la marque",
+        "namePlaceholder": "Hôtel du Littoral",
+        "description": "Description",
+        "descriptionPlaceholder": "Présentez le positionnement de la marque en quelques lignes.",
+        "charter": "Charte graphique",
+        "primary": "Couleur principale",
+        "secondary": "Couleur secondaire",
+        "typography": "Typographie",
+        "typographyNone": "Non renseignée"
+      },
+      "status": {
+        "active": "En activité",
+        "paused": "En pause",
+        "archived": "Archivée"
+      },
+      "detail": {
+        "loading": "Chargement de la marque…",
+        "kicker": "Fiche marque",
+        "back": "Retour au répertoire",
+        "unsaved": "Modifications non enregistrées",
+        "deleteTitle": "Supprimer la marque ?",
+        "deleteDescription": "Cette action retire la marque du répertoire du groupe. Les établissements déjà rattachés restent actifs ; leur rattachement à la marque sera levé.",
+        "notFound": {
+          "title": "Cette marque n'existe pas",
+          "description": "Elle a peut-être été archivée ou rattachée à un autre groupe.",
+          "action": "Retour au répertoire"
+        },
+        "identity": {
+          "title": "Identité",
+          "subtitle": "Nom commercial, description et charte graphique."
+        },
+        "scope": {
+          "title": "Périmètre d'application",
+          "subtitle": "Une marque n'a pas de données d'exploitation — elle s'applique visuellement aux établissements qui s'y rattachent."
+        }
+      }
+    },
+    "members": {
+      "kicker": "Vue groupe · Rattachements",
+      "title": "Collaborateurs du groupe",
+      "subtitle": "Personnes rattachées au groupe par un rôle groupe. Les rôles groupe n'ouvrent aucun accès à l'exploitation d'un hôtel.",
+      "refresh": "Actualiser",
+      "loading": "Chargement des collaborateurs…",
+      "hero": {
+        "count": "Rattachements actifs",
+        "countHint": "Personnes ayant un rôle groupe en ce moment."
+      },
+      "noGroup": {
+        "title": "Aucun groupe n'est rattaché à votre compte",
+        "description": "Pour gérer les collaborateurs du groupe, demandez à votre responsable de groupe de vous attribuer un rôle groupe."
+      },
+      "denied": {
+        "title": "Vous n'avez pas les droits pour gérer les rattachements du groupe",
+        "description": "Adressez-vous au responsable de groupe."
+      },
+      "outdated": {
+        "title": "Liste momentanément indisponible hors-ligne",
+        "description": "Les rattachements ne peuvent pas être affichés tant que le réseau n'est pas rétabli."
+      },
+      "error": {
+        "title": "Vue momentanément indisponible",
+        "description": "Les rattachements du groupe n'ont pas pu être chargés.",
+        "retry": "Réessayer"
+      },
+      "empty": {
+        "title": "Aucun collaborateur n'est encore rattaché à ce groupe",
+        "description": "Ajoutez le premier en saisissant son adresse e-mail et son rôle."
+      },
+      "attach": {
+        "title": "Ajouter un collaborateur",
+        "subtitle": "L'utilisateur doit déjà disposer d'un compte. Sinon, créez-le depuis l'éditeur.",
+        "email": "Adresse e-mail",
+        "emailPlaceholder": "prenom.nom@hotel.com",
+        "role": "Rôle groupe",
+        "submit": "Rattacher"
+      },
+      "table": {
+        "title": "Rattachements actifs",
+        "subtitle": "Une ligne par collaborateur actuellement rattaché.",
+        "email": "Collaborateur",
+        "role": "Rôle groupe",
+        "joinedAt": "Rattaché le",
+        "grantedBy": "Attribué par",
+        "you": "Vous",
+        "since": "depuis le {date}",
+        "system": "Système"
+      },
+      "roles": {
+        "responsable_groupe": "Responsable de groupe",
+        "controleur_gestion_groupe": "Contrôleur de gestion groupe",
+        "revenue_manager_groupe": "Revenue manager groupe",
+        "rh_groupe": "RH groupe",
+        "lecteur_groupe": "Lecteur groupe"
+      },
+      "revoke": {
+        "cta": "Révoquer",
+        "selfLabel": "Vous",
+        "selfForbidden": "Vous ne pouvez pas vous révoquer vous-même.",
+        "confirmTitle": "Révoquer ce rattachement ?",
+        "confirmDescription": "Le collaborateur {email} perdra immédiatement ses accès de périmètre groupe. Cette action est tracée.",
+        "confirm": "Révoquer le rattachement"
+      },
+      "toast": {
+        "attached": "Collaborateur rattaché.",
+        "detached": "Rattachement révoqué."
+      }
     }
   }
 }

@@ -322,6 +322,329 @@
         "title": "Data may be out of date",
         "since": "Last update: {date}"
       }
+    },
+    "establishments": {
+      "title": "Group establishments",
+      "subtitle": "Inventory of the establishments attached to the group. The group owns no operational data: these records describe structure, not day-to-day activity.",
+      "kicker": "Head office",
+      "count": "{count} establishment(s) attached",
+      "refresh": "Refresh",
+      "add": "Add an establishment",
+      "edit": "Edit",
+      "delete": "Delete",
+      "back": "Back to list",
+      "loading": "Loading group establishments…",
+      "noGroup": {
+        "title": "No group is attached to your account",
+        "description": "To view the group's establishments, ask your establishment manager to grant you a group-scoped role.",
+        "action": "Back to dashboard"
+      },
+      "empty": {
+        "title": "No establishment attached",
+        "description": "The group has no establishment attached yet. Add your first establishment to get started.",
+        "action": "Add an establishment"
+      },
+      "error": {
+        "title": "Inventory temporarily unavailable",
+        "description": "The group's establishments could not be loaded.",
+        "retry": "Retry"
+      },
+      "denied": {
+        "title": "Access not authorised",
+        "description": "You do not have the rights needed to view the group's establishments. Contact your group manager.",
+        "action": "Back to dashboard"
+      },
+      "offline": {
+        "title": "Connection lost",
+        "description": "The group portal requires a connection to browse the establishment inventory.",
+        "retry": "Retry"
+      },
+      "outdated": {
+        "title": "Data refreshing",
+        "refreshing": "Refreshing…"
+      },
+      "table": {
+        "name": "Establishment",
+        "country": "Country",
+        "currency": "Currency",
+        "status": "Status",
+        "brand": "Brand",
+        "category": "Category",
+        "actions": "Actions"
+      },
+      "status": {
+        "draft": "Draft",
+        "active": "Active",
+        "paused": "Paused",
+        "archived": "Archived",
+        "unknown": "Status not set"
+      },
+      "form": {
+        "createTitle": "Add an establishment",
+        "editTitle": "Edit the establishment",
+        "deleteTitle": "Delete the establishment",
+        "deleteDescription": "This action removes the establishment from the group. Past data is preserved and remains available in consolidated reports.",
+        "name": "Commercial name",
+        "namePlaceholder": "Seaside Hotel",
+        "country": "Country",
+        "currency": "Currency",
+        "starRating": "Rating",
+        "category": "Category",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saving": "Saving…",
+        "deleting": "Deleting…",
+        "confirmDelete": "Delete permanently"
+      },
+      "detail": {
+        "kicker": "Establishment record",
+        "loading": "Loading establishment…",
+        "notFound": {
+          "title": "This establishment does not exist",
+          "description": "It may have been archived or attached to a different group.",
+          "action": "Back to list"
+        },
+        "identity": {
+          "title": "Identity",
+          "commercialName": "Commercial name",
+          "legalName": "Legal name",
+          "taxId": "Tax ID",
+          "country": "Country",
+          "category": "Category"
+        },
+        "operation": {
+          "title": "Operations",
+          "currency": "Currency",
+          "timezone": "Time zone",
+          "checkIn": "Standard check-in",
+          "checkOut": "Standard check-out",
+          "starRating": "Rating"
+        },
+        "status": {
+          "title": "Status",
+          "description": "Status reflects the operational availability of the establishment. A paused establishment does not accept new reservations; an archived establishment remains visible in historical consolidations."
+        },
+        "danger": {
+          "title": "Sensitive area",
+          "deleteDescription": "Remove this establishment from the group. Irreversible from the UI — data stays available through the group consolidation export."
+        }
+      }
+    },
+    "subscription": {
+      "kicker": "Group view",
+      "title": "Group subscription",
+      "planUnset": "No plan has been negotiated for this group yet.",
+      "loading": "Loading subscription…",
+      "fields": {
+        "status": "Status",
+        "periodEnd": "Period end",
+        "trialEnd": "Trial end",
+        "suspendedAt": "Suspended on",
+        "suspensionReason": "Suspension reason",
+        "cancelAtPeriodEnd": "Cancellation scheduled",
+        "notSet": "Not set",
+        "yes": "Yes",
+        "no": "No"
+      },
+      "status": {
+        "active": "Active",
+        "trialing": "Trialing",
+        "suspended": "Suspended",
+        "canceled": "Canceled",
+        "expired": "Expired"
+      },
+      "actions": {
+        "title": "Lifecycle actions",
+        "disabledHint": "Plan changes, suspension, reactivation and cancellation are managed by your account contact. These actions will be available here once your subscription consolidation is effective.",
+        "disabledBadge": "Unavailable — consolidation in progress",
+        "changePlan": "Change plan",
+        "suspend": "Suspend",
+        "reactivate": "Reactivate",
+        "cancel": "Cancel"
+      },
+      "action": {
+        "refresh": "Refresh",
+        "retry": "Retry"
+      },
+      "empty": {
+        "title": "Subscription not yet consolidated",
+        "description": "The group's subscription is not yet consolidated. Please contact your account manager to obtain a dashboard of your subscription. The portal will display the state of your subscription automatically once the consolidation is effective.",
+        "action": "Contact support"
+      },
+      "error": {
+        "title": "Subscription temporarily unavailable",
+        "description": "The state of your subscription could not be loaded. The service normally returns within a few moments.",
+        "retry": "Retry"
+      },
+      "offline": {
+        "title": "Connection unavailable",
+        "description": "The group's subscription cannot be consulted without a connection to the server. The data displayed here will be picked up automatically once the network returns."
+      },
+      "outdated": {
+        "title": "Subscription potentially stale",
+        "since": "Last update: {date}"
+      },
+      "denied": {
+        "title": "You do not have access to this subscription",
+        "description": "Your current role does not allow you to consult the group's subscription. Ask your establishment manager to grant you a group-scope role.",
+        "noGroup": {
+          "title": "No group is attached to your account",
+          "description": "Your active attachment is an establishment. To access the group space, ask your establishment manager to grant you a group-scope role.",
+          "action": "Back to dashboard"
+        }
+      }
+    },
+    "brands": {
+      "kicker": "Brand directory",
+      "title": "Brands",
+      "subtitle": "Commercial identities that visually group several establishments within the group.",
+      "loading": "Loading group brands…",
+      "stats": {
+        "total": "Declared brands",
+        "active": "Active"
+      },
+      "list": {
+        "title": "Directory",
+        "subtitle": "A brand has no portal and no roles — it only carries a brand charter.",
+        "noDescription": "No description",
+        "establishments": "{count} establishment(s) attached",
+        "open": "View"
+      },
+      "empty": {
+        "title": "No brand has been created in this group yet",
+        "description": "A brand visually groups several establishments. Create a first brand to anchor a commercial identity.",
+        "action": "Create a brand"
+      },
+      "error": {
+        "title": "Directory temporarily unavailable",
+        "description": "The group's brands could not be loaded.",
+        "retry": "Retry"
+      },
+      "denied": {
+        "title": "Insufficient rights",
+        "description": "You do not have the rights to manage the group's brands.",
+        "action": "Back to dashboard"
+      },
+      "offline": {
+        "title": "Connection lost",
+        "description": "The group portal requires a connection to browse the brand directory.",
+        "retry": "Retry"
+      },
+      "create": {
+        "title": "New brand",
+        "description": "Declare a commercial identity — name, description, brand charter."
+      },
+      "edit": {
+        "title": "Edit the brand",
+        "description": "Update the identity and the brand charter."
+      },
+      "form": {
+        "name": "Brand name",
+        "namePlaceholder": "Coastal Inn",
+        "description": "Description",
+        "descriptionPlaceholder": "Outline the brand positioning in a few lines.",
+        "charter": "Brand charter",
+        "primary": "Primary colour",
+        "secondary": "Secondary colour",
+        "typography": "Typography",
+        "typographyNone": "Not set"
+      },
+      "status": {
+        "active": "Active",
+        "paused": "Paused",
+        "archived": "Archived"
+      },
+      "detail": {
+        "loading": "Loading brand…",
+        "kicker": "Brand record",
+        "back": "Back to directory",
+        "unsaved": "Unsaved changes",
+        "deleteTitle": "Delete the brand?",
+        "deleteDescription": "This action removes the brand from the group's directory. Establishments already attached stay active; their brand attachment will be cleared.",
+        "notFound": {
+          "title": "This brand does not exist",
+          "description": "It may have been archived or attached to a different group.",
+          "action": "Back to directory"
+        },
+        "identity": {
+          "title": "Identity",
+          "subtitle": "Commercial name, description and brand charter."
+        },
+        "scope": {
+          "title": "Application scope",
+          "subtitle": "A brand carries no operational data — it is applied visually to the establishments that attach to it."
+        }
+      }
+    },
+    "members": {
+      "kicker": "Group view · Memberships",
+      "title": "Group members",
+      "subtitle": "People attached to the group through a group-level role. Group roles never grant any access to an establishment's operations.",
+      "refresh": "Refresh",
+      "loading": "Loading members…",
+      "hero": {
+        "count": "Active memberships",
+        "countHint": "People currently holding a group role."
+      },
+      "noGroup": {
+        "title": "No group is attached to your account",
+        "description": "To manage group members, ask your group manager to grant you a group-level role."
+      },
+      "denied": {
+        "title": "You don't have permission to manage group memberships",
+        "description": "Contact your group manager."
+      },
+      "outdated": {
+        "title": "List temporarily unavailable offline",
+        "description": "Memberships cannot be displayed until the network is restored."
+      },
+      "error": {
+        "title": "View temporarily unavailable",
+        "description": "Group memberships could not be loaded.",
+        "retry": "Retry"
+      },
+      "empty": {
+        "title": "No member is attached to this group yet",
+        "description": "Add the first one by entering their email and a group role."
+      },
+      "attach": {
+        "title": "Add a member",
+        "subtitle": "The user must already have an account. Otherwise, create it from the editor.",
+        "email": "Email address",
+        "emailPlaceholder": "first.last@hotel.com",
+        "role": "Group role",
+        "submit": "Attach"
+      },
+      "table": {
+        "title": "Active memberships",
+        "subtitle": "One row per member currently attached.",
+        "email": "Member",
+        "role": "Group role",
+        "joinedAt": "Joined on",
+        "grantedBy": "Granted by",
+        "you": "You",
+        "since": "since {date}",
+        "system": "System"
+      },
+      "roles": {
+        "responsable_groupe": "Group manager",
+        "controleur_gestion_groupe": "Group controller",
+        "revenue_manager_groupe": "Group revenue manager",
+        "rh_groupe": "Group HR",
+        "lecteur_groupe": "Group reader"
+      },
+      "revoke": {
+        "cta": "Revoke",
+        "selfLabel": "You",
+        "selfForbidden": "You cannot revoke your own membership.",
+        "confirmTitle": "Revoke this membership?",
+        "confirmDescription": "Member {email} will immediately lose their group-level access. This action is logged.",
+        "confirm": "Revoke membership"
+      },
+      "toast": {
+        "attached": "Member attached.",
+        "detached": "Membership revoked."
+      }
     }
   }
 }
