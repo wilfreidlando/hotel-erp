@@ -134,6 +134,23 @@ export class HttpClient {
   }
 
   /**
+   * Bind the request stream to a specific group (`X-Group-Id` header).
+   *
+   * The group portal never has a non-null groupId (the server-side
+   * `EnsureGroupContext` middleware would reject the request). When the
+   * portal switches between establishments owned by different groups,
+   * the boundary is explicit — there is no implicit fallback.
+   *
+   * Mirrors `setHeader("X-Establishment-Id", id)`; both headers may
+   * coexist on a request when a user holds roles in both perimeters
+   * (e.g. a group controller browsing a single establishment), see
+   * [ADR-0031 §3.2](../docs/02-architecture/decisions/0031-three-portails.md).
+   */
+  public setGroup(groupId: string | null): void {
+    this.setHeader("X-Group-Id", groupId);
+  }
+
+  /**
    * Build the full URL — relative paths are joined to the base URL.
    */
   private buildUrl(path: string, params?: Record<string, unknown>): string {

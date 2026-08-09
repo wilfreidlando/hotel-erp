@@ -171,9 +171,9 @@ export function EstablishmentSwitcher() {
               );
             })}
           </ul>
-          {list.length >= 2 && (
+          {list.length >= 2 && session.user.group_id && (
             <Link
-              href="/dashboard/chain"
+              href="/group/dashboard"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2 border-t border-ink-100 bg-canvas-subtle/40 px-4 py-2.5 text-xs font-medium text-gold-700 hover:bg-canvas-subtle"
             >

@@ -1,177 +1,161 @@
-@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ===========================================================
-   Hotel ERP — Luxury Design System
-   Tokens · Typography · Reset · Motion
+   Hotel ERP — Jetons de design (D-041)
+   « L'interface est un instrument, pas une vitrine. »
    =========================================================== */
 
 @layer base {
   :root {
-    /* Brand */
-    --gold-50: #fbf7ed;
-    --gold-100: #f5ecd2;
-    --gold-300: #debf76;
-    --gold-500: #c8a661;
-    --gold-700: #86662e;
+    /* Encre — texte, boutons primaires */
+    --ink: #12161a;
+    --ink-muted: #4a535c;
+    --ink-faint: #79838d;
 
-    /* Canvas (warm, ivory undertone) */
-    --canvas: #faf8f5;
-    --canvas-subtle: #f3efe7;
-    --canvas-muted: #e8e1d3;
+    /* Papier — fonds */
+    --paper: #fcfcfd;
+    --paper-raised: #ffffff;
+    --paper-sunken: #f4f6f8;
 
-    /* Ink (graphite scale) */
-    --ink-50: #f5f5f5;
-    --ink-100: #e5e5e5;
-    --ink-200: #d4d4d4;
-    --ink-300: #a3a3a3;
-    --ink-400: #737373;
-    --ink-500: #525252;
-    --ink-600: #404040;
-    --ink-700: #262626;
-    --ink-800: #1a1a1a;
-    --ink-900: #111111;
-    --ink-950: #0a0a0a;
+    /* Trait — séparateurs, contours */
+    --line: #dde2e7;
+    --line-strong: #b9c1c9;
 
-    /* Spacing scale (8pt) */
-    --space-1: 4px;
-    --space-2: 8px;
-    --space-3: 12px;
-    --space-4: 16px;
-    --space-6: 24px;
-    --space-8: 32px;
-    --space-12: 48px;
-    --space-16: 64px;
-    --space-24: 96px;
+    /* Statuts de chambre — fixés sémantiquement, jamais réutilisés ailleurs */
+    --room-vacant-clean: #1b7f4c;
+    --room-vacant-inspected: #0f6b57;
+    --room-vacant-dirty: #b26b00;
+    --room-cleaning: #6b4fbf;
+    --room-occupied-clean: #1d5fa8;
+    --room-occupied-dirty: #8e3a5c;
+    --room-blocked: #5b5f66;
+    --room-out-of-service: #a32b2b;
 
-    /* Radius */
-    --radius-sm: 4px;
-    --radius: 6px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
-    --radius-xl: 16px;
+    /* Signaux */
+    --signal-attention: #b26b00;
+    --signal-danger: #a32b2b;
+    --signal-confirmation: #1b7f4c;
 
-    /* Elevation */
-    --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
-    --shadow-elevated: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 8px rgba(15, 23, 42, 0.04);
-    --shadow-overlay: 0 4px 12px rgba(15, 23, 42, 0.08), 0 16px 32px rgba(15, 23, 42, 0.06);
+    /* Élévation */
+    --shadow-elevated: 0 1px 3px rgba(18, 22, 26, 0.06), 0 4px 8px rgba(18, 22, 26, 0.04);
+    --shadow-overlay: 0 4px 12px rgba(18, 22, 26, 0.10), 0 16px 32px rgba(18, 22, 26, 0.08);
 
-    /* Motion */
-    --ease-elegant: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-instrument: cubic-bezier(0.2, 0, 0, 1);
   }
 
-  /* Dark mode tokens — activated when html[data-theme="dark"] or html.dark */
-  html.dark,
-  html[data-theme="dark"] {
-    --canvas: #0a0a0a;
-    --canvas-subtle: #111111;
-    --canvas-muted: #1a1a1a;
+  /* Mode sombre — bascule manuelle (D-041, arbitrage 4 : terminal
+     uniquement pour l'instant ; les valeurs sont posées ici pour tout
+     usage futur sur une autre surface). */
+  [data-theme="dark"] {
+    --ink: #f2f4f6;
+    --ink-muted: #a8b2bc;
+    --ink-faint: #6e7880;
 
-    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-elevated: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 8px rgba(0, 0, 0, 0.4);
-    --shadow-overlay: 0 4px 12px rgba(0, 0, 0, 0.6), 0 16px 32px rgba(0, 0, 0, 0.5);
+    --paper: #0d1114;
+    --paper-raised: #161b20;
+    --paper-sunken: #0a0d10;
+
+    --line: #242b31;
+    --line-strong: #39424a;
+
+    --room-vacant-clean: #3dbb79;
+    --room-vacant-inspected: #2fa88c;
+    --room-vacant-dirty: #e09a2b;
+    --room-cleaning: #9e86e8;
+    --room-occupied-clean: #4e9be0;
+    --room-occupied-dirty: #d0759a;
+    --room-blocked: #8b939b;
+    --room-out-of-service: #e06666;
+
+    --signal-attention: #e09a2b;
+    --signal-danger: #e06666;
+    --signal-confirmation: #3dbb79;
+
+    --shadow-elevated: 0 1px 3px rgba(0, 0, 0, 0.4), 0 4px 8px rgba(0, 0, 0, 0.3);
+    --shadow-overlay: 0 4px 12px rgba(0, 0, 0, 0.5), 0 16px 32px rgba(0, 0, 0, 0.4);
   }
 
-  /* Reset */
-  * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-  html { font-feature-settings: "cv11", "ss01", "ss03"; }
+  * {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
   body {
-    background-color: var(--canvas);
-    color: var(--ink-900);
-    font-family: "Inter", system-ui, -apple-system, sans-serif;
-    font-size: 15px;
-    line-height: 1.6;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
     -webkit-tap-highlight-color: transparent;
   }
 
-  html.dark body,
-  body.dark {
-    background-color: var(--canvas);
-    color: var(--ink-100);
+  h1, h2, h3, h4 {
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
   }
 
-  /* Display headings use Cormorant Garamond */
-  h1, h2, h3, h4 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 500; letter-spacing: -0.01em; color: var(--ink-900); }
-  html.dark h1, html.dark h2, html.dark h3, html.dark h4 { color: var(--ink-50); }
+  /* Chiffre porteur de sens : montant, numéro de chambre, heure,
+     référence, taux, quantité, numéro de facture. Jamais le texte
+     courant — voir direction-visuelle.md §3, parti pris 2. */
+  .figure,
+  .tabular-nums {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
 
-  /* Selection */
-  ::selection { background: var(--gold-300); color: var(--ink-900); }
+  ::selection {
+    background: var(--line-strong);
+    color: var(--ink);
+  }
 
-  /* Focus rings — accessible but elegant */
-  :focus-visible { outline: 2px solid var(--gold-500); outline-offset: 2px; border-radius: 4px; }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 
-  /* Scrollbar (subtle) */
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--ink-200); border-radius: 999px; border: 2px solid var(--canvas); }
-  ::-webkit-scrollbar-thumb:hover { background: var(--ink-300); }
-  html.dark ::-webkit-scrollbar-thumb { background: var(--ink-700); border-color: var(--canvas-subtle); }
-  html.dark ::-webkit-scrollbar-thumb:hover { background: var(--ink-600); }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; border: 2px solid var(--paper); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--line-strong); }
+
+  /* Mouvement quasi nul (D-041 §4.7) — la préférence système de
+     mouvement réduit est toujours respectée. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer utilities {
-  /* Glass effect (premium surfaces) */
-  .glass {
-    background: color-mix(in oklab, var(--canvas) 70%, transparent);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-  }
-  .glass-dark {
-    background: color-mix(in oklab, #0a0a0a 70%, transparent);
-    backdrop-filter: saturate(180%) blur(20px);
-  }
-
-  /* Gold gradient — used sparingly */
-  .text-gold-gradient {
-    background: linear-gradient(135deg, var(--gold-500), var(--gold-300));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .bg-gold-gradient {
-    background: linear-gradient(135deg, var(--gold-500), var(--gold-300));
-  }
-
-  /* Subtle gold accent line */
-  .gold-accent {
-    background: linear-gradient(90deg, transparent, var(--gold-500), transparent);
+  .divider {
     height: 1px;
+    background: var(--line);
   }
 
-  /* Skeleton shimmer */
   .skeleton {
     background: linear-gradient(
       90deg,
-      var(--canvas-subtle) 0%,
-      var(--ink-100) 50%,
-      var(--canvas-subtle) 100%
+      var(--paper-sunken) 0%,
+      var(--line) 50%,
+      var(--paper-sunken) 100%
     );
     background-size: 200% 100%;
     animation: shimmer 2s linear infinite;
   }
-  html.dark .skeleton {
-    background: linear-gradient(
-      90deg,
-      var(--canvas-muted) 0%,
-      var(--ink-800) 50%,
-      var(--canvas-muted) 100%
-    );
-    background-size: 200% 100%;
-  }
 
-  /* Premium divider */
-  .divider {
-    height: 1px;
-    background: linear-gradient(90deg, transparent, var(--ink-200), transparent);
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
   }
-  html.dark .divider {
-    background: linear-gradient(90deg, transparent, var(--ink-700), transparent);
-  }
-
-  /* Numeric tabular */
-  .tabular-nums { font-variant-numeric: tabular-nums; }
 }

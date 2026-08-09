@@ -43,7 +43,19 @@ export type {
   AddHotelToGroupArgs,
   AddHotelToGroupResult,
 } from "./modules/establishments";
-export type { GroupDashboard } from "@hotel-erp/domain-types";
+export type {
+  GroupDashboard,
+  GroupLoginResponse,
+  GroupMe,
+  GroupProfile,
+  UpdateGroupProfileInput,
+} from "@hotel-erp/domain-types";
+
+// Portail groupe (siège client) — `/api/v1/group/*`. Structurellement
+// séparé de `EstablishmentsClient` par ADR-0031. Le périmètre est
+// résolu côté serveur (en-tête `X-Group-Id` ou rattachement user).
+export { GroupClient } from "./modules/group";
+export type { GroupLoginArgs } from "./modules/group";
 
 export { RoomsClient } from "./modules/rooms";
 export type { ListRoomsArgs, GetRackArgs } from "./modules/rooms";

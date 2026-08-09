@@ -32,6 +32,7 @@
 export * from "./common";
 export * from "./identity";
 export * from "./establishment";
+export * from "./group";
 export * from "./group-dashboard";
 export * from "./room";
 export * from "./room-category";

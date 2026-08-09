@@ -17,7 +17,6 @@ import type {
   Establishment,
   EstablishmentStatus,
   Group,
-  GroupDashboard,
   PaginatedResult,
   RegisterTerminalInput,
   Terminal,
@@ -108,17 +107,6 @@ export class EstablishmentsClient {
     return this.http.fetchJson<ApiResponse<Group>>(`/groups/${id}`);
   }
 
-  /**
-   * GET /api/v1/groups/{id}/dashboard — Sprint "Chain Dashboard".
-   * Aggregated KPIs across every hotel in the group (rooms,
-   * occupancy, today's arrivals, today's departures, per-hotel
-   * breakdown). The caller must be a member of the group.
-   */
-  public async groupDashboard(id: UUID): Promise<ApiResponse<GroupDashboard>> {
-    return this.http.fetchJson<ApiResponse<GroupDashboard>>(
-      `/groups/${id}/dashboard`,
-    );
-  }
   public async createGroup(input: CreateGroupInput): Promise<ApiResponse<Group>> {
     return this.http.fetchJson<ApiResponse<Group>>(`/groups`, {
       method: "POST",

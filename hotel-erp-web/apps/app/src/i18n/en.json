@@ -241,5 +241,87 @@
     "fr": "Français",
     "en": "English",
     "switch": "Switch language"
+  },
+  "group": {
+    "nav": {
+      "dashboard": "Dashboard",
+      "establishments": "Establishments",
+      "brands": "Brands",
+      "subscription": "Subscription",
+      "members": "Members"
+    },
+    "shell": {
+      "brandTitle": "Head office",
+      "brandSubtitle": "Group space",
+      "ariaNav": "Group navigation",
+      "collapse": "Collapse"
+    },
+    "dashboard": {
+      "title": "Group dashboard",
+      "subtitle": "Consolidated view of the group's establishments",
+      "kicker": "Group view",
+      "asOf": "Data as of {date}",
+      "asOfFallback": "Up to date",
+      "perimeter": "Scope: {count} establishment(s) consolidated",
+      "lastUpdate": "Updated a few seconds ago",
+      "refreshing": "Refreshing…",
+      "refresh": "Refresh",
+      "totals": {
+        "roomsTotal": "Rooms (total)",
+        "roomsVacantClean": "Vacant clean",
+        "roomsVacantDirty": "Vacant dirty",
+        "roomsOccupied": "Occupied",
+        "roomsBlocked": "Blocked",
+        "roomsOutOfService": "Out of service",
+        "arrivalsToday": "Arrivals today",
+        "departuresToday": "Departures today",
+        "occupancyPct": "Occupancy rate",
+        "occupancyHint": "{occupied} rooms occupied out of {total}",
+        "blockedHint": "{blocked} blocked · {oos} out of service",
+        "arrivalsHint": "{arrivals} arrivals · {departures} departures"
+      },
+      "perEstablishment": {
+        "title": "Detail by establishment",
+        "subtitle": "Click an establishment to switch the console onto it.",
+        "table": {
+          "hotel": "Establishment",
+          "rooms": "Rooms",
+          "occupancy": "Occupancy",
+          "movement": "Arrivals / Departures",
+          "open": ""
+        },
+        "current": "Current",
+        "open": "Open",
+        "active": "Active",
+        "arrivals": "arr.",
+        "departures": "dep.",
+        "summary": "Group total"
+      },
+      "loading": "Loading group KPIs…",
+      "noGroup": {
+        "title": "No group is attached to your account",
+        "description": "Your active perimeter is an establishment. To access the group space, ask your establishment manager to grant you a group-scoped role.",
+        "action": "Back to dashboard"
+      },
+      "empty": {
+        "title": "No establishment attached",
+        "description": "The group does not yet have any declared establishment. The consolidation will appear as soon as a first hotel is added.",
+        "action": "Set up an establishment"
+      },
+      "singleEstablishment": {
+        "title": "Only one establishment in the group",
+        "description": "The group view is useful from two establishments onwards. For now, you are on the single-establishment view.",
+        "action": "Go to dashboard"
+      },
+      "error": {
+        "title": "View temporarily unavailable",
+        "description": "Group indicators could not be loaded.",
+        "retry": "Retry"
+      },
+      "outdated": {
+        "title": "Data may be out of date",
+        "since": "Last update: {date}"
+      }
+    }
   }
 }

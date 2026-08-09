@@ -1,23 +1,25 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Hotel ERP — Luxury Design System.
+ * Hotel ERP — Design tokens.
  *
- * Color philosophy:
- * - Deep Black, Warm White, Graphite, Dark Slate as the canvas.
- * - Luxury Gold (#C8A661) for premium accents — used sparingly.
- * - Semantic accents (emerald, royal blue, amber, ruby) for state.
+ * Source : docs/03-developpement/direction-visuelle.md (D-041, arrêtée).
+ * « L'interface est un instrument, pas une vitrine. Sa beauté vient de
+ * la précision, pas de l'ornement. »
  *
- * Typography:
- * - Display: Cormorant Garamond — elegant, editorial, hospitality-grade.
- * - Sans: Inter — readable, neutral, scalable.
- * - Mono: JetBrains Mono — code / numerics in tables.
+ * Deux partis pris :
+ * - La couleur saturée est réservée à l'information d'état (statuts
+ *   de chambre, signaux). Le reste de l'interface est neutre.
+ * - Tout chiffre porteur de sens (montant, numéro de chambre, heure,
+ *   référence) s'affiche en chasse fixe (IBM Plex Mono).
  *
- * Spacing: 8pt grid with 4pt micro-adjustments.
- * Radius: 4 → 24px scale, prefered 8/12.
- * Shadows: layered, soft, low-saturation.
+ * Les valeurs de couleur vivent dans app/globals.css comme variables
+ * CSS (:root clair, [data-theme="dark"] sombre) — ce fichier les
+ * référence, il ne les duplique pas, pour que la bascule de thème
+ * n'exige aucun changement ici.
  */
 const config: Config = {
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: [
     "./app/**/*.{ts,tsx}",
     "./src/**/*.{ts,tsx}",
@@ -25,111 +27,73 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Encre — texte, boutons primaires (pleins, jamais colorés)
         ink: {
-          950: "#0a0a0a",
-          900: "#111111",
-          800: "#1a1a1a",
-          700: "#262626",
-          600: "#404040",
-          500: "#525252",
-          400: "#737373",
-          300: "#a3a3a3",
-          200: "#d4d4d4",
-          100: "#e5e5e5",
-          50: "#f5f5f5",
+          DEFAULT: "var(--ink)",
+          muted: "var(--ink-muted)",
+          faint: "var(--ink-faint)",
         },
-        ivory: {
-          DEFAULT: "#faf8f5",
-          50: "#fdfcf9",
-          100: "#faf8f5",
-          200: "#f3efe7",
-          300: "#e8e1d3",
+        // Papier — fonds
+        paper: {
+          DEFAULT: "var(--paper)",
+          raised: "var(--paper-raised)",
+          sunken: "var(--paper-sunken)",
         },
-        gold: {
-          50: "#fbf7ed",
-          100: "#f5ecd2",
-          200: "#ead8a5",
-          300: "#debf76",
-          400: "#d1a851",
-          500: "#c8a661", // signature gold
-          600: "#a8853d",
-          700: "#86662e",
-          800: "#5f4720",
-          900: "#3d2d15",
+        // Trait — séparateurs et contours
+        line: {
+          DEFAULT: "var(--line)",
+          strong: "var(--line-strong)",
         },
-        slate: {
-          DEFAULT: "#475569",
-          50: "#f8fafc",
-          100: "#f1f5f9",
-          200: "#e2e8f0",
-          300: "#cbd5e1",
-          400: "#94a3b8",
-          500: "#64748b",
-          600: "#475569",
-          700: "#334155",
-          800: "#1e293b",
-          900: "#0f172a",
+        // Statuts de chambre — fixés sémantiquement, jamais réutilisés ailleurs
+        room: {
+          "vacant-clean": "var(--room-vacant-clean)",
+          "vacant-inspected": "var(--room-vacant-inspected)",
+          "vacant-dirty": "var(--room-vacant-dirty)",
+          cleaning: "var(--room-cleaning)",
+          "occupied-clean": "var(--room-occupied-clean)",
+          "occupied-dirty": "var(--room-occupied-dirty)",
+          blocked: "var(--room-blocked)",
+          "out-of-service": "var(--room-out-of-service)",
         },
-        emerald: {
-          50: "#ecfdf5",
-          100: "#d1fae5",
-          500: "#10b981",
-          600: "#059669",
-          700: "#047857",
-        },
-        royal: {
-          50: "#eff6ff",
-          100: "#dbeafe",
-          500: "#3b82f6",
-          600: "#2563eb",
-          700: "#1d4ed8",
-        },
-        amber: {
-          50: "#fffbeb",
-          100: "#fef3c7",
-          500: "#f59e0b",
-          600: "#d97706",
-          700: "#b45309",
-        },
-        ruby: {
-          50: "#fef2f2",
-          100: "#fee2e2",
-          500: "#ef4444",
-          600: "#dc2626",
-          700: "#b91c1c",
-        },
-        canvas: {
-          DEFAULT: "#faf8f5",
-          subtle: "#f3efe7",
-          muted: "#e8e1d3",
+        // Signaux — seule autre famille de couleur saturée autorisée
+        signal: {
+          attention: "var(--signal-attention)",
+          danger: "var(--signal-danger)",
+          confirmation: "var(--signal-confirmation)",
         },
       },
       fontFamily: {
-        display: ['"Cormorant Garamond"', "Georgia", "serif"],
-        sans: ['"Inter"', "system-ui", "sans-serif"],
-        mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
+        // Titres et texte : IBM Plex Sans. Chiffres porteurs de sens : IBM Plex Mono.
+        sans: ['"IBM Plex Sans"', "system-ui", "sans-serif"],
+        mono: ['"IBM Plex Mono"', "ui-monospace", "monospace"],
       },
       fontSize: {
-        "display-2xl": ["4.5rem", { lineHeight: "1.05", letterSpacing: "-0.02em", fontWeight: "400" }],
-        "display-xl": ["3.5rem", { lineHeight: "1.05", letterSpacing: "-0.02em", fontWeight: "400" }],
-        "display-lg": ["2.75rem", { lineHeight: "1.1", letterSpacing: "-0.015em", fontWeight: "500" }],
-        "display-md": ["2.25rem", { lineHeight: "1.15", letterSpacing: "-0.01em", fontWeight: "500" }],
-        "display-sm": ["1.875rem", { lineHeight: "1.2", letterSpacing: "-0.01em", fontWeight: "500" }],
-        "title": ["1.125rem", { lineHeight: "1.4", letterSpacing: "-0.005em", fontWeight: "600" }],
-        "body": ["0.9375rem", { lineHeight: "1.6", letterSpacing: "0", fontWeight: "400" }],
-        "small": ["0.8125rem", { lineHeight: "1.5", letterSpacing: "0", fontWeight: "400" }],
-        "micro": ["0.6875rem", { lineHeight: "1.4", letterSpacing: "0.08em", fontWeight: "500" }],
+        // Échelle BUREAU (direction-visuelle §4.4)
+        "page-title": ["1.75rem", { lineHeight: "2.125rem", letterSpacing: "-0.01em", fontWeight: "600" }],
+        "section-title": ["1.25rem", { lineHeight: "1.75rem", letterSpacing: "-0.005em", fontWeight: "600" }],
+        "body": ["0.875rem", { lineHeight: "1.375rem", fontWeight: "400" }],
+        "label": ["0.8125rem", { lineHeight: "1.125rem", fontWeight: "500" }],
+        "mention": ["0.75rem", { lineHeight: "1rem", fontWeight: "400" }],
+        "figure": ["0.875rem", { lineHeight: "1.375rem", fontWeight: "400" }],
+        "figure-lg": ["1.25rem", { lineHeight: "1.625rem", fontWeight: "600" }],
+        // Échelle TERMINAL — plus grande de 21% sur le texte courant,
+        // cibles tactiles ; à utiliser exclusivement dans la surface
+        // terminal (S3 — pas une variante responsive du bureau).
+        "term-page-title": ["2.125rem", { lineHeight: "2.5rem", letterSpacing: "-0.01em", fontWeight: "600" }],
+        "term-section-title": ["1.5rem", { lineHeight: "2rem", letterSpacing: "-0.005em", fontWeight: "600" }],
+        "term-body": ["1.0625rem", { lineHeight: "1.625rem", fontWeight: "400" }],
+        "term-label": ["0.9375rem", { lineHeight: "1.375rem", fontWeight: "500" }],
+        "term-mention": ["0.875rem", { lineHeight: "1.25rem", fontWeight: "400" }],
+        "term-figure": ["1.0625rem", { lineHeight: "1.625rem", fontWeight: "400" }],
+        "term-figure-lg": ["1.75rem", { lineHeight: "2.125rem", fontWeight: "600" }],
       },
       borderRadius: {
-        xs: "2px",
-        sm: "4px",
-        DEFAULT: "6px",
-        md: "8px",
-        lg: "12px",
-        xl: "16px",
-        "2xl": "24px",
+        control: "6px",
+        card: "10px",
+        panel: "14px",
       },
       spacing: {
+        // Bureau : base 8. Terminal : base 12 (préfixe term-*).
         "0.5": "2px",
         "1": "4px",
         "2": "8px",
@@ -143,39 +107,43 @@ const config: Config = {
         "16": "64px",
         "20": "80px",
         "24": "96px",
+        "term-3": "12px",
+        "term-4": "16px",
+        "term-5": "20px",
+        "term-6": "24px",
+      },
+      minHeight: {
+        target: "32px", // cible d'interaction bureau
+        "term-target": "48px", // cible d'interaction terminal
+        "term-target-primary": "56px", // action principale terminal
+      },
+      minWidth: {
+        target: "32px",
+        "term-target": "48px",
+        "term-target-primary": "56px",
       },
       boxShadow: {
-        soft: "0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02)",
-        elevated: "0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 8px rgba(15, 23, 42, 0.04)",
-        overlay: "0 4px 12px rgba(15, 23, 42, 0.08), 0 16px 32px rgba(15, 23, 42, 0.06)",
-        gold: "0 1px 2px rgba(200, 166, 97, 0.12), 0 4px 12px rgba(200, 166, 97, 0.08)",
-        inset: "inset 0 1px 0 rgba(255, 255, 255, 0.6)",
-      },
-      transitionTimingFunction: {
-        elegant: "cubic-bezier(0.16, 1, 0.3, 1)",
+        // Élévation : trait avant ombre. L'ombre est réservée à ce qui
+        // flotte réellement (dialogue, panneau latéral).
+        elevated: "0 1px 3px rgba(18, 22, 26, 0.06), 0 4px 8px rgba(18, 22, 26, 0.04)",
+        overlay: "0 4px 12px rgba(18, 22, 26, 0.10), 0 16px 32px rgba(18, 22, 26, 0.08)",
       },
       transitionDuration: {
-        "250": "250ms",
-        "400": "400ms",
+        "80": "80ms",
+        "160": "160ms",
+        "180": "180ms",
       },
       keyframes: {
-        shimmer: {
-          "0%": { backgroundPosition: "-200% 0" },
-          "100%": { backgroundPosition: "200% 0" },
-        },
         fadeIn: {
           from: { opacity: "0" },
           to: { opacity: "1" },
         },
-        slideUp: {
-          from: { opacity: "0", transform: "translateY(8px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
-        },
       },
       animation: {
-        shimmer: "shimmer 2s linear infinite",
-        "fade-in": "fadeIn 400ms cubic-bezier(0.16, 1, 0.3, 1)",
-        "slide-up": "slideUp 400ms cubic-bezier(0.16, 1, 0.3, 1)",
+        // Mouvement quasi nul (direction-visuelle §4.7) — seuls usages
+        // fonctionnels autorisés : changement d'état, apparition de
+        // panneau. Pas d'apparition au défilement, pas de décor.
+        "fade-in": "fadeIn 160ms ease-out",
       },
     },
   },

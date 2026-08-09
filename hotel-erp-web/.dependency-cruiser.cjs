@@ -70,6 +70,18 @@
       "to": {
         "path": "^apps/.*"
       }
+    },
+    {
+      "name": "no-cross-portal-imports",
+      "severity": "warn",
+      "comment": "Les portails éditeur / groupe / établissement / terminal sont structurellement séparés (P14, ADR-0031). Aucune route (group) ne peut importer directement d'une route (backoffice), (platform) ou (terminal), et inversement. Le partage entre portails passe par packages/* ou apps/app/src/presentation/.",
+      "from": {
+        "path": "^apps/app/app/\\(([^/]+)\\)/.*"
+      },
+      "to": {
+        "path": "^apps/app/app/\\(([^/]+)\\)/.*",
+        "pathNot": "^apps/app/app/\\($1\\)/.*"
+      }
     }
   ]
 }

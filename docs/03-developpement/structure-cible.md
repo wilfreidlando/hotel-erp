@@ -147,7 +147,7 @@ service/
 
 | # | Écart | Gravité |
 |---|---|---|
-| **S-É1** | **Une seule surface existe réellement** côté interface — celle de l'éditeur. Le groupe n'a pas d'enveloppe, et son unique écran est greffé dans le back-office établissement | **Bloquante** |
+| **S-É1** | **Une seule surface existe réellement** côté interface — celle de l'éditeur. Le groupe n'a pas d'enveloppe, et son unique écran est greffé dans le back-office établissement | **🟨 partiellement fermé (9 août 2026)** — la surface `(group)` Next.js existe désormais avec layout guard et shell dédié ; la règle `dependency-cruiser no-cross-portal-imports` verrouille la séparation. Reste : livrer les autres écrans de la Vague A (établissements, marques, souscription, membres, journal d'audit) pour fermer définitivement l'écart |
 | **S-É2** | Le terminal partage l'échelle et les composants du back-office | **Élevée** |
 | **S-É3** | Des règles métier vivent dans les points d'entrée — check-in, check-out, caisse | **Élevée** |
 | **S-É4** | Les points de **remontée** n'existent que pour deux domaines sur six qui écrivent en local | **Critique** |

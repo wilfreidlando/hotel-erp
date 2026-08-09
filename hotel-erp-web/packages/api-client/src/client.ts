@@ -13,6 +13,7 @@ import { ApiError, HttpClient, type HttpClientOptions } from "./http-client";
 import { AuthClient } from "./modules/auth";
 import { AuditClient } from "./modules/audit";
 import { EstablishmentsClient } from "./modules/establishments";
+import { GroupClient } from "./modules/group";
 import { RoomsClient } from "./modules/rooms";
 import { RoomCategoriesClient } from "./modules/room-categories";
 import { ConfigurationClient } from "./modules/configuration";
@@ -52,6 +53,7 @@ export class HotelErpClient {
   public readonly auth: AuthClient;
   public readonly audit: AuditClient;
   public readonly establishments: EstablishmentsClient;
+  public readonly group: GroupClient;
   public readonly rooms: RoomsClient;
   public readonly roomCategories: RoomCategoriesClient;
   public readonly configuration: ConfigurationClient;
@@ -89,6 +91,7 @@ export class HotelErpClient {
     this.auth = new AuthClient(this.http);
     this.audit = new AuditClient(this.http);
     this.establishments = new EstablishmentsClient(this.http);
+    this.group = new GroupClient(this.http);
     this.rooms = new RoomsClient(this.http);
     this.roomCategories = new RoomCategoriesClient(this.http);
     this.configuration = new ConfigurationClient(this.http);
@@ -133,6 +136,17 @@ export class HotelErpClient {
   /** Shortcut: bind to a specific tenant (X-Establishment-Id header). */
   public setEstablishment(establishmentId: string | null): void {
     this.http.setHeader("X-Establishment-Id", establishmentId);
+  }
+
+  /**
+   * Shortcut: bind to a specific group (X-Group-Id header).
+   *
+   * Cf. `HttpClient.setGroup()`. Les deux en-têtes peuvent coexister
+   * sur une même requête — utile pour les rôles qui combinent
+   * périmètre groupe + établissement (cf. ADR-0031 §3.2).
+   */
+  public setGroup(groupId: string | null): void {
+    this.http.setGroup(groupId);
   }
 
   /**

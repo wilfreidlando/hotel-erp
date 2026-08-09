@@ -25,6 +25,7 @@ final class UserResource extends ApiResource
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'last_login_at' => $this->last_login_at?->toIso8601String(),
             'last_login_ip' => $this->last_login_ip,
+            'group_id' => $this->groupContextId(),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
             'roles' => $this->whenLoaded('userRoles', function () {

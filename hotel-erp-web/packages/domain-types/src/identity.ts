@@ -33,6 +33,12 @@ export interface User {
   name: string;
   locale: string;
   is_platform_admin: boolean;
+  /** Active group context (ADR-0031). `null` for users with no
+   *  group-level rattachement (pure establishment or platform staff).
+   *  Optional for backward compat with fixtures that predate
+   *  the field — the backend always returns it from
+   *  `User::groupContextId()` since the UserResource update. */
+  group_id?: UUID | null;
   vendor_role?: VendorRoleValue | null;
   mfa_enabled: boolean;
   email_verified_at: ISODateString | null;

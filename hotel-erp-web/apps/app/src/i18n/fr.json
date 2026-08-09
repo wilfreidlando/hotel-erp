@@ -241,5 +241,87 @@
     "fr": "Français",
     "en": "English",
     "switch": "Changer de langue"
+  },
+  "group": {
+    "nav": {
+      "dashboard": "Tableau de bord",
+      "establishments": "Établissements",
+      "brands": "Enseignes",
+      "subscription": "Souscription",
+      "members": "Collaborateurs"
+    },
+    "shell": {
+      "brandTitle": "Siège",
+      "brandSubtitle": "Espace groupe",
+      "ariaNav": "Navigation groupe",
+      "collapse": "Réduire"
+    },
+    "dashboard": {
+      "title": "Tableau de bord groupe",
+      "subtitle": "Vue consolidée des établissements du groupe",
+      "kicker": "Vue groupe",
+      "asOf": "Données au {date}",
+      "asOfFallback": "Données à jour",
+      "perimeter": "Périmètre : {count} établissement(s) consolidé(s)",
+      "lastUpdate": "Dernière mise à jour il y a quelques secondes",
+      "refreshing": "Mise à jour en cours…",
+      "refresh": "Rafraîchir",
+      "totals": {
+        "roomsTotal": "Chambres (total)",
+        "roomsVacantClean": "Libres propres",
+        "roomsVacantDirty": "Libres sales",
+        "roomsOccupied": "Occupées",
+        "roomsBlocked": "Bloquées",
+        "roomsOutOfService": "Hors service",
+        "arrivalsToday": "Arrivées aujourd'hui",
+        "departuresToday": "Départs aujourd'hui",
+        "occupancyPct": "Taux d'occupation",
+        "occupancyHint": "{occupied} chambres occupées sur {total}",
+        "blockedHint": "{blocked} bloquées · {oos} hors service",
+        "arrivalsHint": "{arrivals} arrivées · {departures} départs"
+      },
+      "perEstablishment": {
+        "title": "Détail par établissement",
+        "subtitle": "Cliquez sur un établissement pour basculer la console dessus.",
+        "table": {
+          "hotel": "Établissement",
+          "rooms": "Chambres",
+          "occupancy": "Occupation",
+          "movement": "Arrivées / Départs",
+          "open": ""
+        },
+        "current": "Actuel",
+        "open": "Voir",
+        "active": "Actif",
+        "arrivals": "arr.",
+        "departures": "dép.",
+        "summary": "Total groupe"
+      },
+      "loading": "Chargement des KPIs du groupe…",
+      "noGroup": {
+        "title": "Aucun groupe n'est rattaché à votre compte",
+        "description": "Votre rattachement actif est un établissement. Pour accéder à l'espace groupe, demandez à votre responsable d'établissement de vous attribuer un rôle de périmètre groupe.",
+        "action": "Revenir au tableau de bord"
+      },
+      "empty": {
+        "title": "Aucun établissement rattaché",
+        "description": "Le groupe ne possède pas encore d'établissement déclaré. La consolidation apparaîtra dès qu'un premier hôtel sera ajouté.",
+        "action": "Configurer un établissement"
+      },
+      "singleEstablishment": {
+        "title": "Un seul établissement dans le groupe",
+        "description": "La vue groupe est utile à partir de deux établissements. Pour l'instant, vous êtes sur la vue mono-établissement.",
+        "action": "Aller au tableau de bord"
+      },
+      "error": {
+        "title": "Vue momentanément indisponible",
+        "description": "Les indicateurs du groupe n'ont pas pu être chargés.",
+        "retry": "Réessayer"
+      },
+      "outdated": {
+        "title": "Données potentiellement périmées",
+        "since": "Dernière mise à jour : {date}"
+      }
+    }
   }
 }

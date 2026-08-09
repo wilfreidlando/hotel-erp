@@ -228,6 +228,38 @@ export async function updateActiveEstablishment(
   return next;
 }
 
+/**
+ * Switch the active group on a live session and persist the choice.
+ *
+ * The group portal never has a non-null groupId (the middleware
+ * `EnsureGroupContext` would reject the request). The (backoffice)
+ * portal normally has a non-null groupId only when the user holds a
+ * group role — which is allowed by [permissions A18](../docs/02-architecture/permissions.md#9-consultation-inter-établissements):
+ * a user can sit in both, but must work in one context at a time.
+ */
+export async function updateActiveGroup(
+  session: Session,
+  groupId: string | null,
+): Promise<Session> {
+  const next: Session = { ...session, groupId };
+  const subtle = getSubtle();
+  if (typeof window !== "undefined") {
+    try {
+      if (!subtle) {
+        savePlaintext(next);
+      } else {
+        const enc = await encrypt(next);
+        window.localStorage.setItem(STORAGE_KEY, enc);
+      }
+    } catch {
+      // ignore — in-memory state still flips
+    }
+  }
+  storeState = { session: next, hydrated: true };
+  emit();
+  return next;
+}
+
 export function useSession(): { session: Session | null; hydrated: boolean } {
   return React.useSyncExternalStore(
     (cb) => {
