@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Group;
 
+use App\Domain\Identity\Enums\GroupRole;
 use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserEstablishmentGroup;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Gestion des rattachements utilisateur → groupe (périmètre 2).
@@ -63,8 +66,11 @@ final class GroupMemberController extends Controller
     {
         $payload = $request->validate([
             'email' => 'required|email',
-            'role_slug' => 'required|string|max:64',
+            'role_slug' => ['required', 'string', Rule::enum(GroupRole::class)],
         ]);
+
+        // Le rôle est résolu via l'enum — JAMAIS de slug en clair.
+        $role = GroupRole::from($payload['role_slug']);
 
         $groupId = $request->attributes->get('current_group_id');
         if (! $groupId) {
@@ -86,7 +92,7 @@ final class GroupMemberController extends Controller
         $pivot = UserEstablishmentGroup::query()
             ->where('user_id', $user->id)
             ->where('group_id', $groupId)
-            ->where('role_slug', $payload['role_slug'])
+            ->where('role_slug', $role->value)
             ->first();
 
         if ($pivot) {
@@ -102,7 +108,7 @@ final class GroupMemberController extends Controller
             $pivot = UserEstablishmentGroup::create([
                 'user_id' => $user->id,
                 'group_id' => $groupId,
-                'role_slug' => $payload['role_slug'],
+                'role_slug' => $role->value,
                 'active' => true,
                 'joined_at' => now(),
                 'granted_by' => $request->user()?->id,

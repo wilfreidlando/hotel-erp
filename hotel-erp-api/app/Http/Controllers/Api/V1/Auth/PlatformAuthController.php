@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Domain\Identity\Actions\LoginAction;
 use App\Domain\Identity\Actions\Inputs\LoginInput;
+use App\Domain\Identity\Enums\VendorRole;
 use App\Domain\Identity\Models\User;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Identity\LoginRequest;

@@ -44,6 +44,9 @@ use App\Http\Controllers\Api\V1\Configuration\RoleThresholdController;
 use App\Http\Controllers\Api\V1\Configuration\SmsTemplateController;
 use App\Http\Controllers\Api\V1\Configuration\TaxController;
 use App\Http\Controllers\Api\V1\Configuration\WorkflowController;
+use App\Http\Controllers\Api\V1\Establishment\EstablishmentPermissionController;
+use App\Http\Controllers\Api\V1\Establishment\EstablishmentPermissionOverrideController;
+use App\Http\Controllers\Api\V1\Establishment\EstablishmentRoleController;
 use App\Http\Controllers\Api\V1\Guest\GuestController;
 use App\Http\Controllers\Api\V1\Guest\GuestPreferenceAndLoyaltyController;
 use App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController;
@@ -513,3 +516,30 @@ Route::prefix('establishment/auth')->group(function (): void {
     Route::post('mfa/verify-setup', [AuthController::class, 'verifyMfaSetup']);
     Route::delete('mfa', [AuthController::class, 'disableMfa']);
 });
+
+// =====================================================================
+// RBAC — rôles + permissions + overrides (ADR-0032, D-021 §3)
+// Toutes les opérations sont scopées à l'établissement courant
+// (ScopeToCurrentEstablishment). L'autorisation fine passe par
+// les permissions granulaires (`establishment.role.*`,
+// `establishment.permission.override`).
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment')
+    ->group(function (): void {
+        // Catalogue des permissions établissement (matrice UI).
+        Route::get('permissions', [EstablishmentPermissionController::class, 'index']);
+
+        // Gestion des rôles (catalogue + customs).
+        Route::get('roles', [EstablishmentRoleController::class, 'index']);
+        Route::post('roles', [EstablishmentRoleController::class, 'store']);
+        Route::get('roles/{id}', [EstablishmentRoleController::class, 'show']);
+        Route::patch('roles/{id}/permissions', [EstablishmentRoleController::class, 'updatePermissions']);
+        Route::get('roles/{id}/permissions', [EstablishmentPermissionController::class, 'showForRole']);
+        Route::delete('roles/{id}', [EstablishmentRoleController::class, 'destroy']);
+
+        // Overrides par utilisateur (D-021 §3).
+        Route::get('users/{userId}/permission-overrides', [EstablishmentPermissionOverrideController::class, 'index']);
+        Route::post('users/{userId}/permission-overrides', [EstablishmentPermissionOverrideController::class, 'store']);
+        Route::delete('users/{userId}/permission-overrides/{overrideId}', [EstablishmentPermissionOverrideController::class, 'destroy']);
+    });

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Identity\Actions\Inputs;
+
+use App\Http\Requests\Api\V1\Identity\Rbac\CreateRoleRequest;
+
+/**
+ * ADR-0032 — Input DTO pour `CreateCustomRoleAction`.
+ *
+ * Le slug du rôle est généré par l'action (il n'a pas besoin
+ * d'être dans l'enum — c'est un rôle custom). Le client fournit
+ * un nom et éventuellement :
+ *   - `base_on` : slug d'un rôle catalogue existant dont on hérite
+ *     des permissions (modèle : on copie).
+ *   - `remove_permissions` : slugs à retirer dès la création
+ *     (affinage par retrait, D-021 §3).
+ */
+final readonly class CreateCustomRoleInput
+{
+    public function __construct(
+        public string $name,
+        public ?string $description,
+        public ?int $priority,
+        public ?string $base_on_slug,
+        /** @var list<string> */
+        public array $remove_permissions,
+        public string $owner_establishment_id,
+        public string $actor_id,
+    ) {}
+
+    public static function fromRequest(CreateRoleRequest $request): self
+    {
+        $data = $request->validated();
+
+        return new self(
+            name: (string) $data['name'],
+            description: $data['description'] ?? null,
+            priority: isset($data['priority']) ? (int) $data['priority'] : null,
+            base_on_slug: $data['base_on_slug'] ?? null,
+            remove_permissions: array_values((array) ($data['remove_permissions'] ?? [])),
+            owner_establishment_id: (string) $request->attributes->get('current_establishment_id'),
+            actor_id: (string) $request->user()?->getAuthIdentifier(),
+        );
+    }
+}
