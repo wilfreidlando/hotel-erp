@@ -50,7 +50,13 @@ final class RegisterIntegrationAction extends BaseAction
         }
 
         return $this->transaction(function () use ($input, $type) {
-            // Upsert the Integration record
+            // Upsert the Integration record.
+            // @audit-grant-id: ADR-0033 §2.5 (cas "audit plateforme / onboarding
+            // établissement") — RegisterIntegrationAction est appelée par la
+            // procédure de provisionnement d'un nouvel établissement,
+            // AVANT que le contexte tenant ne soit posé. Le withoutTenancy()
+            // est donc légitime : l'`establishment_id` est fourni
+            // explicitement dans la clé d'upsert ci-dessous.
             $integration = Integration::withoutTenancy()
                 ->updateOrCreate(
                     [

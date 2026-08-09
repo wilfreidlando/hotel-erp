@@ -28,7 +28,14 @@ final class EnsureEstablishmentActive
         }
 
         $subscription = Subscription::query()
-            ->withoutTenancy() // Subscription itself is global; we're checking the tenant's
+            // @audit-grant-id: ADR-0033 §2.5 (cas "support / état global") —
+            // Subscription est un agrégat plateforme qui porte un
+            // `establishment_id` mais n'est PAS scopé par tenant (la policy
+            // RLS le lit en `bypass_rls = 'true'`). Sans le withoutTenancy(),
+            // la requête échouerait dès que le middleware s'exécute avant que
+            // le contexte ne soit posé. Le `where('establishment_id', …)`
+            // explicite referre l'isolation par filtre SQL, pas par scope.
+            ->withoutTenancy()
             ->where('establishment_id', $establishmentId)
             ->whereIn('status', ['active', 'trialing'])
             ->exists();
