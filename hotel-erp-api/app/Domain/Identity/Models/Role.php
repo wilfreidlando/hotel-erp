@@ -4,106 +4,101 @@ declare(strict_types=1);
 
 namespace App\Domain\Identity\Models;
 
-use App\Domain\Establishment\Models\Establishment;
-use App\Support\Audit\ObservesAuditable;
+use App\Domain\Identity\Enums\RoleScope;
+use App\Domain\Identity\Enums\VendorRole;
+use App\Domain\Identity\Enums\GroupRole;
+use App\Domain\Identity\Enums\EstablishmentRole;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Role (Module 4 — Administration & Sécurité des accès).
  *
- * A role is a stable, named bundle of permissions (see
- * `role_permissions` pivot). The catalogue is global; assignment
- * to a user is tenant-scoped (see `user_roles`).
+ * ADR-0032 — Un rôle est soit un rôle catalogue (fermé, partagé
+ * par tous les tenants au sein d'un scope) soit un rôle custom
+ * créé par un client dans la limite de son périmètre.
  *
- * Built-in role slugs (seeded by the application):
- *   - super_admin           → platform-wide, bypasses tenant
- *   - group_admin           → group-level
- *   - establishment_admin   → establishment-level
- *   - manager               → department manager
- *   - director              → revenue / GM
- *   - receptionist          → front desk
- *   - housekeeper           → housekeeping staff
- *   - accountant            → back-office accounting
- *   - rate_manager          → revenue management
- *   - maintenance           → maintenance staff
- *   - night_auditor         → night audit
+ * Multi-tenant :
+ *   - Les rôles catalogue sont GLOBAUX (un seul row par slug au
+ *     sein d'un scope, partagé entre tous les tenants).
+ *   - Les rôles custom sont SCOPÉS à un `owner_group_id` OU
+ *     `owner_establishment_id`. Chaque client a ses propres rôles
+ *     custom, indépendants des autres clients.
  *
- * @property string $id
- * @property string $slug
- * @property string $name
- * @property string|null $description
- * @property bool $is_system
- * @property int $priority
- * @property array<string, mixed>|null $metadata
+ * Source : D-021 (catalogue fermé affinable par retrait) + ADR-0032
+ * §2.4 (« permissions globales, rôles par tenant »).
  */
 class Role extends Model
 {
     use HasFactory;
     use HasUuids;
-    use ObservesAuditable;
 
     protected $table = 'roles';
 
     protected $fillable = [
-        'slug',
-        'name',
-        'description',
-        'is_system',
-        'priority',
-        'metadata',
+        'slug', 'scope', 'name', 'description',
+        'is_system', 'is_custom',
+        'owner_group_id', 'owner_establishment_id',
+        'priority', 'metadata',
     ];
 
     protected $casts = [
         'is_system' => 'boolean',
+        'is_custom' => 'boolean',
         'priority' => 'integer',
         'metadata' => 'array',
     ];
 
-    // ─── Built-in role catalogue (constant) ─────────────────────────────────
-    public const SLUG_SUPER_ADMIN = 'super_admin';
-    public const SLUG_GROUP_ADMIN = 'group_admin';
-    public const SLUG_ESTABLISHMENT_ADMIN = 'establishment_admin';
-    public const SLUG_MANAGER = 'manager';
-    public const SLUG_DIRECTOR = 'director';
-    public const SLUG_RECEPTIONIST = 'receptionist';
-    public const SLUG_HOUSEKEEPER = 'housekeeper';
-    public const SLUG_ACCOUNTANT = 'accountant';
-    public const SLUG_RATE_MANAGER = 'rate_manager';
-    public const SLUG_MAINTENANCE = 'maintenance';
-    public const SLUG_NIGHT_AUDITOR = 'night_auditor';
-
     public function permissions(): BelongsToMany
     {
-        return $this->belongsToMany(
-            Permission::class,
-            'role_permissions',
-            'role_id',
-            'permission_id',
-        )->withPivot(['granted_at']);
+        return $this->belongsToMany(Permission::class, 'role_permissions')
+            ->withPivot('granted_at');
     }
 
     public function userRoles(): HasMany
     {
-        return $this->hasMany(UserRole::class, 'role_id');
+        return $this->hasMany(UserRole::class);
+    }
+
+    public function ownerGroup(): BelongsTo
+    {
+        return $this->belongsTo(\App\Domain\Establishment\Models\Group::class, 'owner_group_id');
+    }
+
+    public function ownerEstablishment(): BelongsTo
+    {
+        return $this->belongsTo(\App\Domain\Establishment\Models\Establishment::class, 'owner_establishment_id');
+    }
+
+    public function scopeEnum(): RoleScope
+    {
+        return RoleScope::from($this->scope);
     }
 
     /**
-     * Find a role by its stable slug. Returns null if not found.
+     * Le rôle est-il un rôle custom créé par un client ?
      */
-    public static function findBySlug(string $slug): ?self
+    public function isCustom(): bool
     {
-        return static::query()->where('slug', $slug)->first();
+        return $this->is_custom === true
+            && ($this->owner_group_id !== null || $this->owner_establishment_id !== null);
     }
 
     /**
-     * @return array<int, string> permission slugs
+     * Catalogue énuméré selon le scope.
+     *
+     * @return list<self>
      */
-    public function permissionSlugs(): array
+    public static function catalogFor(RoleScope $scope): array
     {
-        return $this->permissions()->pluck('slug')->all();
+        return match ($scope) {
+            RoleScope::PLATFORM => VendorRole::catalog(),
+            RoleScope::GROUP => GroupRole::catalog(),
+            RoleScope::ESTABLISHMENT => EstablishmentRole::catalog(),
+        };
     }
 }
