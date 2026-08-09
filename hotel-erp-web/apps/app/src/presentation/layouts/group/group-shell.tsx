@@ -2,11 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { Search, Sparkles } from "lucide-react";
 import { GroupSidebar } from "./group-sidebar";
 import { PageSpinner } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
 import { LanguageSwitcher } from "@/i18n/language-switcher";
 import { useT } from "@/i18n/i18n";
+import { ProfileMenu } from "@/presentation/layouts/topbar";
+import { AssistantDrawer } from "@/presentation/layouts/assistant-drawer";
 
 /**
  * Group portal shell (siège client).
@@ -26,6 +29,8 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { session, hydrated, signOut } = useSessionContext();
   const [collapsed, setCollapsed] = React.useState(false);
+  const [search, setSearch] = React.useState("");
+  const [assistantOpen, setAssistantOpen] = React.useState(false);
   const t = useT();
 
   React.useEffect(() => {
@@ -72,30 +77,51 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
         className="transition-[padding] duration-300 ease-elegant"
         style={{ paddingLeft: collapsed ? 68 : 256 }}
       >
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-ink-100 bg-canvas/80 px-6 backdrop-blur-md">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper-raised/90 px-6 backdrop-blur-md">
           <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5">
             <span className="text-sm font-medium text-ink-900">
               {t("group.dashboard.kicker")}
             </span>
           </nav>
 
+          <div className="ml-6 hidden flex-1 max-w-md md:block">
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Rechercher un établissement, une marque…"
+                className="h-9 w-full rounded-md border border-ink-200 bg-canvas pl-9 pr-3 text-sm placeholder:text-ink-400 transition-all focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/20"
+              />
+            </label>
+          </div>
+
           <div className="ml-auto flex items-center gap-1">
             <LanguageSwitcher />
             <button
               type="button"
-              onClick={async () => {
+              onClick={() => setAssistantOpen(true)}
+              aria-label="Assistant"
+              title="Assistant"
+              className="inline-flex h-9 items-center justify-center rounded-md px-3 text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900"
+            >
+              <Sparkles className="h-4 w-4" />
+            </button>
+            <ProfileMenu
+              user={{ name: session.user.name, email: session.user.email, role: "Siège" }}
+              onSignOut={async () => {
                 await signOut();
                 router.push("/login");
               }}
-              className="ml-2 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-ink-600 hover:bg-canvas-subtle hover:text-ink-900"
-            >
-              {t("auth.signOut")}
-            </button>
+            />
           </div>
         </header>
 
         <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-12">{children}</main>
       </div>
+
+      <AssistantDrawer open={assistantOpen} onClose={() => setAssistantOpen(false)} />
     </div>
   );
 }

@@ -104,17 +104,17 @@ export default function LoginPage() {
             <Hotel className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-display text-lg leading-tight">Maison</p>
-            <p className="text-[10px] uppercase tracking-[0.25em] text-gold-300">Hospitality Suite</p>
+            <p className="font-display text-lg leading-tight">MYHOTEL237</p>
+            <p className="text-[10px] uppercase tracking-[0.25em] text-gold-300">Gestion hôtelière</p>
           </div>
         </div>
 
         <div className="relative z-10 max-w-md">
           <p className="text-micro uppercase tracking-[0.25em] text-gold-300">Plateforme de gestion</p>
           <h1 className="mt-4 font-display text-display-xl leading-[1.05] text-ivory-50">
-            L&apos;art de recevoir,
+            Toutes les opérations,
             <br />
-            <span className="text-gold-gradient">reimaginé.</span>
+            <span className="text-gold-gradient">en un seul endroit.</span>
           </h1>
           <div className="mt-8 gold-accent w-32" />
           <p className="mt-8 text-base leading-relaxed text-ivory-200">
@@ -137,8 +137,8 @@ export default function LoginPage() {
               <Hotel className="h-4 w-4" />
             </div>
             <div>
-              <p className="font-display text-base leading-tight text-ink-900">Maison</p>
-              <p className="text-[10px] uppercase tracking-[0.25em] text-gold-700">Hospitality Suite</p>
+              <p className="font-display text-base leading-tight text-ink-900">MYHOTEL237</p>
+              <p className="text-[10px] uppercase tracking-[0.25em] text-gold-700">Gestion hôtelière</p>
             </div>
           </div>
 

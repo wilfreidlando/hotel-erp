@@ -56,10 +56,10 @@ export function SiteFooter() {
               </div>
               <div>
                 <p className="font-display text-base font-medium tracking-tight text-ink-900">
-                  Maison
+                  MYHOTEL237
                 </p>
                 <p className="text-[10px] uppercase tracking-[0.25em] text-gold-700">
-                  Hospitality Suite
+                  Gestion hôtelière
                 </p>
               </div>
             </Link>
@@ -114,7 +114,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-12 flex flex-col gap-3 border-t border-ink-100 pt-6 text-xs text-ink-400 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Maison Hospitality Suite — Tous droits réservés.</p>
+          <p>© {new Date().getFullYear()} MYHOTEL237 — Tous droits réservés.</p>
           <p>Hébergé en France · Conforme RGPD · ISO 27001 en cours</p>
         </div>
       </div>

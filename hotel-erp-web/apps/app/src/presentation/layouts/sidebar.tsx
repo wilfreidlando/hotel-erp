@@ -26,11 +26,7 @@ import {
   Sparkles,
   Brush,
   Package,
-  PackageOpen,
-  ShoppingCart,
   Truck,
-  Wallet,
-  ScrollText,
 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import { Avatar } from "@/presentation/primitives";
@@ -109,7 +105,7 @@ const NAV_SECTIONS: NavSection[] = [
   {
     label: "Aide",
     items: [
-      { href: "/support", label: "Support Maison", icon: LifeBuoy },
+      { href: "/support", label: "Support MYHOTEL237", icon: LifeBuoy },
     ],
   },
   {
@@ -127,31 +123,36 @@ export interface SidebarProps {
   onSignOut?: () => void;
 }
 
+/**
+ * Rail de navigation — fond espresso CONSTANT dans les deux thèmes
+ * (D-043 décision 2). Le contenu (ivoire ↔ umber) bascule autour ;
+ * le rail ancre l'identité.
+ */
 export function Sidebar({ collapsed, onToggle, user, onSignOut }: SidebarProps) {
   const pathname = usePathname();
 
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-ink-100 bg-canvas md:flex",
+        "fixed inset-y-0 left-0 z-30 hidden flex-col bg-rail md:flex",
         "transition-[width] duration-300 ease-elegant",
         collapsed ? "w-[68px]" : "w-64",
       )}
       aria-label="Navigation principale"
     >
       {/* Brand */}
-      <div className="flex h-16 items-center border-b border-ink-100 px-5">
+      <div className="flex h-16 items-center border-b border-rail-line px-5">
         <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-ink-900 text-gold-500">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gold-gradient text-onGold">
             <Hotel className="h-4 w-4" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="font-display text-base font-medium leading-tight tracking-tight text-ink-900">
-                Maison
+              <p className="font-display text-base font-medium leading-tight tracking-tight text-rail-ink">
+                MYHOTEL237
               </p>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-gold-700 leading-tight">
-                Hospitality Suite
+              <p className="text-[10px] uppercase tracking-[0.2em] text-rail-gold leading-tight">
+                Gestion hôtelière
               </p>
             </div>
           )}
@@ -163,7 +164,7 @@ export function Sidebar({ collapsed, onToggle, user, onSignOut }: SidebarProps) 
         {NAV_SECTIONS.map((section) => (
           <div key={section.label} className={cn("mb-6", collapsed && "mb-4")}>
             {!collapsed && (
-              <p className="px-5 pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-ink-400">
+              <p className="px-5 pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-rail-ink-soft">
                 {section.label}
               </p>
             )}
@@ -179,24 +180,24 @@ export function Sidebar({ collapsed, onToggle, user, onSignOut }: SidebarProps) 
                       className={cn(
                         "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium tracking-tight transition-all duration-200",
                         active
-                          ? "bg-ink-50 text-ink-900"
-                          : "text-ink-500 hover:bg-canvas-subtle hover:text-ink-900",
+                          ? "bg-rail-active text-rail-ink"
+                          : "text-rail-ink-soft hover:bg-white/[0.04] hover:text-rail-ink",
                         collapsed && "justify-center px-2",
                       )}
                     >
+                      {active && (
+                        <span
+                          aria-hidden
+                          className="absolute -left-2.5 top-1.5 bottom-1.5 w-[2px] rounded-full bg-gradient-to-b from-transparent via-rail-gold to-transparent"
+                        />
+                      )}
                       <Icon
                         className={cn(
                           "h-[18px] w-[18px] shrink-0 transition-colors",
-                          active ? "text-gold-600" : "text-ink-400 group-hover:text-ink-700",
+                          active ? "text-rail-gold" : "text-rail-ink-soft group-hover:text-rail-ink",
                         )}
                       />
                       {!collapsed && <span className="truncate">{label}</span>}
-                      {active && !collapsed && (
-                        <span
-                          aria-hidden
-                          className="absolute right-3 h-1.5 w-1.5 rounded-full bg-gold-500"
-                        />
-                      )}
                     </Link>
                   </li>
                 );
@@ -208,17 +209,17 @@ export function Sidebar({ collapsed, onToggle, user, onSignOut }: SidebarProps) 
 
       {/* Upgrade card (only when expanded) */}
       {!collapsed && (
-        <div className="mx-3 mb-3 rounded-lg border border-ink-100 bg-canvas-subtle/60 p-4">
+        <div className="mx-3 mb-3 rounded-lg border border-rail-line bg-rail-raised p-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-gold-600" />
-            <p className="text-xs font-medium text-ink-900">Suite Premium</p>
+            <Sparkles className="h-4 w-4 text-rail-gold" />
+            <p className="text-xs font-medium text-rail-ink">Suite Premium</p>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-ink-500">
+          <p className="mt-2 text-xs leading-relaxed text-rail-ink-soft">
             Débloquez les modules BI, distribution et facturation avancée.
           </p>
           <Link
             href="/subscription"
-            className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-gold-700 hover:text-gold-800"
+            className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-rail-gold hover:text-gold-300"
           >
             Découvrir →
           </Link>
@@ -226,19 +227,19 @@ export function Sidebar({ collapsed, onToggle, user, onSignOut }: SidebarProps) 
       )}
 
       {/* Footer: user + collapse toggle */}
-      <div className="border-t border-ink-100 p-3">
+      <div className="border-t border-rail-line p-3">
         {user && !collapsed && (
           <div className="mb-2 flex items-center gap-3 rounded-md px-2 py-2">
             <Avatar name={user.name} size="sm" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-medium text-ink-900">{user.name}</p>
-              <p className="truncate text-[10px] text-ink-500">{user.email}</p>
+              <p className="truncate text-xs font-medium text-rail-ink">{user.name}</p>
+              <p className="truncate text-[10px] text-rail-ink-soft">{user.email}</p>
             </div>
             {onSignOut && (
               <button
                 type="button"
                 onClick={onSignOut}
-                className="rounded-md p-1 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-900"
+                className="rounded-md p-1 text-rail-ink-soft transition-colors hover:bg-white/[0.06] hover:text-rail-ink"
                 aria-label="Se déconnecter"
                 title="Se déconnecter"
               >
@@ -254,7 +255,7 @@ export function Sidebar({ collapsed, onToggle, user, onSignOut }: SidebarProps) 
         <button
           type="button"
           onClick={onToggle}
-          className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900"
+          className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-rail-ink-soft transition-colors hover:bg-white/[0.04] hover:text-rail-ink"
         >
           {collapsed ? (
             <ChevronsRight className="h-4 w-4" />

@@ -81,7 +81,7 @@ function SignedInHero({
             <BedDouble className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-micro uppercase tracking-[0.25em] text-gold-700">Maison</p>
+            <p className="text-micro uppercase tracking-[0.25em] text-gold-700">MYHOTEL237</p>
             <p className="font-display text-base text-ink-900">Bon retour, {name}.</p>
           </div>
         </div>

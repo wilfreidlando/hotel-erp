@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Bell, Search, ChevronRight, Sun, Moon } from "lucide-react";
+import Link from "next/link";
+import { Bell, Search, ChevronRight, Sun, Moon, Laptop, Sparkles, LogOut, UserCircle, Check } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@hotel-erp/utils";
 import { createApiClient } from "@hotel-erp/auth";
@@ -9,9 +10,10 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { useEstablishmentId } from "@hotel-erp/state";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import { queryKeys } from "@hotel-erp/query";
-import type { NotificationDTO } from "@hotel-erp/api-client/modules/notifications";
+import { useTheme, type ThemeChoice } from "@/application/theme/use-theme";
 import { LanguageSwitcher } from "@/i18n/language-switcher";
 import { useT } from "@/i18n/i18n";
+import { AssistantDrawer } from "./assistant-drawer";
 
 export interface TopbarProps {
   breadcrumbs?: { label: string; href?: string }[];
@@ -25,25 +27,27 @@ export interface TopbarProps {
 }
 
 /**
- * Premium topbar — global search, notifications, language, theme, user.
+ * Topbar — recherche, assistant, notifications, profil.
  *
- * Sticky, glass surface, gold-tinted search ring on focus.
+ * Le profil est un cercle avatar : cliquer ouvre un menu (thème,
+ * mon compte, déconnexion) plutôt que d'exposer un bouton de bascule
+ * de thème séparé — un seul point d'entrée pour les réglages de
+ * session. Voir D-043 (Direction visuelle « Maison »).
  */
 export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, beforeActions }: TopbarProps) {
-  const [theme, setTheme] = React.useState<"light" | "dark">("light");
   const [search, setSearch] = React.useState("");
+  const [assistantOpen, setAssistantOpen] = React.useState(false);
   const t = useT();
 
-  const toggleTheme = (): void => {
-    const next = theme === "light" ? "dark" : "light";
-    setTheme(next);
-    if (typeof document !== "undefined") {
-      document.documentElement.classList.toggle("dark", next === "dark");
-    }
-  };
-
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-ink-100 glass px-6">
+    // Fragment, pas juste <header> : `AssistantDrawer` doit être un
+    // frère du header, jamais son enfant. `backdrop-blur-md` sur le
+    // header pose un `backdrop-filter`, qui crée un nouveau bloc de
+    // confinement CSS pour tout descendant en `position: fixed` — le
+    // panneau se retrouvait coincé à la hauteur du header (~64px)
+    // au lieu de couvrir l'écran. Trouvé en vérifiant le rendu réel.
+    <>
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper-raised/90 px-6 backdrop-blur-md">
       {/* Breadcrumbs */}
       <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5">
         {breadcrumbs && breadcrumbs.length > 0 ? (
@@ -65,7 +69,7 @@ export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, before
             </React.Fragment>
           ))
         ) : (
-          <span className="text-sm text-ink-500">Maison</span>
+          <span className="text-sm text-ink-500">MYHOTEL237</span>
         )}
       </nav>
 
@@ -93,31 +97,18 @@ export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, before
 
       <div className="ml-auto flex items-center gap-1">
         <LanguageSwitcher />
-        <IconButton label="Notifications">
+        <IconButton label="Assistant" onClick={() => setAssistantOpen(true)}>
+          <Sparkles className="h-4 w-4" />
+        </IconButton>
+        <IconButton label="Notifications" asChild>
           <NotificationBell />
         </IconButton>
-        <IconButton onClick={toggleTheme} label={theme === "light" ? "Mode sombre" : "Mode clair"}>
-          {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-        </IconButton>
-        {user && (
-          <div className="ml-2 flex items-center gap-3 rounded-md px-3 py-1.5">
-            <div className="hidden text-right sm:block">
-              <p className="text-xs font-medium leading-tight text-ink-900">{user.name}</p>
-              <p className="text-[10px] uppercase tracking-wider text-gold-700 leading-tight">
-                {user.role ?? "Direction"}
-              </p>
-            </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-ink-700 to-ink-900 text-white text-xs font-medium ring-2 ring-canvas">
-              {user.name
-                .split(/[\s-]+/)
-                .slice(0, 2)
-                .map((p) => p[0]?.toUpperCase())
-                .join("")}
-            </div>
-          </div>
-        )}
+        {user && <ProfileMenu user={user} onSignOut={onSignOut} />}
       </div>
     </header>
+
+    <AssistantDrawer open={assistantOpen} onClose={() => setAssistantOpen(false)} />
+    </>
   );
 }
 
@@ -125,11 +116,14 @@ function IconButton({
   children,
   label,
   onClick,
+  asChild,
 }: {
   children: React.ReactNode;
   label: string;
   onClick?: () => void;
+  asChild?: boolean;
 }) {
+  if (asChild) return <>{children}</>;
   return (
     <button
       type="button"
@@ -195,5 +189,139 @@ function NotificationBell() {
         </span>
       )}
     </a>
+  );
+}
+
+const THEME_OPTIONS: { value: ThemeChoice; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { value: "light", label: "Clair", icon: Sun },
+  { value: "dark", label: "Sombre", icon: Moon },
+  { value: "system", label: "Système", icon: Laptop },
+];
+
+/**
+ * Profil — cercle avatar, ouvre un menu au clic : thème, mon compte,
+ * déconnexion. Remplace l'ancien bouton de bascule de thème isolé
+ * (cassé — voir `use-theme.ts`) par un point d'entrée unique.
+ * Exporté : réutilisé par `PlatformShell` et `GroupShell` (même
+ * source de vérité pour le thème, plutôt qu'un état local par shell).
+ */
+export function ProfileMenu({
+  user,
+  onSignOut,
+}: {
+  user: { name: string; email: string; role?: string };
+  onSignOut?: () => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+  const { choice, setChoice } = useTheme();
+
+  React.useEffect(() => {
+    function onClickOutside(e: MouseEvent): void {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent): void {
+      if (e.key === "Escape") setOpen(false);
+    }
+    if (open) {
+      document.addEventListener("mousedown", onClickOutside);
+      document.addEventListener("keydown", onKey);
+      return () => {
+        document.removeEventListener("mousedown", onClickOutside);
+        document.removeEventListener("keydown", onKey);
+      };
+    }
+    return undefined;
+  }, [open]);
+
+  const initials = user.name
+    .split(/[\s-]+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("");
+
+  return (
+    <div ref={ref} className="relative ml-1">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Menu du profil — ${user.name}`}
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-gold-gradient text-onGold text-xs font-semibold ring-2 ring-canvas transition-shadow hover:shadow-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+      >
+        {initials}
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label="Menu du profil"
+          className="absolute right-0 top-full z-30 mt-2 w-64 overflow-hidden rounded-lg border border-line bg-paper-raised shadow-overlay animate-fade-in"
+        >
+          <div className="border-b border-line px-4 py-3">
+            <p className="truncate text-sm font-medium text-ink-900">{user.name}</p>
+            <p className="truncate text-xs text-ink-500">{user.email}</p>
+          </div>
+
+          <div className="border-b border-line px-2 py-2">
+            <p className="px-2 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-ink-faint">
+              Apparence
+            </p>
+            <div className="flex gap-1 px-1 pb-1">
+              {THEME_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const active = choice === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    onClick={() => setChoice(opt.value)}
+                    className={cn(
+                      "flex flex-1 flex-col items-center gap-1 rounded-md py-2 text-[11px] font-medium transition-colors",
+                      active
+                        ? "bg-gold-100 text-gold-700"
+                        : "text-ink-500 hover:bg-canvas-subtle hover:text-ink-900",
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {opt.label}
+                    {active && <Check className="h-3 w-3" aria-hidden />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="py-1.5">
+            <Link
+              href="/account"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink-700 transition-colors hover:bg-canvas-subtle hover:text-ink-900"
+            >
+              <UserCircle className="h-4 w-4 text-ink-400" />
+              Mon compte
+            </Link>
+            {onSignOut && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onSignOut();
+                }}
+                className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-ruby-600 transition-colors hover:bg-ruby-50"
+              >
+                <LogOut className="h-4 w-4" />
+                Se déconnecter
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

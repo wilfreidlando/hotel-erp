@@ -8,8 +8,12 @@ type Variant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "
 type Size = "sm" | "md" | "lg" | "xl";
 
 const VARIANTS: Record<Variant, string> = {
+  // D-043 — le laiton est l'accent de marque : le bouton primaire lui
+  // revient (remplace « encre pleine », règle héritée de D-041 §2 et
+  // supersédée). Texte foncé (--on-gold) pour le contraste, constant
+  // dans les deux thèmes.
   primary:
-    "bg-ink-900 text-white hover:bg-ink-800 active:bg-ink-950 shadow-soft hover:shadow-elevated",
+    "bg-gold-gradient text-onGold hover:brightness-105 active:brightness-95 shadow-elevated hover:shadow-gold",
   secondary:
     "bg-canvas-subtle text-ink-900 border border-ink-200 hover:bg-ink-100 hover:border-ink-300",
   outline:
@@ -17,11 +21,11 @@ const VARIANTS: Record<Variant, string> = {
   ghost:
     "bg-transparent text-ink-700 hover:bg-ink-100 hover:text-ink-900",
   destructive:
-    "bg-ruby-600 text-white hover:bg-ruby-700 shadow-soft",
+    "bg-ruby-600 text-white hover:bg-ruby-700 shadow-elevated",
   warning:
-    "bg-amber-500 text-white hover:bg-amber-600 shadow-soft",
+    "bg-amber-500 text-white hover:bg-amber-600 shadow-elevated",
   gold:
-    "bg-gold-500 text-white hover:bg-gold-600 shadow-gold",
+    "bg-gold-500 text-onGold hover:bg-gold-600 shadow-gold",
 };
 
 const SIZES: Record<Size, string> = {

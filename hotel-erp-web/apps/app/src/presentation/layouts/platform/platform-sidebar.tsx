@@ -75,22 +75,22 @@ export function PlatformSidebar({ collapsed, onToggle, user, onSignOut }: Platfo
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-ink-100 bg-canvas md:flex",
+        "fixed inset-y-0 left-0 z-30 hidden flex-col bg-rail md:flex",
         "transition-[width] duration-300 ease-elegant",
         collapsed ? "w-[68px]" : "w-64",
       )}
       aria-label="Navigation plateforme"
     >
       {/* Brand */}
-      <div className="flex h-16 items-center border-b border-ink-100 px-5">
+      <div className="flex h-16 items-center border-b border-rail-line px-5">
         <Link href="/platform/dashboard" className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gold-500 text-ink-950">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gold-gradient text-onGold">
             <Sparkles className="h-4 w-4" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="font-display text-base font-medium leading-tight tracking-tight text-ink-900">Maison</p>
-              <p className="text-[10px] uppercase tracking-[0.25em] text-gold-700">Platform Console</p>
+              <p className="font-display text-base font-medium leading-tight tracking-tight text-rail-ink">MYHOTEL237</p>
+              <p className="text-[10px] uppercase tracking-[0.25em] text-rail-gold">Console plateforme</p>
             </div>
           )}
         </Link>
@@ -101,7 +101,7 @@ export function PlatformSidebar({ collapsed, onToggle, user, onSignOut }: Platfo
         {NAV_SECTIONS.map((section) => (
           <div key={section.label} className={cn("mb-6", collapsed && "mb-4")}>
             {!collapsed && (
-              <p className="px-5 pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-ink-400">
+              <p className="px-5 pb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-rail-ink-soft">
                 {section.label}
               </p>
             )}
@@ -116,22 +116,22 @@ export function PlatformSidebar({ collapsed, onToggle, user, onSignOut }: Platfo
                       className={cn(
                         "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium tracking-tight transition-colors",
                         active
-                          ? "bg-gold-50 text-gold-900"
-                          : "text-ink-600 hover:bg-canvas-subtle hover:text-ink-900",
+                          ? "bg-rail-active text-rail-ink"
+                          : "text-rail-ink-soft hover:bg-white/[0.04] hover:text-rail-ink",
                         collapsed && "justify-center px-2",
                       )}
                     >
                       <Icon
                         className={cn(
                           "h-[18px] w-[18px] shrink-0 transition-colors",
-                          active ? "text-gold-700" : "text-ink-400 group-hover:text-ink-700",
+                          active ? "text-rail-gold" : "text-rail-ink-soft group-hover:text-rail-ink",
                         )}
                       />
                       {!collapsed && (
                         <>
                           <span className="truncate flex-1">{label}</span>
                           {badge && (
-                            <span className="rounded-full bg-gold-100 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-gold-700">
+                            <span className="rounded-full bg-gold-100 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-gold-800">
                               {badge}
                             </span>
                           )}
@@ -153,22 +153,22 @@ export function PlatformSidebar({ collapsed, onToggle, user, onSignOut }: Platfo
       </nav>
 
       {/* Footer — user + collapse */}
-      <div className="border-t border-ink-100 p-3">
+      <div className="border-t border-rail-line p-3">
         {user && !collapsed && (
           <div className="mb-2 flex items-center gap-3 rounded-md px-2 py-2">
             <Avatar name={user.name} size="sm" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-medium text-ink-900">{user.name}</p>
+              <p className="truncate text-xs font-medium text-rail-ink">{user.name}</p>
               <div className="flex items-center gap-1">
                 <Globe className="h-3 w-3 text-gold-600" />
-                <p className="truncate text-[10px] text-ink-500">{user.email}</p>
+                <p className="truncate text-[10px] text-rail-ink-soft">{user.email}</p>
               </div>
             </div>
             {onSignOut && (
               <button
                 type="button"
                 onClick={onSignOut}
-                className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-900"
+                className="rounded-md p-1 text-rail-ink-soft hover:bg-white/[0.06] hover:text-rail-ink"
                 aria-label="Se déconnecter"
                 title="Se déconnecter"
               >
@@ -184,7 +184,7 @@ export function PlatformSidebar({ collapsed, onToggle, user, onSignOut }: Platfo
         <button
           type="button"
           onClick={onToggle}
-          className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-ink-500 hover:bg-canvas-subtle hover:text-ink-900"
+          className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-rail-ink-soft hover:bg-white/[0.04] hover:text-rail-ink"
         >
           {collapsed ? <ChevronsRight className="h-4 w-4" /> : (
             <>

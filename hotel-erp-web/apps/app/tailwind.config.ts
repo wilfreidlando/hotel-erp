@@ -3,13 +3,18 @@ import type { Config } from "tailwindcss";
 /**
  * Hotel ERP — Design tokens.
  *
- * Source : docs/03-developpement/direction-visuelle.md (D-041, arrêtée).
- * « L'interface est un instrument, pas une vitrine. Sa beauté vient de
- * la précision, pas de l'ornement. »
+ * Source : docs/00-vision/journal-decisions.md#d-043 (« Maison »,
+ * supersède D-041). « Le laiton d'une réception, sur un outil de
+ * travail. »
  *
- * Deux partis pris :
- * - La couleur saturée est réservée à l'information d'état (statuts
- *   de chambre, signaux). Le reste de l'interface est neutre.
+ * Partis pris :
+ * - Le laiton (`gold`) est l'accent de marque, le cuir caramel
+ *   (`brown`) l'accent secondaire. Les statuts de chambre et les
+ *   signaux gardent leur propre palette sémantique, distincte de
+ *   l'accent — un statut ne se confond jamais avec une décoration
+ *   (principe hérité de D-041, étendu à la marque).
+ * - Le rail de navigation (`rail-*`) est visuellement CONSTANT dans
+ *   les deux thèmes — ce n'est pas un jeton qui bascule.
  * - Tout chiffre porteur de sens (montant, numéro de chambre, heure,
  *   référence) s'affiche en chasse fixe (IBM Plex Mono).
  *
@@ -27,23 +32,65 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Encre — texte, boutons primaires (pleins, jamais colorés)
         ink: {
           DEFAULT: "var(--ink)",
           muted: "var(--ink-muted)",
           faint: "var(--ink-faint)",
+          50: "var(--ink-50)",
+          100: "var(--ink-100)",
+          200: "var(--ink-200)",
+          300: "var(--ink-300)",
+          400: "var(--ink-400)",
+          500: "var(--ink-500)",
+          600: "var(--ink-600)",
+          700: "var(--ink-700)",
+          800: "var(--ink-800)",
+          900: "var(--ink-900)",
+          950: "var(--ink-950)",
         },
-        // Papier — fonds
+        canvas: {
+          DEFAULT: "var(--canvas)",
+          subtle: "var(--canvas-subtle)",
+        },
         paper: {
           DEFAULT: "var(--paper)",
           raised: "var(--paper-raised)",
           sunken: "var(--paper-sunken)",
         },
-        // Trait — séparateurs et contours
+        ivory: {
+          50: "var(--ivory-50)",
+          200: "var(--ivory-200)",
+          300: "var(--ivory-300)",
+          400: "var(--ivory-400)",
+        },
         line: {
           DEFAULT: "var(--line)",
           strong: "var(--line-strong)",
         },
+        // Laiton — accent de marque (D-043 décision 1). Réservé aux
+        // boutons primaires, liens actifs, hero KPI — jamais au statut.
+        gold: {
+          50: "var(--gold-50)", 100: "var(--gold-100)", 200: "var(--gold-200)",
+          300: "var(--gold-300)", 400: "var(--gold-400)", 500: "var(--gold-500)",
+          600: "var(--gold-600)", 700: "var(--gold-700)", 800: "var(--gold-800)",
+          900: "var(--gold-900)",
+        },
+        // Cuir caramel — accent secondaire (D-043 décision 1).
+        brown: {
+          50: "var(--brown-50)", 100: "var(--brown-100)", 300: "var(--brown-300)",
+          500: "var(--brown-500)", 700: "var(--brown-700)",
+        },
+        // Rail de navigation — constant, ne bascule pas avec le thème.
+        rail: {
+          DEFAULT: "var(--rail)",
+          raised: "var(--rail-raised)",
+          active: "var(--rail-active)",
+          line: "var(--rail-line)",
+          ink: "var(--rail-ink)",
+          "ink-soft": "var(--rail-ink-soft)",
+          gold: "var(--rail-gold)",
+        },
+        onGold: "var(--on-gold)",
         // Statuts de chambre — fixés sémantiquement, jamais réutilisés ailleurs
         room: {
           "vacant-clean": "var(--room-vacant-clean)",
@@ -55,17 +102,32 @@ const config: Config = {
           blocked: "var(--room-blocked)",
           "out-of-service": "var(--room-out-of-service)",
         },
-        // Signaux — seule autre famille de couleur saturée autorisée
+        // Signaux — seule autre famille de couleur saturée autorisée hors marque
         signal: {
           attention: "var(--signal-attention)",
           danger: "var(--signal-danger)",
           confirmation: "var(--signal-confirmation)",
+        },
+        ruby: {
+          50: "var(--ruby-50)", 100: "var(--ruby-100)", 400: "var(--ruby-400)",
+          500: "var(--ruby-500)", 600: "var(--ruby-600)", 700: "var(--ruby-700)",
+        },
+        emerald: {
+          50: "var(--emerald-50)", 100: "var(--emerald-100)", 400: "var(--emerald-400)",
+          500: "var(--emerald-500)", 600: "var(--emerald-600)", 700: "var(--emerald-700)",
+        },
+        amber: {
+          100: "var(--amber-100)", 500: "var(--amber-500)",
         },
       },
       fontFamily: {
         // Titres et texte : IBM Plex Sans. Chiffres porteurs de sens : IBM Plex Mono.
         sans: ['"IBM Plex Sans"', "system-ui", "sans-serif"],
         mono: ['"IBM Plex Mono"', "ui-monospace", "monospace"],
+        // Moments de titre uniquement (D-043 décision 4) — jamais le
+        // texte courant. Appliqué via la classe utilitaire .font-display
+        // (globals.css), qui référence la variable posée par next/font.
+        display: ["var(--font-fraunces)", "ui-serif", "Georgia", "serif"],
       },
       fontSize: {
         // Échelle BUREAU (direction-visuelle §4.4)
@@ -86,6 +148,14 @@ const config: Config = {
         "term-mention": ["0.875rem", { lineHeight: "1.25rem", fontWeight: "400" }],
         "term-figure": ["1.0625rem", { lineHeight: "1.625rem", fontWeight: "400" }],
         "term-figure-lg": ["1.75rem", { lineHeight: "2.125rem", fontWeight: "600" }],
+        // Échelle DISPLAY — moments de titre en `font-display` (Fraunces,
+        // D-043 décision 4). Hero de connexion, en-têtes de marque
+        // uniquement — jamais un titre d'écran courant (page-title suffit).
+        micro: ["0.6875rem", { lineHeight: "1rem", letterSpacing: "0.08em", fontWeight: "500" }],
+        "display-sm": ["1.75rem", { lineHeight: "2.125rem", letterSpacing: "-0.01em", fontWeight: "600" }],
+        "display-md": ["2.25rem", { lineHeight: "2.625rem", letterSpacing: "-0.01em", fontWeight: "600" }],
+        "display-lg": ["3rem", { lineHeight: "3.375rem", letterSpacing: "-0.015em", fontWeight: "500" }],
+        "display-xl": ["3.75rem", { lineHeight: "4rem", letterSpacing: "-0.02em", fontWeight: "300" }],
       },
       borderRadius: {
         control: "6px",
@@ -125,8 +195,13 @@ const config: Config = {
       boxShadow: {
         // Élévation : trait avant ombre. L'ombre est réservée à ce qui
         // flotte réellement (dialogue, panneau latéral).
-        elevated: "0 1px 3px rgba(18, 22, 26, 0.06), 0 4px 8px rgba(18, 22, 26, 0.04)",
-        overlay: "0 4px 12px rgba(18, 22, 26, 0.10), 0 16px 32px rgba(18, 22, 26, 0.08)",
+        elevated: "var(--shadow-elevated)",
+        overlay: "var(--shadow-overlay)",
+        gold: "0 8px 20px -8px rgba(173, 124, 52, 0.45)",
+        // Alias — plusieurs composants référençaient `shadow-soft`,
+        // jamais défini depuis D-041 (jeton mort, silencieusement
+        // sans effet). Même valeur que `elevated`.
+        soft: "var(--shadow-elevated)",
       },
       transitionDuration: {
         "80": "80ms",
@@ -138,12 +213,17 @@ const config: Config = {
           from: { opacity: "0" },
           to: { opacity: "1" },
         },
+        slideInRight: {
+          from: { transform: "translateX(100%)" },
+          to: { transform: "translateX(0)" },
+        },
       },
       animation: {
         // Mouvement quasi nul (direction-visuelle §4.7) — seuls usages
         // fonctionnels autorisés : changement d'état, apparition de
         // panneau. Pas d'apparition au défilement, pas de décor.
         "fade-in": "fadeIn 160ms ease-out",
+        "slide-in-right": "slideInRight 220ms cubic-bezier(0.2, 0, 0, 1)",
       },
     },
   },

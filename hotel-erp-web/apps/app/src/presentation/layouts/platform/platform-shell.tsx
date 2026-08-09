@@ -3,10 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Search, ChevronRight, LogOut, Sun, Moon } from "lucide-react";
+import { Bell, Search, ChevronRight, Sparkles } from "lucide-react";
 import { useSessionContext } from "@/application/session/session-provider";
 import { PlatformSidebar } from "./platform-sidebar";
 import { PageSpinner } from "@/presentation/primitives";
+import { ProfileMenu } from "@/presentation/layouts/topbar";
+import { AssistantDrawer } from "@/presentation/layouts/assistant-drawer";
 
 export interface PlatformTopbarProps {
   breadcrumbs?: { label: string; href?: string }[];
@@ -28,11 +30,10 @@ export function PlatformShell({
   breadcrumbs?: { label: string; href?: string }[];
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const { session, hydrated, signOut } = useSessionContext();
   const [collapsed, setCollapsed] = React.useState(false);
   const [search, setSearch] = React.useState("");
-  const [theme, setTheme] = React.useState<"light" | "dark">("light");
+  const [assistantOpen, setAssistantOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (hydrated && !session) {
@@ -71,13 +72,13 @@ export function PlatformShell({
         className="transition-[padding] duration-300 ease-elegant"
         style={{ paddingLeft: collapsed ? 68 : 256 }}
       >
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-ink-100 bg-canvas/80 px-6 backdrop-blur-md">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper-raised/90 px-6 backdrop-blur-md">
           {/* Breadcrumbs */}
           <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5">
             {(breadcrumbs && breadcrumbs.length > 0
               ? breadcrumbs
               : [{ label: "Console Plateforme" }]
-            ).map((c, i, arr) => (
+            ).map((c, i) => (
               <React.Fragment key={`${c.label}-${i}`}>
                 {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-ink-300" aria-hidden />}
                 {c.href ? (
@@ -99,45 +100,38 @@ export function PlatformShell({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Rechercher un tenant, un plan, une facture…"
+                placeholder="Rechercher un groupe, un plan, une facture…"
                 className="h-9 w-full rounded-md border border-ink-200 bg-canvas pl-9 pr-3 text-sm placeholder:text-ink-400 transition-all focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/20"
               />
             </label>
           </div>
 
           <div className="ml-auto flex items-center gap-1">
-            <IconButton label="Notifications">
+            <IconButton label="Assistant" onClick={() => setAssistantOpen(true)}>
+              <Sparkles className="h-4 w-4" />
+            </IconButton>
+            <a
+              href="/platform/audit-logs"
+              aria-label="Notifications"
+              className="relative inline-flex h-9 items-center justify-center rounded-md px-3 text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900"
+            >
               <Bell className="h-4 w-4" />
               <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-ruby-500 ring-2 ring-canvas" aria-hidden />
-            </IconButton>
-            <IconButton
-              onClick={() => {
-                const next = theme === "light" ? "dark" : "light";
-                setTheme(next);
-                if (typeof document !== "undefined") {
-                  document.documentElement.classList.toggle("dark", next === "dark");
-                }
-              }}
-              label={theme === "light" ? "Mode sombre" : "Mode clair"}
-            >
-              {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-            </IconButton>
-            <button
-              type="button"
-              onClick={async () => {
+            </a>
+            <ProfileMenu
+              user={{ name: session.user.name, email: session.user.email, role: "Plateforme" }}
+              onSignOut={async () => {
                 await signOut();
                 router.push("/login");
               }}
-              className="ml-2 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-ink-600 hover:bg-canvas-subtle hover:text-ink-900"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sortie
-            </button>
+            />
           </div>
         </header>
 
         <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-12">{children}</main>
       </div>
+
+      <AssistantDrawer open={assistantOpen} onClose={() => setAssistantOpen(false)} />
     </div>
   );
 }

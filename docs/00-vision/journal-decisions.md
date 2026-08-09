@@ -817,7 +817,7 @@ Cela couvre quatre familles :
 
 ### D-041 — Direction visuelle arrêtée
 
-**Statut** : Acté
+**Statut** : Supersédée par [D-043](#d-043--direction-visuelle-maison--laiton-cuir-caramel-rail-espresso-constant) le 9 août 2026, sur arbitrage direct du porteur produit après revue d'une proposition concrète (pas un défaut de conception assistée abstrait). Les décisions 1, 3 et 4 restent valides — seule la décision 2 (couleur saturée réservée à l'état) et la palette qui en découle sont remplacées.
 
 **Contexte** — La palette existante — fond ivoire `#faf8f5`, accents or — correspond exactement à l'une des trois apparences que la conception assistée produit par défaut, identifiées par le skill officiel `frontend-design`. Une direction a été proposée, ancrée dans le monde réel du produit : le tableau des chambres, la main courante, le folio, les porte-clés numérotés — des instruments de lecture rapide où la couleur et le chiffre portent l'information, et où rien n'est décoré.
 
@@ -878,6 +878,35 @@ Le passage à trois niveaux (plateforme / groupe / établissement, ADR-0031) agg
 - `powersync-sync-rules.yml` (côté serveur, déjà corrigé le 9 août 2026) **et** le scope Eloquent **s'alignent** : les deux filtrent par `establishment_id`, mais à deux endroits distincts. Aucun des deux ne sait qu'il y a un autre filtre. C'est la définition de l'indépendance exigée par C11.
 
 **Reste ouvert** — Le read model de consolidation groupe (`GroupRoomConsolidation` et ses sœurs) n'est pas encore conçu. Si la consolidation dépasse 10 fichiers de code au lot suivant, on remet en cause la stratégie (signal probable qu'un module dédié `M-Group-Consolidation` est nécessaire, plutôt qu'une rustine sur les Global Scopes).
+
+---
+
+### D-043 — Direction visuelle « Maison » — laiton, cuir caramel, rail espresso constant
+
+**Statut** : Acté — supersède [D-041](#d-041--direction-visuelle-arrêtée)
+
+**Contexte** — D-041 avait explicitement écarté « fond ivoire, accents or » comme l'un des trois défauts de la conception assistée. Le porteur produit a demandé, en connaissance de cause, une direction précisément dans cette famille — en la nommant par des références concrètes (Chariow, Alibaba) et un mandat explicite (« un architecture visuelle digne des app modernes… design extraordinaire… s'applique à tout le front »), pas comme un défaut non examiné. Une proposition complète (jetons couleur, typographie, deux écrans, bascule clair/sombre) a été produite et **revue avant codage** — validée telle quelle.
+
+**Ce qui a aussi motivé la bascule, découvert en le codant** : la plupart des classes de couleur déjà utilisées dans les écrans (`gold-*`, `ink-950`, `ruby-*`, `emerald-*`, `ivory-*`, `canvas`) ne correspondaient à **aucun jeton défini** dans `tailwind.config.ts`/`globals.css` depuis l'arrêt de D-041 — elles ne produisaient aucun style. Le rendu réel de l'application dépendait donc d'un système de jetons plus riche, jamais nettoyé après coup. Cette bascule referme cet écart au lieu de le perpétuer.
+
+**Thèse retenue** — Le laiton d'une réception d'hôtel, posé sur un outil de travail dense — pas une page de marque. Un rail de navigation en espresso **constant dans les deux thèmes** ancre l'identité ; le contenu bascule autour (ivoire ↔ umber).
+
+**Décisions**
+
+| # | Décision | Raison retenue |
+|---|---|---|
+| **1** | **Laiton (`gold`) comme accent de marque, cuir caramel (`brown`) comme accent secondaire** | Remplace la décision 2 de D-041 (couleur réservée à l'état). Les statuts de chambre et les signaux gardent leur palette **sémantique propre, distincte de l'accent** — un statut ne se confond jamais avec une décoration |
+| **2** | **Rail de navigation en espresso constant, dans les deux thèmes** | Ancrage identitaire indépendant du thème choisi — le contenu (ivoire en clair, umber en sombre) bascule ; le rail non |
+| **3** | **Un seul filet de laiton par écran** (bord supérieur de la carte KPI principale, lien actif de la nav) | Discipline contre la décoration répétée — la règle D-041 « si le décor est coloré, les statuts cessent de se lire » reste vraie ; le laiton est donc réservé à l'orientation, jamais semé sur chaque carte |
+| **4** | **Fraunces en display, utilisé avec retenue** (titres de page, hero) — IBM Plex Sans/Mono conservés pour le corps et les données | Les décisions 1, 3, 4 de D-041 sur Plex restent valides pour le texte courant et les chiffres ; Fraunces ajoute la personnalité sur les moments de titre sans toucher à la lisibilité opérationnelle |
+
+**Conséquences** —
+
+- `globals.css` et `tailwind.config.ts` réécrits : jetons `canvas`/`ink`/`gold`/`brown`/`rail`/`ruby`/`emerald` en `:root` (clair) et `[data-theme="dark"]` (sombre), avec un `data-theme` réellement posé (l'ancien bouton de bascule de `Topbar`/`PlatformShell` togglait une classe `.dark` que rien ne consommait — corrigé dans le même lot)
+- Les jetons `room-*`/`signal-*` de D-041 sont conservés tels quels — le principe « la couleur sémantique ne sert jamais ailleurs » s'applique maintenant à l'accent de marque aussi, pas seulement au statut
+- Le [chantier 12](../05-execution/plan.md#chantier-12--direction-visuelle-et-échelles) reste la référence de suivi de portée (échelles bureau/terminal, six états d'écran) — cette entrée ne le rouvre pas, elle en remplace la palette
+
+**Reste ouvert** — La variante de contraste renforcé pour l'usage en extérieur (déjà ouverte par D-041, non tranchée ici). L'application de la nouvelle palette aux écrans terminal (échelle dédiée) n'a pas été vérifiée sur le terrain.
 
 ---
 

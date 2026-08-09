@@ -29,14 +29,14 @@ const SIZE_MAP = {
  * Falls back gracefully when:
  *  - No logo uploaded → renders a placeholder with the first
  *    letter of the establishment name on the brand's primary color.
- *  - No charter fetched yet → renders a neutral "Maison" fallback.
+ *  - No charter fetched yet → renders a neutral "MYHOTEL237" fallback.
  */
 export function BrandMark({ className, collapsed, showName = true, size = "md" }: BrandMarkProps) {
   const { charter, isLoading } = useBrand();
   const effective = charter;
   const dim = SIZE_MAP[size];
 
-  const displayName = effective?.display_name ?? "Maison";
+  const displayName = effective?.display_name ?? "MYHOTEL237";
   const logoUrl = effective?.logo_url ?? null;
   const primary = effective?.primary_color ?? null;
   const initial = displayName.charAt(0).toUpperCase();

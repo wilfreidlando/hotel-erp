@@ -10,15 +10,15 @@ export function TopNav() {
   return (
     <header className="sticky top-0 z-30 border-b border-ink-100/60 bg-canvas/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="Maison — Accueil">
+        <Link href="/" className="flex items-center gap-2.5" aria-label="MYHOTEL237 — Accueil">
           <div className="flex h-9 w-9 items-center justify-center rounded-md bg-ink-950 text-gold-500">
             <BedDouble className="h-4 w-4" />
           </div>
           <span className="font-display text-base font-medium tracking-tight text-ink-900">
-            Maison
+            MYHOTEL237
           </span>
           <span className="hidden text-[10px] uppercase tracking-[0.25em] text-gold-700 sm:inline">
-            Hospitality Suite
+            Gestion hôtelière
           </span>
         </Link>
         <nav className="hidden items-center gap-8 md:flex" aria-label="Sections">

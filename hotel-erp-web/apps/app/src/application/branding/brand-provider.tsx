@@ -40,9 +40,9 @@ const FALLBACK: BrandCharter = {
   logo_url: null,
   primary_color: null,
   secondary_color: null,
-  display_name: "Maison",
+  display_name: "MYHOTEL237",
   country_code: "FR",
-  currency: "EUR",
+  currency: "XAF",
   star_rating: null,
   contact: { city: null, address: null, phone: null, email: null },
 };
@@ -55,7 +55,7 @@ const FALLBACK: BrandCharter = {
  *   1. Fetch the establishment → get `brand_id` + identity fields.
  *   2. If `brand_id`, fetch the Brand → get the charter.
  *
- * If anything is missing, we fall back to a neutral Maison charter
+ * If anything is missing, we fall back to a neutral MYHOTEL237 charter
  * so every page can render without crashing.
  */
 export function BrandProvider({ children, initialCharter = null }: BrandProviderProps) {
