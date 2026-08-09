@@ -3,7 +3,7 @@
 > **Cette documentation est le cadre obligatoire de tout développement sur ce produit.**
 > Elle prime sur le code existant et sur les cahiers des charges d'origine ([D-001](00-vision/journal-decisions.md#d-001--la-documentation-docs-devient-la-référence-obligatoire-au-dessus-du-code-et-des-specs)).
 
-**Dernière mise à jour** : 8 août 2026 · **État** : complète — 42 fiches modules, 3 niveaux, 6 documents d'architecture
+**Dernière mise à jour** : 9 août 2026 · **État** : complète — 42 fiches modules, 3 niveaux, 6 documents d'architecture
 
 ---
 
@@ -64,7 +64,7 @@ specs/                    Les 3 cahiers des charges d'origine — intention, pas
 |---|---|
 | [Vision produit](00-vision/vision-produit.md) | Positionnement, marché cible, périmètre des 42 modules, hors-scope |
 | [Principes directeurs](00-vision/principes-directeurs.md) | **14 règles non négociables** et ce qu'elles interdisent |
-| [Journal des décisions](00-vision/journal-decisions.md) | **38 arbitrages** tracés chronologiquement, avec leur raisonnement |
+| [Journal des décisions](00-vision/journal-decisions.md) | **41 arbitrages** tracés chronologiquement, avec leur raisonnement |
 | [Glossaire](04-glossaire.md) | Vocabulaire figé, correspondance code, termes bannis |
 
 ## Les trois niveaux
@@ -100,8 +100,10 @@ specs/                    Les 3 cahiers des charges d'origine — intention, pas
 |---|---|
 | ⭐ [Plan d'exécution](05-execution/plan.md) | **15 chantiers ordonnés, et l'état de chacun.** Plan et avancement dans un seul fichier, volontairement |
 | [Vérifications automatiques](05-execution/verifications-automatiques.md) | Les 39 contrôles qui doivent bloquer mécaniquement — contenu du chantier 0 |
+| [Audit groupe — 9 août 2026](05-execution/audit-group-backend-2026-08-09.md) | Constat d'écart sur les API groupe avant la Vague A.2 — 11 findings, 2 critiques, fond du chantier 7 |
+| [Audit routes API — 9 août 2026](05-execution/audit-api-routes-duplications-2026-08-09.md) | Duplications silencieuses entre `api.php` et les surfaces splittées (C-1, E-1, E-2) — fond de S-É8 |
 
-Le dossier `.claude/` porte le cadre pour les sessions assistées : instructions, règles à portée de fichiers, et quatre procédures invocables (`/module`, `/ecran`, `/adr`, `/conformite`).
+Le dossier `.claude/` porte le cadre pour les sessions assistées : instructions, règles à portée de fichiers, et six procédures invocables (`/module`, `/ecran`, `/adr`, `/conformite`, `/frontend-design`, `/webapp-testing`).
 
 ## Le métier
 
