@@ -6,9 +6,11 @@ namespace App\Domain\Guest\Models;
 
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Ids\UuidV7;
+use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -34,6 +36,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Guest extends Model
 {
+    use BelongsToTenant;
     use HasFactory;
     use HasUuids;
     use ObservesAuditable;
@@ -49,13 +52,13 @@ class Guest extends Model
     protected $table = 'guests';
 
     protected $fillable = [
-        'external_id', 'first_name', 'last_name', 'email', 'phone',
-        'nationality', 'language', 'birth_date', 'vip_status',
-        'blacklist_status', 'blacklist_reason', 'blacklist_since',
-        'blacklist_authorized_by', 'id_document_encrypted',
-        'id_document_last4', 'bank_details_encrypted',
-        'marketing_consent', 'data_processing_consent',
-        'consent_updated_at',
+        'establishment_id', 'external_id', 'first_name', 'last_name',
+        'email', 'phone', 'nationality', 'language', 'birth_date',
+        'vip_status', 'blacklist_status', 'blacklist_reason',
+        'blacklist_since', 'blacklist_authorized_by',
+        'id_document_encrypted', 'id_document_last4',
+        'bank_details_encrypted', 'marketing_consent',
+        'data_processing_consent', 'consent_updated_at',
     ];
 
     protected $hidden = ['id_document_encrypted', 'bank_details_encrypted'];
@@ -105,6 +108,11 @@ class Guest extends Model
     public function establishmentProfiles(): HasMany
     {
         return $this->hasMany(GuestEstablishmentProfile::class);
+    }
+
+    public function establishment(): BelongsTo
+    {
+        return $this->belongsTo(\App\Domain\Establishment\Models\Establishment::class, 'establishment_id');
     }
 
     public function isBlacklisted(): bool
