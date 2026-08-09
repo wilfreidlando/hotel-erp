@@ -524,7 +524,7 @@ Route::prefix('establishment/auth')->group(function (): void {
 // les permissions granulaires (`establishment.role.*`,
 // `establishment.permission.override`).
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', 'tenant'])
     ->prefix('establishment')
     ->group(function (): void {
         // Catalogue des permissions établissement (matrice UI).

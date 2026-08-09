@@ -5,16 +5,14 @@ declare(strict_types=1);
 namespace App\Domain\Identity\Events;
 
 use App\Domain\Identity\Models\Role;
-use Illuminate\Foundation\Events\Dispatchable;
+use App\Domain\Support\DomainEvent;
 
 /**
  * ADR-0032 — Émis lors d'une mise à jour des permissions d'un rôle
  * (ajout/retrait). Tracé pour audit (D-021 §3 — affinage).
  */
-final readonly class RolePermissionsUpdated
+final readonly class RolePermissionsUpdated extends DomainEvent
 {
-    use Dispatchable;
-
     /**
      * @param list<string> $added   slugs ajoutés (devrait toujours être vide — D-021)
      * @param list<string> $removed slugs retirés

@@ -23,7 +23,7 @@ use Illuminate\Queue\SerializesModels;
  * Every listener that does heavy work (email, recompute, third-party
  * call) MUST implement ShouldQueue — never block the request thread.
  */
-abstract class DomainEvent
+abstract readonly class DomainEvent
 {
     use Dispatchable;
     use SerializesModels;

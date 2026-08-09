@@ -12,6 +12,7 @@ use App\Domain\Identity\Models\UserRole;
 use App\Domain\Identity\Models\UserRolePermissionOverride;
 use App\Domain\Identity\Services\PermissionChecker;
 use App\Http\Controllers\Controller;
+use App\Http\Exceptions\PermissionDeniedException;
 use App\Http\Requests\Api\V1\Identity\Rbac\GrantPermissionOverrideRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -118,7 +119,7 @@ final class EstablishmentPermissionOverrideController extends Controller
         }
         $establishmentId = $this->resolveEstablishmentId($request);
         if (! $this->checker->can($user, $permission, $establishmentId)) {
-            abort(403, "Permission '{$permission->value}' refusée.");
+            throw new PermissionDeniedException($permission->value);
         }
     }
 

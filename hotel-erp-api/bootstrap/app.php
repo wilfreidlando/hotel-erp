@@ -293,6 +293,25 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], Response::HTTP_UNAUTHORIZED);
             }
 
+            // PermissionDeniedException → 403 with stable FORBIDDEN code.
+            // Levée par les contrôleurs RBAC / middlewares quand
+            // l'utilisateur n'a pas la permission granulaire requise.
+            if ($e instanceof \App\Http\Exceptions\PermissionDeniedException) {
+                return response()->json([
+                    'data' => null,
+                    'errors' => [[
+                        'code' => ErrorCode::FORBIDDEN->value,
+                        'message' => $e->getMessage(),
+                    ]],
+                    'meta' => [
+                        'request_id' => $request->headers->get(
+                            'X-Request-Id',
+                            (string) \Illuminate\Support\Str::ulid()
+                        ),
+                    ],
+                ], Response::HTTP_FORBIDDEN);
+            }
+
             return response()->json([
                 'data' => null,
                 'errors' => [[

@@ -14,6 +14,7 @@ use App\Domain\Identity\Enums\RoleScope;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Services\PermissionChecker;
 use App\Http\Controllers\Controller;
+use App\Http\Exceptions\PermissionDeniedException;
 use App\Http\Requests\Api\V1\Identity\Rbac\CreateRoleRequest;
 use App\Http\Requests\Api\V1\Identity\Rbac\UpdateRolePermissionsRequest;
 use Illuminate\Http\JsonResponse;
@@ -178,7 +179,7 @@ final class EstablishmentRoleController extends Controller
         }
         $establishmentId = $this->resolveEstablishmentId($request);
         if (! $this->checker->can($user, $permission, $establishmentId)) {
-            abort(403, "Permission '{$permission->value}' refusée.");
+            throw new PermissionDeniedException($permission->value);
         }
     }
 
