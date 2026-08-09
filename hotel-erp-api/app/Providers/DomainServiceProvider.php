@@ -77,7 +77,9 @@ use App\Domain\Subscription\Models\Plan;
 use App\Domain\Subscription\Models\Subscription;
 use App\Support\Audit\AuditTrailObserver;
 use App\Support\Tenancy\Contracts\TenancyContext;
+use App\Support\Tenancy\Contracts\GroupContext;
 use App\Support\Tenancy\RequestTenancyContext;
+use App\Support\Tenancy\RequestGroupContext;
 use App\Support\Tenancy\TenantScope;
 use App\Support\Mail\MailService;
 use App\Domain\Identity\Events\TenantProvisioned;
@@ -212,6 +214,7 @@ class DomainServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(TenancyContext::class, RequestTenancyContext::class);
+        $this->app->singleton(GroupContext::class, RequestGroupContext::class);
         $this->app->singleton(MailService::class);
     }
 

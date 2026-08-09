@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Establishment\Models;
 
+use App\Support\Tenancy\BelongsToGroup;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Brand extends Model
 {
+    use BelongsToGroup;
     use HasFactory;
     use HasUuids;
     use SoftDeletes;

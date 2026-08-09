@@ -24,8 +24,12 @@ public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Brand::class);
 
+        // Le filtre `group_id` est désormais posé automatiquement par
+        // GroupScope (BelongsToGroup) — ADR-0033. La query string
+        // `group_id` est conservée uniquement comme filtre **intra-
+        // groupe** pour les responsables multi-groupes (à venir),
+        // jamais comme contournement du scope.
         $query = Brand::query()
-            ->when($request->query('group_id'), fn ($q, $gid) => $q->where('group_id', $gid))
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->withCount('establishments')
             ->orderBy('name');

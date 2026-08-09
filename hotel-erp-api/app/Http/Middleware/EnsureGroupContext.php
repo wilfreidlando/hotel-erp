@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Domain\Identity\Models\User;
+use App\Support\Tenancy\Contracts\GroupContext;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -59,6 +60,14 @@ final class EnsureGroupContext
         // Lie le group_id au contexte de la requête pour les
         // contrôlleurs et les policies en aval.
         $request->attributes->set('current_group_id', $groupContextId);
+
+        // Alimente le GroupContext singleton (ADR-0033 §2.1) pour
+        // que les Global Scopes Eloquent (GroupScope, posé par
+        // BelongsToGroup) lisent la même valeur que le middleware
+        // HTTP. Sans cette ligne, les modèles group-scopés
+        // (Brand, GroupRole, …) appliqueraient `1 = 0` sur
+        // chaque requête — résultat vide silencieux.
+        app(GroupContext::class)->set($groupContextId);
 
         return $next($request);
     }

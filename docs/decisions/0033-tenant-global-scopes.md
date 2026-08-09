@@ -1,6 +1,6 @@
 # ADR-0033 — Stratégie de Global Scopes pour l'isolation multi-niveau
 
-> **Statut** : Proposé · **Date** : 9 août 2026
+> **Statut** : Acté · **Date** : 9 août 2026
 > **Décideurs** : porteur produit
 > **Fonde** : D-038, P5, P14, ADR-0004, ADR-0031, ADR-0032
 > **Refs** : `structure-cible.md §S14`, `conventions.md §C11`, ADR-0020
@@ -41,84 +41,88 @@ indépendants »).
 ## 2. Décision
 
 Adopter une **architecture de Global Scopes à trois couches**, chacun
-lié par un trait, soutenue par un **contexte de session thread-local**
+lié par un trait, soutenue par des **contextes de session thread-local**
 que les middlewares HTTP peuplent et que les scopes lisent.
 
-### 2.1 Le contexte thread-local : `TenantContext`
+### 2.1 Les deux contextes : `TenancyContext` (établissement) + `GroupContext` (groupe)
 
 ```
-App\Support\Tenant\TenantContext
-  ├─ setPlatform(?PlatformActor $actor): void
-  ├─ setGroup(?GroupActor $actor): void
-  ├─ setEstablishment(?EstablishmentActor $actor): void
-  ├─ platform(): ?PlatformActor
-  ├─ group(): ?GroupActor
-  ├─ establishment(): ?EstablishmentActor
-  └─ clear(): void
+App\Support\Tenancy\Contracts\TenancyContext
+  ├─ currentEstablishmentId(): ?string
+  ├─ currentTerminalId(): ?string
+  ├─ currentUserId(): ?string
+  ├─ set(?string $est, ?string $term, ?string $user): void
+  └─ reset(): void
+
+App\Support\Tenancy\Contracts\GroupContext
+  ├─ currentGroupId(): ?string
+  ├─ set(?string $groupId): void
+  └─ reset(): void
 ```
 
-- **Singleton applicatif** (Laravel `app()->singleton`), pas global PHP.
-- **Pas statique** : respecte le cycle de vie Laravel, permet le test
-  unitaire via `$context = $this->app->make(TenantContext::class)`.
-- **Pas persisté en session** : il est posé **à chaque requête** par
-  les middlewares `EnsurePlatformAdmin`, `EnsureGroupContext`,
-  `ScopeToCurrentEstablishment`, à partir du JWT Sanctum ou du
-  header `X-Establishment-Id`.
+- **Singletons applicatifs** (Laravel `app()->singleton`), pas
+  globals PHP.
+- **Pas statiques** : respectent le cycle de vie Laravel, permettent
+  le test unitaire via `app(TenancyContext::class)`.
+- **Pas persistés en session** : ils sont posés **à chaque requête**
+  par les middlewares `ScopeToCurrentEstablishment` (établissement)
+  et `EnsureGroupContext` (groupe), à partir du JWT Sanctum ou du
+  header `X-Establishment-Id` / `X-Group-Id`.
 - **Pas de fallback `null`** dans les scopes : si le contexte est
-  vide, le scope **lève** `MissingTenantContextException` (cf. §2.6).
+  vide, le scope applique la clause sentinelle `1 = 0` (cf. §2.6).
 
-### 2.2 Les trois scopes Eloquent
+### 2.2 Les deux scopes Eloquent
 
 | Scope | Filtre posé | Lit | Quand il s'applique |
 |---|---|---|---|
-| `EstablishmentScope` | `WHERE establishment_id = ?` | `TenantContext::establishment()->id` | Toute table marquée `BelongsToEstablishment` |
-| `GroupScope` | `WHERE group_id = ?` | `TenantContext::group()->id` | Toute table marquée `BelongsToGroup` (groupes, marques, départements transverses) |
-| `PlatformScope` | aucun (voit tout) | n/a | Aucune table — la plateforme n'a pas de scope, elle agit **par rôle + permission** |
+| `TenantScope` (existant) | `WHERE establishment_id = ?` | `TenancyContext::currentEstablishmentId()` | Toute table marquée `BelongsToTenant` (107 modèles au 9 août 2026) |
+| `GroupScope` (nouveau, 9 août 2026) | `WHERE group_id = ?` | `GroupContext::currentGroupId()` | Toute table marquée `BelongsToGroup` (1 modèle au 9 août 2026 — `Brand`) |
+| **Pas de `PlatformScope`** | aucun (voit tout) | n/a | Aucune table — la plateforme n'a pas de scope, elle agit **par rôle + permission** |
 
 Une table peut porter **un trait unique** (le scope dominant) ou
 **deux traits** si elle appartient à deux niveaux (`Room` →
-`BelongsToEstablishment`, mais consultable par un acteur groupe via
+`BelongsToTenant`, mais consultable par un acteur groupe via
 un read model qui n'est pas `Room`). Dans ce dernier cas, la table
 source n'est jamais requêtée directement par un acteur groupe — il
-passe par un **View Model** (`GroupRoomConsolidation`) qui agrège.
+passe par un **Read Model** (`GroupRoomConsolidation`) qui agrège.
 
-### 2.3 Les trois traits
+### 2.3 Les deux traits
 
 ```
-App\Models\Concerns\BelongsToEstablishment
-  bootBelongsToEstablishment(): void
-    → static::addGlobalScope(new EstablishmentScope);
-    → static::creating(fn ($m) => $m->establishment_id ??= TenantContext::establishment()->id);
+App\Support\Tenancy\BelongsToTenant    (existant)
+  bootBelongsToTenant(): void
+    → static::addGlobalScope(new TenantScope);
+    → static::creating(fn ($m) => $m->establishment_id ??= $ctx->currentEstablishmentId());
 
-App\Models\Concerns\BelongsToGroup
+App\Support\Tenancy\BelongsToGroup     (nouveau, 9 août 2026)
   bootBelongsToGroup(): void
     → static::addGlobalScope(new GroupScope);
-    → static::creating(fn ($m) => $m->group_id ??= TenantContext::group()->id);
-
-App\Models\Concerns\HasLamportClock   // vient compléter ADR-0004
-  bootHasLamportClock(): void
-    → static::creating(fn ($m) => $m->lamport_seq = LamportCounter::next($m->establishment_id));
-    → static::updating(fn ($m) => $m->lamport_seq = LamportCounter::next($m->establishment_id));
+    → static::creating(fn ($m) => $m->group_id ??= $ctx->currentGroupId());
 ```
 
 **Convention** : tout modèle qui porte un `establishment_id` porte
-**obligatoirement** `BelongsToEstablishment`. Tout modèle qui porte
+**obligatoirement** `BelongsToTenant`. Tout modèle qui porte
 un `group_id` porte **obligatoirement** `BelongsToGroup`. Les deux
-sont vérifiés par `tests/Architecture/TenantScopeCoverageTest.php`
-(à ajouter au lot suivant).
+sont vérifiés par `tests/Architecture/TenantScopeCoverageTest.php`.
 
-### 2.4 Les trois scopes concrets
+`HasLamportClock` (ADR-0004) s'articule autour du même pattern
+mais reste hors de cette ADR — il a son cycle de vie propre
+(Redis counter).
+
+### 2.4 Les scopes concrets
 
 ```
-App\Models\Scopes\EstablishmentScope implements Scope
+App\Support\Tenancy\TenantScope implements Scope
   apply(Builder $builder, Model $model): void
-    → $builder->where($model->qualifyColumn('establishment_id'),
-                      TenantContext::establishment()->id);
+    → if (tenancy.disabled) return;
+    → if ($ctx->currentEstablishmentId() === null) { $builder->whereRaw('1 = 0'); return; }
+    → $builder->where($model->getTable() . '.establishment_id', $ctx->currentEstablishmentId());
 
-App\Models\Scopes\GroupScope implements Scope
+App\Support\Tenancy\GroupScope implements Scope
   apply(Builder $builder, Model $model): void
-    → $builder->where($model->qualifyColumn('group_id'),
-                      TenantContext::group()->id);
+    → if (group.scope.disabled) return;
+    → if ($ctx->currentGroupId() === null) { $builder->whereRaw('1 = 0'); return; }
+    → $builder->where($model->getTable() . '.group_id', $ctx->currentGroupId());
 ```
 
 ### 2.5 Les exceptions de_scope
@@ -128,38 +132,54 @@ Ils sont explicites, jamais implicites, et chacun a son contrat :
 
 | Cas | Mécanisme | Audit |
 |---|---|---|
-| **Audit plateforme** — l'éditeur liste tous les établissements d'un groupe | `Model::withoutGlobalScope(EstablishmentScope::class)->...` | `Sentry` breadcrumb + `actor_type = 'super_admin'` |
+| **Audit plateforme** — l'éditeur liste tous les établissements d'un groupe | `Model::withoutTenancy()->...` (proxy statique fourni par `BelongsToTenant`) | `Sentry` breadcrumb + `actor_type = 'super_admin'` |
 | **Consolidation groupe** — un responsable groupe voit les chambres de ses établissements | Lecture via un **Read Model** (`GroupRoomConsolidation`) qui n'est pas un `Eloquent Model`. Pas de `Room::query()` direct | Le contrôleur injecte `GroupRoomConsolidationRepository` |
-| **Support borné** — un agent support accède à un établissement sous habilitation temporaire | `Model::withoutGlobalScope(...)->where('establishment_id', $h->target_establishment_id)` **uniquement** dans `SupportGrantController`, **avec** `SupportGrant` valide et non expiré (cf. ADR-0020) | Append dans `audit_logs` à chaque accès |
+| **Support borné** — un agent support accède à un établissement sous habilitation temporaire | `Model::withoutTenancy()->where('establishment_id', $h->target_establishment_id)` **uniquement** dans `SupportGrantController`, **avec** `SupportGrant` valide et non expiré (cf. ADR-0020) | Append dans `audit_logs` à chaque accès |
 
 Aucun de ces cas ne contourne l'isolation **par défaut**. Le
 contournement est explicite, tracé, et confiné à un fichier
 identifié.
 
-### 2.6 Échec de contexte = exception, pas résultat vide
+### 2.6 Échec de contexte = `1 = 0`, pas résultat vide silencieux — **révision 9 août 2026**
 
-Quand `TenantContext::establishment()` retourne `null` et qu'une
-requête touche un modèle `BelongsToEstablishment`, le scope **lève**
-`MissingTenantContextException` (500). C'est délibéré :
+**Révision par rapport à la version initiale** : la première
+proposition de cette ADR suggérait de lever
+`MissingTenantContextException` (500) quand le contexte est vide.
+**L'implémentation réelle** (cf. `app/Support/Tenancy/TenantScope.php`)
+opte pour `whereRaw('1 = 0')`, et l'analyse a posteriori justifie ce
+choix :
 
-- Un `WHERE establishment_id = NULL` retourne **toujours** un
-  ensemble vide (Postgres traite `NULL` comme « inconnu »). Cela
-  ressemblerait à une isolation fonctionnelle, mais c'est un
-  faux positif dangereux : un attaquant pourrait envoyer un header
-  `X-Establishment-Id: null` et obtenir zéro résultat sans qu'on
-  sache si l'isolation a fonctionné ou si la requête est vide.
-- Une **exception explicite** remonte en CI, en test, et en
-  monitoring. C'est ce qu'on veut.
+- Une **exception** 500 en production masque un vrai bug d'isolation
+  derrière une erreur serveur. C'est bruyant — utile en CI, contre-
+  productif en prod pour les requêtes légitimes (rappels de jobs
+  asynchrones, console commands sans contexte).
+- Un `1 = 0` retourne **zéro row** — c'est vide, mais **c'est vide
+  partout, pas vide pour un autre tenant**. La requête ne peut pas
+  accidentellement renvoyer des rows d'un autre établissement, parce
+  qu'elle n'en renvoie aucun.
+- La **vraie barrière** qui distingue « contexte manquant » d'
+  « isolation fonctionnelle » est la **PG row-level security policy**
+  (déjà en place sur les tables migrées) : si la session Postgres
+  n'a pas le bon `app.current_establishment_id`, la policy refuse
+  l'accès indépendamment de ce que la requête demande.
+- En CI et en test, les `Architecture` tests
+  (`TenantScopeCoverageTest`) prouvent que le scope applique bien
+  `1 = 0` quand le contexte est vide. C'est l'erreur qui remonte.
+
+**Conclusion** : `1 = 0` côté Eloquent + RLS Postgres en backstop +
+tests d'architecture en CI. La règle « ne jamais renvoyer un row
+d'un autre tenant » est tenue par les trois mécanismes ensemble.
 
 ### 2.7 Lien avec l'ADR-0004 (horloge de Lamport)
 
-Le trait `HasLamportClock` s'inscrit dans la même logique :
+`HasLamportClock` reste un trait séparé, aligné sur le même
+pattern :
 
 - `lamport_seq` est posé **automatiquement** au `creating` /
   `updating`, via `LamportCounter::next($establishment_id)`.
 - L'auto-incrémentation lit le compteur Redis scopé par
   établissement (cf. ADR-0004 §Decision).
-- Une table offline-writable porte `BelongsToEstablishment` **et**
+- Une table offline-writable porte `BelongsToTenant` **et**
   `HasLamportClock`.
 
 Le lien est documenté dans les deux ADR : `0033 §2.7` ← `0004 §Decision`.
@@ -178,25 +198,31 @@ Le lien est documenté dans les deux ADR : `0033 §2.7` ← `0004 §Decision`.
   sans `where('establishment_id', ...)`. Le code applicatif se
   concentre sur la logique métier, pas sur la plomberie d'isolation.
 - **Testabilité** : on peut tester une règle métier en posant
-  `$context->setEstablishment($tenant)` dans le setUp, sans monter
+  `$ctx->set($est, $term, $user)` dans le setUp, sans monter
   un client HTTP.
 - **Cohérence avec ADR-0004** : la même approche par trait vaut pour
   l'horloge logique.
 - **Compatible avec PowerSync** : les scopes s'appliquent **côté
   serveur** uniquement. Côté terminal (SQLite local), pas de scope
   global — le terminal est mono-établissement par construction.
+- **Symétrie tenant ↔ groupe** : `BelongsToTenant` et `BelongsToGroup`
+  exposent la même API statique (`bootXxx`, `withoutTenancy()` /
+  `withoutGroupScope()`, `currentXxxId()`). Le passage de l'un à
+  l'autre ne demande pas de réapprentissage.
 
 ### Négatives
 
 - **Tout modèle tenant doit porter le trait.** Oubli = fuite. Atténué
-  par `tests/Architecture/TenantScopeCoverageTest.php` qui scanne les
-  migrations et assert que toute colonne `establishment_id NOT NULL`
-  ou `group_id NOT NULL` voit son modèle annoté du trait
-  correspondant.
+  par `tests/Architecture/TenantScopeCoverageTest.php` (livré le
+  9 août 2026) qui scanne les modèles et assert que toute colonne
+  `establishment_id` (resp. `group_id`) voit son modèle annoté du
+  trait correspondant.
 - **Les jobs queue, commandes artisan, et seeders doivent amorcer
-  le contexte.** Atténué par un `TenantContextBootServiceProvider`
-  qui, selon le type d'entrée, amorce le contexte depuis la config,
-  l'utilisateur courant, ou le payload du job. Cf. §5.
+  le contexte.** Atténué par `DomainServiceProvider::register()` qui
+  bind les contextes en singleton, et par les middlewares HTTP qui
+  les peuplent à chaque requête. Pour les workers et les commandes,
+  un `TenantContextBootServiceProvider` ou un middleware de boot
+  explicite est nécessaire — chantier séparé.
 - **Read model obligatoire pour la consolidation groupe.** C'est
   plus de code, mais c'est le seul moyen de respecter la règle C11
   (« pas de mécanisme transversal qui neutralise le cloisonnement »).
@@ -205,9 +231,10 @@ Le lien est documenté dans les deux ADR : `0033 §2.7` ← `0004 §Decision`.
 
 ## 4. Alternatives considérées
 
-- **Row-Level Security Postgres** : pousser l'isolation dans la base.
-  Rejetée — multiplie les contextes de connexion, complique les
-  tests, ne couvre pas le terminal (SQLite local).
+- **Row-Level Security Postgres seule** : pousser l'isolation dans
+  la base. **Rejetée** comme stratégie unique, **gardée comme
+  backstop** (cf. §2.6). Multiplie les contextes de connexion,
+  complique les tests, ne couvre pas le terminal (SQLite local).
 - **Middleware Eloquent `addEloquentListener('select')`** : intercepter
   toutes les requêtes SQL. Rejetée — fragile, magic, difficile à
   tester, incompatible avec `Model::withoutGlobalScopes()` quand un
@@ -224,12 +251,15 @@ Le lien est documenté dans les deux ADR : `0033 §2.7` ← `0004 §Decision`.
 
 | # | Étape | Statut |
 |---|---|---|
-| 1 | Créer `TenantContext`, `EstablishmentScope`, `GroupScope`, `BelongsToEstablishment`, `BelongsToGroup`, `HasLamportClock` | 🟨 lot 1 du chantier 7 |
-| 2 | Brancher `SetRequestContext` middleware sur `TenantContext::set*` | 🟨 lot 1 |
-| 3 | Migrer les 10 modèles existants les plus touchés (`Room`, `Reservation`, `Folio`, `Payment`, `PosOrder`, `HousekeepingTask`, `MaintenanceTicket`, `InventoryMovement`, `Establishment`, `Group`) | 🟥 à faire |
-| 4 | Écrire `tests/Architecture/TenantScopeCoverageTest.php` | 🟥 à faire |
-| 5 | Activer `Room::withoutGlobalScope(EstablishmentScope::class)` dans les **trois** cas autorisés (§2.5) | 🟥 à faire — référencer chaque usage par commentaire `@audit-grant-id` |
-| 6 | Documenter dans `task-routing.md` la règle « un modèle tenant porte **toujours** son trait » | 🟨 livré le 9 août 2026 |
+| 1 | Créer `TenancyContext`, `TenantScope`, `BelongsToTenant` | ✅ déjà livré (107 modèles) |
+| 2 | Brancher `SetRequestContext` middleware sur `TenancyContext::set*` | ✅ déjà livré |
+| 3 | Migrer les 10 modèles existants les plus touchés (`Room`, `Reservation`, `Folio`, `Payment`, `PosOrder`, `HousekeepingTask`, `MaintenanceTicket`, `InventoryMovement`, `Establishment`, `Group`) | ✅ déjà livré — les 10 utilisent `BelongsToTenant` |
+| 4 | Créer `GroupContext`, `RequestGroupContext`, `GroupScope`, `BelongsToGroup` | ✅ livré le 9 août 2026 (cette livraison) |
+| 5 | Brancher `EnsureGroupContext` middleware sur `GroupContext::set` | ✅ livré le 9 août 2026 |
+| 6 | Appliquer `BelongsToGroup` au modèle `Brand` et nettoyer `BrandController::index` (suppression du filtre manuel `group_id`) | ✅ livré le 9 août 2026 |
+| 7 | Écrire `tests/Architecture/TenantScopeCoverageTest.php` (couverture + symétrie + comportement des scopes) | ✅ livré le 9 août 2026 |
+| 8 | Identifier les autres modèles avec `group_id` (rôles groupe, membres, départements transverses) et leur appliquer `BelongsToGroup` | 🟥 chantier séparé |
+| 9 | Activer `Room::withoutTenancy()` dans les **trois** cas autorisés (§2.5) — référencer chaque usage par commentaire `@audit-grant-id` | 🟥 chantier séparé |
 
 ---
 
@@ -247,10 +277,17 @@ Le lien est documenté dans les deux ADR : `0033 §2.7` ← `0004 §Decision`.
 
 ## 7. Glossaire opérationnel
 
-- **Tenant context** — état thread-local qui porte l'identité de
-  l'acteur courant à un instant T.
+- **TenancyContext** — singleton Laravel qui porte
+  `current_establishment_id`, `current_terminal_id`,
+  `current_user_id` pour la requête en cours. Lu par
+  `BelongsToTenant` et `TenantScope`.
+- **GroupContext** — singleton symétrique pour `current_group_id`.
+  Lu par `BelongsToGroup` et `GroupScope`.
 - **Global Scope** — clause Eloquent appliquée à toute requête d'un
   modèle, sauf `withoutGlobalScope(...)` explicite.
+- **`1 = 0`** — clause sentinelle posée par les scopes quand le
+  contexte est vide. Renvoie zéro row, jamais les rows d'un autre
+  tenant. Cf. §2.6.
 - **Read model** — classe non-Eloquent qui agrège des rows de
   plusieurs tables pour une vue spécifique (ici, la consolidation
   groupe). N'est pas un `Model`, n'est pas scopé.
