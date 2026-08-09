@@ -35,7 +35,7 @@ final class RoomApiTest extends TestCase
         Room::factory()->count(3)->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->getJson('/api/v1/rooms');
+            ->getJson('/api/v1/establishment/rooms');
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -55,7 +55,7 @@ final class RoomApiTest extends TestCase
         Room::factory()->clean()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->getJson('/api/v1/rooms?status=OCCUPIED');
+            ->getJson('/api/v1/establishment/rooms?status=OCCUPIED');
 
         $response->assertOk();
         $data = $response->json('data');
@@ -69,7 +69,7 @@ final class RoomApiTest extends TestCase
         $room = Room::factory()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->getJson("/api/v1/rooms/{$room->id}");
+            ->getJson("/api/v1/establishment/rooms/{$room->id}");
 
         $response->assertOk()
             ->assertJsonPath('data.id', $room->id)
@@ -89,7 +89,7 @@ final class RoomApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/rooms', $payload);
+            ->postJson('/api/v1/establishment/rooms', $payload);
 
         $response->assertCreated()
             ->assertJsonPath('data.number', '301')
@@ -107,7 +107,7 @@ final class RoomApiTest extends TestCase
         $room = Room::factory()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->patchJson("/api/v1/rooms/{$room->id}", [
+            ->patchJson("/api/v1/establishment/rooms/{$room->id}", [
                 'number' => '999',
                 'floor' => 10,
             ]);
@@ -123,7 +123,7 @@ final class RoomApiTest extends TestCase
         $room = Room::factory()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->deleteJson("/api/v1/rooms/{$room->id}");
+            ->deleteJson("/api/v1/establishment/rooms/{$room->id}");
 
         $response->assertNoContent();
         $this->assertSoftDeleted('rooms', ['id' => $room->id]);
@@ -137,7 +137,7 @@ final class RoomApiTest extends TestCase
         $room = Room::factory()->clean()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->postJson("/api/v1/rooms/{$room->id}/status", [
+            ->postJson("/api/v1/establishment/rooms/{$room->id}/status", [
                 'status' => 'OCCUPIED',
                 'reason' => 'Guest arrival',
             ]);
@@ -159,7 +159,7 @@ final class RoomApiTest extends TestCase
         $room = Room::factory()->clean()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->postJson("/api/v1/rooms/{$room->id}/status", [
+            ->postJson("/api/v1/establishment/rooms/{$room->id}/status", [
                 'status' => 'INVALID_STATUS',
             ]);
 
@@ -172,7 +172,7 @@ final class RoomApiTest extends TestCase
         $room = Room::factory()->clean()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->postJson("/api/v1/rooms/{$room->id}/block", [
+            ->postJson("/api/v1/establishment/rooms/{$room->id}/block", [
                 'blocked_status' => 'BLOCKED_MAINTENANCE',
                 'reason' => 'Plumbing work',
                 'blocked_until' => now()->addDays(3)->toIso8601String(),
@@ -189,7 +189,7 @@ final class RoomApiTest extends TestCase
         $room = Room::factory()->maintenance()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->postJson("/api/v1/rooms/{$room->id}/unblock");
+            ->postJson("/api/v1/establishment/rooms/{$room->id}/unblock");
 
         $response->assertOk()
             ->assertJsonPath('data.status', 'VACANT_CLEAN')
@@ -202,7 +202,7 @@ final class RoomApiTest extends TestCase
         $room = Room::factory()->maintenance()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->postJson("/api/v1/rooms/{$room->id}/unblock?target_status=VACANT_DIRTY");
+            ->postJson("/api/v1/establishment/rooms/{$room->id}/unblock?target_status=VACANT_DIRTY");
 
         $response->assertOk()
             ->assertJsonPath('data.status', 'VACANT_DIRTY');
@@ -218,7 +218,7 @@ final class RoomApiTest extends TestCase
         Room::factory()->dirty()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->getJson('/api/v1/rooms-rack');
+            ->getJson('/api/v1/establishment/rooms-rack');
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -243,7 +243,7 @@ final class RoomApiTest extends TestCase
         Room::factory()->inBuilding('B')->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->getJson('/api/v1/rooms-rack?building=A');
+            ->getJson('/api/v1/establishment/rooms-rack?building=A');
 
         $response->assertOk();
         $data = $response->json('data');
@@ -263,7 +263,7 @@ final class RoomApiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->user)
-            ->getJson("/api/v1/rooms/{$room->id}/history");
+            ->getJson("/api/v1/establishment/rooms/{$room->id}/history");
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -298,7 +298,7 @@ final class RoomApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/sync/rooms', $payload);
+            ->postJson('/api/v1/establishment/sync/rooms', $payload);
 
         $response->assertOk()
             ->assertJsonPath('data.synced', 1)
@@ -334,7 +334,7 @@ final class RoomApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/sync/rooms', $payload);
+            ->postJson('/api/v1/establishment/sync/rooms', $payload);
 
         $response->assertOk()
             ->assertJsonPath('data.synced', 1);
@@ -367,7 +367,7 @@ final class RoomApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/sync/rooms', $payload);
+            ->postJson('/api/v1/establishment/sync/rooms', $payload);
 
         $response->assertOk();
 
@@ -380,7 +380,7 @@ final class RoomApiTest extends TestCase
     public function sync_rejects_batch_without_rooms(): void
     {
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/sync/rooms', []);
+            ->postJson('/api/v1/establishment/sync/rooms', []);
 
         $response->assertUnprocessable();
     }
@@ -388,17 +388,17 @@ final class RoomApiTest extends TestCase
     #[Test]
     public function unauthenticated_request_returns_401(): void
     {
-        $this->getJson('/api/v1/rooms')->assertUnauthorized();
-        $this->postJson('/api/v1/rooms', [])->assertUnauthorized();
-        $this->getJson('/api/v1/rooms-rack')->assertUnauthorized();
-        $this->postJson('/api/v1/sync/rooms', [])->assertUnauthorized();
+        $this->getJson('/api/v1/establishment/rooms')->assertUnauthorized();
+        $this->postJson('/api/v1/establishment/rooms', [])->assertUnauthorized();
+        $this->getJson('/api/v1/establishment/rooms-rack')->assertUnauthorized();
+        $this->postJson('/api/v1/establishment/sync/rooms', [])->assertUnauthorized();
     }
 
     #[Test]
     public function store_validates_required_fields(): void
     {
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/rooms', []);
+            ->postJson('/api/v1/establishment/rooms', []);
 
         $response->assertUnprocessable()
             ->assertJsonValidationErrors(['number']);

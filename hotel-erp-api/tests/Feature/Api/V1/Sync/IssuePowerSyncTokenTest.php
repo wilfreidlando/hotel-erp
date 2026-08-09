@@ -14,7 +14,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * Smoke tests for `POST /api/v1/sync/token`.
+ * Smoke tests for `POST /api/v1/establishment/sync/token`.
  *
  * Verifies the contract documented in
  * `App\Http\Controllers\Api\V1\Sync\IssuePowerSyncTokenController`:
@@ -36,7 +36,7 @@ final class IssuePowerSyncTokenTest extends TestCase
     #[Test]
     public function issue_token_requires_authentication(): void
     {
-        $response = $this->postJson('/api/v1/sync/token');
+        $response = $this->postJson('/api/v1/establishment/sync/token');
 
         $response->assertStatus(401);
         $response->assertJsonStructure(['data', 'errors']);
@@ -66,7 +66,7 @@ final class IssuePowerSyncTokenTest extends TestCase
 
         $token = $this->loginAndGetToken($user);
         $response = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->postJson('/api/v1/sync/token');
+            ->postJson('/api/v1/establishment/sync/token');
 
         $response->assertStatus(200);
         $response->assertJsonStructure([
@@ -125,7 +125,7 @@ final class IssuePowerSyncTokenTest extends TestCase
         $response = $this->withHeaders([
             'Authorization' => "Bearer {$token}",
             'X-Establishment-Id' => $estA->id,
-        ])->postJson('/api/v1/sync/token');
+        ])->postJson('/api/v1/establishment/sync/token');
 
         $response->assertStatus(200);
         $this->assertSame($estA->id, $response->json('data.establishment_id'));

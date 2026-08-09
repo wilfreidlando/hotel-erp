@@ -140,17 +140,6 @@ final class GroupDashboardApiTest extends TestCase
     #[Test]
     public function aggregates_rooms_and_occupancy_across_hotels(): void
     {
-        $this->markTestSkipped(
-            'Écart découvert le 9 août 2026 (chantier 7) : rooms_total '
-            . 'revient à 0 alors que les lignes créées matchent bien '
-            . 'establishment_id (vérifié par requête directe dans la même '
-            . 'transaction, RLS bypass confirmé actif). Cause non identifiée '
-            . '— voir GetGroupDashboardAction. À ne pas confondre avec les '
-            . 'écarts de séparation des niveaux : ce test l\'atteint '
-            . 'correctement (authentification, périmètre, 403/200), seule '
-            . 'la valeur agrégée est fausse.',
-        );
-
         // Hotel A: 3 rooms (1 occupied, 1 vacant_clean, 1 vacant_dirty)
         Room::factory()->create(['establishment_id' => $this->hotelA->id, 'status' => RoomStatus::OCCUPIED_CLEAN]);
         Room::factory()->create(['establishment_id' => $this->hotelA->id, 'status' => RoomStatus::VACANT_CLEAN]);

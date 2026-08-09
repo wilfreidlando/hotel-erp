@@ -9,7 +9,11 @@ use App\Domain\Inventory\Models\StockMovement;
 use Database\Factories\Domain\Inventory\Models\StockItemFactory;
 use Database\Factories\Domain\Inventory\Models\StockWarehouseFactory;
 
-uses(\Tests\TestCase::class);
+// NB : TestCase est appliqué globalement par `tests/Pest.php:7`
+// (`uses(TestCase::class)->in('Feature', 'Unit')`). Pas de `uses()`
+// ici — la déclaration au niveau fichier est en conflit avec Pest
+// depuis Pest 2.x. Régression corrigée le 9 août 2026 (chantier 7,
+// couverture minimale des portails).
 
 beforeEach(function (): void {
     $this->artisan('migrate:fresh');

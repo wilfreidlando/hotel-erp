@@ -20,7 +20,7 @@ use Tests\TestCase;
 
 /**
  * Feature tests for the customer-facing support API (Sprint 6B-3
- * — POST /api/v1/support/tickets, GET, reply).
+ * — POST /api/v1/establishment/support/tickets, GET, reply).
  */
 final class SupportTicketApiTest extends TestCase
 {
@@ -54,7 +54,7 @@ final class SupportTicketApiTest extends TestCase
         Event::fake();
 
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson('/api/v1/support/tickets', [
+            ->postJson('/api/v1/establishment/support/tickets', [
                 'establishment_id' => $this->establishment->id,
                 'subject' => 'Impossible d\'ouvrir une réservation',
                 'body' => "Bonjour, depuis ce matin je n'arrive plus à créer de réservation. Pouvez-vous m'aider ?",
@@ -87,7 +87,7 @@ final class SupportTicketApiTest extends TestCase
     public function create_validates_required_fields(): void
     {
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson('/api/v1/support/tickets', []);
+            ->postJson('/api/v1/establishment/support/tickets', []);
 
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['subject', 'body', 'category']);
@@ -97,7 +97,7 @@ final class SupportTicketApiTest extends TestCase
     public function create_rejects_unknown_category(): void
     {
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson('/api/v1/support/tickets', [
+            ->postJson('/api/v1/establishment/support/tickets', [
                 'establishment_id' => $this->establishment->id,
                 'subject' => 'Test',
                 'body' => 'Body long enough to pass validation here.',
@@ -111,7 +111,7 @@ final class SupportTicketApiTest extends TestCase
     #[Test]
     public function unauthenticated_cannot_open_a_ticket(): void
     {
-        $response = $this->postJson('/api/v1/support/tickets', [
+        $response = $this->postJson('/api/v1/establishment/support/tickets', [
             'subject' => 'Test',
             'body' => 'Body long enough to pass validation here.',
             'category' => 'bug',
@@ -132,7 +132,7 @@ final class SupportTicketApiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson("/api/v1/support/tickets/{$ticket->id}/messages", [
+            ->postJson("/api/v1/establishment/support/tickets/{$ticket->id}/messages", [
                 'body' => 'Voici les logs en pièce jointe.',
             ]);
 
@@ -151,7 +151,7 @@ final class SupportTicketApiTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->owner, 'sanctum')
-            ->postJson("/api/v1/support/tickets/{$ticket->id}/messages", [
+            ->postJson("/api/v1/establishment/support/tickets/{$ticket->id}/messages", [
                 'body' => 'Encore une question...',
             ]);
 

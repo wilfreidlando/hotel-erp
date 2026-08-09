@@ -31,16 +31,16 @@ describe('Integration API', function (): void {
         ]);
     });
 
-    describe('GET /api/v1/integrations', function (): void {
+    describe('GET /api/v1/establishment/integrations', function (): void {
         it('returns 401 for unauthenticated requests', function (): void {
-            $response = getJson('/api/v1/integrations');
+            $response = getJson('/api/v1/establishment/integrations');
             $response->assertStatus(401);
         });
 
         it('returns empty list for establishment with no integrations', function (): void {
             Sanctum::actingAs($this->user);
 
-            $response = getJson('/api/v1/integrations');
+            $response = getJson('/api/v1/establishment/integrations');
 
             $response->assertStatus(200)
                 ->assertJsonPath('data', []);
@@ -56,7 +56,7 @@ describe('Integration API', function (): void {
                 ->stripe()
                 ->create(['establishment_id' => $this->establishment->id]);
 
-            $response = getJson('/api/v1/integrations?type=payment_stripe');
+            $response = getJson('/api/v1/establishment/integrations?type=payment_stripe');
 
             $response->assertStatus(200);
             $data = $response->json('data');
@@ -76,7 +76,7 @@ describe('Integration API', function (): void {
                 'status' => IntegrationStatus::FAILED,
             ]);
 
-            $response = getJson('/api/v1/integrations?status=active');
+            $response = getJson('/api/v1/establishment/integrations?status=active');
 
             $response->assertStatus(200);
             $data = $response->json('data');
@@ -84,7 +84,7 @@ describe('Integration API', function (): void {
         });
     });
 
-    describe('POST /api/v1/integrations', function (): void {
+    describe('POST /api/v1/establishment/integrations', function (): void {
         it('registers a new integration', function (): void {
             Sanctum::actingAs($this->user);
 
@@ -100,7 +100,7 @@ describe('Integration API', function (): void {
                 ],
             ];
 
-            $response = postJson('/api/v1/integrations', $payload);
+            $response = postJson('/api/v1/establishment/integrations', $payload);
 
             $response->assertStatus(201)
                 ->assertJsonPath('data.name', 'Stripe Production')
@@ -110,7 +110,7 @@ describe('Integration API', function (): void {
         it('validates required name and type', function (): void {
             Sanctum::actingAs($this->user);
 
-            $response = postJson('/api/v1/integrations', []);
+            $response = postJson('/api/v1/establishment/integrations', []);
 
             $response->assertStatus(422)
                 ->assertJsonValidationErrors(['name', 'type']);
@@ -119,7 +119,7 @@ describe('Integration API', function (): void {
         it('validates enum for type', function (): void {
             Sanctum::actingAs($this->user);
 
-            $response = postJson('/api/v1/integrations', [
+            $response = postJson('/api/v1/establishment/integrations', [
                 'name' => 'Test',
                 'type' => 'invalid_type',
             ]);
@@ -139,7 +139,7 @@ describe('Integration API', function (): void {
                 ],
             ];
 
-            $response = postJson('/api/v1/integrations', $payload);
+            $response = postJson('/api/v1/establishment/integrations', $payload);
 
             $response->assertStatus(201);
             $json = $response->json();
@@ -149,7 +149,7 @@ describe('Integration API', function (): void {
         });
     });
 
-    describe('GET /api/v1/integrations/{id}', function (): void {
+    describe('GET /api/v1/establishment/integrations/{id}', function (): void {
         it('returns integration detail with masked config', function (): void {
             Sanctum::actingAs($this->user);
 
@@ -159,7 +159,7 @@ describe('Integration API', function (): void {
             ]);
             IntegrationConfig::factory()->forIntegration($integration)->create();
 
-            $response = getJson('/api/v1/integrations/' . $integration->id);
+            $response = getJson('/api/v1/establishment/integrations/' . $integration->id);
 
             $response->assertStatus(200)
                 ->assertJsonPath('data.id', $integration->id)
@@ -179,13 +179,13 @@ describe('Integration API', function (): void {
         it('returns 404 for non-existent integration', function (): void {
             Sanctum::actingAs($this->user);
 
-            $response = getJson('/api/v1/integrations/00000000-0000-0000-0000-000000000000');
+            $response = getJson('/api/v1/establishment/integrations/00000000-0000-0000-0000-000000000000');
 
             $response->assertStatus(404);
         });
     });
 
-    describe('DELETE /api/v1/integrations/{id}', function (): void {
+    describe('DELETE /api/v1/establishment/integrations/{id}', function (): void {
         it('deactivates an integration', function (): void {
             Sanctum::actingAs($this->user);
 
@@ -193,7 +193,7 @@ describe('Integration API', function (): void {
                 'establishment_id' => $this->establishment->id,
             ]);
 
-            $response = deleteJson('/api/v1/integrations/' . $integration->id, [
+            $response = deleteJson('/api/v1/establishment/integrations/' . $integration->id, [
                 'reason' => 'manual',
             ]);
 
@@ -202,7 +202,7 @@ describe('Integration API', function (): void {
         });
     });
 
-    describe('POST /api/v1/integrations/{id}/test', function (): void {
+    describe('POST /api/v1/establishment/integrations/{id}/test', function (): void {
         it('returns connection test result without 500', function (): void {
             Sanctum::actingAs($this->user);
 
@@ -211,7 +211,7 @@ describe('Integration API', function (): void {
             ]);
             IntegrationConfig::factory()->forIntegration($integration)->create();
 
-            $response = postJson('/api/v1/integrations/' . $integration->id . '/test');
+            $response = postJson('/api/v1/establishment/integrations/' . $integration->id . '/test');
 
             // Either success or failure is acceptable — no 500
             $response->assertStatus(200)
@@ -227,7 +227,7 @@ describe('Integration API', function (): void {
                 'establishment_id' => $this->establishment->id,
             ]);
 
-            $response = postJson('/api/v1/integrations/' . $integration->id . '/test');
+            $response = postJson('/api/v1/establishment/integrations/' . $integration->id . '/test');
 
             $response->assertStatus(200)
                 ->assertJsonPath('data.success', false)
@@ -235,7 +235,7 @@ describe('Integration API', function (): void {
         });
     });
 
-    describe('GET /api/v1/integrations/{id}/incidents', function (): void {
+    describe('GET /api/v1/establishment/integrations/{id}/incidents', function (): void {
         it('returns incident log for the integration', function (): void {
             Sanctum::actingAs($this->user);
 
@@ -250,7 +250,7 @@ describe('Integration API', function (): void {
                 'establishment_id' => $this->establishment->id,
             ]);
 
-            $response = getJson('/api/v1/integrations/' . $integration->id . '/incidents');
+            $response = getJson('/api/v1/establishment/integrations/' . $integration->id . '/incidents');
 
             $response->assertStatus(200);
             $data = $response->json('data');

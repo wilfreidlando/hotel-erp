@@ -64,9 +64,9 @@ final class ReservationApiTest extends TestCase
     #[Test]
     public function unauthenticated_request_returns_401(): void
     {
-        $this->getJson('/api/v1/reservations')->assertUnauthorized();
-        $this->postJson('/api/v1/reservations', [])->assertUnauthorized();
-        $this->postJson('/api/v1/reservations/quote', [])->assertUnauthorized();
+        $this->getJson('/api/v1/establishment/reservations')->assertUnauthorized();
+        $this->postJson('/api/v1/establishment/reservations', [])->assertUnauthorized();
+        $this->postJson('/api/v1/establishment/reservations/quote', [])->assertUnauthorized();
     }
 
     #[Test]
@@ -77,7 +77,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->getJson('/api/v1/reservations')
+            ->getJson('/api/v1/establishment/reservations')
             ->assertOk()
             ->assertJsonStructure([
                 'data' => [
@@ -103,7 +103,7 @@ final class ReservationApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/reservations', $payload);
+            ->postJson('/api/v1/establishment/reservations', $payload);
 
         $response->assertCreated()
             ->assertJsonPath('data.reference', 'RES-2026-00001')
@@ -122,7 +122,7 @@ final class ReservationApiTest extends TestCase
     public function store_validates_required_fields(): void
     {
         $this->actingAs($this->user)
-            ->postJson('/api/v1/reservations', [])
+            ->postJson('/api/v1/establishment/reservations', [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['reference', 'guest_full_name', 'check_in_date', 'check_out_date']);
     }
@@ -139,8 +139,8 @@ final class ReservationApiTest extends TestCase
             'idempotency_key' => $idem,
         ];
 
-        $first = $this->actingAs($this->user)->postJson('/api/v1/reservations', $payload);
-        $second = $this->actingAs($this->user)->postJson('/api/v1/reservations', $payload);
+        $first = $this->actingAs($this->user)->postJson('/api/v1/establishment/reservations', $payload);
+        $second = $this->actingAs($this->user)->postJson('/api/v1/establishment/reservations', $payload);
 
         $first->assertCreated();
         $second->assertCreated();
@@ -157,7 +157,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->postJson("/api/v1/reservations/{$reservation->id}/confirm")
+            ->postJson("/api/v1/establishment/reservations/{$reservation->id}/confirm")
             ->assertOk()
             ->assertJsonPath('data.status', 'CONFIRMED');
 
@@ -174,7 +174,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->postJson("/api/v1/reservations/{$reservation->id}/cancel", [
+            ->postJson("/api/v1/establishment/reservations/{$reservation->id}/cancel", [
                 'reason' => 'Guest requested',
             ])
             ->assertOk()
@@ -190,7 +190,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->postJson("/api/v1/reservations/{$reservation->id}/no-show", [
+            ->postJson("/api/v1/establishment/reservations/{$reservation->id}/no-show", [
                 'reason' => 'Guest did not arrive',
             ])
             ->assertOk()
@@ -211,7 +211,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->postJson("/api/v1/reservations/{$reservation->id}/extend", [
+            ->postJson("/api/v1/establishment/reservations/{$reservation->id}/extend", [
                 'additional_nights' => 2,
             ])
             ->assertOk();
@@ -229,7 +229,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->postJson("/api/v1/reservations/{$reservation->id}/guarantee", [
+            ->postJson("/api/v1/establishment/reservations/{$reservation->id}/guarantee", [
                 'guarantee_type' => 'CARD',
                 'guarantee_reference' => 'tok_test_123',
             ])
@@ -263,7 +263,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->postJson('/api/v1/reservations/quote', [
+            ->postJson('/api/v1/establishment/reservations/quote', [
                 'rate_plan_id' => $plan->id,
                 'room_category_id' => $category->id,
                 'check_in_date' => '2026-08-01',
@@ -288,7 +288,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->getJson('/api/v1/reservations/availability?check_in_date=2026-08-01&check_out_date=2026-08-04')
+            ->getJson('/api/v1/establishment/reservations/availability?check_in_date=2026-08-01&check_out_date=2026-08-04')
             ->assertOk()
             ->assertJsonStructure([
                 'data' => [
@@ -316,7 +316,7 @@ final class ReservationApiTest extends TestCase
         ];
 
         $this->actingAs($this->user)
-            ->postJson('/api/v1/sync/reservations', $payload)
+            ->postJson('/api/v1/establishment/sync/reservations', $payload)
             ->assertOk()
             ->assertJsonPath('data.synced', 1)
             ->assertJsonPath('data.conflicts', 0)
@@ -355,7 +355,7 @@ final class ReservationApiTest extends TestCase
         ];
 
         $this->actingAs($this->user)
-            ->postJson('/api/v1/sync/reservations', $payload)
+            ->postJson('/api/v1/establishment/sync/reservations', $payload)
             ->assertOk()
             ->assertJsonPath('data.synced', 1);
 
@@ -391,7 +391,7 @@ final class ReservationApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/sync/reservations', $payload);
+            ->postJson('/api/v1/establishment/sync/reservations', $payload);
 
         $response->assertOk()
             ->assertJsonPath('data.synced', 0)
@@ -414,7 +414,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->getJson('/api/v1/guests/search?q=matching')
+            ->getJson('/api/v1/establishment/guests/search?q=matching')
             ->assertOk()
             ->assertJsonPath('meta.count', 2);
     }
@@ -428,7 +428,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->getJson('/api/v1/reservations/by-reference/RES-FINDABLE')
+            ->getJson('/api/v1/establishment/reservations/by-reference/RES-FINDABLE')
             ->assertOk()
             ->assertJsonPath('data.id', $reservation->id);
     }
@@ -441,7 +441,7 @@ final class ReservationApiTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->getJson("/api/v1/reservations/{$reservation->id}/audit")
+            ->getJson("/api/v1/establishment/reservations/{$reservation->id}/audit")
             ->assertOk()
             ->assertJsonStructure([
                 'data',

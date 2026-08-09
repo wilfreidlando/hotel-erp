@@ -47,7 +47,7 @@ describe('Tax API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->getJson('/api/v1/configuration/taxes');
+            ->getJson('/api/v1/establishment/configuration/taxes');
 
         $response->assertStatus(200)->assertJsonCount(3, 'data');
     });
@@ -56,7 +56,7 @@ describe('Tax API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->postJson('/api/v1/configuration/taxes', [
+            ->postJson('/api/v1/establishment/configuration/taxes', [
                 'name' => 'TVA 20%',
                 'code' => 'VAT20',
                 'type' => 'vat',
@@ -82,7 +82,7 @@ describe('Tax API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->patchJson("/api/v1/configuration/taxes/{$tax->id}", [
+            ->patchJson("/api/v1/establishment/configuration/taxes/{$tax->id}", [
                 'rate' => 0.2200,
                 'status' => 'inactive',
             ]);
@@ -98,7 +98,7 @@ describe('Tax API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->deleteJson("/api/v1/configuration/taxes/{$tax->id}");
+            ->deleteJson("/api/v1/establishment/configuration/taxes/{$tax->id}");
 
         $response->assertStatus(204);
         $this->assertSoftDeleted('taxes', ['id' => $tax->id]);
@@ -108,7 +108,7 @@ describe('Tax API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->getJson('/api/v1/configuration/taxes/00000000-0000-0000-0000-000000000000');
+            ->getJson('/api/v1/establishment/configuration/taxes/00000000-0000-0000-0000-000000000000');
 
         $response->assertStatus(404);
     });
@@ -130,7 +130,7 @@ describe('Currency API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->postJson('/api/v1/configuration/currencies', [
+            ->postJson('/api/v1/establishment/configuration/currencies', [
                 'code' => 'USD',
                 'name' => 'US Dollar',
                 'symbol' => '$',
@@ -154,7 +154,7 @@ describe('Currency API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->patchJson("/api/v1/configuration/currencies/{$currency->id}", [
+            ->patchJson("/api/v1/establishment/configuration/currencies/{$currency->id}", [
                 'is_base' => true,
             ]);
 
@@ -178,7 +178,7 @@ describe('RatePeriod API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->postJson('/api/v1/configuration/rate-periods', [
+            ->postJson('/api/v1/establishment/configuration/rate-periods', [
                 'name' => 'Haute saison',
                 'code' => 'HIGH_SUMMER',
                 'season' => 'high',
@@ -214,7 +214,7 @@ describe('DocumentTemplate API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->postJson('/api/v1/configuration/document-templates', [
+            ->postJson('/api/v1/establishment/configuration/document-templates', [
                 'name' => 'Facture FR',
                 'type' => 'invoice',
                 'language' => 'fr',
@@ -252,7 +252,7 @@ describe('EmailTemplate API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->postJson('/api/v1/configuration/email-templates', [
+            ->postJson('/api/v1/establishment/configuration/email-templates', [
                 'name' => 'Confirmation réservation',
                 'trigger' => 'reservation_created',
                 'subject' => 'Confirmation de réservation',
@@ -292,7 +292,7 @@ describe('Workflow API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->getJson('/api/v1/configuration/workflows');
+            ->getJson('/api/v1/establishment/configuration/workflows');
 
         $response->assertStatus(200)->assertJsonCount(2, 'data');
     });
@@ -301,7 +301,7 @@ describe('Workflow API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->postJson('/api/v1/configuration/workflows', [
+            ->postJson('/api/v1/establishment/configuration/workflows', [
                 'name' => 'Approbation remboursement',
                 'code' => 'WF_REFUND',
                 'entity_type' => 'App\\Domain\\Reservation\\Models\\Reservation',
@@ -331,7 +331,7 @@ describe('Workflow API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->postJson("/api/v1/configuration/workflows/{$workflow->id}/evaluate", [
+            ->postJson("/api/v1/establishment/configuration/workflows/{$workflow->id}/evaluate", [
                 'context' => ['amount' => 5000],
             ]);
 
@@ -348,7 +348,7 @@ describe('Workflow API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->patchJson("/api/v1/configuration/workflows/{$workflow->id}", [
+            ->patchJson("/api/v1/establishment/configuration/workflows/{$workflow->id}", [
                 'status' => 'active',
             ]);
 
@@ -361,7 +361,7 @@ describe('Workflow API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->deleteJson("/api/v1/configuration/workflows/{$workflow->id}");
+            ->deleteJson("/api/v1/establishment/configuration/workflows/{$workflow->id}");
 
         $response->assertStatus(204);
         $this->assertSoftDeleted('workflow_definitions', ['id' => $workflow->id]);
@@ -384,7 +384,7 @@ describe('RoleThreshold API', function (): void {
         actingAsAdmin();
 
         $response = $this->withHeader('X-Establishment-Id', $this->establishment->id)
-            ->postJson('/api/v1/configuration/role-thresholds', [
+            ->postJson('/api/v1/establishment/configuration/role-thresholds', [
                 'role_code' => 'reception',
                 'permission' => 'approve_refund',
                 'threshold_type' => 'amount',

@@ -45,7 +45,7 @@ final class RoomCategoryApiTest extends TestCase
         RoomCategory::factory()->count(3)->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->getJson('/api/v1/room-categories');
+            ->getJson('/api/v1/establishment/room-categories');
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -69,7 +69,7 @@ final class RoomCategoryApiTest extends TestCase
         RoomCategoryPhoto::factory()->create(['room_category_id' => $category->id]);
 
         $response = $this->actingAs($this->user)
-            ->getJson("/api/v1/room-categories/{$category->id}");
+            ->getJson("/api/v1/establishment/room-categories/{$category->id}");
 
         $response->assertOk()
             ->assertJsonPath('data.id', $category->id)
@@ -89,7 +89,7 @@ final class RoomCategoryApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/room-categories', $payload);
+            ->postJson('/api/v1/establishment/room-categories', $payload);
 
         $response->assertCreated()
             ->assertJsonPath('data.name', 'Suite Presidentielle')
@@ -104,7 +104,7 @@ final class RoomCategoryApiTest extends TestCase
         $category = RoomCategory::factory()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->patchJson("/api/v1/room-categories/{$category->id}", [
+            ->patchJson("/api/v1/establishment/room-categories/{$category->id}", [
                 'name' => 'Renamed Category',
                 'base_rate' => 199.99,
             ]);
@@ -125,7 +125,7 @@ final class RoomCategoryApiTest extends TestCase
         $category = RoomCategory::factory()->create(['establishment_id' => $this->establishment->id]);
 
         $response = $this->actingAs($this->user)
-            ->deleteJson("/api/v1/room-categories/{$category->id}");
+            ->deleteJson("/api/v1/establishment/room-categories/{$category->id}");
 
         $response->assertNoContent();
 
@@ -139,7 +139,7 @@ final class RoomCategoryApiTest extends TestCase
         RoomCategory::factory()->create(['establishment_id' => $this->establishment->id, 'status' => 'inactive']);
 
         $response = $this->actingAs($this->user)
-            ->getJson('/api/v1/room-categories?status=active');
+            ->getJson('/api/v1/establishment/room-categories?status=active');
 
         $response->assertOk();
         $data = $response->json('data');
@@ -154,7 +154,7 @@ final class RoomCategoryApiTest extends TestCase
         $equipment = Equipment::factory()->count(2)->create();
 
         $response = $this->actingAs($this->user)
-            ->postJson("/api/v1/room-categories/{$category->id}/equipment", [
+            ->postJson("/api/v1/establishment/room-categories/{$category->id}/equipment", [
                 'equipment_ids' => $equipment->pluck('id')->all(),
             ]);
 
@@ -166,7 +166,7 @@ final class RoomCategoryApiTest extends TestCase
     public function store_validates_required_fields(): void
     {
         $response = $this->actingAs($this->user)
-            ->postJson('/api/v1/room-categories', []);
+            ->postJson('/api/v1/establishment/room-categories', []);
 
         $response->assertUnprocessable()
             ->assertJsonValidationErrors(['name']);
@@ -175,7 +175,7 @@ final class RoomCategoryApiTest extends TestCase
     #[Test]
     public function unauthenticated_request_returns_401(): void
     {
-        $response = $this->getJson('/api/v1/room-categories');
+        $response = $this->getJson('/api/v1/establishment/room-categories');
 
         $response->assertUnauthorized();
     }

@@ -118,7 +118,7 @@ final class ReservationContractTest extends TestCase
     public function test_transfer_room_accepts_to_room_id_preferred(): void
     {
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/transfer",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/transfer",
             ['to_room_id' => $this->roomB->id, 'reason' => 'Noise complaint'],
             ['Authorization' => 'Bearer ' . $this->token()],
         );
@@ -131,7 +131,7 @@ final class ReservationContractTest extends TestCase
     public function test_transfer_room_accepts_new_room_id_legacy_alias(): void
     {
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/transfer",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/transfer",
             ['new_room_id' => $this->roomB->id, 'reason' => 'HVAC'],
             ['Authorization' => 'Bearer ' . $this->token()],
         );
@@ -144,7 +144,7 @@ final class ReservationContractTest extends TestCase
     public function test_transfer_room_returns_422_when_neither_field_provided(): void
     {
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/transfer",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/transfer",
             ['reason' => 'No room id'],
             ['Authorization' => 'Bearer ' . $this->token()],
         );
@@ -157,7 +157,7 @@ final class ReservationContractTest extends TestCase
     public function test_extend_stay_accepts_additional_nights(): void
     {
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/extend",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/extend",
             ['additional_nights' => 3],
             ['Authorization' => 'Bearer ' . $this->token()],
         );
@@ -172,7 +172,7 @@ final class ReservationContractTest extends TestCase
         $newCheckout = now()->addDays(5)->toDateString(); // +3 nights from original
 
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/extend",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/extend",
             ['new_check_out_date' => $newCheckout],
             ['Authorization' => 'Bearer ' . $this->token()],
         );
@@ -187,7 +187,7 @@ final class ReservationContractTest extends TestCase
     public function test_take_guarantee_accepts_guarantee_type_canonical(): void
     {
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/guarantee",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/guarantee",
             ['guarantee_type' => 'CARD', 'guarantee_reference' => 'tok_visa_123'],
             ['Authorization' => 'Bearer ' . $this->token()],
         );
@@ -202,7 +202,7 @@ final class ReservationContractTest extends TestCase
     public function test_take_guarantee_accepts_provider_reference_legacy_alias_as_deposit(): void
     {
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/guarantee",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/guarantee",
             ['provider_reference' => 'dep_slip_42'],
             ['Authorization' => 'Bearer ' . $this->token()],
         );
@@ -217,7 +217,7 @@ final class ReservationContractTest extends TestCase
     public function test_take_guarantee_returns_422_when_no_type_provided(): void
     {
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/guarantee",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/guarantee",
             [],
             ['Authorization' => 'Bearer ' . $this->token()],
         );

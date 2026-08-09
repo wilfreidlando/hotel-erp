@@ -116,7 +116,7 @@ final class CheckInOutContractTest extends TestCase
     public function test_check_in_opens_folio_assigns_room_and_transitions_status(): void
     {
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/check-in",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-in",
             ['room_id' => $this->room->id],
             ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
         );
@@ -143,14 +143,14 @@ final class CheckInOutContractTest extends TestCase
     {
         // First check-in.
         $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/check-in",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-in",
             ['room_id' => $this->room->id],
             ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
         )->assertOk();
 
         // Second call is a no-op.
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/check-in",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-in",
             ['room_id' => $this->room->id],
             ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
         );
@@ -165,7 +165,7 @@ final class CheckInOutContractTest extends TestCase
         $this->room->update(['status' => 'occupied_dirty']);
 
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/check-in",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-in",
             ['room_id' => $this->room->id],
             ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
         );
@@ -177,7 +177,7 @@ final class CheckInOutContractTest extends TestCase
     {
         // Check in.
         $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/check-in",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-in",
             ['room_id' => $this->room->id],
             ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
         )->assertOk();
@@ -199,7 +199,7 @@ final class CheckInOutContractTest extends TestCase
 
         // Check out is refused.
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/check-out",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-out",
             [],
             ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
         );
@@ -212,7 +212,7 @@ final class CheckInOutContractTest extends TestCase
     {
         // Check in.
         $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/check-in",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-in",
             ['room_id' => $this->room->id],
             ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
         )->assertOk();
@@ -237,7 +237,7 @@ final class CheckInOutContractTest extends TestCase
 
         // Check out (folio is balanced).
         $response = $this->postJson(
-            "/api/v1/reservations/{$this->reservation->id}/check-out",
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-out",
             [],
             ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
         );

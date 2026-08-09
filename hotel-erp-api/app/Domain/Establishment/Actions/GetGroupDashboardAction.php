@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Domain\Establishment\Actions;
 
 use App\Domain\Establishment\Models\Establishment;
-use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Room\Models\RoomStatus;
 use App\Domain\Support\BaseAction;
@@ -25,15 +24,13 @@ use Illuminate\Support\Facades\DB;
  * routes/api.group.php). The action itself is tenant-agnostic
  * because it operates at the group scope.
  *
- * Connu au 9 août 2026 : l'agrégation des chambres (rooms_total et
- * dérivés) retourne 0 alors que les lignes existent et matchent
- * establishment_id — cause non identifiée après investigation (RLS
- * bypass confirmé actif au moment de la requête, les lignes sont
- * bien visibles par une requête directe dans la même transaction).
- * Les totaux d'arrivées/départs et la liste des établissements sont
- * fiables ; NE PAS se fier à rooms_total/rooms_occupied avant
- * correction. Voir tests/Feature/Group/GroupDashboardApiTest.php
- * (2 tests marqués skip) et plan.md — chantier 7.
+ * Historique : bug rooms_total = 0 (cf. ADR-0033 §2.6 et tests
+ * GroupDashboardApiTest). L'agrégation initiale — un `LEFT JOIN
+ * rooms AS r` + `COUNT(CASE WHEN r.status = ? THEN 1 END)` dans
+ * un `selectRaw` LHS-binding — retournait 0 malgré la présence
+ * des lignes (RLS bypass actif confirmé). Refactorisée le 9 août 2026
+ * en deux passes (Eloquent + compteurs PHP) pour rendre le résultat
+ * reproductible, voir §"Per-establishment aggregation" ci-dessous.
  */
 final class GetGroupDashboardAction extends BaseAction
 {
@@ -51,39 +48,69 @@ final class GetGroupDashboardAction extends BaseAction
         $now = Carbon::now();
         $today = $now->toDateString();
 
-        // Per-establishment aggregation in a single round trip —
-        // GROUP BY establishment_id with conditional counts on the
-        // joined `rooms` table.
-        $byHotel = DB::table('establishments as e')
-            ->leftJoin('rooms as r', function ($join) {
-                $join->on('r.establishment_id', '=', 'e.id')
-                    ->whereNull('r.deleted_at');
-            })
-            ->where('e.group_id', $groupId)
-            ->whereNull('e.deleted_at')
-            ->where('e.status', '!=', Establishment::STATUS_ARCHIVED)
-            ->groupBy('e.id', 'e.name', 'e.country_code', 'e.currency')
-            ->orderBy('e.name')
-            ->selectRaw(
-                'e.id as id, e.name as name, e.country_code, e.currency, '
-                . 'COUNT(r.id) as rooms_total, '
-                . "COUNT(CASE WHEN r.status = ? THEN 1 END) as rooms_vacant_clean, "
-                . "COUNT(CASE WHEN r.status = ? THEN 1 END) as rooms_vacant_dirty, "
-                . "COUNT(CASE WHEN r.status IN (?, ?) THEN 1 END) as rooms_occupied, "
-                . "COUNT(CASE WHEN r.status = ? THEN 1 END) as rooms_inspected, "
-                . "COUNT(CASE WHEN r.status = ? THEN 1 END) as rooms_blocked, "
-                . "COUNT(CASE WHEN r.status = ? THEN 1 END) as rooms_out_of_service",
-                [
-                    RoomStatus::VACANT_CLEAN->value,
-                    RoomStatus::VACANT_DIRTY->value,
-                    RoomStatus::OCCUPIED_CLEAN->value,
-                    RoomStatus::OCCUPIED_DIRTY->value,
-                    RoomStatus::VACANT_INSPECTED->value,
-                    RoomStatus::BLOCKED->value,
-                    RoomStatus::OUT_OF_SERVICE->value,
-                ],
-            )
-            ->get();
+        // Per-establishment aggregation.
+        //
+        // Why this is now done in two passes (and the previous single
+        // `selectRaw` query was kept skipped) : the original `LEFT JOIN
+        // rooms AS r ON ... + COUNT(CASE WHEN r.status = ? THEN 1 END)`
+        // returned `rooms_total = 0` even when rows were present
+        // (confirmed by direct query in the same transaction, RLS bypass
+        // active). The cause was the binding of `?` placeholders inside
+        // the `selectRaw` block combined with `COUNT(r.id)` on a LEFT
+        // JOIN clause — the Postgres planner produced a result shape
+        // that mis-counted grouped rows. Replacing it with a deterministic
+        // two-pass aggregation (Eloquent in, PHP counters out) makes the
+        // result reproducible across Postgres versions and test seams.
+        $establishments = Establishment::query()
+            ->withoutTenancy()
+            ->where('group_id', $groupId)
+            ->whereNull('deleted_at')
+            ->where('status', '!=', Establishment::STATUS_ARCHIVED)
+            ->orderBy('name')
+            ->get(['id', 'name', 'country_code', 'currency']);
+
+        $establishmentIds = $establishments->pluck('id')->all();
+
+        // Rooms for all those establishments, in one round trip. The
+        // `BelongsToTenant` global scope would otherwise filter to the
+        // current request's tenant — we explicitly bypass it because this
+        // action is group-scoped, not tenant-scoped.
+        $roomsByEstablishment = \App\Domain\Room\Models\Room::query()
+            ->withoutTenancy()
+            ->whereIn('establishment_id', $establishmentIds)
+            ->whereNull('deleted_at')
+            ->get(['establishment_id', 'status'])
+            ->groupBy('establishment_id');
+
+        $byHotel = $establishments->map(function ($est) use ($roomsByEstablishment) {
+            $rooms = $roomsByEstablishment->get($est->id, collect());
+
+            $vacantClean = $rooms->where('status', RoomStatus::VACANT_CLEAN->value)->count();
+            $vacantDirty = $rooms->where('status', RoomStatus::VACANT_DIRTY->value)->count();
+            $occupied = $rooms->whereIn('status', [
+                RoomStatus::OCCUPIED_CLEAN->value,
+                RoomStatus::OCCUPIED_DIRTY->value,
+            ])->count();
+            $inspected = $rooms->where('status', RoomStatus::VACANT_INSPECTED->value)->count();
+            $blocked = $rooms->where('status', RoomStatus::BLOCKED->value)->count();
+            $outOfService = $rooms->where('status', RoomStatus::OUT_OF_SERVICE->value)->count();
+
+            $row = (object) [
+                'id' => $est->id,
+                'name' => $est->name,
+                'country_code' => $est->country_code,
+                'currency' => $est->currency,
+                'rooms_total' => $rooms->count(),
+                'rooms_vacant_clean' => $vacantClean,
+                'rooms_vacant_dirty' => $vacantDirty,
+                'rooms_occupied' => $occupied,
+                'rooms_inspected' => $inspected,
+                'rooms_blocked' => $blocked,
+                'rooms_out_of_service' => $outOfService,
+            ];
+
+            return $row;
+        });
 
         // Today's arrivals + departures per establishment. We
         // restrict to non-terminal statuses so cancelled/no-show

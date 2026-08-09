@@ -60,7 +60,7 @@ final class EstablishmentApiTest extends TestCase
     #[Test]
     public function list_groups_requires_authentication(): void
     {
-        $this->getJson('/api/v1/groups')->assertUnauthorized();
+        $this->getJson('/api/v1/platform/groups')->assertUnauthorized();
     }
 
     #[Test]
@@ -69,7 +69,7 @@ final class EstablishmentApiTest extends TestCase
         Group::factory()->count(3)->create();
 
         $response = $this->actingAs($this->admin)
-            ->getJson('/api/v1/groups');
+            ->getJson('/api/v1/platform/groups');
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -104,7 +104,7 @@ final class EstablishmentApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/groups', $payload);
+            ->postJson('/api/v1/platform/groups', $payload);
 
         $response->assertCreated()
             ->assertJsonPath('data.name', 'Sunrise Hospitality Group')
@@ -148,7 +148,7 @@ final class EstablishmentApiTest extends TestCase
         Brand::factory()->count(3)->create(['group_id' => $this->group->id]);
 
         $response = $this->actingAs($this->admin)
-            ->getJson('/api/v1/brands');
+            ->getJson('/api/v1/group/brands');
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -164,7 +164,7 @@ final class EstablishmentApiTest extends TestCase
     public function create_brand_requires_existing_group(): void
     {
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/brands', [
+            ->postJson('/api/v1/group/brands', [
                 'group_id' => '00000000-0000-0000-0000-000000000000',
                 'name' => 'Phantom Brand',
             ]);
@@ -188,7 +188,7 @@ final class EstablishmentApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/brands', $payload);
+            ->postJson('/api/v1/group/brands', $payload);
 
         $response->assertCreated()
             ->assertJsonPath('data.name', 'Sunrise Resort')
@@ -327,7 +327,7 @@ final class EstablishmentApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/user-establishments', $payload);
+            ->postJson('/api/v1/group/members', $payload);
 
         $response->assertCreated()
             ->assertJsonPath('data.user_id', $user->id)
@@ -353,12 +353,12 @@ final class EstablishmentApiTest extends TestCase
 
         // First attach
         $this->actingAs($this->admin)
-            ->postJson('/api/v1/user-establishments', $base)
+            ->postJson('/api/v1/group/members', $base)
             ->assertCreated();
 
         // Second attach with different role — should UPDATE, not duplicate
         $this->actingAs($this->admin)
-            ->postJson('/api/v1/user-establishments', $base + ['role' => 'admin'])
+            ->postJson('/api/v1/group/members', $base + ['role' => 'admin'])
             ->assertCreated()
             ->assertJsonPath('data.role', 'admin');
 
@@ -399,7 +399,7 @@ final class EstablishmentApiTest extends TestCase
     #[Test]
     public function list_user_establishments_requires_authentication(): void
     {
-        $this->getJson('/api/v1/user-establishments')->assertUnauthorized();
+        $this->getJson('/api/v1/group/members')->assertUnauthorized();
     }
 
     #[Test]
@@ -408,7 +408,7 @@ final class EstablishmentApiTest extends TestCase
         $user = User::factory()->create(); // not a platform admin
 
         $response = $this->actingAs($user)
-            ->postJson('/api/v1/groups', [
+            ->postJson('/api/v1/platform/groups', [
                 'name' => 'Forbidden Group',
             ]);
 

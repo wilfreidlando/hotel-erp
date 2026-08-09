@@ -123,7 +123,7 @@ final class PosContractTest extends TestCase
         $sale = $this->makeOpenSale('R-20260731-0001');
         $line = $this->makeSaleLine($sale->id, PosSaleLine::STATUS_READY, 2.0, 20.0);
 
-        $response = $this->postJson("/api/v1/pos/sales/{$sale->id}/lines/{$line->id}/serve", [], [
+        $response = $this->postJson("/api/v1/establishment/pos/sales/{$sale->id}/lines/{$line->id}/serve", [], [
             'Authorization' => 'Bearer ' . $this->login(),
         ]);
         $response->assertOk();
@@ -137,7 +137,7 @@ final class PosContractTest extends TestCase
         $sale = $this->makeOpenSale('R-20260731-0002');
         $line = $this->makeSaleLine($sale->id, PosSaleLine::STATUS_DRAFT, 1.0, 10.0);
 
-        $response = $this->postJson("/api/v1/pos/sales/{$sale->id}/lines/{$line->id}/send-to-kitchen", [], [
+        $response = $this->postJson("/api/v1/establishment/pos/sales/{$sale->id}/lines/{$line->id}/send-to-kitchen", [], [
             'Authorization' => 'Bearer ' . $this->login(),
         ]);
         $response->assertOk();
