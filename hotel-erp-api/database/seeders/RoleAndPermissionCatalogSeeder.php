@@ -155,8 +155,13 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
 
     /**
      * Synchronise `role_permissions` pour un rôle donné.
-     * Idempotent : ajoute les manquantes, ne supprime pas
-     * (l'administrateur peut affiner ensuite).
+     *
+     * Pour les rôles catalogue (is_custom = false), on REPLACE
+     * l'ensemble des permissions par celui de l'enum. Cela permet
+     * au seeder de corriger d'éventuelles dérives et reflète la
+     * nature fermée du catalogue (D-021).
+     *
+     * Pour les rôles custom (is_custom = true), on n'agit pas.
      */
     private function syncRolePermissions(Role $role, array $permissionSlugs): void
     {
@@ -166,9 +171,18 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
             ->pluck('id')
             ->all();
 
+        if (! $role->is_custom) {
+            // Rôle catalogue : on synchronise strictement.
+            $role->permissions()->sync(
+                array_fill_keys($permissionIds, ['granted_at' => $now]),
+            );
+
+            return;
+        }
+
+        // Rôle custom : on n'ajoute que les manquantes.
         $existing = $role->permissions()->pluck('permissions.id')->all();
         $toAttach = array_diff($permissionIds, $existing);
-
         if ($toAttach !== []) {
             $role->permissions()->attach($toAttach, ['granted_at' => $now]);
         }
@@ -217,7 +231,31 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
     private function defaultPlatformPermissionsFor(VendorRole $role): array
     {
         return match ($role) {
-            VendorRole::SUPER_ADMIN => Permission::catalog(), // tout
+            VendorRole::SUPER_ADMIN => [
+                // Toutes les permissions plateforme (gestion
+                // complète de la plateforme).
+                ...array_values(array_filter(
+                    Permission::catalog(),
+                    fn (Permission $p) => $p->scope() === RoleScope::PLATFORM,
+                )),
+                // Toutes les permissions groupe (le super_admin
+                // est l'arbitre final sur les groupes clients).
+                ...array_values(array_filter(
+                    Permission::catalog(),
+                    fn (Permission $p) => $p->scope() === RoleScope::GROUP,
+                )),
+                // Toutes les permissions établissement en lecture
+                // seule, pour le support encadré (D-008, D-012, A12).
+                // Les écritures passent par l'accès support explicite,
+                // pas par ce rôle.
+                ...array_values(array_filter(
+                    Permission::catalog(),
+                    fn (Permission $p) => $p->scope() === RoleScope::ESTABLISHMENT
+                        && (str_ends_with($p->value, '.read')
+                            || str_ends_with($p->value, '.list')
+                            || str_ends_with($p->value, '.view')),
+                )),
+            ],
             VendorRole::COMMERCIAL_EDITOR => [
                 Permission::PLATFORM_GROUP_READ->value,
                 Permission::PLATFORM_GROUP_LIST->value,
