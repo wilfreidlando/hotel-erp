@@ -26,7 +26,12 @@ final readonly class CreateCustomRoleInput
         public ?string $base_on_slug,
         /** @var list<string> */
         public array $remove_permissions,
-        public string $owner_establishment_id,
+        /**
+         * NULL pour un rôle groupe (portée `group_id`).
+         * Sinon, l'UUID de l'établissement pour un rôle établissement.
+         */
+        public ?string $owner_establishment_id,
+        public ?string $owner_group_id,
         public string $actor_id,
     ) {}
 
@@ -40,7 +45,8 @@ final readonly class CreateCustomRoleInput
             priority: isset($data['priority']) ? (int) $data['priority'] : null,
             base_on_slug: $data['base_on_slug'] ?? null,
             remove_permissions: array_values((array) ($data['remove_permissions'] ?? [])),
-            owner_establishment_id: (string) $request->attributes->get('current_establishment_id'),
+            owner_establishment_id: $request->attributes->get('current_establishment_id'),
+            owner_group_id: $request->attributes->get('current_group_id'),
             actor_id: (string) $request->user()?->getAuthIdentifier(),
         );
     }

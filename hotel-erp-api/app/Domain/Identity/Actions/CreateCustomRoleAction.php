@@ -32,28 +32,41 @@ final class CreateCustomRoleAction extends BaseAction
     public function execute(CreateCustomRoleInput $input): Role
     {
         return $this->transaction(function () use ($input): Role {
+            // Détermine le scope : établissement ou groupe.
+            $isGroup = $input->owner_group_id !== null;
+            $scope = $isGroup ? RoleScope::GROUP : RoleScope::ESTABLISHMENT;
+            $ownerColumn = $isGroup ? 'owner_group_id' : 'owner_establishment_id';
+            $ownerId = $isGroup ? $input->owner_group_id : $input->owner_establishment_id;
+
+            if ($ownerId === null) {
+                throw ValidationException::withMessages([
+                    'owner' => 'Aucun périmètre (groupe ou établissement) défini.',
+                ]);
+            }
+
             $existing = Role::query()
-                ->where('scope', RoleScope::ESTABLISHMENT->value)
-                ->where('owner_establishment_id', $input->owner_establishment_id)
+                ->where('scope', $scope->value)
+                ->where($ownerColumn, $ownerId)
                 ->count();
 
             if ($existing >= self::MAX_CUSTOM_ROLES_PER_ESTABLISHMENT) {
                 throw ValidationException::withMessages([
                     'name' => sprintf(
-                        'Limite atteinte : maximum %d rôles custom par établissement.',
+                        'Limite atteinte : maximum %d rôles custom par périmètre.',
                         self::MAX_CUSTOM_ROLES_PER_ESTABLISHMENT,
                     ),
                 ]);
             }
 
             $role = Role::create([
-                'slug' => $this->generateSlug($input->name, $input->owner_establishment_id),
-                'scope' => RoleScope::ESTABLISHMENT->value,
+                'slug' => $this->generateSlug($input->name, $ownerId),
+                'scope' => $scope->value,
                 'name' => $input->name,
                 'description' => $input->description,
                 'is_custom' => true,
                 'is_system' => false,
-                'owner_establishment_id' => $input->owner_establishment_id,
+                'owner_establishment_id' => $isGroup ? null : $ownerId,
+                'owner_group_id' => $isGroup ? $ownerId : null,
                 'priority' => $input->priority ?? 30,
             ]);
 
@@ -61,9 +74,9 @@ final class CreateCustomRoleAction extends BaseAction
             if ($input->base_on_slug !== null) {
                 $baseRole = Role::query()
                     ->where('slug', $input->base_on_slug)
-                    ->where('scope', RoleScope::ESTABLISHMENT->value)
+                    ->where('scope', $scope->value)
                     ->where('is_custom', false)
-                    ->whereNull('owner_establishment_id')
+                    ->whereNull($ownerColumn)
                     ->first();
                 if ($baseRole === null) {
                     throw ValidationException::withMessages([
@@ -80,7 +93,7 @@ final class CreateCustomRoleAction extends BaseAction
             if ($input->remove_permissions !== []) {
                 $permissionIds = Permission::query()
                     ->whereIn('slug', $input->remove_permissions)
-                    ->where('scope', RoleScope::ESTABLISHMENT->value)
+                    ->where('scope', $scope->value)
                     ->pluck('id')
                     ->all();
                 if ($permissionIds !== []) {

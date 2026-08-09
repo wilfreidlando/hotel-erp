@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\V1\Establishment\GroupDashboardController;
 use App\Http\Controllers\Api\V1\Establishment\TerminalController;
 use App\Http\Controllers\Api\V1\Establishment\UserEstablishmentController;
 use App\Http\Controllers\Api\V1\Group\GroupMemberController;
+use App\Http\Controllers\Api\V1\Group\GroupRoleController;
 use App\Http\Controllers\Api\V1\Subscription\SubscriptionController;
 use App\Domain\Establishment\Models\Group;
 use Illuminate\Http\Request;
@@ -213,3 +214,17 @@ Route::middleware(['auth:sanctum', 'group.context'])
 // seront ajoutés ici au chantier 7. Pour l'instant, la publication/
 // adoption reste un TODO documenté dans la fiche M6.
 // =====================================================================
+
+// =====================================================================
+// RBAC — rôles groupe (catalogue + customs)
+// ADR-0032 §2.4 — Le responsable de groupe peut créer des rôles
+// custom dans la limite de 50 par groupe.
+// =====================================================================
+Route::middleware(['auth:sanctum', 'group.context'])
+    ->prefix('group')
+    ->group(function (): void {
+        Route::get('roles', [GroupRoleController::class, 'index']);
+        Route::post('roles', [GroupRoleController::class, 'store']);
+        Route::patch('roles/{id}/permissions', [GroupRoleController::class, 'updatePermissions']);
+        Route::delete('roles/{id}', [GroupRoleController::class, 'destroy']);
+    });

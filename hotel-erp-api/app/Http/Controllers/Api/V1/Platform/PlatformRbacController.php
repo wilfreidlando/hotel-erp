@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Platform;
+
+use App\Domain\Identity\Enums\Permission as PermissionEnum;
+use App\Domain\Identity\Enums\RoleScope;
+use App\Domain\Identity\Enums\VendorRole;
+use App\Domain\Identity\Models\Permission;
+use App\Domain\Identity\Models\Role;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * API plateforme — matrice des permissions et des rôles.
+ *
+ * Le catalogue plateforme est **fermé** (D-021) : l'éditeur
+ * n'expose pas de CRUD sur les rôles plateforme. Seuls la
+ * consultation et l'audit sont ouverts.
+ *
+ * GET /platform/permissions             : matrice plateforme
+ * GET /platform/roles                   : rôles plateforme
+ * GET /platform/roles/{id}/permissions  : permissions d'un rôle
+ * GET /platform/vendor-roles            : énumération VendorRole
+ */
+final class PlatformRbacController extends Controller
+{
+    public function permissions(Request $request): JsonResponse
+    {
+        $permissions = Permission::query()
+            ->where('scope', RoleScope::PLATFORM->value)
+            ->orderBy('group')
+            ->orderBy('slug')
+            ->get(['id', 'slug', 'name', 'group', 'description', 'is_sensitive']);
+
+        $grouped = [];
+        foreach ($permissions as $permission) {
+            $grouped[$permission->group][] = $permission;
+        }
+
+        return response()->json([
+            'data' => [
+                'permissions' => $permissions,
+                'grouped' => $grouped,
+                'total' => $permissions->count(),
+            ],
+        ]);
+    }
+
+    public function roles(Request $request): JsonResponse
+    {
+        $roles = Role::query()
+            ->where('scope', RoleScope::PLATFORM->value)
+            ->orderBy('priority', 'desc')
+            ->orderBy('name')
+            ->withCount('permissions')
+            ->get();
+
+        return response()->json(['data' => $roles]);
+    }
+
+    public function showRolePermissions(Request $request, string $id): JsonResponse
+    {
+        $role = Role::query()
+            ->where('id', $id)
+            ->where('scope', RoleScope::PLATFORM->value)
+            ->first();
+        if ($role === null) {
+            return response()->json([
+                'data' => null,
+                'errors' => [['code' => 'role_not_found', 'message' => 'Rôle introuvable.']],
+            ], 404);
+        }
+
+        $permissions = $role->permissions()->orderBy('group')->orderBy('slug')->get();
+
+        return response()->json([
+            'data' => [
+                'role' => $role,
+                'permissions' => $permissions,
+            ],
+        ]);
+    }
+
+    public function vendorRoles(Request $request): JsonResponse
+    {
+        // L'éditeur du portail ne peut pas créer de nouveau rôle
+        // plateforme (D-021). On expose l'enum pour information
+        // (typage, UI).
+        $roles = array_map(
+            fn (VendorRole $r) => [
+                'slug' => $r->value,
+                'label' => $r->label(),
+                'description' => $r->description(),
+                'can_exercise_support_access' => $r->canExerciseSupportAccess(),
+            ],
+            VendorRole::catalog(),
+        );
+
+        return response()->json(['data' => $roles]);
+    }
+}

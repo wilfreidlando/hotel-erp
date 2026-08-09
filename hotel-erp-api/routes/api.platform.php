@@ -26,6 +26,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Auth\PlatformAuthController;
 use App\Http\Controllers\Api\V1\Platform\PlatformController;
+use App\Http\Controllers\Api\V1\Platform\PlatformRbacController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSupportController;
 use App\Http\Controllers\Api\V1\Platform\PlatformTeamController;
 use App\Http\Controllers\Api\V1\Subscription\PlanController;
@@ -150,3 +151,18 @@ Route::middleware(['auth:sanctum', 'platform.admin'])
 // api.group.php — parce que c'est l'action du groupe, pas de
 // l'éditeur. L'éditeur n'agit qu'en cas d'impayé (suspendForPayment).
 // =====================================================================
+
+// =====================================================================
+// RBAC — matrice des permissions et des rôles plateforme (ADR-0032)
+// Le catalogue plateforme est fermé (D-021) — l'éditeur ne peut
+// pas créer de rôles plateforme. Seul l'audit et la consultation
+// sont ouverts.
+// =====================================================================
+Route::middleware(['auth:sanctum', 'platform.admin'])
+    ->prefix('platform')
+    ->group(function (): void {
+        Route::get('permissions', [PlatformRbacController::class, 'permissions']);
+        Route::get('roles', [PlatformRbacController::class, 'roles']);
+        Route::get('roles/{id}/permissions', [PlatformRbacController::class, 'showRolePermissions']);
+        Route::get('vendor-roles', [PlatformRbacController::class, 'vendorRoles']);
+    });
