@@ -61,8 +61,8 @@ export function ConfirmDialog({
   };
 
   return (
-    <Modal title={title} onClose={onClose}>
-      <div className="space-y-4">
+    <Modal open={open} title={title} onClose={onClose}>
+      <div className="space-y-4 px-6 py-4">
         {description && (
           <p className="text-sm text-ink-700">{description}</p>
         )}

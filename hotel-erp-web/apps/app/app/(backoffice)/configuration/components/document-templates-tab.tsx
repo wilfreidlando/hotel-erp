@@ -18,7 +18,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
   Switch,
 } from "@/presentation/primitives";
@@ -222,7 +222,7 @@ function DocumentTemplateSheet({
   if (!open) return null;
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={editing ? `Modèle ${editing.name}` : "Nouveau modèle"}
@@ -302,6 +302,6 @@ function DocumentTemplateSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

@@ -15,7 +15,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
 } from "@/presentation/primitives";
 import type {
@@ -353,7 +353,7 @@ function CategorySheet({
   };
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={initial ? `Modifier ${initial.name}` : "Nouvelle catégorie"}
@@ -448,7 +448,7 @@ function CategorySheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -503,7 +503,7 @@ function EquipmentSheet({
     setItems((prev) => prev.filter((_, idx) => idx !== i));
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={`Équipements — ${category.name}`}
@@ -576,7 +576,7 @@ function EquipmentSheet({
           </Button>
         </div>
       </div>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -634,7 +634,7 @@ function PhotosSheet({
   };
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={`Photos — ${category.name}`}
@@ -708,6 +708,6 @@ function PhotosSheet({
           </ul>
         )}
       </div>
-    </Sheet>
+    </Modal>
   );
 }

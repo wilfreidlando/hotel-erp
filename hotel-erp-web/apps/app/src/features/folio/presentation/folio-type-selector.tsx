@@ -20,7 +20,7 @@ import {
   Button,
   Input,
   Select,
-  Sheet,
+  Modal,
   useToast,
 } from "@/presentation/primitives";
 import {
@@ -29,7 +29,7 @@ import {
   type UUID,
 } from "@hotel-erp/domain-types";
 import { useCityLedgerList } from "@/features/billing/presentation/use-billing";
-import { useFolioList } from "@/features/folio/hooks";
+import { useFolioList, useOpenFolio } from "@/features/folio/hooks";
 import { cn } from "@hotel-erp/utils";
 
 const folioTypeSchema = z.object({
@@ -49,6 +49,7 @@ interface Props {
 export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Props) {
   const foliosQuery = useFolioList({ reservation_id: reservationId });
   const cityLedgerQuery = useCityLedgerList();
+  const openFolio = useOpenFolio();
   const toast = useToast();
 
   const {
@@ -83,28 +84,17 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      // Call the backend to open the folio. OpenFolioAction is
-      // idempotent on (establishment_id, reservation_id, folio_type)
-      // so re-submitting the same type returns the existing folio.
-      const response = await fetch(
-        `/api/v1/folios?reservation_id=${reservationId}&folio_type=${values.folio_type}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            folio_type: values.folio_type,
-            city_ledger_account_id:
-              values.folio_type === "CITY" ? values.city_ledger_account_id : null,
-          }),
-        },
-      );
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const body = await response.json();
-      const folioId = body?.data?.id as UUID | undefined;
-      if (folioId) {
-        toast.success(`Folio ${values.folio_type} ouvert.`);
-        onOpened?.(folioId);
-      }
+      // OpenFolioAction est idempotent sur (establishment_id,
+      // reservation_id, folio_type) — resoumettre le même type renvoie
+      // le folio existant sans en créer un nouveau.
+      const folio = await openFolio.mutateAsync({
+        reservation_id: reservationId,
+        folio_type: values.folio_type,
+        city_ledger_account_id:
+          values.folio_type === "CITY" ? values.city_ledger_account_id : null,
+      });
+      toast.success(`Folio ${values.folio_type} ouvert.`);
+      onOpened?.(folio.id);
       foliosQuery.refetch?.();
       onClose();
     } catch (e) {
@@ -113,7 +103,7 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
   });
 
   return (
-    <Sheet open={open} onClose={onClose} side="right">
+    <Modal size="lg" open={open} onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-4 px-6 py-4">
         <header className="border-b border-ink-100 pb-4">
           <h2 className="font-display text-lg text-ink-900">
@@ -225,6 +215,6 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

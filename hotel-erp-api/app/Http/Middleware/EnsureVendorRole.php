@@ -28,6 +28,14 @@ use Symfony\Component\HttpFoundation\Response;
  * The middleware accepts a comma-separated list of allowed roles.
  * `super_admin` is always allowed regardless of the supplied list
  * (escape hatch for the platform owner).
+ *
+ * Écart trouvé le 11 août 2026 (vérification navigateur SA-É2) : une
+ * route gardée par `vendor:*` seul (sans `platform.admin` en plus)
+ * n'avait jamais `app.bypass_rls` posé côté Postgres — même famille
+ * de bug que celui corrigé dans `EnsurePlatformAdmin` le même jour.
+ * `POST /platform/establishments/{id}/validate` (gardée par
+ * `vendor:super_admin` seul) renvoyait un faux « établissement
+ * introuvable » (RLS muet) alors que la ligne existait bel et bien.
  */
 final class EnsureVendorRole
 {
@@ -39,6 +47,10 @@ final class EnsureVendorRole
         }
         if (! $user->isPlatformAdmin()) {
             abort(403, 'Accès réservé à l\'équipe plateforme.');
+        }
+
+        if (\DB::getDriverName() === 'pgsql') {
+            \DB::statement("SELECT set_config('app.bypass_rls', 'true', false)");
         }
 
         $role = $user->vendor_role instanceof VendorRole

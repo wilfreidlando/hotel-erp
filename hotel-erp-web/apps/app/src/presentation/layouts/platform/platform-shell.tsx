@@ -4,11 +4,35 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, Search, ChevronRight, Sparkles } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { createApiClient } from "@hotel-erp/auth";
+import { queryKeys } from "@hotel-erp/query";
 import { useSessionContext } from "@/application/session/session-provider";
 import { PlatformSidebar } from "./platform-sidebar";
 import { PageSpinner } from "@/presentation/primitives";
 import { ProfileMenu } from "@/presentation/layouts/topbar";
 import { AssistantDrawer } from "@/presentation/layouts/assistant-drawer";
+
+/**
+ * SA-É2 (SA-10) — file de validation des établissements. Interrogée
+ * ici (topbar) ET dans `PlatformSidebar` (badge de nav) : deux
+ * consommateurs du même compte, react-query dédoublonne la requête.
+ */
+function usePendingValidationCount(enabled: boolean): number {
+  const { session } = useSessionContext();
+  const count = useQuery({
+    enabled: enabled && !!session,
+    refetchInterval: 30_000,
+    queryKey: queryKeys.platformEstablishmentValidation.pending(),
+    queryFn: async (): Promise<number> => {
+      if (!session) return 0;
+      const client = createApiClient({ session });
+      const res = await client.platform.listPendingValidationEstablishments();
+      return res.data.length;
+    },
+  });
+  return count.data ?? 0;
+}
 
 export interface PlatformTopbarProps {
   breadcrumbs?: { label: string; href?: string }[];
@@ -34,6 +58,7 @@ export function PlatformShell({
   const [collapsed, setCollapsed] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const [assistantOpen, setAssistantOpen] = React.useState(false);
+  const pendingValidationCount = usePendingValidationCount(hydrated && !!session);
 
   React.useEffect(() => {
     if (hydrated && !session) {
@@ -62,6 +87,7 @@ export function PlatformShell({
         collapsed={collapsed}
         onToggle={() => setCollapsed((v) => !v)}
         user={{ name: session.user.name, email: session.user.email }}
+        pendingValidationCount={pendingValidationCount}
         onSignOut={async () => {
           await signOut();
           router.push("/login");
@@ -73,27 +99,12 @@ export function PlatformShell({
         style={{ paddingLeft: collapsed ? 68 : 256 }}
       >
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper-raised/90 px-6 backdrop-blur-md">
-          {/* Breadcrumbs */}
-          <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5">
-            {(breadcrumbs && breadcrumbs.length > 0
-              ? breadcrumbs
-              : [{ label: "Console Plateforme" }]
-            ).map((c, i) => (
-              <React.Fragment key={`${c.label}-${i}`}>
-                {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-ink-300" aria-hidden />}
-                {c.href ? (
-                  <Link href={c.href} className="text-sm text-ink-600 hover:text-ink-900">
-                    {c.label}
-                  </Link>
-                ) : (
-                  <span className="text-sm font-medium text-ink-900">{c.label}</span>
-                )}
-              </React.Fragment>
-            ))}
-          </nav>
-
+          {/* Le fil d'Ariane vit dans PageHeader, au niveau du contenu
+              de page — pas dans la barre d'en-tête globale. `breadcrumbs`
+              reste accepté pour compatibilité avec les pages appelantes,
+              mais n'est plus rendu ici. */}
           {/* Search */}
-          <div className="ml-6 hidden flex-1 max-w-md md:block">
+          <div className="hidden flex-1 max-w-md md:block">
             <label className="relative block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
               <input
@@ -111,12 +122,24 @@ export function PlatformShell({
               <Sparkles className="h-4 w-4" />
             </IconButton>
             <a
-              href="/platform/audit-logs"
-              aria-label="Notifications"
+              href="/platform/establishments/pending-validation"
+              aria-label="File de validation des établissements"
+              title={
+                pendingValidationCount > 0
+                  ? `${pendingValidationCount} établissement(s) en attente de validation`
+                  : "Aucun établissement en attente de validation"
+              }
               className="relative inline-flex h-9 items-center justify-center rounded-md px-3 text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900"
             >
               <Bell className="h-4 w-4" />
-              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-ruby-500 ring-2 ring-canvas" aria-hidden />
+              {pendingValidationCount > 0 && (
+                <span
+                  className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ruby-600 px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-canvas"
+                  aria-hidden
+                >
+                  {pendingValidationCount > 99 ? "99+" : pendingValidationCount}
+                </span>
+              )}
             </a>
             <ProfileMenu
               user={{ name: session.user.name, email: session.user.email, role: "Plateforme" }}
@@ -128,7 +151,7 @@ export function PlatformShell({
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-12">{children}</main>
+        <main className="px-6 py-8 lg:px-8">{children}</main>
       </div>
 
       <AssistantDrawer open={assistantOpen} onClose={() => setAssistantOpen(false)} />

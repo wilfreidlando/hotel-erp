@@ -24,6 +24,7 @@ export const platformKeys = {
   kpis: () => [...platformKeys.all, "kpis"] as const,
   tenants: () => [...platformKeys.all, "tenants"] as const,
   groups: () => [...platformKeys.all, "groups"] as const,
+  pendingValidation: () => [...platformKeys.all, "establishments", "pending-validation"] as const,
 };
 
 // =====================================================================
@@ -178,75 +179,15 @@ export function useDeletePlatformPlan() {
 }
 
 // =====================================================================
-// Subscription actions (tenant-side)
+// Subscription actions — cross-groupe uniquement (all-subscriptions).
+//
+// Un compte plateforme n'a pas de souscription « à lui » : SA-É1
+// (D-007, SA-2) rattache la souscription au groupe. `useCurrentSubscription`/
+// `useSubscribe`/`useChangePlan`/`useCancelSubscription` (tenant-side,
+// C-1) ont été retirés avec l'écran `/platform/subscriptions` qu'ils
+// servaient seuls — redondant avec `/platform/all-subscriptions`
+// ci-dessous, qui agit sur une souscription précise par `subscription_id`.
 // =====================================================================
-
-export function useCurrentSubscription() {
-  const { session } = useSessionContext();
-  return useQuery<SaasSubscription | null>({
-    queryKey: platformKeys.currentSubscription(),
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      const res = await client.platform.getCurrentSubscription();
-      return res.data;
-    },
-    enabled: !!session,
-  });
-}
-
-export function useSubscribe() {
-  const { session } = useSessionContext();
-  const qc = useQueryClient();
-  const toast = useToast();
-  return useMutation<SaasSubscription, ApiError, UUID>({
-    mutationFn: async (planId) => {
-      const client = createApiClient({ session });
-      const res = await client.platform.subscribe(planId);
-      return res.data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: platformKeys.currentSubscription() });
-      toast.success("Abonnement souscrit.");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-}
-
-export function useChangePlan() {
-  const { session } = useSessionContext();
-  const qc = useQueryClient();
-  const toast = useToast();
-  return useMutation<SaasSubscription, ApiError, UUID>({
-    mutationFn: async (planId) => {
-      const client = createApiClient({ session });
-      const res = await client.platform.changePlan(planId);
-      return res.data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: platformKeys.currentSubscription() });
-      toast.success("Changement de plan planifié.");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-}
-
-export function useCancelSubscription() {
-  const { session } = useSessionContext();
-  const qc = useQueryClient();
-  const toast = useToast();
-  return useMutation<SaasSubscription, ApiError, void>({
-    mutationFn: async () => {
-      const client = createApiClient({ session });
-      const res = await client.platform.cancelSubscription();
-      return res.data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: platformKeys.currentSubscription() });
-      toast.success("Abonnement annulé.");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-}
 
 export function useSuspendSubscription() {
   const { session } = useSessionContext();
@@ -279,6 +220,60 @@ export function useReactivateSubscription() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: platformKeys.all });
       toast.success("Abonnement réactivé.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+// =====================================================================
+// File de validation des établissements (SA-10, SA-11)
+// =====================================================================
+
+export function usePendingValidationEstablishments() {
+  const { session } = useSessionContext();
+  return useQuery({
+    queryKey: platformKeys.pendingValidation(),
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      return client.platform.listPendingValidationEstablishments();
+    },
+    enabled: !!session,
+  });
+}
+
+export function useValidateEstablishment() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<PlatformTenant, ApiError, UUID>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      const res = await client.platform.validateEstablishment(id);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: platformKeys.pendingValidation() });
+      qc.invalidateQueries({ queryKey: platformKeys.tenants() });
+      toast.success(`Établissement « ${data.name} » validé.`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}
+
+export function useRejectEstablishment() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<PlatformTenant, ApiError, { id: UUID; reason: string }>({
+    mutationFn: async ({ id, reason }) => {
+      const client = createApiClient({ session });
+      const res = await client.platform.rejectEstablishment({ id, reason });
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: platformKeys.pendingValidation() });
+      qc.invalidateQueries({ queryKey: platformKeys.tenants() });
+      toast.success(`Établissement « ${data.name} » refusé.`);
     },
     onError: (err) => toast.error(err.message),
   });

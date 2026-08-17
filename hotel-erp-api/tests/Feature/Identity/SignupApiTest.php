@@ -322,7 +322,6 @@ final class SignupApiTest extends TestCase
         foreach ($plans as $def) {
             Plan::updateOrCreate(['code' => $def['code']], array_merge($def, [
                 'status' => 'active',
-                'is_active' => true,
                 'is_public' => true,
             ]));
         }

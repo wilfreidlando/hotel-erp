@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Domain\Establishment\Models;
 
 use App\Domain\Identity\Models\User;
+use App\Domain\Subscription\Models\Subscription;
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -51,6 +53,15 @@ class Group extends Model
     public function establishments(): HasMany
     {
         return $this->hasMany(Establishment::class);
+    }
+
+    /**
+     * SA-É1 (D-007, SA-2) — une souscription par groupe (contrainte
+     * unique sur `subscriptions.group_id`), jamais par établissement.
+     */
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class);
     }
 
     public function users(): HasMany

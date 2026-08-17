@@ -910,6 +910,54 @@ Le passage à trois niveaux (plateforme / groupe / établissement, ADR-0031) agg
 
 ---
 
+### D-044 — Direction visuelle « Ember » — supersède D-043
+
+**Statut** : Acté — supersède [D-043](#d-043--direction-visuelle-maison--laiton-cuir-caramel-rail-espresso-constant), sur arbitrage direct du porteur produit, le 10 août 2026.
+
+**Contexte** — Le porteur produit a demandé la reproduction fidèle d'un gabarit de référence externe (« Ember Dashboard », dashboardpack.com), en fournissant les jetons OKLCh réels extraits par devtools pour le mode clair (`:root`), la palette utilitaire commune aux deux thèmes (ambre, émeraude, cyan, bleu, violet, rose), et des captures d'écran des modes clair et sombre. Interrogé explicitement sur l'articulation avec D-043 (accepté la veille), il a tranché : reproduire Ember, **ignorer D-043**.
+
+**Thèse retenue** — Fidélité au gabarit fourni plutôt qu'une direction propre au produit : fond quasi blanc chaud, accent corail-brique unique (`oklch(62% .18 30)`), Geist Sans/Mono, rail de navigation qui **suit le thème** au lieu d'être une identité constante.
+
+**Décisions**
+
+| # | Décision | Remplace |
+|---|---|---|
+| **1** | Palette Ember adoptée pour le mode clair — `background`/`foreground`/`card`/`primary`/`secondary`/`muted`/`accent`/`destructive`/`success`/`warning`/`border`/`chart-1..5`/`sidebar-*`, valeurs OKLCh fournies telles quelles | La palette laiton/cuir caramel de D-043 décision 1 |
+| **2** | Le rail de navigation **suit le thème** (clair en mode clair, sombre en mode sombre) | D-043 décision 2 (rail constant) — annulée |
+| **3** | **Geist Sans** (texte courant et titres) + **Geist Mono** (chiffres porteurs de sens) | IBM Plex Sans/Mono (D-041 décision 1) et Fraunces en display (D-043 décision 4) |
+| **4** | Les jetons `room-*`/`signal-*` (statuts de chambre, D-041) sont **conservés inchangés** | Hors périmètre — ce sont des faits métier, pas une esthétique |
+
+**Conséquences** —
+
+- `globals.css` et `tailwind.config.ts` recalculés : les jetons existants (`canvas`, `ink`, `gold`, `brown`, `rail`, `ruby`, `emerald`, `amber`) sont **repeints** en OKLCh sur la teinte Ember (30, corail) sous les mêmes noms de classes — aucun composant n'a besoin d'être réécrit pour hériter du nouveau rendu dans ce lot.
+- Perte du rail constant qui ancrait l'identité de marque indépendamment du thème (D-043 décision 2) — écarté sciemment.
+- **Le mode sombre n'a pas été fourni exhaustivement** : le porteur produit a donné la palette utilitaire et des captures d'écran, pas les valeurs sémantiques `:root[data-theme=dark]` du gabarit. Les valeurs sombres de ce lot sont **extrapolées par cohérence** (même teinte/chroma que le clair, luminosité inversée, calée sur les captures) — à confirmer par un export devtools du mode sombre si une fidélité stricte est requise.
+- Le [chantier 12](../05-execution/plan.md#chantier-12--direction-visuelle-et-échelles) reste la référence de portée (échelles bureau/terminal, six états d'écran) — cette entrée en remplace la palette, pas le chantier.
+- **Hors périmètre de ce lot** : vendorisation de shadcn/ui, migration des composants vers les noms de jetons natifs Ember (`bg-primary`, `bg-sidebar`…), TanStack Table, Command Palette, et l'application aux quarante écrans existants. Cette entrée ne couvre que le socle de jetons.
+
+**Reste ouvert** — Validation des valeurs sombres extrapolées contre le gabarit réel. Séquencement du reste de la demande (composants, écrans) en lots suivants, un seul chantier actif à la fois.
+
+---
+
+### D-045 — L'éditeur n'a aucun mécanisme d'accès à l'exploitation d'un établissement, encadré ou non — supersède le mécanisme de D-012
+
+**Statut** : Acté — supersède le mécanisme d'accès support de [D-012](#d-012--paramètres-de-laccès-support-de-léditeur) (les principes P5/I-SA1 à I-SA3 restent valides, c'est le **moyen** qui change), sur arbitrage direct du porteur produit, le 11 août 2026.
+
+**Contexte** — L'audit backend/frontend du niveau Plateforme (chantier 7, 11 août 2026) a trouvé que le mécanisme actuel de « support » n'est pas une habilitation encadrée mais un **contournement inconditionnel** : dans `ScopeToCurrentEstablishment::resolveFromHeader`, tout compte `is_platform_admin = true` obtient l'accès à n'importe quel établissement, sans motif, sans limite de durée, sans accord préalable du client, sans visibilité côté établissement. La permission qui porte cette capacité s'appelle littéralement `platform.group.impersonate`. Interrogé sur la marche à suivre — corriger vers la cible déjà documentée par D-012/SA-18 à SA-22 (motif, accord, 24 h, visibilité) — le porteur produit a tranché différemment : *« je ne veux plus que le super-admin accède à l'établissement ; si un problème, l'établissement va créer un compte et donner les accès qui permettront de regarder le problème »*.
+
+**Décision** — Le portail éditeur ne dispose d'**aucun** mécanisme technique d'accès aux données d'exploitation d'un établissement — ni contournement permanent (l'existant), ni habilitation temporaire encadrée (la cible que D-012 avait posée). Quand un établissement a besoin d'aide, c'est **lui** qui crée un compte utilisateur temporaire via son propre mécanisme d'invitation (déjà existant au niveau établissement) et en transmet les accès à l'intervenant support. L'intervenant travaille alors sous une identité établissement ordinaire, soumise à toutes les règles qui s'appliquent à un tel compte — rien de spécial, rien à contourner. [P4](principes-directeurs.md#p4--un-droit-à-un-niveau-nen-accorde-jamais-un-autre) s'applique désormais **sans aucune exception** : un rôle plateforme n'accorde jamais, dans aucun cas, un droit d'exploitation.
+
+**Conséquences**
+
+- **Positives** — I-SA1, I-SA2, I-SA3 (README niveau-super-admin §4) cessent d'être des interdits à faire respecter par convention : le mécanisme qui aurait permis de les violer n'existe plus dans le code. Rien à construire côté plateforme pour l'« habilitation d'accès support » — le catalogue d'écrans §7 de `niveau-super-admin/README.md` perd l'écran **« Accès support »** (habilitation), garde l'écran **« Demandes de support »** (file de tickets, sans accès aux données).
+- **Négatives / dette assumée** — Pas de vue centralisée côté éditeur sur les comptes temporaires en cours (SA-21 supposait cette vue) : la responsabilité de créer *et* de révoquer le compte repose entièrement sur l'établissement, sans garde-fou plateforme s'il oublie de le faire. La traçabilité de l'usage du compte relève uniquement du journal d'audit **établissement** (déjà existant), pas d'un journal plateforme dédié aux accès support — ce dernier perd son objet.
+- **Techniquement** — à retirer : le bypass `is_platform_admin` dans `ScopeToCurrentEstablishment::resolveFromHeader` (`hotel-erp-api/app/Http/Middleware/ScopeToCurrentEstablishment.php:165-167`) et la permission `Permission::PLATFORM_GROUP_IMPERSONATE`.
+- **Rend obsolètes** — SA-18 à SA-22 et le processus P6 (`niveau-super-admin/processus.md`) tels qu'écrits : ils décrivaient le mécanisme d'habilitation encadrée, pas la nouvelle réalité (aucun mécanisme plateforme). Les fiches doivent être mises à jour dans le même lot que le code qui applique cette décision.
+
+**Reste ouvert** — Le délai que s'impose un établissement pour créer le compte temporaire n'est pas garanti : un incident bloquant peut attendre que quelqu'un côté établissement soit disponible pour le faire. Faut-il un rôle établissement pré-configuré « support temporaire », à droits restreints, pour accélérer cette création ? Non tranché ici.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

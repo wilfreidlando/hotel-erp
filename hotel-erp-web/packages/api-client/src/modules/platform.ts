@@ -27,18 +27,26 @@ import type {
 export class PlatformClient {
   public constructor(private readonly http: HttpClient) {}
 
-  // ---- Plans (per-establishment catalog, platform-admin managed) ----
+  // ---- Plans — catalogue complet, gestion plateforme ----
+  //
+  // C-2 (audit du 11 août) : ces méthodes ciblaient `/subscription/
+  // plans*`, la route PUBLIQUE — filtrée à `status=active AND
+  // is_public=true` côté backend (PlanController::index). L'écran
+  // d'admin plateforme ne pouvait donc jamais afficher un plan
+  // archivé ou privé, quel que soit l'état réel de la base.
+  // `/platform/plans*` (gardé par `platform.admin`, PlanController::
+  // adminIndex pour la liste) renvoie le catalogue complet.
 
   public async listPlans(): Promise<PaginatedResult<SaasPlan>> {
-    return this.http.fetchJson<PaginatedResult<SaasPlan>>("/subscription/plans");
+    return this.http.fetchJson<PaginatedResult<SaasPlan>>("/platform/plans");
   }
 
   public async getPlan(id: UUID): Promise<ApiResponse<SaasPlan>> {
-    return this.http.fetchJson<ApiResponse<SaasPlan>>(`/subscription/plans/${id}`);
+    return this.http.fetchJson<ApiResponse<SaasPlan>>(`/platform/plans/${id}`);
   }
 
   public async createPlan(input: CreateSaasPlanInput): Promise<ApiResponse<SaasPlan>> {
-    return this.http.fetchJson<ApiResponse<SaasPlan>>("/subscription/plans", {
+    return this.http.fetchJson<ApiResponse<SaasPlan>>("/platform/plans", {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -49,59 +57,24 @@ export class PlatformClient {
     input: Partial<CreateSaasPlanInput>,
   ): Promise<ApiResponse<SaasPlan>> {
     return this.http.fetchJson<ApiResponse<SaasPlan>>(
-      `/subscription/plans/${id}`,
+      `/platform/plans/${id}`,
       { method: "PATCH", body: JSON.stringify(input) },
     );
   }
 
   public async deletePlan(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/subscription/plans/${id}`, {
+    await this.http.fetchJson<null>(`/platform/plans/${id}`, {
       method: "DELETE",
     });
   }
 
-  // ---- Per-establishment subscription lifecycle ----
-
-  public async getCurrentSubscription(): Promise<ApiResponse<SaasSubscription | null>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription | null>>(
-      "/subscription",
-    );
-  }
-
-  public async subscribe(planId: UUID): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
-      "/subscription",
-      { method: "POST", body: JSON.stringify({ plan_id: planId }) },
-    );
-  }
-
-  public async changePlan(planId: UUID): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
-      "/subscription/change-plan",
-      { method: "POST", body: JSON.stringify({ plan_id: planId }) },
-    );
-  }
-
-  public async suspendSubscription(): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
-      "/subscription/suspend",
-      { method: "POST" },
-    );
-  }
-
-  public async reactivateSubscription(): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
-      "/subscription/reactivate",
-      { method: "POST" },
-    );
-  }
-
-  public async cancelSubscription(): Promise<ApiResponse<SaasSubscription>> {
-    return this.http.fetchJson<ApiResponse<SaasSubscription>>(
-      "/subscription/cancel",
-      { method: "POST" },
-    );
-  }
+  // Les méthodes « souscription du tenant courant » (getCurrentSubscription/
+  // subscribe/changePlan/suspendSubscription/reactivateSubscription/
+  // cancelSubscription ciblant `/subscription/*` sans id) ont été
+  // retirées avec l'écran `/platform/subscriptions` (SA-É1, 11 août) —
+  // un compte plateforme n'a pas de souscription à lui (SA-2). Pour
+  // agir sur une souscription précise depuis la console, voir
+  // `adminSuspendSubscription`/`adminReactivateSubscription` ci-dessous.
 
   // ---- Platform console (cross-tenant) ----------------------------
 
@@ -161,6 +134,37 @@ export class PlatformClient {
     return this.http.fetchJson<ApiResponse<SaasSubscription>>(
       `/platform/subscriptions/${args.id}/reactivate`,
       { method: "POST" },
+    );
+  }
+
+  // ---- File de validation des établissements (SA-10, SA-11) --------
+  // Tout établissement au-delà du premier d'un groupe naît en
+  // attente. La décision (valider/refuser) est réservée au Super
+  // administrateur côté backend (`vendor:super_admin`).
+
+  public async listPendingValidationEstablishments(): Promise<
+    PaginatedResult<PlatformTenant>
+  > {
+    return this.http.fetchJson<PaginatedResult<PlatformTenant>>(
+      "/platform/establishments/pending-validation",
+    );
+  }
+
+  public async validateEstablishment(
+    id: UUID,
+  ): Promise<ApiResponse<PlatformTenant>> {
+    return this.http.fetchJson<ApiResponse<PlatformTenant>>(
+      `/platform/establishments/${id}/validate`,
+      { method: "POST" },
+    );
+  }
+
+  public async rejectEstablishment(
+    args: { id: UUID; reason: string },
+  ): Promise<ApiResponse<PlatformTenant>> {
+    return this.http.fetchJson<ApiResponse<PlatformTenant>>(
+      `/platform/establishments/${args.id}/reject`,
+      { method: "POST", body: JSON.stringify({ reason: args.reason }) },
     );
   }
 }

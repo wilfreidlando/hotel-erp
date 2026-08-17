@@ -3,20 +3,18 @@ import type { Config } from "tailwindcss";
 /**
  * Hotel ERP — Design tokens.
  *
- * Source : docs/00-vision/journal-decisions.md#d-043 (« Maison »,
- * supersède D-041). « Le laiton d'une réception, sur un outil de
- * travail. »
+ * Source : docs/00-vision/journal-decisions.md#d-044 (« Ember »,
+ * supersède D-043). Reproduction fidèle des jetons OKLCh du gabarit
+ * de référence, sous les noms de classes existants.
  *
  * Partis pris :
- * - Le laiton (`gold`) est l'accent de marque, le cuir caramel
- *   (`brown`) l'accent secondaire. Les statuts de chambre et les
- *   signaux gardent leur propre palette sémantique, distincte de
- *   l'accent — un statut ne se confond jamais avec une décoration
- *   (principe hérité de D-041, étendu à la marque).
- * - Le rail de navigation (`rail-*`) est visuellement CONSTANT dans
- *   les deux thèmes — ce n'est pas un jeton qui bascule.
+ * - `gold` porte l'accent de marque corail-brique (--primary Ember).
+ *   Les statuts de chambre et les signaux gardent leur propre palette
+ *   sémantique, distincte de l'accent.
+ * - Le rail de navigation (`rail-*`) SUIT le thème (D-044 décision 2) —
+ *   il n'est plus constant (annule D-043 décision 2).
  * - Tout chiffre porteur de sens (montant, numéro de chambre, heure,
- *   référence) s'affiche en chasse fixe (IBM Plex Mono).
+ *   référence) s'affiche en chasse fixe (Geist Mono).
  *
  * Les valeurs de couleur vivent dans app/globals.css comme variables
  * CSS (:root clair, [data-theme="dark"] sombre) — ce fichier les
@@ -121,13 +119,11 @@ const config: Config = {
         },
       },
       fontFamily: {
-        // Titres et texte : IBM Plex Sans. Chiffres porteurs de sens : IBM Plex Mono.
-        sans: ['"IBM Plex Sans"', "system-ui", "sans-serif"],
-        mono: ['"IBM Plex Mono"', "ui-monospace", "monospace"],
-        // Moments de titre uniquement (D-043 décision 4) — jamais le
-        // texte courant. Appliqué via la classe utilitaire .font-display
-        // (globals.css), qui référence la variable posée par next/font.
-        display: ["var(--font-fraunces)", "ui-serif", "Georgia", "serif"],
+        // D-044 — Geist Sans/Mono (texte, titres, chiffres). Ember n'a
+        // pas de face display distincte : .font-display réutilise Geist Sans.
+        sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
+        display: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
       },
       fontSize: {
         // Échelle BUREAU (direction-visuelle §4.4)
@@ -158,9 +154,10 @@ const config: Config = {
         "display-xl": ["3.75rem", { lineHeight: "4rem", letterSpacing: "-0.02em", fontWeight: "300" }],
       },
       borderRadius: {
-        control: "6px",
-        card: "10px",
-        panel: "14px",
+        // D-044 — calé sur --radius: .75rem (12px) du gabarit Ember.
+        control: "8px",
+        card: "12px",
+        panel: "16px",
       },
       spacing: {
         // Bureau : base 8. Terminal : base 12 (préfixe term-*).
@@ -193,15 +190,17 @@ const config: Config = {
         "term-target-primary": "56px",
       },
       boxShadow: {
-        // Élévation : trait avant ombre. L'ombre est réservée à ce qui
-        // flotte réellement (dialogue, panneau latéral).
+        // D-044 — épaisseur de carte au repos (`card`), accentuée au
+        // survol/emphase (`elevated`), réservée aux éléments flottants
+        // (`overlay` : dialogue, panneau latéral).
+        card: "var(--shadow-card)",
         elevated: "var(--shadow-elevated)",
         overlay: "var(--shadow-overlay)",
         gold: "0 8px 20px -8px rgba(173, 124, 52, 0.45)",
         // Alias — plusieurs composants référençaient `shadow-soft`,
         // jamais défini depuis D-041 (jeton mort, silencieusement
-        // sans effet). Même valeur que `elevated`.
-        soft: "var(--shadow-elevated)",
+        // sans effet). Même valeur que `card`.
+        soft: "var(--shadow-card)",
       },
       transitionDuration: {
         "80": "80ms",

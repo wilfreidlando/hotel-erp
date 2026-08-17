@@ -103,8 +103,13 @@ final class EstablishmentApiTest extends TestCase
             'country_code' => 'FR',
         ];
 
+        // Ciblait `/api/v1/platform/groups`, qui ne déclare aucune
+        // route POST (SA-1/D-024 : l'éditeur ne crée pas les groupes,
+        // il émet une invitation) — corrigé pour cibler la même
+        // surface que `show_group_returns_full_payload` et
+        // consorts ci-dessus, `/api/v1/groups`.
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/platform/groups', $payload);
+            ->postJson('/api/v1/groups', $payload);
 
         $response->assertCreated()
             ->assertJsonPath('data.name', 'Sunrise Hospitality Group')

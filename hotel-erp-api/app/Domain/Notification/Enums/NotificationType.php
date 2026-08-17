@@ -31,6 +31,8 @@ enum NotificationType: string
     case NO_SHOW_PENALTY_POSTED = 'NO_SHOW_PENALTY_POSTED'; // Sprint M2-T6
     case EARLY_CHECKIN_FEE_POSTED = 'EARLY_CHECKIN_FEE_POSTED'; // Sprint M2-T5
     case LATE_CHECKOUT_FEE_POSTED = 'LATE_CHECKOUT_FEE_POSTED'; // Sprint M2-T5
+    case ESTABLISHMENT_VALIDATED = 'ESTABLISHMENT_VALIDATED'; // SA-É2, 11 août
+    case ESTABLISHMENT_REJECTED = 'ESTABLISHMENT_REJECTED'; // SA-É2, 11 août
 
     public function label(): string
     {
@@ -56,6 +58,8 @@ enum NotificationType: string
             self::NO_SHOW_PENALTY_POSTED => 'Pénalité no-show appliquée',
             self::EARLY_CHECKIN_FEE_POSTED => 'Supplément early check-in',
             self::LATE_CHECKOUT_FEE_POSTED => 'Supplément late check-out',
+            self::ESTABLISHMENT_VALIDATED => 'Établissement validé',
+            self::ESTABLISHMENT_REJECTED => 'Établissement refusé',
         };
     }
 }

@@ -328,7 +328,7 @@ export function WorkflowExecutionDetailPage({ executionId }: { executionId: stri
               actor_id?: string;
             }>).map((log) => (
               <li key={log.id} className="relative">
-                <span className="absolute -start-[34px] top-1 h-3 w-3 rounded-full bg-royal-500 ring-4 ring-canvas" />
+                <span className="absolute -start-[34px] top-1 h-3 w-3 rounded-full bg-sky-500 ring-4 ring-canvas" />
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-medium text-ink-900">

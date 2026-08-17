@@ -15,7 +15,7 @@ import {
   Button,
   Input,
   Select,
-  Sheet,
+  Modal,
 } from "@/presentation/primitives";
 import { useCreateGuest } from "@/features/guest/hooks/use-guest-mutations";
 import { createGuestSchema } from "../schemas/guest.schema";
@@ -65,7 +65,7 @@ export function GuestCreateDialog({ open, onClose, onSuccess }: Props) {
   });
 
   return (
-    <Sheet open={open} onClose={onClose} side="right">
+    <Modal open={open} onClose={onClose} size="lg">
       <form onSubmit={onSubmit} className="space-y-4 px-6 py-4">
         <header className="border-b border-ink-100 pb-4">
           <h2 className="font-display text-lg text-ink-900">Nouveau client</h2>
@@ -168,6 +168,6 @@ export function GuestCreateDialog({ open, onClose, onSuccess }: Props) {
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

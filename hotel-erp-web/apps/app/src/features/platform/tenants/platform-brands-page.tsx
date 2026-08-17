@@ -12,7 +12,7 @@ import {
   PageSpinner,
   EmptyState,
   Badge,
-  Sheet,
+  Modal,
   Field,
   CardDescription,
   CardTitle,
@@ -244,7 +244,7 @@ function CreateBrandSheet({
   };
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title="Nouvelle enseigne"
@@ -326,6 +326,6 @@ function CreateBrandSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

@@ -12,14 +12,19 @@ import { cn } from "@hotel-erp/utils";
  */
 type CardVariant = "default" | "elevated" | "flat" | "gold" | "outline";
 
+// D-044 — le fond de carte (`--card`, blanc pur) et celui de la page
+// (`--background`) sont volontairement proches en luminosité, comme
+// dans le gabarit de référence : l'épaisseur de la carte vient du
+// **contour visible** (`border-line`, pas `border-ink-100` — trop
+// clair pour se voir) et d'une ombre franche, pas du contraste de fond.
 const VARIANTS: Record<CardVariant, string> = {
   default:
-    "bg-canvas border border-ink-100 shadow-soft hover:shadow-elevated transition-shadow duration-250 ease-elegant",
+    "bg-paper-raised border border-line shadow-card hover:shadow-elevated transition-shadow duration-250 ease-elegant",
   elevated:
-    "bg-canvas border border-ink-100 shadow-elevated",
+    "bg-paper-raised border border-line shadow-elevated",
   flat: "bg-canvas-subtle border border-transparent",
-  outline: "bg-transparent border border-ink-200",
-  gold: "bg-canvas border border-ink-100 shadow-soft relative overflow-hidden before:absolute before:left-0 before:top-0 before:bottom-0 before:w-1 before:bg-gold-500",
+  outline: "bg-transparent border border-line",
+  gold: "bg-paper-raised border border-line shadow-card relative overflow-hidden before:absolute before:left-0 before:top-0 before:bottom-0 before:w-1 before:bg-gold-500",
 };
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -31,7 +36,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
     return (
       <div
         ref={ref}
-        className={cn("rounded-lg", VARIANTS[variant], className)}
+        className={cn("rounded-card", VARIANTS[variant], className)}
         {...rest}
       />
     );
@@ -91,7 +96,7 @@ export const CardFooter = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "flex items-center justify-end gap-3 px-6 py-4 border-t border-ink-100 bg-canvas-subtle/40 rounded-b-lg",
+      "flex items-center justify-end gap-3 px-6 py-4 border-t border-line bg-canvas-subtle/40 rounded-b-card",
       className,
     )}
     {...rest}

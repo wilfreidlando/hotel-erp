@@ -185,6 +185,7 @@ export function SheetFooter({
 export interface ModalProps {
   open?: boolean;
   title?: string;
+  description?: string;
   onClose: () => void;
   className?: string;
   size?: "sm" | "md" | "lg" | "xl";
@@ -211,6 +212,7 @@ const MODAL_SIZES: Record<NonNullable<ModalProps["size"]>, string> = {
 export function Modal({
   open = true,
   title,
+  description,
   onClose,
   className,
   size = "md",
@@ -228,7 +230,7 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
         className="fixed inset-0 bg-ink-950/50 backdrop-blur-sm animate-fade-in"
         onClick={onClose}
@@ -239,14 +241,17 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "relative z-10 w-full rounded-lg bg-canvas shadow-overlay",
+          "relative z-10 flex max-h-[85vh] w-full flex-col rounded-card bg-canvas shadow-overlay animate-fade-in",
           MODAL_SIZES[size],
           className,
         )}
       >
-        {(title || true) && (
+        {title && (
           <header className="flex items-start justify-between border-b border-ink-100 px-6 py-4">
-            <h2 className="font-display text-xl text-ink-900">{title}</h2>
+            <div>
+              <h2 className="font-display text-xl text-ink-900">{title}</h2>
+              {description && <p className="mt-1 text-sm text-ink-500">{description}</p>}
+            </div>
             <button
               type="button"
               onClick={onClose}
@@ -257,8 +262,84 @@ export function Modal({
             </button>
           </header>
         )}
-        <div className="max-h-[80vh] overflow-y-auto">{children}</div>
+        <div className="flex-1 overflow-y-auto">{children}</div>
       </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sub-components — composable layout for a Modal body (mirrors Sheet's, so   */
+/* callers that used the sliding Sheet as a de-facto modal switch by simply   */
+/* renaming Sheet* → Modal* and dropping `side`).                             */
+/* -------------------------------------------------------------------------- */
+
+export function ModalBody({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return <div className={cn("flex-1 overflow-y-auto", className)}>{children}</div>;
+}
+
+export function ModalHeader({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-start justify-between border-b border-ink-100 px-6 py-5",
+        className,
+      )}
+    >
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+export function ModalTitle({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <h2 className={cn("font-display text-xl text-ink-900", className)}>{children}</h2>
+  );
+}
+
+export function ModalDescription({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return <p className={cn("mt-1 text-sm text-ink-500", className)}>{children}</p>;
+}
+
+export function ModalFooter({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "sticky bottom-0 flex items-center justify-end gap-2 border-t border-ink-100 bg-canvas px-6 py-4",
+        className,
+      )}
+    >
+      {children}
     </div>
   );
 }

@@ -33,6 +33,8 @@ final class PlanResource extends JsonResource
             'overage_unit_price' => $this->overage_unit_price,
             'features' => $this->features,
             'trial_days' => $this->trial_days,
+            'is_public' => $this->is_public,
+            'sort_order' => $this->sort_order,
         ];
     }
 }

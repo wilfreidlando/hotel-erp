@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Subscription\Models\Subscription;
 use Closure;
 use Illuminate\Http\Request;
@@ -11,6 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Gates write traffic by subscription state.
+ *
+ * SA-É1 (D-007, SA-2) — la souscription est rattachée au **groupe**,
+ * pas à l'établissement : on résout d'abord le groupe de
+ * l'établissement courant, puis sa souscription unique.
  *
  * Vol.1 §Module 7 Règle de gestion:
  *   "Un établissement dont l'abonnement est suspendu conserve
@@ -35,8 +40,16 @@ final class EnsureSubscriptionActive
             return $next($request);
         }
 
-        $subscription = Subscription::query()
-            ->where('establishment_id', $establishmentId)
+        $groupId = Establishment::withoutGlobalScopes()
+            ->where('id', $establishmentId)
+            ->value('group_id');
+
+        if ($groupId === null) {
+            return $next($request);
+        }
+
+        $subscription = Subscription::withoutGroupScope()
+            ->where('group_id', $groupId)
             ->first();
 
         if ($subscription === null) {

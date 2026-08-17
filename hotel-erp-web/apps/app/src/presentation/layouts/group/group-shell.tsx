@@ -2,7 +2,10 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Search, Sparkles } from "lucide-react";
+import { Search, Sparkles, Bell } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { createApiClient } from "@hotel-erp/auth";
+import { queryKeys } from "@hotel-erp/query";
 import { GroupSidebar } from "./group-sidebar";
 import { PageSpinner } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
@@ -11,13 +14,51 @@ import { useT } from "@/i18n/i18n";
 import { ProfileMenu } from "@/presentation/layouts/topbar";
 import { AssistantDrawer } from "@/presentation/layouts/assistant-drawer";
 
+/** ADR-0035 — badge de notifications groupe (validation/refus d'établissement). */
+function GroupNotificationBell() {
+  const { session } = useSessionContext();
+  const t = useT();
+  const count = useQuery({
+    enabled: !!session,
+    refetchInterval: 30_000,
+    queryKey: queryKeys.groupNotifications.unreadCount(),
+    queryFn: async (): Promise<number> => {
+      if (!session) return 0;
+      const client = createApiClient({ session });
+      const res = await client.groupNotifications.unreadCount();
+      return res.data?.count ?? 0;
+    },
+  });
+  const unread = count.data ?? 0;
+  return (
+    <a
+      href="/group/notifications"
+      aria-label={t("group.nav.notifications")}
+      title={unread > 0 ? t("group.notifications.bell.unread", { count: unread }) : t("group.nav.notifications")}
+      className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900"
+    >
+      <Bell className="h-4 w-4" />
+      {unread > 0 && (
+        <span
+          className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ruby-600 px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-canvas"
+          aria-hidden
+        >
+          {unread > 99 ? "99+" : unread}
+        </span>
+      )}
+    </a>
+  );
+}
+
 /**
  * Group portal shell (siège client).
  *
  * Comparaison rapide avec `PlatformShell` :
  *   - pas de `BrandProvider` ni de `ReverbProvider` ni de
  *     `RepositoryProvider` — la surface groupe n'a pas de cache local,
- *     pas de notifications temps-réel, pas d'identité de marque
+ *     pas de notifications temps-réel (ADR-0035 : canal
+ *     `group_notifications`, badge par sondage 30 s comme le
+ *     backoffice établissement — pas de push Reverb), pas d'identité de marque
  *     (cf. niveau-groupe §3 — « ce que le groupe n'a pas ») ;
  *   - garde **double** : on exige `session.user.group_id !== null`,
  *     sinon on redirige vers `/dashboard` (établissement actif) — cf.
@@ -108,6 +149,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
             >
               <Sparkles className="h-4 w-4" />
             </button>
+            <GroupNotificationBell />
             <ProfileMenu
               user={{ name: session.user.name, email: session.user.email, role: "Siège" }}
               onSignOut={async () => {
@@ -118,7 +160,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-12">{children}</main>
+        <main className="px-6 py-8 lg:px-8">{children}</main>
       </div>
 
       <AssistantDrawer open={assistantOpen} onClose={() => setAssistantOpen(false)} />

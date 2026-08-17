@@ -42,7 +42,7 @@ export class ApiError extends Error {
 }
 
 export interface HttpClientOptions {
-  /** Override the base URL. Defaults to `NEXT_PUBLIC_API_URL`. */
+  /** Override the base URL. Defaults to `NEXT_PUBLIC_API_BASE_URL`. */
   baseUrl?: string;
   /** Bearer token — sent as `Authorization: Bearer <token>` when set. */
   token?: string | null;
@@ -93,7 +93,13 @@ export class HttpClient {
   private onUnauthorized?: () => Promise<string | null>;
 
   public constructor(opts: HttpClientOptions = {}) {
-    this.baseUrl = opts.baseUrl ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+    // Écart trouvé à l'audit (11 août 2026) : cette valeur de repli
+    // référençait `NEXT_PUBLIC_API_URL`, une variable qui n'existe nulle
+    // part ailleurs dans le monorepo — seule `NEXT_PUBLIC_API_BASE_URL`
+    // est documentée (docs/operations/environment-variables.md) et
+    // réellement définie en prod. Le repli silencieux vers
+    // `localhost:8000` n'était donc jamais un vrai filet de sécurité.
+    this.baseUrl = opts.baseUrl ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
     this.token = opts.token ?? null;
     this.locale = opts.locale ?? "fr";
     this.extraHeaders = opts.extraHeaders ?? {};

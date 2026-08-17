@@ -19,12 +19,8 @@ import {
   CardContent,
   EmptyState,
   PageSpinner,
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
+  Modal,
+  ModalFooter,
   Input,
   Textarea,
   Field,
@@ -521,12 +517,7 @@ function BrandSheet({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={title} description={description}>
-      <SheetContent>
-        <SheetHeader className="px-6">
-          <SheetTitle>{title}</SheetTitle>
-          <SheetDescription>{description}</SheetDescription>
-        </SheetHeader>
+    <Modal size="lg" open={open} onClose={onClose} title={title} description={description}>
         <div className="space-y-5 px-6 py-6">
           <Field label={t("group.brands.form.name")} htmlFor="brand-name" required>
             <Input
@@ -608,7 +599,7 @@ function BrandSheet({
             </Field>
           </div>
         </div>
-        <SheetFooter>
+        <ModalFooter>
           <Button variant="outline" onClick={onClose} disabled={isPending}>
             {t("common.cancel")}
           </Button>
@@ -619,9 +610,8 @@ function BrandSheet({
           >
             {submitLabel}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </ModalFooter>
+    </Modal>
   );
 }
 

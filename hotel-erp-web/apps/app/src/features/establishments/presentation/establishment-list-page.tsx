@@ -20,7 +20,7 @@ import {
   PageSpinner,
   EmptyState,
   Badge,
-  Sheet,
+  Modal,
   Field,
 } from "@/presentation/primitives";
 import {
@@ -97,7 +97,7 @@ export function EstablishmentListPage() {
   const activeCount = items.filter(
     (e) => e.status !== "archived",
   ).length;
-  const planMax = currentSub.data?.plan.max_establishments ?? 0;
+  const planMax = currentSub.data?.plan?.included_establishments ?? 0;
   const isAtLimit = planMax > 0 && activeCount >= planMax;
   const groupId = items[0]?.group_id;
 
@@ -116,7 +116,7 @@ export function EstablishmentListPage() {
               disabled={!groupId || isAtLimit}
               title={
                 isAtLimit
-                  ? `Limite du plan ${currentSub.data?.plan.code ?? ""} atteinte`
+                  ? `Limite du plan ${currentSub.data?.plan?.code ?? ""} atteinte`
                   : "Ajouter un hôtel à votre groupe"
               }
             >
@@ -180,7 +180,7 @@ export function EstablishmentListPage() {
                 <p className="text-sm font-medium text-ink-900">
                   Plan{" "}
                   <span className="font-display">
-                    {currentSub.data.plan.name}
+                    {currentSub.data.plan?.name ?? "—"}
                   </span>
                 </p>
                 <p className="text-xs text-ink-500">
@@ -320,7 +320,7 @@ export function EstablishmentListPage() {
           open={openAddHotel}
           onClose={() => setOpenAddHotel(false)}
           groupId={groupId}
-          currentPlanCode={currentSub.data?.plan.code}
+          currentPlanCode={currentSub.data?.plan?.code}
         />
       )}
       {editing && (
@@ -418,7 +418,7 @@ function EstablishmentSheet({
   };
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={mode === "create" ? "Nouvel établissement" : `Modifier ${initial?.name ?? ""}`}
@@ -536,6 +536,6 @@ function EstablishmentSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

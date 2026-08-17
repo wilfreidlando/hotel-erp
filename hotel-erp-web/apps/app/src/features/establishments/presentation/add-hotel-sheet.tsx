@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from "@hotel-erp/utils";
 import {
-  Sheet,
+  Modal,
   Button,
   Input,
   Select,
@@ -172,7 +172,7 @@ export function AddHotelSheet({
   });
 
   return (
-    <Sheet open={open} onClose={onClose} title="Ajouter un hôtel à votre groupe">
+    <Modal size="lg" open={open} onClose={onClose} title="Ajouter un hôtel à votre groupe">
       <form onSubmit={onSubmit} className="flex flex-col gap-5 px-6 pb-8 pt-2">
         <p className="text-sm text-ink-500">
           L&apos;hôtel est créé avec un essai gratuit de 14 jours. Vous
@@ -329,6 +329,6 @@ export function AddHotelSheet({
           <Badge variant="danger">{addHotel.error?.message}</Badge>
         )}
       </form>
-    </Sheet>
+    </Modal>
   );
 }

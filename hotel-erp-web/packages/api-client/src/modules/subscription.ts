@@ -1,13 +1,18 @@
 /**
- * Module 7 — Subscription (plans, current subscription, lifecycle).
+ * Module 7 — Subscription : lecture seule côté établissement.
+ *
+ * SA-É1 (D-007, SA-2) — la souscription est rattachée au groupe ; sa
+ * gestion (changement de plan, suspension, réactivation, résiliation)
+ * est un geste du groupe, jamais de l'établissement (voir
+ * `GroupClient.changePlan/suspendSubscription/reactivateSubscription/
+ * cancelSubscription`). Ce client n'expose donc que la consultation :
+ * le catalogue public et la souscription courante (résolue depuis
+ * l'établissement actif vers son groupe, `SubscriptionController::show`).
  */
 
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
-  CancelSubscriptionInput,
-  ChangePlanInput,
-  CreateSubscriptionInput,
   CurrentSubscription,
   PaginatedResult,
   SubscriptionPlan,
@@ -22,26 +27,5 @@ export class SubscriptionClient {
 
   public async getCurrent(): Promise<ApiResponse<CurrentSubscription | null>> {
     return this.http.fetchJson<ApiResponse<CurrentSubscription | null>>(`/subscription`);
-  }
-
-  public async subscribe(input: CreateSubscriptionInput): Promise<ApiResponse<CurrentSubscription>> {
-    return this.http.fetchJson<ApiResponse<CurrentSubscription>>(`/subscription/subscribe`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-
-  public async changePlan(input: ChangePlanInput): Promise<ApiResponse<CurrentSubscription>> {
-    return this.http.fetchJson<ApiResponse<CurrentSubscription>>(`/subscription/change-plan`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-
-  public async cancel(input: CancelSubscriptionInput): Promise<ApiResponse<CurrentSubscription>> {
-    return this.http.fetchJson<ApiResponse<CurrentSubscription>>(`/subscription/cancel`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
   }
 }

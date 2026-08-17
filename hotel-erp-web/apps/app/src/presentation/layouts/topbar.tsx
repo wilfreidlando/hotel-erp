@@ -48,33 +48,12 @@ export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, before
     // au lieu de couvrir l'écran. Trouvé en vérifiant le rendu réel.
     <>
     <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper-raised/90 px-6 backdrop-blur-md">
-      {/* Breadcrumbs */}
-      <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5">
-        {breadcrumbs && breadcrumbs.length > 0 ? (
-          breadcrumbs.map((c, i) => (
-            <React.Fragment key={`${c.label}-${i}`}>
-              {i > 0 && (
-                <ChevronRight className="h-3.5 w-3.5 text-ink-300" aria-hidden />
-              )}
-              <span
-                className={cn(
-                  "text-sm tracking-tight",
-                  i === breadcrumbs.length - 1
-                    ? "font-medium text-ink-900"
-                    : "text-ink-500",
-                )}
-              >
-                {c.label}
-              </span>
-            </React.Fragment>
-          ))
-        ) : (
-          <span className="text-sm text-ink-500">MYHOTEL237</span>
-        )}
-      </nav>
-
+      {/* Le fil d'Ariane vit dans PageHeader, au niveau du contenu de
+          page (comme le gabarit de référence) — pas dans la barre
+          d'en-tête globale, qui reste réservée à la recherche et aux
+          actions de session. */}
       {/* Search */}
-      <div className="ml-6 hidden flex-1 max-w-md md:block">
+      <div className="hidden flex-1 max-w-md md:block">
         <label className="relative block">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"

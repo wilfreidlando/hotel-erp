@@ -14,7 +14,7 @@ import {
   Textarea,
   Select,
   Badge,
-  Sheet,
+  Modal,
   Field,
   CardContent,
   Card,
@@ -220,7 +220,7 @@ function PolicySheet({
   };
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={initial ? `Modifier la politique` : `Nouvelle politique ${POLICY_LABEL[type]}`}
@@ -281,7 +281,7 @@ function PolicySheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -452,7 +452,7 @@ function DocumentSequenceSheet({
   };
 
   return (
-    <Sheet open onClose={onClose} title={initial ? "Modifier la séquence" : "Nouvelle séquence"}>
+    <Modal size="lg" open onClose={onClose} title={initial ? "Modifier la séquence" : "Nouvelle séquence"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
         <Field label="Type de document" required>
           <Select
@@ -507,7 +507,7 @@ function DocumentSequenceSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -658,7 +658,7 @@ function TaxSheet({
   };
 
   return (
-    <Sheet open onClose={onClose} title={initial ? "Modifier la taxe" : "Nouvelle taxe"}>
+    <Modal size="lg" open onClose={onClose} title={initial ? "Modifier la taxe" : "Nouvelle taxe"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
         <Field label="Code" required>
           <Input
@@ -729,7 +729,7 @@ function TaxSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -878,7 +878,7 @@ function PaymentMethodSheet({
   };
 
   return (
-    <Sheet open onClose={onClose} title={initial ? "Modifier le moyen" : "Nouveau moyen"}>
+    <Modal size="lg" open onClose={onClose} title={initial ? "Modifier le moyen" : "Nouveau moyen"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
         <Field label="Code" required>
           <Input
@@ -921,7 +921,7 @@ function PaymentMethodSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 

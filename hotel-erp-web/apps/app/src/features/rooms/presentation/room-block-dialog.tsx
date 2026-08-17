@@ -19,7 +19,7 @@ import { z } from "zod";
 import {
   Button,
   Input,
-  Sheet,
+  Modal,
   useToast,
 } from "@/presentation/primitives";
 import { useBlockRoom, useUnblockRoom } from "./use-room-mutations";
@@ -89,7 +89,7 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
   };
 
   return (
-    <Sheet open={open} onClose={onClose} side="right">
+    <Modal open={open} onClose={onClose} size="lg">
       <form onSubmit={onBlock} className="space-y-4 px-6 py-4">
         <header className="border-b border-ink-100 pb-4">
           <h2 className="font-display text-lg text-ink-900">
@@ -189,6 +189,6 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
           </>
         )}
       </form>
-    </Sheet>
+    </Modal>
   );
 }

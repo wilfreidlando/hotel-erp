@@ -1,84 +1,93 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ===========================================================
-   MYHOTEL237 — Jetons de design (D-043, « Maison »)
-   Supersède D-041. Voir docs/00-vision/journal-decisions.md#d-043
-   « Le laiton d'une réception, sur un outil de travail. »
+   MYHOTEL237 — Jetons de design (D-044, « Ember »)
+   Supersède D-043. Voir docs/00-vision/journal-decisions.md#d-044
+   Jetons OKLCh repris du gabarit de référence (capture devtools,
+   mode clair fourni tel quel ; mode sombre extrapolé — voir D-044).
+   Les noms de classes existants (canvas, ink, gold, rail…) sont
+   conservés : seules leurs valeurs changent, pour que les
+   composants héritent du nouveau rendu sans être réécrits.
    =========================================================== */
 
 @layer base {
   :root {
-    /* Encre — texte */
-    --ink-50: #FBF6EE;
-    --ink-100: #F1E7D2;
-    --ink-200: #E7DAC0;
-    --ink-300: #D8C7A4;
-    --ink-400: #B49D80;
-    --ink-500: #9C8873;
-    --ink-600: #6E5A45;
-    --ink-700: #55432F;
-    --ink-800: #3C2E20;
-    --ink-900: #2A1D14;
-    --ink-950: #1E140C;
+    /* Fond — jeton natif Ember : --background */
+    --canvas: oklch(99.3% .003 30);
+    --canvas-subtle: oklch(96.5% .008 30); /* --muted */
+    --paper: var(--canvas);
+    --paper-raised: oklch(100% 0 0); /* --card */
+    --paper-sunken: oklch(96.5% .012 30); /* --secondary */
+    --ivory-50: oklch(100% 0 0);
+    --ivory-200: oklch(98.5% .004 30);
+    --ivory-300: oklch(96.5% .008 30);
+    --ivory-400: oklch(92.5% .008 30);
+
+    /* Encre — texte, jeton natif Ember : --foreground / --muted-foreground */
+    --ink-50: oklch(97% .003 30);
+    --ink-100: oklch(93% .006 30);
+    --ink-200: oklch(88% .008 30);
+    --ink-300: oklch(80% .01 30);
+    --ink-400: oklch(70% .012 30);
+    --ink-500: oklch(60% .015 30);
+    --ink-600: oklch(50% .02 30); /* --muted-foreground */
+    --ink-700: oklch(38% .02 30);
+    --ink-800: oklch(28% .02 30);
+    --ink-900: oklch(18% .02 30); /* --foreground */
+    --ink-950: oklch(14% .015 30);
     --ink: var(--ink-900);
     --ink-muted: var(--ink-600);
     --ink-faint: var(--ink-500);
 
-    /* Papier — fonds (ivoire chaud) */
-    --canvas: #FAF4E7;
-    --canvas-subtle: #F1E7D2;
-    --paper: var(--canvas);
-    --paper-raised: #FFFFFF;
-    --paper-sunken: #F1E7D2;
-    --ivory-50: #FFFDF9;
-    --ivory-200: #FBF6EE;
-    --ivory-300: #F3E4C4;
-    --ivory-400: #E7DAC0;
+    /* Trait — jeton natif Ember : --border / --input */
+    --line: oklch(92.5% .008 30);
+    --line-strong: oklch(88% .012 30);
 
-    /* Trait */
-    --line: #E7DAC0;
-    --line-strong: #D8C7A4;
+    /* Accent de marque corail-brique — jeton natif Ember : --primary
+       (oklch(62% .18 30), valeur fournie telle quelle). Rampe
+       construite par cohérence de teinte/chroma autour de cette valeur. */
+    --gold-50: oklch(97% .015 30);
+    --gold-100: oklch(93% .035 30);
+    --gold-200: oklch(87% .06 30);
+    --gold-300: oklch(79% .10 30);
+    --gold-400: oklch(70% .15 30);
+    --gold-500: oklch(62% .18 30); /* --primary, fourni */
+    --gold-600: oklch(54% .18 28);
+    --gold-700: oklch(46% .16 26);
+    --gold-800: oklch(38% .13 25);
+    --gold-900: oklch(30% .10 24);
 
-    /* Laiton — accent de marque (D-043 décision 1) */
-    --gold-50: #FBF3E1;
-    --gold-100: #F3E4C4;
-    --gold-200: #E7CC94;
-    --gold-300: #D9B26A;
-    --gold-400: #C79A4C;
-    --gold-500: #AD7C34;
-    --gold-600: #93672C;
-    --gold-700: #7A5424;
-    --gold-800: #5F4119;
-    --gold-900: #4A3213;
+    /* Accent secondaire — Ember n'a pas de teinte secondaire propre,
+       seulement des neutres (--secondary/--accent) : la rampe brown
+       est donc désaturée, alignée sur l'encre plutôt que sur une
+       teinte cuir dédiée. */
+    --brown-50: oklch(96.5% .012 30);
+    --brown-100: oklch(94% .015 30);
+    --brown-300: oklch(80% .02 30);
+    --brown-500: oklch(50% .02 30);
+    --brown-700: oklch(30% .02 30);
 
-    /* Cuir caramel — accent secondaire (D-043 décision 1) */
-    --brown-50: #F3E5D6;
-    --brown-100: #EFDCC9;
-    --brown-300: #A9714A;
-    --brown-500: #7C4A2E;
-    --brown-700: #5B3521;
+    /* Signaux — --destructive/--success/--warning Ember, ramps construites
+       sur les teintes utilitaires fournies (rose/émeraude/ambre) */
+    --ruby-50: oklch(96% .015 20);
+    --ruby-100: oklch(94.1% .03 12.58);
+    --ruby-400: oklch(66% .19 20);
+    --ruby-500: oklch(57.7% .245 27.325); /* --destructive, fourni */
+    --ruby-600: oklch(53% .22 22);
+    --ruby-700: oklch(51.4% .222 16.935);
+    --emerald-50: oklch(96% .02 163);
+    --emerald-100: oklch(95% .052 163.051);
+    --emerald-400: oklch(66% .16 160);
+    --emerald-500: oklch(62% .17 155); /* --success, fourni */
+    --emerald-600: oklch(56% .14 163);
+    --emerald-700: oklch(50.8% .118 165.612);
+    --amber-100: oklch(96.2% .059 95.617);
+    --amber-500: oklch(78% .16 75); /* --warning, fourni */
 
-    /* Signaux — sémantiques, ne servent jamais ailleurs (D-041 décision 2, conservée) */
-    --ruby-50: #F9E6E1;
-    --ruby-100: #F5DCD4;
-    --ruby-400: #C15A47;
-    --ruby-500: #9A3A2E;
-    --ruby-600: #832F25;
-    --ruby-700: #6B261E;
-    --emerald-50: #E5EFE6;
-    --emerald-100: #DCEBDD;
-    --emerald-400: #5A9268;
-    --emerald-500: #3C6B49;
-    --emerald-600: #2F5539;
-    --emerald-700: #26432E;
-    --amber-100: #F3E2BE;
-    --amber-500: #93631C;
-
-    /* Statuts de chambre — fixés sémantiquement (D-041, conservés) */
+    /* Statuts de chambre — fixés sémantiquement (D-041, hors périmètre
+       de cette bascule : ce sont des faits métier, pas une esthétique) */
     --room-vacant-clean: #3C6B49;
     --room-vacant-inspected: #2F6B5C;
     --room-vacant-dirty: #93631C;
@@ -92,85 +101,91 @@
     --signal-danger: #9A3A2E;
     --signal-confirmation: #3C6B49;
 
-    /* Rail de navigation — CONSTANT dans les deux thèmes (D-043 décision 2) */
-    --rail: #241A11;
-    --rail-raised: #2E2115;
-    --rail-active: #37281A;
-    --rail-line: #3E2E1C;
-    --rail-ink: #F1E5D2;
-    --rail-ink-soft: #B49D80;
-    --rail-gold: #E0AE5C;
-    --rail-gold-deep: #8B6430;
-    --on-gold: #241A11;
+    /* Rail de navigation — jeton natif Ember : --sidebar-*. Suit le
+       thème (D-044 décision 2) au lieu d'être constant (D-043 décision 2,
+       annulée) : en clair, le rail est quasiment blanc, pas sombre. */
+    --rail: oklch(98.5% .004 30);
+    --rail-raised: oklch(100% 0 0);
+    --rail-active: oklch(95.5% .02 30);
+    --rail-line: oklch(92.5% .008 30);
+    --rail-ink: oklch(18% .02 30);
+    --rail-ink-soft: oklch(50% .02 30);
+    --rail-gold: oklch(62% .18 30);
+    --rail-gold-deep: oklch(46% .16 26);
+    --on-gold: oklch(99% 0 0);
 
     /* Élévation */
-    --shadow-elevated: 0 1px 3px rgba(42, 29, 20, 0.07), 0 4px 8px rgba(42, 29, 20, 0.05);
-    --shadow-overlay: 0 4px 12px rgba(42, 29, 20, 0.12), 0 16px 32px rgba(42, 29, 20, 0.10);
+    --shadow-card: 0 1px 2px rgba(30, 20, 10, 0.05), 0 1px 3px rgba(30, 20, 10, 0.07);
+    --shadow-elevated: 0 2px 6px rgba(30, 20, 10, 0.08), 0 8px 16px rgba(30, 20, 10, 0.06);
+    --shadow-overlay: 0 4px 12px rgba(30, 20, 10, 0.10), 0 16px 32px rgba(30, 20, 10, 0.08);
 
     --ease-instrument: cubic-bezier(0.2, 0, 0, 1);
   }
 
-  /* Mode sombre — bascule manuelle, data-theme réellement posé par useTheme() */
+  /* Mode sombre — bascule manuelle, data-theme réellement posé par useTheme().
+     Valeurs EXTRAPOLÉES (D-044) : le porteur produit a fourni la palette
+     utilitaire et des captures d'écran, pas les jetons sémantiques sombres
+     du gabarit — à confirmer par un export devtools si fidélité stricte requise. */
   [data-theme="dark"] {
-    --ink-50: #241A11;
-    --ink-100: #33261A;
-    --ink-200: #3A2C1C;
-    --ink-300: #4A3823;
-    --ink-400: #6E5A45;
-    --ink-500: #8B7862;
-    --ink-600: #C2AC8D;
-    --ink-700: #D4C1A6;
-    --ink-800: #E4D6C0;
-    --ink-900: #F2E6D3;
-    --ink-950: #FBF6EE;
+    --ink-50: oklch(16% .012 30);
+    --ink-100: oklch(20% .014 30);
+    --ink-200: oklch(26% .014 30);
+    --ink-300: oklch(35% .014 30);
+    --ink-400: oklch(45% .014 30);
+    --ink-500: oklch(55% .015 30);
+    --ink-600: oklch(65% .015 30);
+    --ink-700: oklch(78% .01 30);
+    --ink-800: oklch(88% .006 30);
+    --ink-900: oklch(96% .004 30);
+    --ink-950: oklch(97% .004 30);
     --ink: var(--ink-900);
     --ink-muted: var(--ink-600);
     --ink-faint: var(--ink-500);
 
-    --canvas: #1B140D;
-    --canvas-subtle: #241A11;
+    --canvas: oklch(16% .012 30);
+    --canvas-subtle: oklch(22% .014 30);
     --paper: var(--canvas);
-    --paper-raised: #251B12;
-    --paper-sunken: #150F09;
-    --ivory-50: #1B140D;
-    --ivory-200: #241A11;
-    --ivory-300: #33261A;
-    --ivory-400: #3A2C1C;
+    --paper-raised: oklch(20% .014 30);
+    --paper-sunken: oklch(24% .016 30);
+    --ivory-50: oklch(16% .012 30);
+    --ivory-200: oklch(20% .014 30);
+    --ivory-300: oklch(24% .016 30);
+    --ivory-400: oklch(28% .016 30);
 
-    --line: #3A2C1C;
-    --line-strong: #4A3823;
+    --line: oklch(28% .016 30);
+    --line-strong: oklch(34% .018 30);
 
-    --gold-50: #3A2C16;
-    --gold-100: #4A3823;
-    --gold-200: #6B5227;
-    --gold-300: #93712F;
-    --gold-400: #C4923F;
-    --gold-500: #E0AE5C;
-    --gold-600: #E8BD79;
-    --gold-700: #F0C170;
-    --gold-800: #F4D497;
-    --gold-900: #F8E4BC;
+    --gold-50: oklch(24% .03 30);
+    --gold-100: oklch(28% .045 30);
+    --gold-200: oklch(34% .07 30);
+    --gold-300: oklch(42% .11 30);
+    --gold-400: oklch(54% .16 30);
+    --gold-500: oklch(66% .19 30);
+    --gold-600: oklch(72% .18 32);
+    --gold-700: oklch(78% .15 35);
+    --gold-800: oklch(85% .11 40);
+    --gold-900: oklch(91% .07 45);
 
-    --brown-50: #33261A;
-    --brown-100: #3E2E1C;
-    --brown-300: #A3714E;
-    --brown-500: #C08A5E;
-    --brown-700: #D4A57D;
+    --brown-50: oklch(22% .014 30);
+    --brown-100: oklch(26% .016 30);
+    --brown-300: oklch(45% .018 30);
+    --brown-500: oklch(65% .015 30);
+    --brown-700: oklch(85% .008 30);
 
-    --ruby-50: #3A2019;
-    --ruby-100: #46281F;
-    --ruby-400: #D06A54;
-    --ruby-500: #E0785F;
-    --ruby-600: #E68E77;
-    --ruby-700: #ECA795;
-    --emerald-50: #1C2E20;
-    --emerald-100: #223B28;
-    --emerald-400: #6DA97D;
-    --emerald-500: #7CB98C;
-    --emerald-600: #93C6A0;
-    --emerald-700: #ACD3B5;
-    --amber-100: #362A16;
-    --amber-500: #D9A94F;
+    --ruby-50: oklch(22% .03 20);
+    --ruby-100: oklch(28% .05 20);
+    --ruby-400: oklch(62% .19 22);
+    --ruby-500: oklch(65% .2 25);
+    --ruby-600: oklch(70% .19 25);
+    --ruby-700: oklch(76% .16 22);
+    --emerald-50: oklch(20% .025 163);
+    --emerald-100: oklch(25% .04 163);
+    --emerald-400: oklch(66% .15 160);
+    --emerald-500: oklch(70% .16 155);
+    --emerald-600: oklch(76% .14 160);
+    --emerald-700: oklch(84.5% .143 164.978);
+    --amber-100: oklch(28% .04 75);
+    --amber-500: oklch(80% .17 75);
 
     --room-vacant-clean: #7CB98C;
     --room-vacant-inspected: #6BB0A3;
@@ -185,14 +200,20 @@
     --signal-danger: #E0785F;
     --signal-confirmation: #7CB98C;
 
-    /* Le rail ne change pas — voir :root. Seuls ses tons d'assise
-       s'assombrissent légèrement pour rester en avant du canvas sombre. */
-    --rail: #120D08;
-    --rail-raised: #1C140D;
-    --rail-active: #241A10;
-    --rail-line: #2E2216;
+    /* Le rail suit désormais le thème (D-044) : quasi noir en sombre,
+       légèrement distinct du canvas pour une séparation discrète. */
+    --rail: oklch(13% .01 30);
+    --rail-raised: oklch(17% .012 30);
+    --rail-active: oklch(20% .014 30);
+    --rail-line: oklch(22% .014 30);
+    --rail-ink: oklch(94% .005 30);
+    --rail-ink-soft: oklch(60% .015 30);
+    --rail-gold: oklch(66% .19 30);
+    --rail-gold-deep: oklch(54% .16 30);
+    --on-gold: oklch(15% .02 30);
 
-    --shadow-elevated: 0 1px 3px rgba(0, 0, 0, 0.35), 0 4px 8px rgba(0, 0, 0, 0.28);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-elevated: 0 2px 6px rgba(0, 0, 0, 0.35), 0 8px 16px rgba(0, 0, 0, 0.28);
     --shadow-overlay: 0 4px 12px rgba(0, 0, 0, 0.45), 0 16px 32px rgba(0, 0, 0, 0.38);
   }
 
@@ -204,7 +225,7 @@
   body {
     background-color: var(--canvas);
     color: var(--ink);
-    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
     font-size: 14px;
     line-height: 1.5;
     -webkit-tap-highlight-color: transparent;
@@ -212,24 +233,26 @@
   }
 
   h1, h2, h3, h4 {
-    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--ink);
   }
 
-  /* Titres de moment — hero, titres de page. Retenue : jamais le texte
-     courant, jamais un libellé de formulaire. Voir D-043 décision 4. */
+  /* Titres de moment — hero, titres de page. Ember n'a pas de face
+     display distincte : les titres restent en Geist Sans, en gras.
+     Voir D-044 décision 3 (remplace Fraunces, D-043 décision 4). */
   .font-display {
-    font-family: var(--font-fraunces), ui-serif, Georgia, serif;
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
   }
 
   /* Chiffre porteur de sens : montant, numéro de chambre, heure,
      référence, taux, quantité, numéro de facture. Jamais le texte
-     courant — voir direction-visuelle.md §3, D-041 décision 3. */
+     courant. Geist Mono remplace IBM Plex Mono (D-044) — chasse fixe
+     conservée, voir D-041 décision 3. */
   .figure,
   .tabular-nums {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
   }
 

@@ -7,51 +7,48 @@ namespace App\Domain\Establishment\Actions;
 use App\Domain\Establishment\Actions\Inputs\CreateEstablishmentInput;
 use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Establishment\Models\Group;
-use App\Domain\Subscription\Actions\Inputs\SubscribeInput;
-use App\Domain\Subscription\Actions\SubscribeAction;
-use App\Domain\Subscription\Events\SubscriptionStarted;
 use App\Domain\Subscription\Exceptions\PlanLimitReachedException;
-use App\Domain\Subscription\Models\Plan;
 use App\Domain\Subscription\Models\Subscription;
 use App\Domain\Support\BaseAction;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
- * Adds a new hotel (Establishment) to an existing Group, alongside
- * a trial subscription (Sprint 6B-1.1).
+ * Adds a new hotel (Establishment) to an existing Group (Sprint 6B-1.1).
  *
  * This is the "chain onboarding" path — used when an existing
  * group_admin wants to add a 2nd, 3rd, Nth hotel to their group
  * without going through a full signup. The action is also called
  * by the upcoming onboarding wizard's "Add another hotel" step.
  *
+ * SA-É1 (D-007, SA-2) rewrite — a Group has exactly ONE subscription
+ * (never one per establishment). Adding a hotel no longer creates a
+ * subscription: it checks the group's EXISTING subscription against
+ * its plan's `included_establishments` quota (SA-3), same principle
+ * as SA-12 ("un établissement en attente... est décompté du quota
+ * disponible pour éviter les créations en rafale" — pending
+ * establishments count against quota too, not just active ones).
+ *
  * Business rules:
  *
  *   1. The caller must own the group (group_admin on the
  *      group) — enforced by the controller's Gate.
- *   2. The new establishment is born `active` (the chain owner
- *      explicitly opted in by clicking "Add").
- *   3. A trial subscription is auto-created for the new
- *      establishment. The plan is chosen by this priority:
- *        a) the group's most recent active or trialing subscription
- *           → mirror its plan + trial policy
- *        b) otherwise the cheapest PUBLIC plan that includes a
- *           trial (Starter, 14 days)
- *   4. The total number of active + trialing establishments in
- *      the group must not exceed the chosen plan's
+ *   2. The group must already have an active or trialing
+ *      subscription — every group gets one at signup
+ *      ({@see \App\Domain\Identity\Actions\SignupAction}).
+ *   3. The total number of non-archived establishments in the group
+ *      must not exceed the subscription's plan's
  *      `included_establishments`. If the chain has outgrown its
  *      plan, the action throws `PlanLimitReachedException` (the
  *      controller surfaces it as 422 with a clear upsell message).
  *
- * Everything runs inside one transaction so either the hotel AND
- * its subscription are created, or nothing is.
+ * SA-É2 (11 août) — le nouvel établissement naît `pending_validation`
+ * (décidé par `CreateEstablishmentAction`, qui compte les
+ * établissements existants du groupe) : en attente d'approbation du
+ * Super administrateur avant toute exploitation.
  */
 final class AddHotelToGroupAction extends BaseAction
 {
     public function __construct(
         private readonly CreateEstablishmentAction $createEstablishment,
-        private readonly SubscribeAction $subscribe,
     ) {}
 
     public function execute(AddHotelToGroupInput $input): AddHotelResult
@@ -59,11 +56,33 @@ final class AddHotelToGroupAction extends BaseAction
         return $this->transaction(function () use ($input): AddHotelResult {
             $group = Group::query()->findOrFail($input->group_id);
 
-            // 1) Pick the plan (mirror the group's most recent sub,
-            //    else fall back to Starter).
-            $plan = $this->resolvePlanForGroup($group->id, $input->preferred_plan_code);
+            $subscription = Subscription::withoutGroupScope()
+                ->where('group_id', $group->id)
+                ->whereIn('status', [Subscription::STATUS_TRIALING, Subscription::STATUS_ACTIVE])
+                ->with('plan')
+                ->first();
 
-            // 2) Enforce the plan's `included_establishments` cap.
+            if ($subscription === null || $subscription->plan === null) {
+                throw new \RuntimeException(
+                    "Group {$group->id} has no active subscription — cannot add a hotel."
+                );
+            }
+            $plan = $subscription->plan;
+
+            // Enforce the plan's `included_establishments` cap.
+            //
+            // Trouvé en construisant SA-É2 : la RLS de `establishments`
+            // est posée sur `id = current_setting('app.current_establishment_id')`
+            // (self-référentielle — chaque établissement ne voit que
+            // lui-même). Cette action tourne sur une route de
+            // PORTAIL GROUPE (`EnsureGroupContext` pose
+            // `app.current_group_id`, jamais `app.current_establishment_id`)
+            // — sans ce bypass, la requête ci-dessous comptait
+            // silencieusement 0 dans tous les cas, désamorçant le
+            // contrôle de quota (SA-3) sans jamais échouer ni alerter.
+            if (\DB::getDriverName() === 'pgsql') {
+                \DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            }
             $currentCount = Establishment::query()
                 ->where('group_id', $group->id)
                 ->whereNull('deleted_at')
@@ -79,7 +98,6 @@ final class AddHotelToGroupAction extends BaseAction
                 );
             }
 
-            // 3) Create the establishment.
             $createInput = new CreateEstablishmentInput(
                 name: $input->name,
                 legal_name: $input->legal_name ?? $input->name,
@@ -100,17 +118,6 @@ final class AddHotelToGroupAction extends BaseAction
             );
             $establishment = $this->createEstablishment->execute($createInput);
 
-            // 4) Auto-provision a trial subscription for the new
-            //    hotel. We bypass the controller layer and call the
-            //    SubscribeAction directly with the explicit
-            //    `start_trial = true` flag.
-            $subscription = $this->subscribe->execute(new SubscribeInput(
-                establishment_id: $establishment->id,
-                plan_id: $plan->id,
-                start_trial: true,
-                actor_id: $input->actor_id,
-            ));
-
             return new AddHotelResult(
                 group: $group,
                 establishment: $establishment->refresh(),
@@ -118,52 +125,6 @@ final class AddHotelToGroupAction extends BaseAction
                 plan: $plan,
             );
         });
-    }
-
-    /**
-     * Pick the most appropriate plan for the new hotel. Priority:
-     *   1. Explicit `preferred_plan_code` from the request.
-     *   2. The group's most recent active or trialing sub (mirror).
-     *   3. The cheapest public plan with a non-zero trial.
-     */
-    private function resolvePlanForGroup(string $groupId, ?string $preferredCode): Plan
-    {
-        if ($preferredCode !== null && $preferredCode !== '') {
-            $plan = Plan::query()
-                ->where('code', $preferredCode)
-                ->where('is_active', true)
-                ->where('is_public', true)
-                ->first();
-            if ($plan !== null) {
-                return $plan;
-            }
-        }
-
-        $mirror = Subscription::query()
-            ->whereIn('status', [Subscription::STATUS_TRIALING, Subscription::STATUS_ACTIVE])
-            ->whereHas('establishment', function ($q) use ($groupId) {
-                $q->where('group_id', $groupId);
-            })
-            ->orderByDesc('current_period_starts_at')
-            ->with('plan')
-            ->first();
-        if ($mirror !== null && $mirror->plan !== null && $mirror->plan->is_active) {
-            return $mirror->plan;
-        }
-
-        $fallback = Plan::query()
-            ->where('is_active', true)
-            ->where('is_public', true)
-            ->where('trial_days', '>', 0)
-            ->orderBy('price')
-            ->first();
-
-        if ($fallback === null) {
-            throw new \RuntimeException(
-                'No public plan with a trial is available — cannot provision a new hotel.'
-            );
-        }
-        return $fallback;
     }
 
     private static function defaultTimezoneFor(string $countryCode): string

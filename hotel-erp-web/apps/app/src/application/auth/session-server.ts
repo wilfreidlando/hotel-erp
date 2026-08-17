@@ -1,91 +1,40 @@
 /**
- * Server-side session helper — used by Server Components to know who
- * the visitor is *without* relying on the client-side SessionProvider.
+ * Server-side session helper — used par les Server Components pour
+ * savoir si le visiteur est déjà connecté, sans attendre l'hydratation
+ * client (ADR-0034).
  *
- * Strategy: forward the incoming request's cookies to `/auth/me`.
- *   - 200 → user is authenticated; we return a `Session`-shaped object.
- *   - anything else (401 / network) → anonymous.
+ * Décode et vérifie le cookie de routage signé (`mh_ctx`, même
+ * primitive que `middleware.ts`) — aucun appel réseau.
  *
- * Why not the client SessionProvider? Because Server Components run
- * before any JS is shipped to the browser; we can't wait for the
- * client-side `useEffect` to hydrate. The forward-cookie pattern is
- * the canonical Next.js way.
+ * Auparavant (avant ADR-0034), cette fonction forwardait les cookies
+ * entrants vers `${proto}://${host}/api/v1/auth/me` : cette URL cible
+ * l'hôte de l'app Next elle-même, qui n'expose pas cette route (l'API
+ * tourne sur un domaine séparé, cf. `docker-compose.yml`) — l'appel
+ * échouait donc systématiquement, comme documenté dans
+ * `app/platform/layout.tsx` et `app/group/layout.tsx`.
+ *
+ * Le cookie de routage ne porte que des claims minimales (P12 — pas de
+ * 4ᵉ copie de la logique d'identité complète) : pas de nom, pas
+ * d'email, pas de liste d'établissements. Un appelant qui a besoin de
+ * l'identité complète doit passer par le contexte client
+ * (`useSessionContext()`), pas par ce helper serveur.
  */
-import { headers, cookies } from "next/headers";
-import type { Session } from "@hotel-erp/auth";
-import type { User } from "@hotel-erp/domain-types";
+import { cookies } from "next/headers";
+import { verifyRoutingCookie, SESSION_COOKIE_NAME } from "./session-cookie";
 
 export interface ServerSession {
-  session: Session;
-  user: User;
   isPlatformAdmin: boolean;
-  establishmentId: string | null;
+  groupId: string | null;
+  userId: string;
 }
 
 export async function getSession(): Promise<ServerSession | null> {
-  try {
-    const cookieStore = await cookies();
-    const cookieHeader = cookieStore
-      .getAll()
-      .map((c) => `${c.name}=${c.value}`)
-      .join("; ");
-    const h = await headers();
-    const proto = h.get("x-forwarded-proto") ?? "http";
-    const host = h.get("host");
-    if (!host) return null;
-    const url = `${proto}://${host}/api/v1/auth/me`;
-
-    const res = await fetch(url, {
-      headers: {
-        Accept: "application/json",
-        // Forward the incoming cookies so Sanctum can authenticate.
-        ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-      },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-
-    const payload = (await res.json().catch(() => null)) as { data?: User } | null;
-    if (!payload?.data) return null;
-    const user = payload.data;
-
-    // Reconstruct a Session-like object from the user payload. Token is
-    // NOT reconstructed (the cookie holds it); we only need identity.
-    // Pick a default establishment so Server Components that call
-    // `useEstablishmentId()` get a non-null value on first render.
-    const defaultEst = pickDefaultEstablishmentId(user);
-    const session: Session = {
-      token: "",
-      user,
-      expiresAt: Date.now() + 60 * 60 * 1000,
-      establishmentId: defaultEst,
-      locale: user.locale ?? "fr",
-    };
-    return {
-      session,
-      user,
-      isPlatformAdmin: Boolean(user.is_platform_admin),
-      establishmentId: defaultEst,
-    };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Same default-establishment rule as the client-side
- * SessionProvider (see Sprint 6A). Priority: active pivot row,
- * then active user_role, then any establishment.
- */
-function pickDefaultEstablishmentId(user: User): string | null {
-  const active = (user.establishments ?? []).filter((e) => e.active !== false);
-  if (active.length > 0 && active[0]) {
-    return active[0].id;
-  }
-  const viaRole = (user.roles ?? []).find((r) => r.establishment_id && r.is_active);
-  if (viaRole?.establishment_id) {
-    return viaRole.establishment_id;
-  }
-  const any = (user.establishments ?? [])[0];
-  return any ? any.id : null;
+  const cookieStore = await cookies();
+  const claims = await verifyRoutingCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  if (!claims) return null;
+  return {
+    isPlatformAdmin: claims.pa,
+    groupId: claims.gid,
+    userId: claims.uid,
+  };
 }

@@ -294,11 +294,23 @@ Route::get('/health', fn () => response()->json([
 // Plan catalog (super admin only) — public for the listing so the
 // onboarding wizard can show the offers.
 Route::prefix('subscription')->group(function (): void {
+    // Lecture publique — l'assistant d'inscription et la page tarifs
+    // affichent le catalogue avant login (P-É1). Écart trouvé à
+    // l'audit du 11 août 2026 : les mutations ci-dessous (créer,
+    // modifier, supprimer un plan) vivaient dans **le même groupe de
+    // routes non protégé**, sans `auth:sanctum` ni garde
+    // `platform.admin` au niveau routeur — seule la validation
+    // applicative de la FormRequest s'appliquait, aucune défense en
+    // profondeur. Le commentaire d'origine (« super admin only »)
+    // n'était donc pas appliqué par le routeur.
     Route::get('plans', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'index']);
     Route::get('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'show']);
-    Route::post('plans', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'store']);
-    Route::patch('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'update']);
-    Route::delete('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'destroy']);
+
+    Route::middleware(['auth:sanctum', 'platform.admin'])->group(function (): void {
+        Route::post('plans', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'store']);
+        Route::patch('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'update']);
+        Route::delete('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'destroy']);
+    });
 
     Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::get('/', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'show']);

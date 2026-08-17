@@ -47,7 +47,7 @@ export function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   return (
-    <div className={cn("overflow-hidden rounded-lg border border-ink-100 bg-canvas shadow-soft", className)}>
+    <div className={cn("overflow-hidden rounded-card border border-line bg-paper-raised shadow-card", className)}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>

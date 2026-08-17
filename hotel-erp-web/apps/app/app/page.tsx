@@ -39,8 +39,15 @@ export default async function HomePage() {
   if (session) {
     const target = session.isPlatformAdmin
       ? "/platform/dashboard"
-      : "/dashboard";
-    return <SignedInHero name={session.user.name} role={session.isPlatformAdmin ? "Plateforme" : "Établissement"} target={target} />;
+      : session.groupId
+        ? "/group/dashboard"
+        : "/dashboard";
+    return (
+      <SignedInHero
+        role={session.isPlatformAdmin ? "Plateforme" : session.groupId ? "Groupe" : "Établissement"}
+        target={target}
+      />
+    );
   }
 
   const plans = await fetchPublicPlans();
@@ -65,11 +72,9 @@ export default async function HomePage() {
 }
 
 function SignedInHero({
-  name,
   role,
   target,
 }: {
-  name: string;
   role: string;
   target: string;
 }) {
@@ -82,7 +87,7 @@ function SignedInHero({
           </div>
           <div>
             <p className="text-micro uppercase tracking-[0.25em] text-gold-700">MYHOTEL237</p>
-            <p className="font-display text-base text-ink-900">Bon retour, {name}.</p>
+            <p className="font-display text-base text-ink-900">Bon retour.</p>
           </div>
         </div>
         <div className="mt-4 flex items-center gap-2">

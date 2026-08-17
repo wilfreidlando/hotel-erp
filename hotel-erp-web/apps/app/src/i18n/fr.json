@@ -248,7 +248,8 @@
       "establishments": "Établissements",
       "brands": "Enseignes",
       "subscription": "Souscription",
-      "members": "Collaborateurs"
+      "members": "Collaborateurs",
+      "notifications": "Notifications"
     },
     "shell": {
       "brandTitle": "Siège",
@@ -441,7 +442,7 @@
         "trialEnd": "Fin d'essai",
         "suspendedAt": "Suspendue le",
         "suspensionReason": "Motif de suspension",
-        "cancelAtPeriodEnd": "Résiliation programmée",
+        "pendingPlan": "Changement de plan programmé",
         "notSet": "Non renseigné",
         "yes": "Oui",
         "no": "Non"
@@ -450,12 +451,11 @@
         "active": "Active",
         "trialing": "En essai",
         "suspended": "Suspendue",
-        "canceled": "Résiliée",
-        "expired": "Expirée"
+        "cancelled": "Résiliée"
       },
       "actions": {
         "title": "Actions de cycle de vie",
-        "disabledHint": "Le changement de plan, la suspension, la réactivation et la résiliation passent par votre interlocuteur commercial. Ces actions seront disponibles ici lorsque la consolidation de votre souscription sera effective.",
+        "disabledHint": "Le changement de plan, la suspension, la réactivation et la résiliation passent par votre interlocuteur commercial pour le moment. Ces actions seront activées directement ici dans un prochain lot.",
         "disabledBadge": "Indisponible — consolidation en cours",
         "changePlan": "Changer de plan",
         "suspend": "Suspendre",
@@ -644,6 +644,29 @@
       "toast": {
         "attached": "Collaborateur rattaché.",
         "detached": "Rattachement révoqué."
+      }
+    },
+    "notifications": {
+      "kicker": "Vue groupe",
+      "title": "Notifications",
+      "subtitle": "Alertes de processus groupe — validation et refus d'établissement, quotas de souscription.",
+      "loading": "Chargement des notifications…",
+      "markAllAsRead": "Tout marquer comme lu",
+      "markedAllAsRead": "{count} notification(s) marquée(s) comme lue(s).",
+      "markAsRead": "Marquer comme lu",
+      "filters": {
+        "all": "Toutes",
+        "unread": "Non lues",
+        "read": "Lues"
+      },
+      "empty": {
+        "title": "Aucune notification",
+        "descriptionUnread": "Vous êtes à jour — toutes les notifications ont été lues.",
+        "descriptionDefault": "Aucune notification dans cette catégorie."
+      },
+      "bell": {
+        "label": "Notifications",
+        "unread": "{count} non lue(s)"
       }
     }
   }

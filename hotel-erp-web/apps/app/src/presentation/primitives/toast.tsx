@@ -42,14 +42,14 @@ export function useToast(): ToastContextValue {
 const ICONS = {
   success: <CheckCircle2 className="h-5 w-5 text-emerald-600" />,
   error: <AlertCircle className="h-5 w-5 text-ruby-600" />,
-  info: <Info className="h-5 w-5 text-royal-600" />,
+  info: <Info className="h-5 w-5 text-sky-600" />,
   warning: <AlertTriangle className="h-5 w-5 text-amber-600" />,
 } as const;
 
 const STYLES = {
   success: "border-emerald-200 bg-emerald-50/80",
   error: "border-ruby-200 bg-ruby-50/80",
-  info: "border-royal-200 bg-royal-50/80",
+  info: "border-sky-200 bg-sky-50/80",
   warning: "border-amber-200 bg-amber-50/80",
 } as const;
 

@@ -72,6 +72,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         apiPrefix: 'api/v1',
     )
+    // ADR-0036 — Laravel appelle lui-même `withEvents()` avec
+    // `discover: true` si l'application ne le fait pas explicitement
+    // (Illuminate\Foundation\Application::registerConfiguredProviders,
+    // défaut Laravel 12). Ce scan automatique de `app/Listeners`
+    // s'ajoutait à chaque enregistrement manuel de
+    // `DomainServiceProvider::boot()` — tout listener du domaine
+    // s'exécutait deux fois par événement (double écriture comptable,
+    // double crédit fidélité, notifications en double…), trouvé en
+    // vérification navigateur SA-É2. `DomainServiceProvider` reste
+    // l'unique source de vérité du routage événementiel.
+    ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware): void {
         // CORS for the front-end at localhost:3000 (and 3001 when
         // Next.js falls back to the next free port). The api group
@@ -239,6 +250,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 \App\Domain\Reservation\Exceptions\InvalidReservationTransitionException::class => ErrorCode::INVALID_TRANSITION,
                 // POS
                 \App\Domain\Pos\Exceptions\InvalidLineTransitionException::class => ErrorCode::POS_LINE_INVALID_TRANSITION,
+                // Establishment (SA-É2 — validation/refus hors état pending_validation)
+                \App\Domain\Establishment\Exceptions\InvalidEstablishmentValidationStateException::class => ErrorCode::INVALID_TRANSITION,
             ];
             foreach ($domainErrorMap as $exceptionClass => $errorCode) {
                 if ($e instanceof $exceptionClass) {

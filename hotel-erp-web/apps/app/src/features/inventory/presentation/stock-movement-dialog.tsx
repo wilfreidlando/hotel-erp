@@ -16,7 +16,7 @@ import {
   Button,
   Input,
   Select,
-  Sheet,
+  Modal,
 } from "@/presentation/primitives";
 import { recordStockMovementSchema } from "../schemas/inventory.schema";
 import { cn } from "@hotel-erp/utils";
@@ -75,7 +75,7 @@ export function StockMovementDialog({ open, onClose }: Props) {
   });
 
   return (
-    <Sheet open={open} onClose={onClose} side="right">
+    <Modal open={open} onClose={onClose} size="lg">
       <form onSubmit={onSubmit} className="space-y-4 px-6 py-4">
         <header className="border-b border-ink-100 pb-4">
           <h2 className="font-display text-lg text-ink-900">
@@ -157,6 +157,6 @@ export function StockMovementDialog({ open, onClose }: Props) {
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

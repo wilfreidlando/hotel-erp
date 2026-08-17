@@ -80,7 +80,7 @@ export function TabsTrigger({
       {active && (
         <span
           aria-hidden
-          className="absolute bottom-0 left-2 right-2 h-px bg-gold-500"
+          className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-ink-900"
         />
       )}
     </button>

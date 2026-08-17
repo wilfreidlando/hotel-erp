@@ -19,7 +19,7 @@ final class SubscribeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'establishment_id' => ['required', 'string', 'uuid'],
+            'group_id' => ['required', 'string', 'uuid'],
             'plan_id' => ['required', 'string', 'uuid'],
             'start_trial' => ['nullable', 'boolean'],
         ];

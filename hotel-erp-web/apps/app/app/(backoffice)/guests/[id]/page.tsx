@@ -272,7 +272,7 @@ function Stat({
               : accent === "warning"
                 ? "text-amber-700"
                 : accent === "info"
-                  ? "text-royal-700"
+                  ? "text-sky-700"
                   : accent === "success"
                     ? "text-emerald-700"
                     : "text-ink-900"

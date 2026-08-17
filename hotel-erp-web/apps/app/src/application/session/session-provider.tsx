@@ -12,6 +12,33 @@ import {
 } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 
+/**
+ * Synchronise le cookie de routage signé (ADR-0034) avec la session
+ * localStorage. Best-effort : si l'appel échoue (réseau, etc.), la
+ * session localStorage reste valide et les gardes client des shells
+ * continuent de fonctionner comme avant cette ADR — le cookie n'est
+ * qu'une barrière supplémentaire, pas la seule.
+ */
+async function syncRoutingCookie(token: string): Promise<void> {
+  try {
+    await fetch("/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+  } catch {
+    // best-effort — voir commentaire ci-dessus.
+  }
+}
+
+async function clearRoutingCookie(): Promise<void> {
+  try {
+    await fetch("/api/session", { method: "DELETE" });
+  } catch {
+    // best-effort
+  }
+}
+
 export interface SessionContextValue {
   session: Session | null;
   hydrated: boolean;
@@ -78,6 +105,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       locale: resp.data.locale,
     });
     setSession(s);
+    await syncRoutingCookie(s.token);
     return s;
   }, []);
 
@@ -124,6 +152,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // refresh failed — wipe session.
       await clearPersistedSession();
+      await clearRoutingCookie();
       setSession(null);
     }
   }, [session, persistNew]);
@@ -138,6 +167,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
     }
     await clearPersistedSession();
+    await clearRoutingCookie();
     setSession(null);
   }, [session]);
 

@@ -56,7 +56,7 @@ export function AuditTimeline({ entity, entityId }: Props) {
           <ol className="relative space-y-4 border-s border-ink-200 ps-6">
             {entries.map((e) => (
               <li key={e.id} className="relative">
-                <span className="absolute -start-[34px] top-1 h-3 w-3 rounded-full bg-royal-500 ring-4 ring-canvas" />
+                <span className="absolute -start-[34px] top-1 h-3 w-3 rounded-full bg-sky-500 ring-4 ring-canvas" />
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-medium text-ink-900">
@@ -68,7 +68,7 @@ export function AuditTimeline({ entity, entityId }: Props) {
                     </p>
                     {e.new_values && (
                       <details className="mt-1 text-xs">
-                        <summary className="cursor-pointer text-royal-600">
+                        <summary className="cursor-pointer text-sky-600">
                           Détails du changement
                         </summary>
                         <pre className="mt-1 overflow-x-auto rounded bg-canvas-subtle p-2 text-xs">

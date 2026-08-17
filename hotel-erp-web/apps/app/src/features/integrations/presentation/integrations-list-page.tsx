@@ -22,7 +22,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
 } from "@/presentation/primitives";
 import {
@@ -292,7 +292,7 @@ function IntegrationSheet({
   };
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={initial ? `Modifier ${initial.name}` : "Nouveau connecteur"}
@@ -372,7 +372,7 @@ function IntegrationSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -386,7 +386,7 @@ function IntegrationDetailSheet({
   const { data, isLoading } = useIntegrationIncidents(integration.id);
   const items = data?.data ?? [];
   return (
-    <Sheet open onClose={onClose} title={integration.name}>
+    <Modal size="lg" open onClose={onClose} title={integration.name}>
       <div className="flex flex-col gap-6 px-6 pb-8 pt-6">
         <section className="rounded-md border border-ink-100 bg-canvas-subtle/40 p-4">
           <h3 className="text-xs font-medium uppercase tracking-wider text-ink-500">
@@ -453,6 +453,6 @@ function IntegrationDetailSheet({
           )}
         </section>
       </div>
-    </Sheet>
+    </Modal>
   );
 }

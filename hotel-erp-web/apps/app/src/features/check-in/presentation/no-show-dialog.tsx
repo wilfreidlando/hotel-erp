@@ -21,12 +21,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
+  Modal,
+  ModalDescription,
+  ModalFooter,
   Button,
   useToast,
 } from "@/presentation/primitives";
@@ -72,67 +69,64 @@ export function NoShowDialog({
   });
 
   return (
-    <Sheet open onClose={onClose} side="right">
-      <SheetContent>
-        <form onSubmit={onSubmit}>
-          <SheetHeader>
-            <SheetTitle>Marquer comme no-show</SheetTitle>
-            <SheetDescription>
-              La réservation <span className="font-mono">{reservationReference}</span>{" "}
-              sera marquée NO_SHOW et la chambre sera libérée. Une
-              pénalité sera appliquée au folio selon votre politique
-              NoShowPolicy.
-            </SheetDescription>
-          </SheetHeader>
+    <Modal onClose={onClose} title="Marquer comme no-show">
+      <form onSubmit={onSubmit}>
+        <div className="px-6 pt-4">
+          <ModalDescription>
+            La réservation <span className="font-mono">{reservationReference}</span>{" "}
+            sera marquée NO_SHOW et la chambre sera libérée. Une
+            pénalité sera appliquée au folio selon votre politique
+            NoShowPolicy.
+          </ModalDescription>
+        </div>
 
-          <div className="space-y-3 px-6 py-4">
-            <label
-              htmlFor="reason"
-              className="block text-sm font-medium text-ink-700"
-            >
-              Motif (obligatoire, 3 caractères min.)
-            </label>
-            <textarea
-              id="reason"
-              {...register("reason")}
-              maxLength={500}
-              rows={3}
-              className={`w-full rounded-md border bg-canvas px-3 py-2 text-sm ${
-                errors.reason ? "border-ruby-300" : "border-ink-200"
-              }`}
-              placeholder="Ex: client absent après 2h de dépassement, aucune communication..."
-            />
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-ink-500">
-                {errors.reason ? (
-                  <span className="text-ruby-600">{errors.reason.message}</span>
-                ) : (
-                  <span>Indiquez la raison (3 caractères minimum).</span>
-                )}
-              </p>
-              <p className="text-xs text-ink-400">max 500</p>
-            </div>
+        <div className="space-y-3 px-6 py-4">
+          <label
+            htmlFor="reason"
+            className="block text-sm font-medium text-ink-700"
+          >
+            Motif (obligatoire, 3 caractères min.)
+          </label>
+          <textarea
+            id="reason"
+            {...register("reason")}
+            maxLength={500}
+            rows={3}
+            className={`w-full rounded-md border bg-canvas px-3 py-2 text-sm ${
+              errors.reason ? "border-ruby-300" : "border-ink-200"
+            }`}
+            placeholder="Ex: client absent après 2h de dépassement, aucune communication..."
+          />
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-ink-500">
+              {errors.reason ? (
+                <span className="text-ruby-600">{errors.reason.message}</span>
+              ) : (
+                <span>Indiquez la raison (3 caractères minimum).</span>
+              )}
+            </p>
+            <p className="text-xs text-ink-400">max 500</p>
           </div>
+        </div>
 
-          <SheetFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Annuler
-            </Button>
-            <Button
-              type="submit"
-              variant="destructive"
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? "Confirmation..." : "Confirmer no-show"}
-            </Button>
-          </SheetFooter>
-        </form>
-      </SheetContent>
-    </Sheet>
+        <ModalFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
+            Annuler
+          </Button>
+          <Button
+            type="submit"
+            variant="destructive"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? "Confirmation..." : "Confirmer no-show"}
+          </Button>
+        </ModalFooter>
+      </form>
+    </Modal>
   );
 }

@@ -28,49 +28,59 @@ interface NavItem {
   badge?: string;
 }
 
-const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
-  {
-    label: "Pilotage",
-    items: [
-      { href: "/platform/dashboard", label: "Vue d'ensemble", icon: LayoutDashboard },
-      { href: "/platform/subscriptions", label: "Abonnements", icon: Receipt },
-    ],
-  },
-  {
-    label: "Catalogue",
-    items: [
-      { href: "/platform/plans", label: "Plans d'abonnement", icon: Tags },
-      { href: "/platform/groups", label: "Groupes hôteliers", icon: Building2 },
-      { href: "/platform/brands", label: "Enseignes", icon: Tags },
-    ],
-  },
-  {
-    label: "Clients",
-    items: [
-      { href: "/platform/tenants", label: "Tenants & établissements", icon: Building2 },
-      { href: "/platform/all-subscriptions", label: "Toutes les subscriptions", icon: Receipt },
-      { href: "/platform/payments", label: "Paiements SaaS", icon: CreditCard },
-    ],
-  },
-  {
-    label: "Support",
-    items: [
-      { href: "/platform/support", label: "Tickets clients", icon: LifeBuoy },
-      { href: "/platform/team", label: "Équipe plateforme", icon: Users },
-      { href: "/platform/audit-logs", label: "Journal d'audit", icon: Activity },
-    ],
-  },
-];
+function buildNavSections(pendingValidationCount: number): { label: string; items: NavItem[] }[] {
+  return [
+    {
+      label: "Pilotage",
+      items: [
+        { href: "/platform/dashboard", label: "Vue d'ensemble", icon: LayoutDashboard },
+      ],
+    },
+    {
+      label: "Catalogue",
+      items: [
+        { href: "/platform/plans", label: "Plans d'abonnement", icon: Tags },
+        { href: "/platform/groups", label: "Groupes hôteliers", icon: Building2 },
+        { href: "/platform/brands", label: "Enseignes", icon: Tags },
+      ],
+    },
+    {
+      label: "Clients",
+      items: [
+        { href: "/platform/tenants", label: "Tenants & établissements", icon: Building2 },
+        {
+          href: "/platform/establishments/pending-validation",
+          label: "File de validation",
+          icon: Building2,
+          badge: pendingValidationCount > 0 ? String(pendingValidationCount) : undefined,
+        },
+        { href: "/platform/all-subscriptions", label: "Toutes les souscriptions", icon: Receipt },
+        { href: "/platform/payments", label: "Paiements SaaS", icon: CreditCard },
+      ],
+    },
+    {
+      label: "Support",
+      items: [
+        { href: "/platform/support", label: "Tickets clients", icon: LifeBuoy },
+        { href: "/platform/team", label: "Équipe plateforme", icon: Users },
+        { href: "/platform/audit-logs", label: "Journal d'audit", icon: Activity },
+      ],
+    },
+  ];
+}
 
 export interface PlatformSidebarProps {
   collapsed: boolean;
   onToggle: () => void;
   user?: { name: string; email: string } | null;
   onSignOut?: () => void;
+  /** SA-É2 (SA-10) — nombre d'établissements en attente de validation. */
+  pendingValidationCount?: number;
 }
 
-export function PlatformSidebar({ collapsed, onToggle, user, onSignOut }: PlatformSidebarProps) {
+export function PlatformSidebar({ collapsed, onToggle, user, onSignOut, pendingValidationCount = 0 }: PlatformSidebarProps) {
   const pathname = usePathname();
+  const NAV_SECTIONS = buildNavSections(pendingValidationCount);
 
   return (
     <aside

@@ -121,13 +121,15 @@ Tous de **famille C** au sens de la [classification des données](../../02-archi
 
 ### Support et traçabilité
 
-| # | Règle | Source |
+> **SA-18 à SA-22 superseded par [D-045](../../00-vision/journal-decisions.md#d-045--léditeur-na-aucun-mécanisme-daccès-à-lexploitation-dun-établissement-encadré-ou-non--supersède-le-mécanisme-de-d-012) (11 août 2026).** Elles décrivaient une habilitation d'accès support encadrée (motif, accord, 24 h, visibilité). Le porteur produit a tranché différemment : **l'éditeur n'a aucun mécanisme d'accès à l'exploitation d'un établissement**, ni contournement, ni habilitation temporaire. Si un établissement a besoin d'aide, il crée lui-même un compte utilisateur temporaire et en transmet les accès. Tableau conservé ci-dessous à titre d'archive de ce qui avait été envisagé — ne fait plus foi.
+
+| # | Règle (archivée, ne fait plus foi) | Source |
 |---|---|---|
-| **SA-18** | Tout accès de l'éditeur aux données d'exploitation est **motivé, limité à 24 h, tracé, visible du client, en lecture seule** | [D-012](../../00-vision/journal-decisions.md#d-012--paramètres-de-laccès-support-de-léditeur) |
-| **SA-19** | L'accord préalable du client est requis. Une procédure d'urgence permet l'ouverture sans accord en cas d'incident bloquant avéré, avec notification immédiate et motif obligatoire, réservée au Super administrateur | D-012 |
-| **SA-20** | L'usurpation d'identité d'un utilisateur client est **interdite** | D-012, permissions A14 |
-| **SA-21** | Le client consulte à tout moment les accès support en cours et l'historique des accès passés sur ses établissements | D-012 |
-| **SA-22** | Toute action de l'éditeur est journalisée de façon append-only, y compris les consultations en accès support | [P8](../../00-vision/principes-directeurs.md#p8--rien-ne-disparaît) |
+| ~~SA-18~~ | ~~Tout accès de l'éditeur aux données d'exploitation est motivé, limité à 24 h, tracé, visible du client, en lecture seule~~ | D-012, superseded D-045 |
+| ~~SA-19~~ | ~~L'accord préalable du client est requis. Une procédure d'urgence permet l'ouverture sans accord…~~ | D-012, superseded D-045 |
+| **SA-20** | L'usurpation d'identité d'un utilisateur client est **interdite** — reste vrai à plus forte raison : le mécanisme lui-même n'existe plus | D-012, permissions A14, D-045 |
+| ~~SA-21~~ | ~~Le client consulte à tout moment les accès support en cours…~~ — sans objet, plus aucun accès plateforme à consulter | D-012, superseded D-045 |
+| **SA-22** | Toute action de l'éditeur est journalisée de façon append-only | [P8](../../00-vision/principes-directeurs.md#p8--rien-ne-disparaît) |
 
 ### Équipe éditeur
 
@@ -208,11 +210,11 @@ Dérivés des specs V2 §Module 7 (confirmé) et complétés par les décisions 
 |---|---|---|---|
 | **SA-É1** | La souscription est rattachée à l'**établissement**, pas au groupe. Aucune notion de quota d'établissements | **Élevée** | SA-2, SA-3 |
 | **SA-É2** | La création d'un établissement est **directe et immédiate**, sans état d'attente ni validation | **Élevée** | SA-10, SA-11 |
-| **SA-É3** | L'accès de l'éditeur est un **contournement global et permanent**, sans motif, sans durée, sans accord ni visibilité côté client | **Élevée** | SA-18, SA-19, SA-21 |
-| **SA-É4** | Le rôle de support porte la capacité d'**usurper l'identité** d'un utilisateur client | **Élevée** | SA-20 |
+| ~~SA-É3~~ | ✅ **Résolu le 11 août 2026 (D-045)** — l'accès de l'éditeur était un contournement global et permanent. Le bypass `is_platform_admin` a été retiré de `ScopeToCurrentEstablishment` : il n'existe plus **aucun** mécanisme d'accès, encadré ou non | — | D-045 |
+| ~~SA-É4~~ | ✅ **Résolu le 11 août 2026 (D-045)** — la permission `platform.group.impersonate` a été retirée | — | D-045 |
 | **SA-É5** | L'administration du groupe est **enfermée dans le portail éditeur** : c'est l'éditeur qui gère les groupes, pas leurs responsables | **Élevée** | [D-013](../../00-vision/journal-decisions.md#d-013--les-trois-niveaux-sont-structurellement-séparés-dans-le-code) |
-| **SA-É6** | Le portail éditeur expose des écrans qui relèvent du niveau groupe (marques, tableau de bord de groupe) | **Moyenne** | §4, séparation X3 |
-| **SA-É7** | Aucun mécanisme de demande de support ni d'accès support encadré n'existe : il n'y a que le contournement permanent | **Moyenne** | SA-18 |
+| **SA-É6** | Le portail éditeur expose des écrans qui relèvent du niveau groupe (marques, tableau de bord de groupe) — **écran « Enseignes » : conserver côté plateforme en lecture seule consolidée, sur arbitrage du 11 août 2026** (pas un retrait complet) | **Moyenne** | §4, séparation X3 |
+| **SA-É7** | Sans objet depuis D-045 : il ne peut plus y avoir d'« accès support encadré » à construire, puisqu'aucun accès plateforme à l'exploitation n'existe. Reste réellement ouvert : le mécanisme de demande de support (ticket, sans accès aux données) | **Moyenne** | D-045 |
 | **SA-É8** | Aucune procédure de fin de vie d'un groupe client : résiliation, conservation, restitution, suppression | **Moyenne** | SA-9 |
 
 ---

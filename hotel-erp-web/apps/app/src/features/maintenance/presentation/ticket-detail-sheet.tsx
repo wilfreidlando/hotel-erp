@@ -13,7 +13,7 @@ import {
   Button,
   Input,
   Field,
-  Sheet,
+  Modal,
   EmptyState,
   PageSpinner,
 } from "@/presentation/primitives";
@@ -86,14 +86,14 @@ export function TicketDetailSheet({
 
   if (!ticket) {
     return (
-      <Sheet open={open} onClose={onClose} title="Ticket de maintenance">
+      <Modal size="lg" open={open} onClose={onClose} title="Ticket de maintenance">
         {isLoading && <PageSpinner label="Chargement du ticket…" />}
         {error && (
           <div className="p-6">
             <EmptyState title="Ticket introuvable" description={error.message} />
           </div>
         )}
-      </Sheet>
+      </Modal>
     );
   }
 
@@ -147,7 +147,7 @@ export function TicketDetailSheet({
     start.isPending || resolve.isPending || close.isPending || cancel.isPending;
 
   return (
-    <Sheet
+    <Modal size="lg"
       open={open}
       onClose={onClose}
       title={`Ticket ${ticket.title}`}
@@ -357,7 +357,7 @@ export function TicketDetailSheet({
           </section>
         )}
       </div>
-    </Sheet>
+    </Modal>
   );
 }
 

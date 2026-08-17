@@ -10,9 +10,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Support\Tenancy\BelongsToGroup;
 
 /**
- * Per-establishment SaaS subscription.
+ * Per-group SaaS subscription (SA-É1, D-007, SA-2 : « La souscription
+ * est rattachée au groupe, jamais à un établissement »).
  *
  * Vol.1 §Module 7:
  *   "Gestion de l'abonnement par groupe/établissement : forfait
@@ -34,7 +36,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * @property string $id
  * @property string $plan_id
- * @property string $establishment_id
+ * @property string $group_id
  * @property string $status                          trialing | active | suspended | cancelled
  * @property \Illuminate\Support\Carbon|null $trial_ends_at
  * @property \Illuminate\Support\Carbon|null $current_period_starts_at
@@ -51,6 +53,7 @@ class Subscription extends Model
     use HasFactory;
     use HasUuids;
     use SoftDeletes;
+    use BelongsToGroup;
 
     protected $table = 'subscriptions';
 
@@ -61,7 +64,7 @@ class Subscription extends Model
 
     protected $fillable = [
         'plan_id',
-        'establishment_id',
+        'group_id',
         'status',
         'trial_ends_at',
         'current_period_starts_at',
@@ -88,6 +91,13 @@ class Subscription extends Model
     {
         return $this->belongsTo(Plan::class);
     }
+
+    // `group()` est fournie par BelongsToGroup — inutile de la redéfinir.
+    // Il n'existe plus de relation `establishment()` directe : depuis
+    // SA-É1, une souscription porte sur TOUS les établissements du
+    // groupe, pas un seul. L'écran qui affichait le nom d'un
+    // établissement par souscription (audit du 11 août) doit afficher
+    // le nom du GROUPE désormais.
 
     public function pendingPlan(): BelongsTo
     {

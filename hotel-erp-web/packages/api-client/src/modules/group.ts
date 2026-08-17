@@ -310,11 +310,16 @@ export class GroupClient {
 
   // ---- Souscription -----------------------------------------------------
   //
-  // ⚠️ **Audit 9 août 2026, C-1** — `GET /group/subscription` est câblé
-  // sur `SubscriptionController::show` qui lit `X-Establishment-Id`,
-  // header que le portail groupe n'émet pas. Tant que le backend n'est
-  // pas corrigé, l'écran affiche un état vide motivé par un libellé
-  // métier (« La souscription du groupe n'est pas encore consolidée »).
+  // C-1 (9 août) corrigé le 11 août — SA-É1 a rattaché la souscription
+  // au groupe ; `SubscriptionController::show` résout `X-Group-Id`.
+  //
+  // `changePlan`/`suspendSubscription`/`reactivateSubscription`/
+  // `cancelSubscription` n'envoient pas `subscription_id` dans le
+  // corps, alors que les mêmes routes côté `SubscriptionController`
+  // l'exigent aujourd'hui — ces 4 actions restent désactivées côté
+  // écran tant que cette résolution n'est pas non plus alignée sur le
+  // contexte groupe (question distincte de la lecture, non traitée
+  // dans ce lot).
 
   public async getSubscription(): Promise<ApiResponse<GroupSubscription>> {
     return this.http.fetchJson<ApiResponse<GroupSubscription>>(

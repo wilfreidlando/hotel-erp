@@ -42,6 +42,8 @@ export type {
   ListTerminalsArgs,
   AddHotelToGroupArgs,
   AddHotelToGroupResult,
+  TerminalStateDTO,
+  TerminalArrivalDTO,
 } from "./modules/establishments";
 export type {
   GroupDashboard,

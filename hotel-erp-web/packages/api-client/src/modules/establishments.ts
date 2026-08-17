@@ -59,6 +59,42 @@ export interface ListTerminalsArgs {
   per_page?: number;
 }
 
+/** GET /terminals/{id}/state — snapshot temps réel affiché par la réception. */
+export interface TerminalStateDTO {
+  data: {
+    terminal: {
+      id: string;
+      name: string;
+      type: string;
+      is_online: boolean;
+      last_seen_at: string | null;
+    };
+    establishment: {
+      id: string;
+      room_count: number;
+      rooms_by_status: Record<string, number>;
+    };
+    today: {
+      date: string;
+      arrivals: TerminalArrivalDTO[];
+      departures: TerminalArrivalDTO[];
+      arrivals_count: number;
+      departures_count: number;
+    };
+    in_house: number;
+  };
+}
+
+export interface TerminalArrivalDTO {
+  id: string;
+  reference: string;
+  guest_name: string;
+  check_in_date: string;
+  status: string;
+  nights: number;
+  vip: boolean;
+}
+
 /** Payload for POST /establishments/add-hotel (Sprint 6B-1.1). */
 export interface AddHotelToGroupArgs {
   group_id: UUID;
@@ -259,6 +295,9 @@ export class EstablishmentsClient {
   // ---- Terminals (top-level) -------------------------------------------
   public async getTerminal(id: UUID): Promise<ApiResponse<Terminal>> {
     return this.http.fetchJson<ApiResponse<Terminal>>(`/terminals/${id}`);
+  }
+  public async getTerminalState(id: UUID): Promise<TerminalStateDTO> {
+    return this.http.fetchJson<TerminalStateDTO>(`/terminals/${id}/state`);
   }
   public async revokeTerminal(id: UUID, reason?: string): Promise<ApiResponse<Terminal>> {
     return this.http.fetchJson<ApiResponse<Terminal>>(`/terminals/${id}/revoke`, {

@@ -5,7 +5,7 @@
 >
 > **Règle absolue** : l'état d'un chantier se met à jour **dans le même lot** que le code. Un avancement mis à jour « plus tard » est faux dès le lendemain — c'est exactement ce qui a périmé le plan précédent.
 
-**Dernière mise à jour** : 9 août 2026 (après-midi — preuve d'exécution des 4 portails, chantier 7) · **Branche de travail** : `develop`
+**Dernière mise à jour** : 11 août 2026 (audit design + cloisonnement des portails — chantiers 7 et 12) · **Branche de travail** : `develop`
 
 ---
 
@@ -38,13 +38,15 @@
 | **9** | Raccordement des stocks | Raccordement | ⬜ | 8 |
 | **10** | Déversement comptable complet | Raccordement | ⬜ | 4, 9 |
 | **11** | Notifications multi-canal (M41) | Socle | ⬜ | 6 |
-| **12** | Direction visuelle et échelles | Interface | ⬜ | 0 |
+| **12** | Direction visuelle et échelles | Interface | 🟨 | 0 |
 | **13** | Décisionnel et consolidation (M40) | Pilotage | ⬜ | 7 |
 | **14** | Partenaires et compte débiteur (M12) | Commercial | ⬜ | 4 |
 
-**Avancement global** : 0 / 15 fait (preuve attendue non satisfaite pour aucun) · 2 en cours substantiel (1, 7) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 0 / 15 fait (preuve attendue non satisfaite pour aucun) · 3 en cours substantiel (1, 7, 12) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
 > **Point d'attention — conduite du chantier, constaté le 9 août 2026** : les commits `1e9be52` → `4e92173` ont fait avancer **simultanément** les chantiers 0, 1, 7 et une partie du 8 (sous les étiquettes de pilotage `lot-A`/`lot-B`, absentes de ce plan), en contradiction avec la [règle de conduite 1](#règles-de-conduite-dun-chantier) — *un seul chantier en cours à la fois, sauf indépendance démontrée*. Le travail livré est vérifié et globalement solide (voir détail par chantier ci-dessous), mais **aucune fiche module touchée n'avait été mise à jour dans le même lot** (règle 4) avant la présente remise en phase. Le travail réalisé n'est pas remis en cause ; la conduite doit revenir à un chantier ouvert à la fois avant de poursuivre — l'indépendance entre 1 et 7 n'a pas été démontrée, elle a été constatée après coup.
+
+> **Point d'attention — même écart, 11 août 2026** : une session de travail a fait avancer **simultanément** le chantier 12 (audit et corrections de design, sur demande explicite du porteur produit) et le chantier 7 (middleware + cookie de routage, trouvé en creusant un audit de cloisonnement des portails demandé dans la même session). Contraire à la même règle de conduite 1, pour la même raison qu'au 9 août : le travail a suivi les demandes successives du porteur produit dans l'instant, pas le plan. Le travail livré est documenté ci-dessous, chantier par chantier, dans le même lot que le code (règle 4 respectée cette fois). L'indépendance entre 7 et 12 n'a pas non plus été démontrée — les deux touchent des fichiers `src/presentation/layouts/*` communs. À la prochaine reprise, revenir explicitement à un seul chantier avant de poursuivre.
 
 ---
 
@@ -418,6 +420,34 @@ Dix-sept écarts supplémentaires trouvés par cette deuxième vague (M-EX-16 à
 
 **Sous-lot ajouté** : la migration des 10 modèles les plus touchés (`Room`, `Reservation`, `Folio`, `Payment`, `PosOrder`, `HousekeepingTask`, `MaintenanceTicket`, `InventoryMovement`, `Establishment`, `Group`) vers le pattern trait + scope (ADR-0033 §5). Sans ce sous-lot, l'ADR-0033 reste un document ; avec lui, l'isolation devient *involontairement correcte* — un modèle sans trait sera refusé en CI par `tests/Architecture/TenantScopeCoverageTest.php`.
 
+#### Troisième vague, 11 août 2026 — le garde serveur enfin réel (ADR-0034)
+
+La « Deuxième vague » ci-dessus (9 août) avait constaté que la garde serveur de `app/platform/layout.tsx` et `app/group/layout.tsx` échouait systématiquement (elle attendait un cookie qui n'a jamais existé) et avait été retirée, laissant tout le cloisonnement de portail reposer sur des `useEffect` client — aucune barrière avant hydratation React. Un audit du 11 août, mené sur demande explicite du porteur produit (« audit tout... il ne doit jamais y avoir moyen d'afficher le menu d'un portail à un visiteur d'un autre »), a confirmé le constat et l'a creusé : **aucun `middleware.ts` n'existait dans tout le projet**.
+
+**[ADR-0034](../decisions/0034-edge-middleware-session-cookie.md)** tranche et livre le garde manquant : un cookie de routage signé HMAC-SHA256, minté par `apps/app/app/api/session/route.ts` après **revérification réelle du token contre le backend** (jamais de confiance en une claim client), lu par `apps/app/middleware.ts` (runtime Edge) qui bloque `/platform/*`, `/group/*`, le back-office et le terminal **avant tout rendu**. Le mécanisme bearer-token + `localStorage` existant ne change pas — ce cookie sert uniquement au routage entre portails.
+
+| Volet | État |
+|---|---|
+| Middleware Edge sur les 4 portails | ✅ **Prouvé par requêtes réelles** — `/dashboard`, `/platform/dashboard`, `/group/dashboard`, `/reception` redirigent en 307 vers `/login?next=...` sans cookie ; `/login`, `/status`, `/` restent publics ; un cookie forgé est traité comme absent (pas de crash) ; `/api/session` répond 400 sans token, 401 sur token invalide |
+| `session-server.ts` réparé | ✅ Ciblait un hôte qui n'a jamais existé (l'API tourne sur un domaine séparé) — décode maintenant le cookie de routage. Corrige au passage une erreur de typage préexistante (`groupId` manquant) |
+| Preuve **avec un vrai login navigateur** (pas seulement curl sans session) | ❌ **Non fait** — cette session n'avait pas d'identifiants de test ni de backend démarré. À exercer avant de considérer P5/P14 prouvés de bout en bout pour ce mécanisme |
+| Rôle métier fin (RBAC applicatif) | Hors périmètre du middleware par construction (ADR-0034 §6) — il tranche l'appartenance au portail, jamais une permission |
+
+**Autres défauts trouvés et corrigés dans le même audit** (même règle qu'au 9 août : si un écart bloque, corriger, documenter, avancer) :
+
+| # | Défaut trouvé | Correction |
+|---|---|---|
+| 1 | 4 pages back-office (`account`, `departments`, `support`, `subscription`) réimportaient `BackofficeLayout` alors que `(backoffice)/layout.tsx` l'applique déjà — sidebar/topbar en double | Import retiré des 4 pages |
+| 2 | `app/platform/audit-logs/page.tsx` n'avait aucun shell — rendu sans sidebar/topbar plateforme | `PlatformShell` ajouté |
+| 3 | `/notifications` était hors du dossier `(backoffice)`, donc sans shell malgré un usage back-office (lien topbar) | Déplacée vers `(backoffice)/notifications` |
+| 4 | `not-found.tsx` : lien de retour figé sur `/dashboard` — un admin plateforme/groupe atterrissant sur un 404 sous son portail était renvoyé vers le mauvais tableau de bord | Le lien suit maintenant le préfixe de l'URL |
+| 5 | `folio-type-selector.tsx` (modal d'ouverture de folio) tapait `fetch()` directement sur **la mauvaise route** (`/api/v1/folios` au lieu de `/establishment/folios`), sans auth ni en-tête établissement, sur une opération financière | `FoliosClient.openFolio()` + hook `useOpenFolio()` ajoutés à l'api-client |
+| 6 | `reception/page.tsx` (terminal) : 2 `fetch()` directs, dont un instanciant le client api-client sans s'en servir | `EstablishmentsClient.getTerminalState()` ajouté, client existant réutilisé |
+| 7 | `offline-provider.tsx` (bootstrap PowerSync — tout le mode hors-ligne terminal) dupliquait l'auth/URL à la main au lieu d'utiliser `PowerSyncClient.issueCredentials()`, déjà présent | Corrigé, récupère en plus l'URL PowerSync depuis la réponse serveur |
+| 8 | `HttpClient` retombait sur `NEXT_PUBLIC_API_URL` — variable qui n'existe **nulle part ailleurs** dans le monorepo (la vraie est `NEXT_PUBLIC_API_BASE_URL`, documentée) ; en prod sans `baseUrl` explicite, tout appel aurait tapé silencieusement `localhost:8000` | Nom corrigé |
+
+**Reste ouvert pour clore ce volet** : provisionner `SESSION_COOKIE_SECRET` par environnement (documenté dans `environment-variables.md`, mais l'accès aux fichiers `.env*` était refusé pendant cette session) ; exercer le flux avec un vrai login navigateur ; les 3 fetch directs restants trouvés à l'audit (`/health`, bootstrap `auth/me` serveur, `subscription/plans` public) sont des contournements justifiés tant que `HttpClient` ne sait pas forwarder de cookies ni d'options de cache Next — non corrigés, documentés dans l'ADR.
+
 ---
 
 ### Chantier 8 — Règles métier hors des points d'entrée ⬜
@@ -469,17 +499,30 @@ Dix-sept écarts supplémentaires trouvés par cette deuxième vague (M-EX-16 à
 
 ## Phase Interface
 
-### Chantier 12 — Direction visuelle et échelles ⬜
+### Chantier 12 — Direction visuelle et échelles 🟨
 
 > **Objectif** — Appliquer la direction visuelle et dédoubler les échelles bureau / terminal.
 
 | | |
 |---|---|
-| **Écarts fermés** | U-É1, U-É1bis, U-É4, U-É5, U-É6, S-É2 |
+| **Écarts fermés** | U-É1bis (partiel), U-É5 (partiel), S-É2 (partiel) |
 | **Preuve attendue** | Deux échelles existent et sont appliquées · aucune chaîne de texte en dur · aucun montant formaté en dur · les six états d'écran sont traités sur les écrans repris · adaptativité continue sans rupture |
-| **Référence** | [direction-visuelle.md](direction-visuelle.md), [ui-ux.md](ui-ux.md) |
+| **Référence** | `direction-visuelle.md` (référencé, **fichier absent** — écart pré-existant, non créé dans ce lot), [ui-ux.md](ui-ux.md) |
 
-**Débloqué** — la direction visuelle est arrêtée ([D-041](../00-vision/journal-decisions.md#d-041--direction-visuelle-arrêtée)) : IBM Plex Sans + Mono, couleur réservée à l'état, chasse fixe systématique pour les chiffres, mode sombre en bascule manuelle.
+**Palette redéfinie deux fois en une semaine** — [D-041](../00-vision/journal-decisions.md#d-041--direction-visuelle-arrêtée) (ivoire/or, écarté) → [D-043](../00-vision/journal-decisions.md#d-043--direction-visuelle-maison--laiton-cuir-caramel-rail-espresso-constant) (« Maison », laiton/espresso, 9 août) → **[D-044](../00-vision/journal-decisions.md#d-044--direction-visuelle-ember--supersède-d-043)** (11 août, sur arbitrage direct du porteur produit, tokens OKLCh extraits d'un gabarit réel). C'est la palette D-044 qui est en place aujourd'hui.
+
+**Engagé le 11 août 2026** — un premier lot, hors périmètre initial de ce chantier (venu d'un audit design demandé par le porteur produit), a corrigé plusieurs défauts structurels du socle partagé pendant la bascule de palette :
+
+| Défaut trouvé | Correction |
+|---|---|
+| `ConfirmDialog` ne transmettait jamais son prop `open` au `Modal` interne — restait ouvert **en permanence**, dès le montage, sur toute page l'utilisant (révocation de membre, suppression d'établissement...) | Corrigé, padding manquant ajouté |
+| ~30 formulaires utilisaient `Sheet` (tiroir latéral) alors qu'ils fonctionnent comme des dialogues — incohérent avec la demande explicite du porteur produit (« je ne veux plus les modal qui sortent de côté ») | Convertis en `Modal` centré ; sous-composants `ModalHeader/Title/Description/Footer` ajoutés en parité avec `Sheet*` |
+| Variant `info` de `Badge`/`Dot`/`StatusBadge` référençait `royal-*` — jeton jamais défini, invisible depuis toujours. Même défaut dans 9 autres fichiers | Remplacé par `sky-*` (palette Tailwind par défaut, déjà utilisée ailleurs pour le même rôle) |
+| `Card`, `StatCard`, `DataTable` : bordure (`border-ink-100`) plus claire que le fond, ombre quasi invisible — aucune épaisseur perceptible | `border-line` + nouveau `shadow-card`, radius uniformisé sur 12px (`rounded-card`) |
+| Fil d'Ariane rendu dans la barre d'en-tête globale (3 shells) — prenait la place de la recherche, rôle que `PageHeader` assume déjà au niveau du contenu | Retiré des 3 topbars |
+| Contenu centré dans une colonne étroite (`mx-auto max-w-7xl`) — vide disproportionné à droite sur grand écran | Retiré, le contenu suit la sidebar avec un padding constant |
+
+**Ce qui reste, non entamé** : les deux échelles bureau/terminal dédoublées (le cœur de la preuve attendue de ce chantier), les six états d'écran systématiques, l'absence de chaîne en dur et de montant formaté en dur, l'audit des ~40 écrans un par un au-delà du socle partagé. Le fichier `direction-visuelle.md` que ce chantier référence n'existe pas — à créer ou à retirer la référence.
 
 Reste ouvert sans bloquer : la variante de contraste renforcé pour l'extérieur, à évaluer sur le terrain.
 

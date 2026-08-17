@@ -160,8 +160,8 @@ export function PublicSurveyPage({ token }: { token: string }) {
                       onClick={() => setScore(n)}
                       className={`h-12 w-12 rounded-lg border text-base font-semibold transition-colors ${
                         selected
-                          ? "border-royal-500 bg-royal-500 text-white"
-                          : "border-ink-200 bg-canvas text-ink-700 hover:border-royal-300"
+                          ? "border-sky-500 bg-sky-500 text-white"
+                          : "border-ink-200 bg-canvas text-ink-700 hover:border-sky-300"
                       }`}
                       aria-label={`Note ${n}`}
                     >

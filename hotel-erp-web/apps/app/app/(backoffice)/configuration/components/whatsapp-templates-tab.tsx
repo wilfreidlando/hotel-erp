@@ -20,7 +20,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
   Switch,
 } from "@/presentation/primitives";
@@ -285,7 +285,7 @@ function WhatsAppSheet({
   if (!open) return null;
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={editing ? `Modèle ${editing.name}` : "Nouveau modèle WhatsApp"}
@@ -390,6 +390,6 @@ function WhatsAppSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

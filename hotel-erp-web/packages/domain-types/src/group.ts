@@ -269,27 +269,27 @@ export interface UpdateGroupRolePermissionsInput {
 
 // ---------------------------------------------------------------------------
 // Souscription (état actuel + actions)
-// ⚠️ **Câblage backend non-aligné (audit du 9 août 2026, C-1)** :
-// `GET /group/subscription` est câblé sur `SubscriptionController::show`,
-// qui attend `X-Establishment-Id` (header que le portail groupe
-// n'émet pas). L'écran côté front doit afficher un état vide motivé
-// tant que le backend n'a pas été corrigé.
+// C-1 (9 août) corrigé le 11 août : SA-É1 a rattaché la souscription au
+// groupe (D-007, SA-2) ; `SubscriptionController::show` résout
+// `X-Group-Id` en priorité. `GET /group/subscription` renvoie
+// désormais une souscription valide.
 // ---------------------------------------------------------------------------
 
 export interface GroupSubscription {
   id: UUID;
   group_id: UUID | null;
-  status: "active" | "trialing" | "suspended" | "canceled" | "expired";
+  status: "active" | "trialing" | "suspended" | "cancelled";
   plan: import("./subscription").SubscriptionPlan | null;
   trial_ends_at: ISODateString | null;
   current_period_ends_at: ISODateString | null;
-  cancel_at_period_end: boolean;
+  // Une baisse de forfait (SA-5) se programme pour la prochaine
+  // échéance plutôt que de s'appliquer immédiatement — `pending_plan`
+  // porte alors le plan cible. Il n'existe pas de "résiliation
+  // programmée" côté backend : CancelSubscriptionAction résilie
+  // immédiatement (pas de champ cancel_at_period_end réel).
+  pending_plan: import("./subscription").SubscriptionPlan | null;
+  pending_change_at: ISODateString | null;
   suspended_at: ISODateString | null;
   suspension_reason: string | null;
 }
 
-export interface GroupSubscriptionListItem {
-  establishment_id: UUID;
-  establishment_name: string;
-  subscription: import("./subscription").CurrentSubscription | null;
-}

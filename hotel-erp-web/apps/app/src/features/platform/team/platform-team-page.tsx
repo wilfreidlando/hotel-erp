@@ -32,7 +32,7 @@ import {
   EmptyState,
   Badge,
   Button,
-  Sheet,
+  Modal,
   Field,
   Input,
   Select,
@@ -428,7 +428,7 @@ function InviteStaffSheet({
   });
 
   return (
-    <Sheet
+    <Modal size="lg"
       open={open}
       onClose={onClose}
       title="Inviter un membre de l'équipe plateforme"
@@ -568,6 +568,6 @@ function InviteStaffSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

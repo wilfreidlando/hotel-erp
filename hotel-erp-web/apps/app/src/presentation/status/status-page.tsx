@@ -112,32 +112,32 @@ export function StatusPage() {
         <CardBody>
           <ul className="space-y-2 text-sm">
             <li>
-              <a href="/docs/HF1-runtime-critical" className="text-royal-600 hover:underline">
+              <a href="/docs/HF1-runtime-critical" className="text-sky-600 hover:underline">
                 HF1 — Runtime critical fixes
               </a>
             </li>
             <li>
-              <a href="/docs/HF1bis-checkinout" className="text-royal-600 hover:underline">
+              <a href="/docs/HF1bis-checkinout" className="text-sky-600 hover:underline">
                 HF1bis — Check-in/out transactionnel
               </a>
             </li>
             <li>
-              <a href="/docs/M2-hotel-features" className="text-royal-600 hover:underline">
+              <a href="/docs/M2-hotel-features" className="text-sky-600 hover:underline">
                 M2 — Fonctionnalités hôtelières (night audit, room charge, etc.)
               </a>
             </li>
             <li>
-              <a href="/docs/F1-offline-first" className="text-royal-600 hover:underline">
+              <a href="/docs/F1-offline-first" className="text-sky-600 hover:underline">
                 F1 — Offline-first reception
               </a>
             </li>
             <li>
-              <a href="/docs/F2-checkinout-complete" className="text-royal-600 hover:underline">
+              <a href="/docs/F2-checkinout-complete" className="text-sky-600 hover:underline">
                 F2 — Check-in/out complet frontend
               </a>
             </li>
             <li>
-              <a href="/docs/F3-folio-audit-survey" className="text-royal-600 hover:underline">
+              <a href="/docs/F3-folio-audit-survey" className="text-sky-600 hover:underline">
                 F3 — Folio + Audit + Satisfaction survey
               </a>
             </li>

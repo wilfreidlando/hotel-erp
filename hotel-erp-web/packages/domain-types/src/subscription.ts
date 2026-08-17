@@ -6,64 +6,50 @@
  */
 
 import type { ISODateString, UUID } from "./common";
+import type { PlanBillingPeriod, PlanOveragePolicy, PlanStatus } from "./platform";
 
-export type PlanInterval = "monthly" | "yearly";
-
+/** Mirrors `PlanResource` (hotel-erp-api) exactly — pas de champ inventé.
+ *  Même trio de types que `SaasPlan` (platform.ts) — la vue plateforme
+ *  et la vue établissement/groupe lisent la même ressource backend. */
 export interface SubscriptionPlan {
   id: UUID;
   code: string;
   name: string;
   description: string | null;
-  /** Price in cents to avoid float-rounding bugs in the UI. */
-  price_cents: number;
+  status: PlanStatus;
+  billing_period: PlanBillingPeriod;
+  /** Décimal sérialisé en chaîne par Laravel (`price`, 12,2) — pas un nombre JS. */
+  price: string;
   currency: string;
-  interval: PlanInterval;
-  max_establishments: number;
-  max_rooms_per_establishment: number;
-  max_users: number;
-  features: string[];
-  is_active: boolean;
-  is_public: boolean;
+  included_notifications_per_period: number;
+  included_storage_bytes: number;
+  included_users: number;
+  included_establishments: number;
+  overage_policy: PlanOveragePolicy;
+  overage_unit_price: string;
+  features: string[] | Record<string, boolean> | null;
   trial_days: number;
+  is_public: boolean;
   sort_order: number;
-  created_at: ISODateString;
-  updated_at: ISODateString;
 }
 
-export type SubscriptionStatus =
-  | "trialing"
-  | "active"
-  | "past_due"
-  | "paused"
-  | "canceled"
-  | "expired";
+/** Mirrors `SubscriptionResource` (hotel-erp-api) — une souscription par GROUPE (SA-É1, D-007, SA-2). */
+export type SubscriptionStatus = "trialing" | "active" | "suspended" | "cancelled";
 
 export interface CurrentSubscription {
   id: UUID;
   plan_id: UUID;
-  plan: SubscriptionPlan;
+  group_id: UUID;
   status: SubscriptionStatus;
   trial_ends_at: ISODateString | null;
-  current_period_start: ISODateString;
-  current_period_end: ISODateString;
-  cancel_at_period_end: boolean;
-  canceled_at: ISODateString | null;
-  created_at: ISODateString;
-  updated_at: ISODateString;
+  current_period_starts_at: ISODateString | null;
+  current_period_ends_at: ISODateString | null;
+  suspended_at: ISODateString | null;
+  suspension_reason: string | null;
+  cancelled_at: ISODateString | null;
+  pending_plan_id: UUID | null;
+  pending_change_at: ISODateString | null;
+  plan?: SubscriptionPlan;
+  pending_plan?: SubscriptionPlan | null;
+  group_name?: string;
 }
-
-export type CreateSubscriptionInput = {
-  plan_id: UUID;
-  payment_method_id?: UUID | null;
-  trial?: boolean;
-};
-
-export type ChangePlanInput = {
-  plan_id: UUID;
-  proration_behavior?: "create_prorations" | "none" | "always_invoice";
-};
-
-export type CancelSubscriptionInput = {
-  at_period_end?: boolean;
-  reason?: string;
-};

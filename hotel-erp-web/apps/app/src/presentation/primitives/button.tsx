@@ -72,7 +72,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           ref={ref as unknown as React.Ref<HTMLAnchorElement>}
           href={href}
           className={cn(
-            "inline-flex items-center justify-center rounded-md font-medium tracking-tight",
+            "inline-flex items-center justify-center rounded-control font-medium tracking-tight",
             "transition-all duration-250 ease-elegant",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
             "disabled:cursor-not-allowed disabled:opacity-50",
@@ -96,7 +96,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={disabled || isLoading}
         className={cn(
-          "inline-flex items-center justify-center rounded-md font-medium tracking-tight",
+          "inline-flex items-center justify-center rounded-control font-medium tracking-tight",
           "transition-all duration-250 ease-elegant",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
           "disabled:cursor-not-allowed disabled:opacity-50",

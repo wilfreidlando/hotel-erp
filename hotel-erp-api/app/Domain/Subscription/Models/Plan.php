@@ -71,6 +71,13 @@ class Plan extends Model
         'overage_unit_price',
         'features',
         'trial_days',
+        // `is_public` (2026_07_18_000001) et `sort_order`
+        // (2026_07_18_000002) existent en base depuis des migrations
+        // ultérieures mais n'avaient jamais été ajoutées ici — trouvé
+        // en constatant que la factory de test ne pouvait créer aucun
+        // Plan (MassAssignmentException).
+        'is_public',
+        'sort_order',
     ];
 
     protected $casts = [

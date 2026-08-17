@@ -124,9 +124,9 @@ export interface SidebarProps {
 }
 
 /**
- * Rail de navigation — fond espresso CONSTANT dans les deux thèmes
- * (D-043 décision 2). Le contenu (ivoire ↔ umber) bascule autour ;
- * le rail ancre l'identité.
+ * Rail de navigation — suit le thème (D-044, annule le rail constant
+ * de D-043 décision 2) : quasi blanc en clair, quasi noir en sombre,
+ * comme le gabarit de référence.
  */
 export function Sidebar({ collapsed, onToggle, user, onSignOut }: SidebarProps) {
   const pathname = usePathname();
@@ -178,7 +178,7 @@ export function Sidebar({ collapsed, onToggle, user, onSignOut }: SidebarProps) 
                       href={href}
                       title={collapsed ? label : undefined}
                       className={cn(
-                        "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium tracking-tight transition-all duration-200",
+                        "group relative flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium tracking-tight transition-all duration-200",
                         active
                           ? "bg-rail-active text-rail-ink"
                           : "text-rail-ink-soft hover:bg-white/[0.04] hover:text-rail-ink",
@@ -209,7 +209,7 @@ export function Sidebar({ collapsed, onToggle, user, onSignOut }: SidebarProps) 
 
       {/* Upgrade card (only when expanded) */}
       {!collapsed && (
-        <div className="mx-3 mb-3 rounded-lg border border-rail-line bg-rail-raised p-4">
+        <div className="mx-3 mb-3 rounded-card border border-rail-line bg-rail-raised p-4">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-rail-gold" />
             <p className="text-xs font-medium text-rail-ink">Suite Premium</p>

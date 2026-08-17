@@ -19,7 +19,7 @@ final class SubscriptionResource extends JsonResource
         return [
             'id' => $this->id,
             'plan_id' => $this->plan_id,
-            'establishment_id' => $this->establishment_id,
+            'group_id' => $this->group_id,
             'status' => $this->status,
             'trial_ends_at' => $this->trial_ends_at?->toIso8601String(),
             'current_period_starts_at' => $this->current_period_starts_at?->toIso8601String(),
@@ -31,6 +31,7 @@ final class SubscriptionResource extends JsonResource
             'pending_change_at' => $this->pending_change_at?->toIso8601String(),
             'plan' => $this->whenLoaded('plan', fn () => new PlanResource($this->plan)),
             'pending_plan' => $this->whenLoaded('pendingPlan', fn () => $this->pendingPlan ? new PlanResource($this->pendingPlan) : null),
+            'group_name' => $this->whenLoaded('group', fn () => $this->group?->name),
         ];
     }
 }

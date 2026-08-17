@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\V1\Group\GroupIdentityController;
 use App\Http\Controllers\Api\V1\Group\GroupMemberController;
 use App\Http\Controllers\Api\V1\Group\GroupRoleController;
 use App\Http\Controllers\Api\V1\Group\GroupTerminalController;
+use App\Http\Controllers\Api\V1\Notification\GroupNotificationController;
 use App\Http\Controllers\Api\V1\Subscription\SubscriptionController;
 use Illuminate\Support\Facades\Route;
 
@@ -75,12 +76,13 @@ Route::middleware(['auth:sanctum', 'group.context'])
         Route::get('dashboard', [GroupDashboardController::class, 'show'])
             ->middleware('require.permission:group.dashboard.view');
 
-        // Souscription côté client — le groupe agit sur SA souscription
-        // ⚠️ Audit du 9 août 2026, C-1 : `SubscriptionController::show`
-        // lit `X-Establishment-Id` (header que le portail groupe
-        // n'émet pas). Ces routes sont à recâbler sur un
-        // `GroupSubscriptionController` dédié — chantier de remédiation
-        // séparé (cf. `docs/05-execution/audit-group-backend-2026-08-09.md`).
+        // Souscription côté client — le groupe agit sur SA souscription.
+        // C-1 (9 août) corrigé le 11 août dans le cadre de SA-É1 : la
+        // souscription est maintenant rattachée au groupe (D-007, SA-2),
+        // et `SubscriptionController::show` résout `X-Group-Id` en
+        // priorité (repli sur `X-Establishment-Id` pour les écrans
+        // back-office en lecture seule). Plus besoin d'un contrôleur
+        // dédié — c'est la même ressource, vue depuis deux portails.
         Route::get('subscription', [SubscriptionController::class, 'show']);
         Route::post('subscription/subscribe', [SubscriptionController::class, 'subscribe']);
         Route::post('subscription/change-plan', [SubscriptionController::class, 'changePlan']);
@@ -172,4 +174,18 @@ Route::middleware(['auth:sanctum', 'group.context'])
         Route::post('roles', [GroupRoleController::class, 'store']);
         Route::patch('roles/{id}/permissions', [GroupRoleController::class, 'updatePermissions']);
         Route::delete('roles/{id}', [GroupRoleController::class, 'destroy']);
+    });
+
+// =====================================================================
+// Notifications groupe (ADR-0035) — canal distinct de
+// /establishment/notifications (M41). Recensement du processus SA-11
+// (validation/refus d'établissement) et futures alertes groupe.
+// =====================================================================
+Route::middleware(['auth:sanctum', 'group.context'])
+    ->prefix('group/notifications')
+    ->group(function (): void {
+        Route::get('/', [GroupNotificationController::class, 'index']);
+        Route::get('unread-count', [GroupNotificationController::class, 'unreadCount']);
+        Route::post('{id}/read', [GroupNotificationController::class, 'markAsRead']);
+        Route::post('read-all', [GroupNotificationController::class, 'markAllAsRead']);
     });

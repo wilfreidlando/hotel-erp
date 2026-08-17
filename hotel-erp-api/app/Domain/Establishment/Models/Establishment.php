@@ -64,6 +64,10 @@ class Establishment extends Model
         'star_rating',
         'category',
         'status',
+        'validated_at',
+        'validated_by',
+        'rejected_at',
+        'rejection_reason',
         'address',
         'coordinates',
         'check_in_time',
@@ -76,12 +80,18 @@ class Establishment extends Model
         'coordinates' => 'array',
         'settings' => 'array',
         'star_rating' => 'integer',
+        'validated_at' => 'datetime',
+        'rejected_at' => 'datetime',
     ];
 
     public const STATUS_DRAFT = 'draft';
     public const STATUS_ACTIVE = 'active';
     public const STATUS_PAUSED = 'paused';
     public const STATUS_ARCHIVED = 'archived';
+    /** SA-10 — en attente d'approbation éditeur, tout établissement au-delà du premier d'un groupe. */
+    public const STATUS_PENDING_VALIDATION = 'pending_validation';
+    /** SA-11 — refus motivé de l'éditeur. */
+    public const STATUS_REJECTED = 'rejected';
 
     public function group(): BelongsTo
     {
@@ -111,5 +121,21 @@ class Establishment extends Model
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /** SA-10 — pas exploitable tant que l'éditeur n'a pas validé. */
+    public function isPendingValidation(): bool
+    {
+        return $this->status === self::STATUS_PENDING_VALIDATION;
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status === self::STATUS_REJECTED;
+    }
+
+    public function validatedBy(): BelongsTo
+    {
+        return $this->belongsTo(\App\Domain\Identity\Models\User::class, 'validated_by');
     }
 }

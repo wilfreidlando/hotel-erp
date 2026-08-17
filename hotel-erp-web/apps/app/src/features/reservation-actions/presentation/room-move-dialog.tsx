@@ -25,7 +25,7 @@ import {
   Button,
   Input,
   Select,
-  Sheet,
+  Modal,
   useToast,
 } from "@/presentation/primitives";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
@@ -106,7 +106,7 @@ export function RoomMoveDialog({
   );
 
   return (
-    <Sheet open={open} onClose={onClose} side="right">
+    <Modal open={open} onClose={onClose} size="lg">
       <form onSubmit={onSubmit} className="space-y-4 px-6 py-4">
         <header className="border-b border-ink-100 pb-4">
           <h2 className="font-display text-lg text-ink-900">
@@ -185,6 +185,6 @@ export function RoomMoveDialog({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

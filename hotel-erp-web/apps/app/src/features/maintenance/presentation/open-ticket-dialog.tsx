@@ -10,7 +10,7 @@ import {
   Input,
   Textarea,
   Select,
-  Sheet,
+  Modal,
   useToast,
 } from "@/presentation/primitives";
 import { useOpenMaintenanceTicket } from "./use-maintenance-mutations";
@@ -99,7 +99,7 @@ export function OpenTicketDialog({
   });
 
   return (
-    <Sheet open={open} onClose={onClose} side="right">
+    <Modal open={open} onClose={onClose} size="lg">
       <form
         onSubmit={onSubmit}
         className="flex flex-col gap-5 px-6 pb-8 pt-6"
@@ -242,6 +242,6 @@ export function OpenTicketDialog({
           </Button>
         </footer>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

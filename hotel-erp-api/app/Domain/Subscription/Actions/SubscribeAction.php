@@ -13,7 +13,8 @@ use App\Domain\Support\BaseAction;
 use Illuminate\Support\Carbon;
 
 /**
- * Subscribes an establishment to a plan.
+ * Subscribes a group to a plan (SA-É1 — D-007, SA-2 : la souscription
+ * est rattachée au groupe, jamais à un établissement).
  *
  * Vol.1 §Module 7:
  *   "Un groupe ou établissement souscrit à une offre, ou démarre
@@ -21,8 +22,8 @@ use Illuminate\Support\Carbon;
  *
  * Business rules:
  *   - The plan must be active.
- *   - The establishment must not already have an active or
- *     trialing subscription (one sub per establishment).
+ *   - The group must not already have an active or trialing
+ *     subscription (one sub per group).
  *   - The first period starts NOW; the end depends on
  *     `plan.billing_period` (monthly / yearly).
  *   - If `start_trial = true` and the plan offers `trial_days`,
@@ -42,8 +43,8 @@ final class SubscribeAction extends BaseAction
                 );
             }
 
-            $existing = Subscription::query()
-                ->where('establishment_id', $input->establishment_id)
+            $existing = Subscription::withoutGroupScope()
+                ->where('group_id', $input->group_id)
                 ->whereIn('status', [
                     Subscription::STATUS_TRIALING,
                     Subscription::STATUS_ACTIVE,
@@ -52,7 +53,7 @@ final class SubscribeAction extends BaseAction
 
             if ($existing) {
                 throw new AlreadySubscribedException(
-                    "Establishment {$input->establishment_id} already has an active subscription."
+                    "Group {$input->group_id} already has an active subscription."
                 );
             }
 
@@ -64,7 +65,7 @@ final class SubscribeAction extends BaseAction
 
             $subscription = Subscription::create([
                 'plan_id' => $plan->id,
-                'establishment_id' => $input->establishment_id,
+                'group_id' => $input->group_id,
                 'status' => $status,
                 'trial_ends_at' => $trialEndsAt,
                 'current_period_starts_at' => $now,

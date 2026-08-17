@@ -48,23 +48,17 @@ import { useT } from "@/i18n/i18n";
  *
  * ## État nominal
  *
- * Aujourd'hui (audit du 9 août 2026, C-1), le hook est désactivé :
- * l'écran affiche l'état vide motivé. Pas un écran vide, pas un
- * message d'erreur système — un libellé métier qui dit pourquoi et
- * quelle est l'action suivante (contacter le support).
+ * SA-É1 (11 août) a corrigé le câblage (C-1, 9 août) : la lecture est
+ * active par défaut. L'état vide reste géré (groupe sans souscription
+ * — ne devrait pas arriver, `SignupAction` en crée toujours une, mais
+ * un écran ne présume jamais qu'un cas défensif est impossible).
  */
 export default function SubscriptionPage() {
   const t = useT();
   const { session, hydrated } = useSessionContext();
   const network = useNetworkStatus();
-  // `enabled` reste `false` tant que le câblage backend n'est pas
-  // corrigé — cf. commentaire du hook `useGroupSubscription`. Une fois
-  // l'audit C-1 remédié, basculer ce paramètre à `true` et l'écran
-  // basculera automatiquement sur l'état « souscription consultable »
-  // (avec fallback sur l'état vide si le backend répond malgré tout
-  // 404 / 500).
   const { data, isLoading, error, refetch, isFetching } =
-    useGroupSubscription({ enabled: false });
+    useGroupSubscription();
 
   if (!hydrated) {
     return <PageSpinner label={t("group.subscription.loading")} />;
@@ -151,18 +145,9 @@ export default function SubscriptionPage() {
     );
   }
 
-  // État vide motivé — état nominal actuel (audit C-1).
-  //
-  // On l'affiche dans deux cas :
-  //   1. la requête n'a jamais été émise (`!isFetched` parce que
-  //      `enabled: false`) — c'est le cas nominal tant que le
-  //      câblage backend est cassé ;
-  //   2. la requête a été émise (après remédiation) et a renvoyé
-  //      `null` / 404 — pas de souscription consolidée disponible.
-  //
-  // Dans les deux cas, le même libellé métier s'applique : la
-  // souscription du groupe n'est pas encore consultable, et la
-  // prochaine action est de contacter le support.
+  // État vide motivé — défensif : `SignupAction` crée toujours une
+  // souscription avec le groupe, ce cas ne devrait donc pas survenir
+  // en pratique. On le traite quand même plutôt que de présumer.
   if (!data) {
     return (
       <Notice
@@ -180,12 +165,11 @@ export default function SubscriptionPage() {
     );
   }
 
-  // Souscription consultable — le câblage backend a été corrigé.
-  // L'écran se contente de présenter la donnée avec une action de
-  // rafraîchissement explicite. Les boutons de cycle de vie restent
-  // désactivés tant que les actions `change-plan / suspend /
-  // reactivate / cancel` ne sont pas elles aussi corrigées
-  // (audit §m-1 : elles attendent `subscription_id` dans le body).
+  // Les boutons de cycle de vie restent désactivés : les 4 routes
+  // d'action attendent `subscription_id` dans le corps de requête
+  // (SubscriptionController), alors que le client API groupe ne
+  // l'envoie pas — résolution par contexte groupe non alignée pour
+  // l'écriture (contrairement à la lecture, corrigée dans ce lot).
   return (
     <SubscriptionView
       data={data}
@@ -296,18 +280,22 @@ function SubscriptionView({ data, isStale, onRefresh }: SubscriptionViewProps) {
               }
             />
             <Field
-              label={t("group.subscription.fields.cancelAtPeriodEnd")}
+              label={t("group.subscription.fields.pendingPlan")}
               value={
-                data.cancel_at_period_end
-                  ? t("group.subscription.fields.yes")
-                  : t("group.subscription.fields.no")
+                data.pending_plan
+                  ? `${data.pending_plan.name} — ${
+                      data.pending_change_at
+                        ? formatDate(data.pending_change_at)
+                        : t("group.subscription.fields.notSet")
+                    }`
+                  : t("group.subscription.fields.notSet")
               }
             />
           </dl>
         </CardContent>
       </Card>
 
-      {/* Actions — désactivées tant que l'audit §m-1 n'est pas remédié */}
+      {/* Actions — désactivées, voir le commentaire au-dessus de SubscriptionPage */}
       <Card>
         <CardContent className="space-y-4 px-6 py-6">
           <header>
@@ -460,12 +448,11 @@ function formatDate(iso: string): string {
 }
 
 const STATUS_VARIANT: Record<
-  "active" | "trialing" | "suspended" | "canceled" | "expired",
+  "active" | "trialing" | "suspended" | "cancelled",
   "neutral" | "success" | "warning" | "danger" | "info"
 > = {
   active: "success",
   trialing: "info",
   suspended: "warning",
-  canceled: "danger",
-  expired: "neutral",
+  cancelled: "danger",
 };

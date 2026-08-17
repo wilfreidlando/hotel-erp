@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Platform;
 
+use App\Domain\Establishment\Models\Brand;
 use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Establishment\Models\Group;
 use App\Domain\Subscription\Actions\ReactivateSubscriptionAction;
@@ -12,6 +13,7 @@ use App\Domain\Subscription\Models\Plan;
 use App\Domain\Subscription\Models\Subscription;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Platform\SuspendPlatformSubscriptionRequest;
+use App\Http\Resources\Platform\PlatformBrandResource;
 use App\Http\Resources\Platform\PlatformGroupResource;
 use App\Http\Resources\Platform\PlatformKpiResource;
 use App\Http\Resources\Platform\PlatformTenantResource;
@@ -53,7 +55,7 @@ final class PlatformController extends Controller
 
         $activeStatuses = ['active', 'trialing', 'past_due'];
 
-        $activeSubs = Subscription::query()
+        $activeSubs = Subscription::withoutGroupScope()
             ->whereIn('status', $activeStatuses);
 
         $activeCount = (clone $activeSubs)->count();
@@ -76,14 +78,14 @@ final class PlatformController extends Controller
             ->where('status', 'active')
             ->count();
 
-        $trialConversions = Subscription::query()
+        $trialConversions = Subscription::withoutGroupScope()
             ->where('status', 'active')
             ->whereNotNull('current_period_starts_at')
             ->where('current_period_starts_at', '>=', $thirtyDaysAgo)
             ->whereNotNull('trial_ends_at')
             ->count();
 
-        $churnCancelled = Subscription::query()
+        $churnCancelled = Subscription::withoutGroupScope()
             ->where('status', 'cancelled')
             ->whereNotNull('cancelled_at')
             ->where('cancelled_at', '>=', $thirtyDaysAgo)
@@ -127,8 +129,17 @@ final class PlatformController extends Controller
      */
     public function tenants(Request $request): JsonResponse
     {
+        // `subscription` porte un global scope groupe (BelongsToGroup) qui
+        // filtre par `app.current_group_id` — jamais posé sur une route
+        // plateforme cross-groupe. `withoutGroupScope()` explicite requis
+        // dans la contrainte d'eager-load, sinon chaque souscription
+        // remonte `null` silencieusement.
         $query = Establishment::query()
-            ->with(['group', 'subscriptions.plan']);
+            ->with([
+                'group' => fn ($q) => $q->with([
+                    'subscription' => fn ($q2) => $q2->withoutGroupScope()->with('plan'),
+                ]),
+            ]);
 
         $tenants = $query
             ->orderBy('name')
@@ -144,8 +155,8 @@ final class PlatformController extends Controller
      */
     public function subscriptions(Request $request): JsonResponse
     {
-        $query = Subscription::query()
-            ->with(['plan', 'pendingPlan']);
+        $query = Subscription::withoutGroupScope()
+            ->with(['plan', 'pendingPlan', 'group']);
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);
@@ -153,8 +164,8 @@ final class PlatformController extends Controller
         if ($planId = $request->query('plan_id')) {
             $query->where('plan_id', $planId);
         }
-        if ($estId = $request->query('establishment_id')) {
-            $query->where('establishment_id', $estId);
+        if ($groupId = $request->query('group_id')) {
+            $query->where('group_id', $groupId);
         }
 
         $subs = $query
@@ -179,12 +190,10 @@ final class PlatformController extends Controller
             ->cursorPaginate(50);
 
         $data = $groups->getCollection()->map(function (Group $g) use ($activeStatuses) {
-            $establishments = Establishment::query()
+            // SA-É1 — une souscription par groupe désormais : plus
+            // besoin de passer par la liste de ses établissements.
+            $activeSub = Subscription::withoutGroupScope()
                 ->where('group_id', $g->id)
-                ->pluck('id');
-
-            $activeSub = Subscription::query()
-                ->whereIn('establishment_id', $establishments)
                 ->whereIn('status', $activeStatuses)
                 ->orderByDesc('current_period_starts_at')
                 ->with('plan')
@@ -217,6 +226,26 @@ final class PlatformController extends Controller
         });
 
         return PlatformGroupResource::collection($data)->response();
+    }
+
+    /**
+     * GET /api/v1/platform/brands
+     *
+     * SA-É6 — vue plateforme des enseignes, cross-groupe, **lecture
+     * seule**. La gestion (créer/modifier/archiver) reste exclusive
+     * au groupe (`/api/v1/group/brands`) — l'éditeur consulte, il
+     * n'exploite pas ce qui appartient au groupe.
+     */
+    public function brands(Request $request): JsonResponse
+    {
+        $query = Brand::withoutGroupScope()
+            ->with('group')
+            ->withCount('establishments')
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->when($request->query('group_id'), fn ($q, $g) => $q->where('group_id', $g))
+            ->orderBy('name');
+
+        return PlatformBrandResource::collection($query->cursorPaginate(50))->response();
     }
 
     /**

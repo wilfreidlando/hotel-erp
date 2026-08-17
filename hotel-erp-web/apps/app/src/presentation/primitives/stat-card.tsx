@@ -63,7 +63,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "group relative overflow-hidden rounded-lg border border-ink-100 bg-canvas p-6 shadow-soft transition-shadow duration-250 hover:shadow-elevated",
+        "group relative overflow-hidden rounded-card border border-line bg-paper-raised p-6 shadow-card transition-shadow duration-250 hover:shadow-elevated",
         className,
       )}
     >

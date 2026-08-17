@@ -36,6 +36,13 @@ export interface ListFoliosArgs {
   per_page?: number;
 }
 
+/** Sprint M3 — multi-folios par réservation (corporate, groupe, accompagnant). */
+export interface OpenFolioInput {
+  reservation_id: UUID;
+  folio_type: "GUEST" | "CITY" | "PERSONAL" | "GROUP";
+  city_ledger_account_id?: UUID | null;
+}
+
 export class FoliosClient {
   public constructor(private readonly http: HttpClient) {}
 
@@ -55,6 +62,18 @@ export class FoliosClient {
   }
 
   // ---- Mutations -------------------------------------------------------
+
+  /**
+   * Ouvre un folio supplémentaire sur une réservation (Sprint M3).
+   * Idempotent côté backend sur (establishment_id, reservation_id,
+   * folio_type) : rouvrir le même type renvoie le folio existant.
+   */
+  public async openFolio(input: OpenFolioInput): Promise<ApiResponse<Folio>> {
+    return this.http.fetchJson<ApiResponse<Folio>>(`/establishment/folios`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
 
   /**
    * Sprint M2-T6 — manually post a charge (e.g. minibar, spa, room

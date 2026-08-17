@@ -18,9 +18,23 @@ use App\Domain\Support\BaseAction;
  * Inputs are a transport DTO (`CreateEstablishmentInput`); the
  * action has no HTTP coupling.
  *
+ * SA-É2 (D-023, SA-10) — tout établissement au-delà du premier d'un
+ * groupe naît `pending_validation`, en attente d'approbation du Super
+ * administrateur (SA-11). Le premier établissement d'un groupe naît
+ * exploitable (règle appliquée ici en comptant les établissements
+ * existants du groupe — couvre aussi bien `SignupAction`, qui crée le
+ * groupe et son premier établissement dans la même transaction et
+ * appelle cette action APRÈS avoir créé le groupe, que tout appel
+ * ultérieur). Une fois validé, l'établissement retombe sur la règle
+ * SA-13 (devise/taxes définies → `active`, sinon `draft`) — la
+ * validation éditeur précède la configuration, elle ne la remplace pas.
+ *
  * Flow:
  *   - Open a transaction.
- *   - Persist the establishment.
+ *   - Count the group's existing establishments (RLS bypass required —
+ *     see comment inline; the RLS policy on `establishments` is
+ *     self-referential and blind to siblings without it).
+ *   - Persist the establishment with the resulting status.
  *   - Emit `EstablishmentCreated` (queued listeners handle side effects).
  *   - Return the persisted model.
  */
@@ -29,16 +43,29 @@ final class CreateEstablishmentAction extends BaseAction
     public function execute(CreateEstablishmentInput $input): Establishment
     {
         return $this->transaction(function () use ($input) {
-            // Vol.1 §Module 1 Règle de gestion:
-            //   "Un établissement ne peut être mis en exploitation tant que
-            //    sa devise et ses taxes ne sont pas définies."
-            // The DB defaults devise='EUR' and tax_id=NULL. If the caller
-            // passed an empty tax_id, we leave the establishment in DRAFT
-            // status so the onboarding wizard can collect the missing
-            // regulatory info before activation.
-            $status = empty($input->tax_id) || empty($input->currency)
-                ? Establishment::STATUS_DRAFT
-                : Establishment::STATUS_ACTIVE;
+            // Trouvé en construisant SA-É2 (même écart que dans
+            // AddHotelToGroupAction) : la RLS de `establishments` est
+            // posée sur `id = current_setting('app.current_establishment_id')`
+            // — sans ce bypass, cette requête ne verrait jamais les
+            // établissements existants du groupe depuis une route de
+            // portail groupe (X-Group-Id), comptant toujours 0 et
+            // laissant chaque établissement naître `active` à tort.
+            if (\DB::getDriverName() === 'pgsql') {
+                \DB::statement("SET LOCAL app.bypass_rls = 'true'");
+            }
+            $hasExistingEstablishment = Establishment::query()
+                ->where('group_id', $input->group_id)
+                ->exists();
+
+            if ($hasExistingEstablishment) {
+                $status = Establishment::STATUS_PENDING_VALIDATION;
+            } else {
+                // Premier établissement du groupe — SA-13 : exploitable
+                // seulement si devise et taxes sont déjà définies.
+                $status = empty($input->tax_id) || empty($input->currency)
+                    ? Establishment::STATUS_DRAFT
+                    : Establishment::STATUS_ACTIVE;
+            }
 
             $establishment = Establishment::create([
                 'group_id' => $input->group_id,

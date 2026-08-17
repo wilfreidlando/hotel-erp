@@ -206,7 +206,7 @@ final class SignupAction extends BaseAction
             $subscription = Subscription::create([
                 'id' => (string) Str::uuid(),
                 'plan_id' => $plan->id,
-                'establishment_id' => $establishment->id,
+                'group_id' => $group->id,
                 'status' => Subscription::STATUS_TRIALING,
                 'trial_ends_at' => $trialEndsAt,
                 'current_period_starts_at' => $now,

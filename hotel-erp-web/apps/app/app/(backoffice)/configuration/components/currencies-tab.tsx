@@ -17,7 +17,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
   Switch,
 } from "@/presentation/primitives";
@@ -210,7 +210,7 @@ function CurrencySheet({
   if (!open) return null;
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={editing ? `Devise ${editing.code}` : "Nouvelle devise"}
@@ -279,6 +279,6 @@ function CurrencySheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

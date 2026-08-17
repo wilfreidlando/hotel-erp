@@ -339,6 +339,17 @@ class DomainServiceProvider extends ServiceProvider
             \App\Listeners\Configuration\SeedDefaultConfigurationOnEstablishmentCreated::class,
         );
 
+        // SA-É2 (SA-11) — la validation/le refus d'un établissement en
+        // attente notifie le groupe (ADR-0035, canal group_notifications).
+        EventFacade::listen(
+            \App\Domain\Establishment\Events\EstablishmentValidated::class,
+            \App\Listeners\Notifications\NotifyGroupOnEstablishmentValidated::class,
+        );
+        EventFacade::listen(
+            \App\Domain\Establishment\Events\EstablishmentRejected::class,
+            \App\Listeners\Notifications\NotifyGroupOnEstablishmentRejected::class,
+        );
+
         // HF1ter CONF-T13 — Cache invalidation when any configuration
         // entity changes. Drives the Tag-based Redis cache used by
         // TaxResolver and other readers.

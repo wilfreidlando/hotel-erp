@@ -26,6 +26,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Auth\PlatformAuthController;
 use App\Http\Controllers\Api\V1\Platform\PlatformController;
+use App\Http\Controllers\Api\V1\Platform\PlatformEstablishmentValidationController;
 use App\Http\Controllers\Api\V1\Platform\PlatformGroupController;
 use App\Http\Controllers\Api\V1\Platform\PlatformRbacController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSupportController;
@@ -68,12 +69,23 @@ Route::middleware(['auth:sanctum', 'platform.admin'])
     });
 
 // =====================================================================
+// Enseignes — vue plateforme (SA-É6), cross-groupe, lecture seule.
+// La gestion (créer/modifier/archiver) reste exclusive à
+// /api/v1/group/brands — jamais dupliquée ici.
+// =====================================================================
+Route::middleware(['auth:sanctum', 'platform.admin'])
+    ->prefix('platform/brands')
+    ->group(function (): void {
+        Route::get('/', [PlatformController::class, 'brands']);
+    });
+
+// =====================================================================
 // Plans & souscriptions — catalogue plateforme
 // =====================================================================
 Route::middleware(['auth:sanctum', 'platform.admin'])
     ->prefix('platform/plans')
     ->group(function (): void {
-        Route::get('/', [PlanController::class, 'index']);
+        Route::get('/', [PlanController::class, 'adminIndex']);
         Route::post('/', [PlanController::class, 'store']);
         Route::get('{id}', [PlanController::class, 'show']);
         Route::patch('{id}', [PlanController::class, 'update']);
@@ -140,6 +152,25 @@ Route::middleware(['auth:sanctum', 'platform.admin'])
     ->prefix('platform/tenants')
     ->group(function (): void {
         Route::get('/', [PlatformController::class, 'tenants']);
+    });
+
+// =====================================================================
+// File de validation des établissements (SA-10, SA-11)
+// Tout établissement au-delà du premier d'un groupe naît en attente.
+// La liste est ouverte à toute l'équipe plateforme ; la décision
+// (valider/refuser) est réservée au Super administrateur (SA-11).
+// =====================================================================
+Route::middleware(['auth:sanctum', 'platform.admin'])
+    ->prefix('platform/establishments')
+    ->group(function (): void {
+        Route::get('pending-validation', [PlatformEstablishmentValidationController::class, 'index']);
+    });
+
+Route::middleware(['auth:sanctum', 'vendor:super_admin'])
+    ->prefix('platform/establishments')
+    ->group(function (): void {
+        Route::post('{id}/validate', [PlatformEstablishmentValidationController::class, 'validateEstablishment']);
+        Route::post('{id}/reject', [PlatformEstablishmentValidationController::class, 'reject']);
     });
 
 // =====================================================================

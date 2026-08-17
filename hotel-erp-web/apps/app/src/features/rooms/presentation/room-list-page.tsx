@@ -197,7 +197,7 @@ function RoomCard({ room }: { room: Room }) {
           meta.variant === "gold" && "bg-gold-gradient",
           meta.variant === "success" && "bg-emerald-500",
           meta.variant === "warning" && "bg-amber-500",
-          meta.variant === "info" && "bg-royal-500",
+          meta.variant === "info" && "bg-sky-500",
           meta.variant === "danger" && "bg-ruby-500",
           meta.variant === "muted" && "bg-ink-300",
           meta.variant === "neutral" && "bg-ink-300",

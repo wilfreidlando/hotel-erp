@@ -11,6 +11,7 @@ use App\Domain\Subscription\Actions\Inputs\SubscribeInput;
 use App\Domain\Subscription\Actions\ReactivateSubscriptionAction;
 use App\Domain\Subscription\Actions\SubscribeAction;
 use App\Domain\Subscription\Actions\SuspendSubscriptionAction;
+use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Subscription\Models\Subscription;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Subscription\ChangePlanRequest;
@@ -18,30 +19,56 @@ use App\Http\Requests\Api\V1\Subscription\SubscribeRequest;
 use App\Http\Resources\Subscription\SubscriptionResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Per-establishment subscription lifecycle.
+ * Per-group subscription lifecycle (SA-É1 — D-007, SA-2).
  *
  * Vol.1 §Module 7: subscribe, change plan, suspend, reactivate,
- * cancel. The customer is the establishment; the actor may be
- * the establishment admin or the SaaS super admin.
+ * cancel. The customer is the group; the actor may be a group
+ * responsible or the SaaS super admin. Reached either from the
+ * group portal (X-Group-Id) or from establishment back-office
+ * screens that show their group's plan read-only (X-Establishment-Id,
+ * resolved to its group).
  */
 final class SubscriptionController extends Controller
 {
     /**
      * GET /api/v1/subscription
-     * Returns the current subscription for the request's
-     * establishment (X-Establishment-Id header).
+     * Returns the current subscription for the request's group,
+     * resolved from X-Group-Id, or from X-Establishment-Id via the
+     * establishment's owning group.
      */
     public function show(Request $request): JsonResponse
     {
-        $establishmentId = $request->header('X-Establishment-Id');
-        $subscription = Subscription::query()
-            ->where('establishment_id', $establishmentId)
+        $groupId = $this->resolveGroupId($request);
+        if ($groupId === null) {
+            throw new NotFoundHttpException('No group context to resolve a subscription from.');
+        }
+
+        $subscription = Subscription::withoutGroupScope()
+            ->where('group_id', $groupId)
             ->with('plan')
             ->firstOrFail();
 
         return (new SubscriptionResource($subscription))->response();
+    }
+
+    private function resolveGroupId(Request $request): ?string
+    {
+        $groupHeader = $request->header('X-Group-Id');
+        if (is_string($groupHeader) && $groupHeader !== '') {
+            return $groupHeader;
+        }
+
+        $establishmentId = $request->header('X-Establishment-Id');
+        if (! is_string($establishmentId) || $establishmentId === '') {
+            return null;
+        }
+
+        return Establishment::withoutGlobalScopes()
+            ->where('id', $establishmentId)
+            ->value('group_id');
     }
 
     /**

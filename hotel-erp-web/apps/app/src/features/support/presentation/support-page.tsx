@@ -28,7 +28,7 @@ import {
   PageSpinner,
   EmptyState,
   Badge,
-  Sheet,
+  Modal,
   Field,
   Input,
   Textarea,
@@ -242,7 +242,7 @@ function NewTicketSheet({
   });
 
   return (
-    <Sheet open={open} onClose={onClose} title="Ouvrir un ticket support">
+    <Modal size="lg" open={open} onClose={onClose} title="Ouvrir un ticket support">
       <form onSubmit={onSubmit} className="flex flex-col gap-5 px-6 pb-8 pt-2">
         <p className="text-sm text-ink-500">
           Décrivez le problème le plus précisément possible. Plus vous donnez de
@@ -323,7 +323,7 @@ function NewTicketSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -383,7 +383,7 @@ function TicketDetailSheet({
   const closed = ticket?.status === "closed";
 
   return (
-    <Sheet open={open} onClose={onClose} title="Ticket support">
+    <Modal size="lg" open={open} onClose={onClose} title="Ticket support">
       <div className="flex h-full flex-col">
         {isLoading && <PageSpinner label="Chargement du ticket…" />}
         {error && (
@@ -493,6 +493,6 @@ function TicketDetailSheet({
           </>
         )}
       </div>
-    </Sheet>
+    </Modal>
   );
 }

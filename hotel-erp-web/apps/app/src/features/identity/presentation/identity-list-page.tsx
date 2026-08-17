@@ -22,7 +22,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
   Tabs,
   TabsList,
@@ -281,7 +281,7 @@ function CreateUserSheet({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Sheet open onClose={onClose} title="Nouvel utilisateur">
+    <Modal size="lg" open onClose={onClose} title="Nouvel utilisateur">
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
         <Field label="Nom complet" required error={errors.name}>
           <Input
@@ -321,7 +321,7 @@ function CreateUserSheet({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -356,7 +356,7 @@ function ChangePasswordSheet({
   };
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={`Changer le mot de passe de ${user.name}`}
@@ -399,7 +399,7 @@ function ChangePasswordSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -606,7 +606,7 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
   };
 
   return (
-    <Sheet open onClose={onClose} title={`Rôles — ${user.name}`}>
+    <Modal size="lg" open onClose={onClose} title={`Rôles — ${user.name}`}>
       <div className="flex flex-col gap-6 px-6 pb-8 pt-6">
         <section>
           <h3 className="mb-3 text-xs font-medium uppercase tracking-wider text-ink-500">
@@ -699,7 +699,7 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
           )}
         </section>
       </div>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -937,7 +937,7 @@ function InviteUserDrawer({
   if (!open) return null;
 
   return (
-    <Sheet open onClose={onClose} title="Inviter un utilisateur">
+    <Modal size="lg" open onClose={onClose} title="Inviter un utilisateur">
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
         <Field label="Email" required error={errors.email}>
           <Input
@@ -1013,6 +1013,6 @@ function InviteUserDrawer({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

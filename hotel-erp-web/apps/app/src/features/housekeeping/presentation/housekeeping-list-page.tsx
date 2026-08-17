@@ -24,7 +24,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
   Textarea,
   useToast,
@@ -389,7 +389,7 @@ function PlanTaskSheet({
   if (!open) return null;
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title="Planifier une tâche de ménage"
@@ -479,7 +479,7 @@ function PlanTaskSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -592,7 +592,7 @@ function TaskDetailSheet({
     cancel.isPending;
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={task.status_label}
@@ -881,7 +881,7 @@ function TaskDetailSheet({
           </div>
         )}
       </div>
-    </Sheet>
+    </Modal>
   );
 }
 

@@ -17,9 +17,10 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
 } from "@/presentation/primitives";
+import { PlatformShell } from "@/presentation/layouts/platform/platform-shell";
 import { useAuditLogList } from "@/features/audit/hooks";
 import type { AuditLog } from "@hotel-erp/domain-types";
 
@@ -53,6 +54,7 @@ export default function PlatformAuditLogsPage() {
   const total = data?.meta?.request_id ? items.length : items.length;
 
   return (
+    <PlatformShell breadcrumbs={[{ label: "Journal d'audit" }]}>
     <div className="space-y-8">
       <PageHeader
         kicker="Module 4"
@@ -167,6 +169,7 @@ export default function PlatformAuditLogsPage() {
         <AuditDetailSheet row={selected} onClose={() => setSelected(null)} />
       )}
     </div>
+    </PlatformShell>
   );
 }
 
@@ -224,7 +227,7 @@ function AuditDetailSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet open onClose={onClose} title={`Audit · ${row.action}`}>
+    <Modal size="lg" open onClose={onClose} title={`Audit · ${row.action}`}>
       <div className="flex flex-col gap-6 px-6 pb-10 pt-6">
         <Meta label="Date" value={new Date(row.created_at).toLocaleString("fr-FR")} />
         <Meta
@@ -275,7 +278,7 @@ function AuditDetailSheet({
           </section>
         )}
       </div>
-    </Sheet>
+    </Modal>
   );
 }
 

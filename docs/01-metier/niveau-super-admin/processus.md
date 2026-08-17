@@ -192,6 +192,8 @@ Facture émise
 
 ## P6 — Demande de support et accès support
 
+> **Superseded par [D-045](../../00-vision/journal-decisions.md#d-045--léditeur-na-aucun-mécanisme-daccès-à-lexploitation-dun-établissement-encadré-ou-non--supersède-le-mécanisme-de-d-012) (11 août 2026).** Le schéma ci-dessous décrit l'habilitation d'accès support encadrée qui avait été posée par D-012 — **elle n'est plus la cible**. La partie « demande de support » (jusqu'à « diagnostic impossible sans accès ») reste valide : un client ouvre une demande, l'éditeur la prend en charge. Tout ce qui suit (demande d'accès, accord, ouverture, voie d'urgence) est retiré : **l'éditeur n'ouvre plus jamais d'accès aux données d'un établissement**. Si le diagnostic exige de voir les données, l'établissement crée lui-même un compte temporaire et en transmet les accès à l'intervenant — hors du système plateforme, via le mécanisme d'invitation déjà existant au niveau établissement. Schéma conservé ci-dessous à titre d'archive.
+
 **Déclencheur** : un client signale un problème qui ne peut pas être diagnostiqué sans voir ses données.
 
 ```

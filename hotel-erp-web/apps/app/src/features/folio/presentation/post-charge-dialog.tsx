@@ -19,7 +19,7 @@ import {
   Input,
   Select,
   Textarea,
-  Sheet,
+  Modal,
   useToast,
 } from "@/presentation/primitives";
 import { usePostFolioCharge } from "@/features/folio/hooks";
@@ -85,7 +85,7 @@ export function PostChargeDialog({ folioId, open, onClose, postedByUserId }: Pro
   });
 
   return (
-    <Sheet open={open} onClose={onClose} side="right">
+    <Modal open={open} onClose={onClose} size="lg">
       <form onSubmit={onSubmit} className="space-y-4 px-6 py-4">
         <header className="border-b border-ink-100 pb-4">
           <h2 className="font-display text-lg text-ink-900">
@@ -185,6 +185,6 @@ export function PostChargeDialog({ folioId, open, onClose, postedByUserId }: Pro
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

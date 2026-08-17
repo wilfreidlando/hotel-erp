@@ -11,7 +11,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
 } from "@/presentation/primitives";
 import {
@@ -227,7 +227,7 @@ function RatePeriodSheet({
   if (!open) return null;
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={editing ? `Saison ${editing.name}` : "Nouvelle saison"}
@@ -316,6 +316,6 @@ function RatePeriodSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

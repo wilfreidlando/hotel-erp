@@ -23,9 +23,12 @@ export function formatPrice(plan: PublicPlan): {
   period: string;
   yearlyHint: string | null;
 } {
-  const amount = (plan.price_cents / 100).toFixed(2);
+  // `price` est un décimal Laravel sérialisé en chaîne (12,2) — jamais
+  // un nombre de centimes, contrairement à ce que ce fichier supposait.
+  const price = Number(plan.price);
+  const amount = price.toFixed(2);
   const currency = plan.currency;
-  if (plan.interval === "yearly") {
+  if (plan.billing_period === "yearly") {
     return {
       amount: `${amount} ${currency}`,
       period: "/ an",
@@ -34,7 +37,7 @@ export function formatPrice(plan: PublicPlan): {
   }
   // monthly — also show a hint for the yearly equivalent (-15%) so
   // users see the saving they would get on the annual plan.
-  const yearlyEquivalent = ((plan.price_cents * 12 * 0.85) / 100).toFixed(0);
+  const yearlyEquivalent = (price * 12 * 0.85).toFixed(0);
   return {
     amount: `${amount} ${currency}`,
     period: "/ mois",

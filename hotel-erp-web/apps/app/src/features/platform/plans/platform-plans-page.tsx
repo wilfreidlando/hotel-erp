@@ -16,7 +16,7 @@ import {
   DataTable,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
   Switch,
   useToast,
@@ -306,7 +306,7 @@ function PlanSheet({
 
 
   return (
-    <Sheet open onClose={onClose} title={isEdit ? `Modifier ${plan?.name}` : "Nouveau plan"}>
+    <Modal size="lg" open onClose={onClose} title={isEdit ? `Modifier ${plan?.name}` : "Nouveau plan"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Code (snake_case)" required error={errors.code}>
@@ -441,6 +441,6 @@ function PlanSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

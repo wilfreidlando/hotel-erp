@@ -1,16 +1,32 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Button, Card, CardContent } from "@/presentation/primitives";
 
 /**
- * not-found.tsx — Next.js 404 boundary.
+ * not-found.tsx — Next.js 404 boundary, racine et donc commune aux
+ * quatre portails (aucun portail n'a son propre not-found.tsx).
  *
- * Premium empty state with a clear path back. We render the same
- * shell on both route groups (backoffice + terminal) so the operator
- * always lands on a calm, branded page.
+ * Le lien de retour était figé sur `/dashboard` (back-office) — un
+ * admin plateforme ou un utilisateur groupe qui atterrit ici depuis
+ * une URL invalide sous /platform/* ou /group/* était renvoyé vers un
+ * tableau de bord d'un autre portail, où le garde de session le
+ * rejette. Le lien suit maintenant le préfixe de l'URL qui a échoué.
  */
+function dashboardHrefFor(pathname: string): { href: string; label: string } {
+  if (pathname.startsWith("/platform")) {
+    return { href: "/platform/dashboard", label: "Retour à la console plateforme" };
+  }
+  if (pathname.startsWith("/group")) {
+    return { href: "/group/dashboard", label: "Retour au tableau de bord groupe" };
+  }
+  return { href: "/dashboard", label: "Retour au tableau de bord" };
+}
+
 export default function NotFoundPage() {
+  const pathname = usePathname();
+  const { href, label } = dashboardHrefFor(pathname ?? "");
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-xl items-center justify-center p-6">
       <Card variant="elevated" className="w-full">
@@ -28,7 +44,7 @@ export default function NotFoundPage() {
           </p>
           <div className="flex justify-center gap-2 pt-2">
             <Button asChild={false} variant="primary" size="md">
-              <Link href="/dashboard">Retour au tableau de bord</Link>
+              <Link href={href}>{label}</Link>
             </Button>
           </div>
         </CardContent>

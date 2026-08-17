@@ -1,7 +1,6 @@
 "use client";
 
-import * as React from "react";
-import { Building2, Plus } from "lucide-react";
+import { Building2 } from "lucide-react";
 import {
   PageHeader,
   Card,
@@ -18,6 +17,8 @@ const STATUS_VARIANT = {
   draft: "muted",
   paused: "warning",
   archived: "neutral",
+  pending_validation: "warning",
+  rejected: "danger",
 } as const;
 
 const SUB_STATUS_VARIANT = {
@@ -40,13 +41,13 @@ export default function PlatformTenantsPage() {
 
   return (
     <div className="space-y-8">
+      {/* Pas d'action « créer » ici : un établissement est créé par le
+          groupe qui le porte (SA-10/D-023), jamais par l'éditeur — un
+          « + » sans handler était affiché avant ce correctif. */}
       <PageHeader
         kicker="Clients"
-        title="Tenants & établissements"
-        description="Liste cross-tenant de chaque établissement onboardé sur la plateforme Maison. Données calculées côté backend depuis les tables `establishments` + `subscriptions` + `groups`."
-        actions={
-          <Plus className="h-4 w-4 text-ink-400" />
-        }
+        title="Établissements"
+        description="Liste de chaque établissement client, tous groupes confondus, avec son abonnement et son groupe d'appartenance."
       />
 
       {isLoading && <PageSpinner label="Chargement des tenants…" />}

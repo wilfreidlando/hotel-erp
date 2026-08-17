@@ -4,10 +4,10 @@
  * **Aligned with the backend `PlanResource` / `SubscriptionResource`.**
  *
  * Key alignment decisions:
- *   - One Subscription is scoped to a single Establishment (not a Group).
+ *   - One Subscription is scoped to a single Group (SA-É1, D-007, SA-2 —
+ *     corrigé le 11 août 2026 ; c'était l'établissement avant ce lot).
  *     A Group is the multi-establishment business entity that pays for
- *     the SaaS. The platform admin view groups by Group for billing
- *     analytics.
+ *     the SaaS — never an establishment.
  *   - Plan price is stored as a single decimal with a `billing_period`
  *     enum (MONTHLY | YEARLY). The frontend displays the active period.
  *   - "Tenant" in the SaaS sense = `Group` in the operational sense.
@@ -82,6 +82,8 @@ export interface SaasSubscription {
   pending_change_at: ISODateString | null;
   plan?: SaasPlan | null;
   pending_plan?: SaasPlan | null;
+  /** Nom de l'établissement — évite d'afficher l'UUID brut à l'écran. */
+  establishment_name?: string | null;
 }
 
 export interface ListPlatformSubscriptionsArgs {
@@ -151,7 +153,10 @@ export interface PlatformTenant {
   currency: string | null;
   star_rating: number | null;
   category: string | null;
-  status: "active" | "draft" | "paused" | "archived";
+  status: "active" | "draft" | "paused" | "archived" | "pending_validation" | "rejected";
+  validated_at: ISODateString | null;
+  rejected_at: ISODateString | null;
+  rejection_reason: string | null;
   group_id: UUID | null;
   group_name: string | null;
   subscription_status: SaasSubscriptionStatus | null;
@@ -164,6 +169,6 @@ export interface PlatformTenant {
 }
 
 export interface ListPlatformTenantsArgs {
-  status?: "active" | "draft" | "paused" | "archived";
+  status?: "active" | "draft" | "paused" | "archived" | "pending_validation" | "rejected";
   search?: string;
 }

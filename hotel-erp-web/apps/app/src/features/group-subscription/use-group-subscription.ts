@@ -16,25 +16,14 @@ import type { GroupSubscription } from "@hotel-erp/domain-types";
  * à partir de l'en-tête `X-Group-Id` (émis par `HttpClient.setGroup()`
  * depuis `Session.groupId`).
  *
- * ## Câblage backend défectueux — audit du 9 août 2026, C-1
+ * ## C-1 (9 août) corrigé le 11 août — SA-É1
  *
- * L'endpoint `GET /api/v1/group/subscription` est aujourd'hui câblé sur
- * `SubscriptionController::show`, qui lit `X-Establishment-Id` pour
- * résoudre l'abonnement. Le portail groupe n'émet pas ce header par
- * construction (il émet `X-Group-Id`, ADR-0031). Tant que le backend
- * n'est pas corrigé, **l'appel ne renvoie pas une souscription valide**.
- *
- * Conséquence côté UI : la requête est volontairement **désactivée
- * par défaut** (`enabled: false`). L'écran portail affiche alors un
- * état vide motivé par un libellé métier — pas un écran vide, pas un
- * spinner infini, pas un message d'erreur système. Ce choix préserve
- * la promesse de l'interface : ne jamais afficher une donnée qu'on
- * ne sait pas lire.
- *
- * Pour basculer l'écran en mode « consultation effective », passer
- * `enabled: true` une fois le backend corrigé (audit C-1 remédié).
- * Les erreurs 404/500 resteront mappées vers l'état vide motivé par
- * l'écran, conformément au contrat à six états.
+ * L'endpoint `GET /api/v1/group/subscription` était câblé sur
+ * `SubscriptionController::show`, qui ne lisait que `X-Establishment-Id`
+ * — header que le portail groupe n'émet pas. SA-É1 (D-007, SA-2) a
+ * rattaché la souscription au groupe et le contrôleur résout
+ * désormais `X-Group-Id` en priorité. La requête est **activée par
+ * défaut**.
  *
  * Le `queryKey` reste stable pour permettre l'invalidation future
  * par un canal de notifications groupe (cf. chantier 7 Vague B).
@@ -45,18 +34,14 @@ export const groupSubscriptionKeys = {
 };
 
 export interface UseGroupSubscriptionOptions {
-  /**
-   * Active ou non l'appel réseau. **Par défaut `false`** : tant que le
-   * câblage backend n'est pas corrigé (audit C-1), on n'émet pas
-   * l'appel — l'écran affiche son état vide motivé.
-   */
+  /** Désactive l'appel réseau (ex. pendant un test d'un autre état d'écran). Actif par défaut. */
   enabled?: boolean;
 }
 
 export function useGroupSubscription(options: UseGroupSubscriptionOptions = {}) {
   const { session } = useSessionContext();
   const groupId = session?.groupId ?? null;
-  const networkEnabled = options.enabled ?? false;
+  const networkEnabled = options.enabled ?? true;
   return useQuery<GroupSubscription, ApiError>({
     queryKey: groupSubscriptionKeys.detail(),
     queryFn: async () => {
@@ -68,12 +53,7 @@ export function useGroupSubscription(options: UseGroupSubscriptionOptions = {}) 
       const res = await client.group.getSubscription();
       return res.data;
     },
-    // Double condition : session + rattachement groupe + activation
-    // explicite par le consommateur. Tant que la troisième condition
-    // n'est pas satisfaite, la requête ne part pas et l'écran affiche
-    // son état vide motivé par l'audit C-1.
     enabled: !!session && !!groupId && networkEnabled,
-    // Pas de tentative automatique tant que le câblage est cassé.
     retry: (failureCount, err) => {
       // 404 = endpoint présent mais aucune souscription consolidée.
       // On ne retry pas — l'écran traitera l'état via la clause `error`.

@@ -12,7 +12,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
   Switch,
 } from "@/presentation/primitives";
@@ -245,7 +245,7 @@ function EmailTemplateSheet({
   if (!open) return null;
 
   return (
-    <Sheet
+    <Modal size="lg"
       open
       onClose={onClose}
       title={editing ? `Modèle ${editing.name}` : "Nouveau modèle email"}
@@ -354,6 +354,6 @@ function EmailTemplateSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

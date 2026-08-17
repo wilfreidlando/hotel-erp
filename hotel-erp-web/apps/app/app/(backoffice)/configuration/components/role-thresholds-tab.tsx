@@ -11,7 +11,7 @@ import {
   Badge,
   PageSpinner,
   EmptyState,
-  Sheet,
+  Modal,
   Field,
   Switch,
 } from "@/presentation/primitives";
@@ -172,7 +172,7 @@ function RoleThresholdSheet({
   if (!open) return null;
 
   return (
-    <Sheet open onClose={onClose} title={editing ? `Seuil ${editing.role_code}` : "Nouveau seuil"}>
+    <Modal size="lg" open onClose={onClose} title={editing ? `Seuil ${editing.role_code}` : "Nouveau seuil"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Code rôle" required>
@@ -209,6 +209,6 @@ function RoleThresholdSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

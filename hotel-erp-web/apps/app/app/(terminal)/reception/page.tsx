@@ -46,41 +46,7 @@ import { queryKeys } from "@hotel-erp/query";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import { useReservationsRepository } from "@/application/providers/repository-provider";
 import type { Room, Reservation } from "@hotel-erp/domain-types";
-
-interface ArrivalDTO {
-  id: string;
-  reference: string;
-  guest_name: string;
-  check_in_date: string;
-  status: string;
-  nights: number;
-  vip: boolean;
-}
-
-interface TerminalStateDTO {
-  data: {
-    terminal: {
-      id: string;
-      name: string;
-      type: string;
-      is_online: boolean;
-      last_seen_at: string | null;
-    };
-    establishment: {
-      id: string;
-      room_count: number;
-      rooms_by_status: Record<string, number>;
-    };
-    today: {
-      date: string;
-      arrivals: ArrivalDTO[];
-      departures: ArrivalDTO[];
-      arrivals_count: number;
-      departures_count: number;
-    };
-    in_house: number;
-  };
-}
+import type { TerminalStateDTO } from "@hotel-erp/api-client";
 
 export default function ReceptionPage() {
   const { session } = useSessionContext();
@@ -98,13 +64,11 @@ export default function ReceptionPage() {
     (async () => {
       try {
         const client = createApiClient({ session });
-        const result = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1"}/terminals?establishment_id=${activeEstablishmentId}&status=active&per_page=1`,
-          { headers: { Authorization: `Bearer ${session.token}` } },
+        const result = await client.establishments.listEstablishmentTerminals(
+          activeEstablishmentId,
+          { status: "active", per_page: 1 },
         );
-        if (!result.ok) throw new Error("Failed to load terminal list");
-        const body = await result.json();
-        const first = (body?.data ?? [])[0];
+        const first = (result.data ?? [])[0];
         if (!cancelled) setTerminalId(first?.id ?? null);
       } catch (err) {
         toast.error("Aucun terminal actif — vérifiez l'enrollment.");
@@ -146,17 +110,8 @@ export default function ReceptionPage() {
     refetchInterval: 30_000, // F4-T5 — fallback only; primary updates via Reverb
     queryFn: async (): Promise<TerminalStateDTO | null> => {
       if (!terminalId || !session) return null;
-      // Use fetch directly because the api-client doesn't yet expose
-      // `state()`. We round-trip through the established http client
-      // to reuse the auth header + base URL.
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1"}/terminals/${terminalId}/state`,
-        { headers: { Authorization: `Bearer ${session.token}` } },
-      );
-      if (!res.ok) {
-        throw new Error(`Terminal state ${res.status}: ${await res.text()}`);
-      }
-      return res.json();
+      const client = createApiClient({ session });
+      return client.establishments.getTerminalState(terminalId);
     },
   });
 

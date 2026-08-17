@@ -114,6 +114,7 @@ uniquement l'API via une URL publique.
 | `NEXT_PUBLIC_REVERB_HOST` | non | Host Reverb (ex: `api.example.com`). |
 | `NEXT_PUBLIC_REVERB_PORT` | non | `443` (TLS). |
 | `NEXT_PUBLIC_REVERB_SCHEME` | non | `https`. |
+| `SESSION_COOKIE_SECRET` | **OUI** | Secret serveur (32 bytes hex) signant le cookie de routage du middleware (ADR-0034). **Jamais** préfixé `NEXT_PUBLIC_` — ne doit jamais atteindre le bundle client. |
 | `DOCKER_NETWORK` | non | `hotel-erp-net`. |
 
 > **Important** : `NEXT_PUBLIC_*` est inliné dans le bundle JS au BUILD

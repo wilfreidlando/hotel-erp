@@ -248,7 +248,8 @@
       "establishments": "Establishments",
       "brands": "Brands",
       "subscription": "Subscription",
-      "members": "Members"
+      "members": "Members",
+      "notifications": "Notifications"
     },
     "shell": {
       "brandTitle": "Head office",
@@ -441,7 +442,7 @@
         "trialEnd": "Trial end",
         "suspendedAt": "Suspended on",
         "suspensionReason": "Suspension reason",
-        "cancelAtPeriodEnd": "Cancellation scheduled",
+        "pendingPlan": "Scheduled plan change",
         "notSet": "Not set",
         "yes": "Yes",
         "no": "No"
@@ -450,12 +451,11 @@
         "active": "Active",
         "trialing": "Trialing",
         "suspended": "Suspended",
-        "canceled": "Canceled",
-        "expired": "Expired"
+        "cancelled": "Cancelled"
       },
       "actions": {
         "title": "Lifecycle actions",
-        "disabledHint": "Plan changes, suspension, reactivation and cancellation are managed by your account contact. These actions will be available here once your subscription consolidation is effective.",
+        "disabledHint": "Plan changes, suspension, reactivation and cancellation currently go through your account contact. These actions will be enabled directly here in a future update.",
         "disabledBadge": "Unavailable — consolidation in progress",
         "changePlan": "Change plan",
         "suspend": "Suspend",
@@ -644,6 +644,29 @@
       "toast": {
         "attached": "Member attached.",
         "detached": "Membership revoked."
+      }
+    },
+    "notifications": {
+      "kicker": "Group view",
+      "title": "Notifications",
+      "subtitle": "Group process alerts — establishment validation and rejection, subscription quotas.",
+      "loading": "Loading notifications…",
+      "markAllAsRead": "Mark all as read",
+      "markedAllAsRead": "{count} notification(s) marked as read.",
+      "markAsRead": "Mark as read",
+      "filters": {
+        "all": "All",
+        "unread": "Unread",
+        "read": "Read"
+      },
+      "empty": {
+        "title": "No notifications",
+        "descriptionUnread": "You're all caught up — every notification has been read.",
+        "descriptionDefault": "No notifications in this category."
+      },
+      "bell": {
+        "label": "Notifications",
+        "unread": "{count} unread"
       }
     }
   }

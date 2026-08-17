@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Building2, CheckCircle2, Loader2 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import {
-  Sheet,
+  Modal,
   Button,
   Input,
   Field,
@@ -128,7 +128,7 @@ export function EstablishmentFormSheet({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={t(titleKey)}>
+    <Modal size="lg" open={open} onClose={onClose} title={t(titleKey)}>
       <form onSubmit={submit} className="flex flex-col gap-5 px-6 pb-8 pt-2">
         <Field label={t("group.establishments.form.name")} required>
           <div className="relative">
@@ -226,6 +226,6 @@ export function EstablishmentFormSheet({
           </p>
         )}
       </form>
-    </Sheet>
+    </Modal>
   );
 }

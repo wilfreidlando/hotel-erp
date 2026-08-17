@@ -8,7 +8,9 @@ declare(strict_types=1);
 // |--------------------------------------------------------------------------
 // |
 // | Surface /api/v1/establishment/* — personnel d'exploitation.
-// | Middleware : auth:sanctum + ScopeToCurrentEstablishment.
+// | Middleware : auth:sanctum + ScopeToCurrentEstablishment +
+// | establishment.active (SA-10 : bloque un établissement en attente
+// | de validation ou refusé, et la souscription groupe suspendue).
 // |
 // | Ce qui se gère ici :
 // |   - Toute l'exploitation hôtelière d'un établissement
@@ -84,7 +86,7 @@ use Illuminate\Support\Facades\Route;
 // =====================================================================
 // Configuration métier (M6) — taxes, politiques, modèles, etc.
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/configuration')
     ->group(function (): void {
         Route::prefix('policies/{type}')->group(function (): void {
@@ -116,7 +118,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Chambres et catégories (M2 + M3)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/room-categories')
     ->group(function (): void {
         Route::apiResource('/', RoomCategoryController::class, ['as' => 'room-category']);
@@ -127,7 +129,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
         Route::put('{categoryId}/photos/reorder', [RoomCategoryPhotoController::class, 'reorder']);
     });
 
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/rooms')
     ->group(function (): void {
         Route::apiResource('/', RoomController::class, ['as' => 'room']);
@@ -145,7 +147,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Réservations et séjours (M9 + M14)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/reservations')
     ->group(function (): void {
         Route::get('/', [ReservationController::class, 'index']);
@@ -169,7 +171,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Clients hébergés (M24) — fiche par établissement, isolation stricte
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/guests')
     ->group(function (): void {
         Route::get('search', [GuestController::class, 'search']);
@@ -190,7 +192,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Opérations hôtelières (M15 + M16 + M17 + M18)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/housekeeping-tasks')
     ->group(function (): void {
         Route::get('/', [HousekeepingTaskController::class, 'index']);
@@ -206,7 +208,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
         Route::post('{id}/cancel', [HousekeepingTaskController::class, 'cancel']);
     });
 
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/maintenance-tickets')
     ->group(function (): void {
         Route::get('/', [MaintenanceTicketController::class, 'index']);
@@ -221,7 +223,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Tarification (M8)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/rate-plans')
     ->group(function (): void {
         Route::get('/', [RatePlanController::class, 'index']);
@@ -237,7 +239,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Intégrations (M5) — référentiel des connecteurs activés localement
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/integrations')
     ->group(function (): void {
         Route::get('/', [IntegrationController::class, 'index']);
@@ -258,7 +260,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // POS (M19) — restauration, bar, room service
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/pos')
     ->group(function (): void {
         Route::apiResource('tables', PosController::class);
@@ -288,7 +290,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Facturation et caisse (M30 + M31)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/billing')
     ->group(function (): void {
         Route::get('invoices', [BillingController::class, 'listInvoices']);
@@ -315,7 +317,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Services (M17 + M18 + M20 + M21)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/services')
     ->group(function (): void {
         Route::get('room-service/items', [RoomServiceController::class, 'listItems']);
@@ -336,7 +338,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Stocks (M34)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/inventory')
     ->group(function (): void {
         Route::apiResource('warehouses', InventoryController::class);
@@ -357,7 +359,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Achats (M33)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/purchasing')
     ->group(function (): void {
         Route::apiResource('suppliers', PurchasingController::class);
@@ -383,7 +385,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Comptabilité (M32)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/accounting')
     ->group(function (): void {
         Route::get('chart-of-accounts', [AccountingController::class, 'chartOfAccounts']);
@@ -398,7 +400,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Réputation et réclamations (M27 + M28)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/reviews')
     ->group(function (): void {
         Route::get('/', [ReviewController::class, 'index']);
@@ -407,7 +409,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
         Route::post('{id}/respond', [ReviewController::class, 'respond']);
     });
 
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/complaints')
     ->group(function (): void {
         Route::get('/', [ComplaintController::class, 'index']);
@@ -420,7 +422,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Décisionnel local (M40 — BI établissement)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/bi')
     ->group(function (): void {
         Route::get('kpis', [BiController::class, 'kpis']);
@@ -431,7 +433,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Notifications (M41)
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/notifications')
     ->group(function (): void {
         Route::get('/', [NotificationController::class, 'index']);
@@ -443,7 +445,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Personnel — utilisateurs d'établissement, rôles, invitations, sessions
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/users')
     ->group(function (): void {
         Route::get('/', [UserController::class, 'index']);
@@ -457,14 +459,14 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
         Route::delete('{userId}/roles/{userRoleId}', [RoleController::class, 'revokeRole']);
     });
 
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/roles')
     ->group(function (): void {
         Route::get('/', [RoleController::class, 'index']);
         Route::get('{id}', [RoleController::class, 'show']);
     });
 
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/invitations')
     ->group(function (): void {
         Route::get('/', [InvitationController::class, 'index']);
@@ -473,7 +475,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
         Route::delete('{id}', [InvitationController::class, 'destroy']);
     });
 
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/sessions')
     ->group(function (): void {
         Route::get('/', [SessionController::class, 'index']);
@@ -484,7 +486,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Journal d'audit — établissement scopé par X-Establishment-Id
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/audit-logs')
     ->group(function (): void {
         Route::get('/', [AuditLogController::class, 'index']);
@@ -493,7 +495,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
 // =====================================================================
 // Hors-ligne — PowerSync JWT, sync rooms, sync reservations
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/sync')
     ->group(function (): void {
         Route::post('token', [IssuePowerSyncTokenController::class, 'issue']);

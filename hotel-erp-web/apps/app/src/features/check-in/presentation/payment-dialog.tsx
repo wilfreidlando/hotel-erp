@@ -255,7 +255,7 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
                 {configuredMethods.length === 0 && !paymentMethodsQuery.isLoading && (
                   <a
                     href="/configuration?tab=payments"
-                    className="text-xs text-royal-600 hover:underline"
+                    className="text-xs text-sky-600 hover:underline"
                   >
                     Configurer →
                   </a>

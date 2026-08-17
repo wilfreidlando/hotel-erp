@@ -86,20 +86,20 @@ function PlanCard({
 }) {
   const highlighted = plan.isHighlighted;
   const fmt = formatPrice(plan);
+  const price = Number(plan.price);
   const display =
-    yearly && plan.interval === "monthly"
+    yearly && plan.billing_period === "monthly"
       ? {
-          amount: Math.round((plan.price_cents * 12 * 0.85) / 100).toString(),
+          amount: Math.round(price * 12 * 0.85).toString(),
           currency: plan.currency,
           period: "/ an",
         }
       : {
-          amount: (plan.price_cents / 100).toFixed(
-            plan.interval === "yearly" ? 0 : 2,
-          ),
+          amount: price.toFixed(plan.billing_period === "yearly" ? 0 : 2),
           currency: plan.currency,
           period: fmt.period,
         };
+  const features = Array.isArray(plan.features) ? plan.features : [];
 
   return (
     <article
@@ -127,7 +127,7 @@ function PlanCard({
         <span className="text-sm text-ink-500">{display.currency}</span>
         <span className="text-sm text-ink-500">{display.period}</span>
       </div>
-      {yearly && plan.interval === "monthly" && (
+      {yearly && plan.billing_period === "monthly" && (
         <p className="mt-1 text-[10px] text-emerald-700">
           Économisez 15 % vs mensuel
         </p>
@@ -137,25 +137,17 @@ function PlanCard({
         <Limit
           label="Établissements"
           value={
-            plan.max_establishments >= 50
+            plan.included_establishments >= 50
               ? "Illimités"
-              : `Jusqu'à ${plan.max_establishments}`
-          }
-        />
-        <Limit
-          label="Chambres / hôtel"
-          value={
-            plan.max_rooms_per_establishment >= 5000
-              ? "Illimitées"
-              : `Jusqu'à ${plan.max_rooms_per_establishment}`
+              : `Jusqu'à ${plan.included_establishments}`
           }
         />
         <Limit
           label="Utilisateurs inclus"
-          value={plan.max_users >= 200 ? "200+" : `${plan.max_users}`}
+          value={plan.included_users >= 200 ? "200+" : `${plan.included_users}`}
         />
         <Limit label="Essai gratuit" value={`${plan.trial_days} jours`} />
-        {plan.features.slice(0, 5).map((f) => (
+        {features.slice(0, 5).map((f) => (
           <li key={f} className="flex items-center gap-2">
             <Check className="h-3.5 w-3.5 shrink-0 text-gold-600" aria-hidden />
             <span className="truncate">{f}</span>
@@ -190,26 +182,19 @@ function Limit({ label, value }: { label: string; value: string }) {
 // ─── Comparison table ──────────────────────────────────────────────────────
 
 const ROWS: { label: string; key: PlanLimitKey }[] = [
-  { label: "Hôtels inclus", key: "max_establishments" },
-  { label: "Chambres / hôtel", key: "max_rooms_per_establishment" },
-  { label: "Utilisateurs inclus", key: "max_users" },
+  { label: "Hôtels inclus", key: "included_establishments" },
+  { label: "Utilisateurs inclus", key: "included_users" },
   { label: "Jours d'essai", key: "trial_days" },
 ];
 
-type PlanLimitKey =
-  | "max_establishments"
-  | "max_rooms_per_establishment"
-  | "max_users"
-  | "trial_days";
+type PlanLimitKey = "included_establishments" | "included_users" | "trial_days";
 
 function readPlanLimit(plan: PublicPlan, key: PlanLimitKey): number | null {
   switch (key) {
-    case "max_establishments":
-      return plan.max_establishments;
-    case "max_rooms_per_establishment":
-      return plan.max_rooms_per_establishment;
-    case "max_users":
-      return plan.max_users;
+    case "included_establishments":
+      return plan.included_establishments;
+    case "included_users":
+      return plan.included_users;
     case "trial_days":
       return plan.trial_days;
   }

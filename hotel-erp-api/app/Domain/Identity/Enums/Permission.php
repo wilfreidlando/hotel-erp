@@ -45,7 +45,9 @@ enum Permission: string
     case PLATFORM_GROUP_SUSPEND = 'platform.group.suspend';
     case PLATFORM_GROUP_REACTIVATE = 'platform.group.reactivate';
     case PLATFORM_GROUP_CREATE_VALIDATION = 'platform.group.create_validation';
-    case PLATFORM_GROUP_IMPERSONATE = 'platform.group.impersonate';
+    // PLATFORM_GROUP_IMPERSONATE retirée (D-045) — l'éditeur n'a plus
+    // aucun mécanisme d'accès à l'exploitation d'un établissement,
+    // encadré ou non. Voir ScopeToCurrentEstablishment.
 
     // Plateforme · souscriptions / plans
     case PLATFORM_PLAN_CREATE = 'platform.plan.create';
@@ -381,7 +383,6 @@ enum Permission: string
             self::PLATFORM_GROUP_SUSPEND => 'Suspendre un groupe client',
             self::PLATFORM_GROUP_REACTIVATE => 'Réactiver un groupe client',
             self::PLATFORM_GROUP_CREATE_VALIDATION => 'Valider la création d\'un établissement',
-            self::PLATFORM_GROUP_IMPERSONATE => 'Accéder aux données d\'exploitation (support)',
 
             self::PLATFORM_PLAN_CREATE => 'Créer un plan commercial',
             self::PLATFORM_PLAN_READ => 'Consulter un plan',

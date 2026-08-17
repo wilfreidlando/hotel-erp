@@ -176,14 +176,9 @@ export default function PlatformAllSubscriptionsPage() {
                   key: "establishment",
                   header: "Établissement",
                   cell: (s) => (
-                    <div>
-                      <p className="font-medium text-ink-900">
-                        {s.establishment_id.slice(0, 8)}…
-                      </p>
-                      <p className="font-mono text-[10px] text-ink-500">
-                        {s.establishment_id}
-                      </p>
-                    </div>
+                    <p className="font-medium text-ink-900">
+                      {s.establishment_name ?? "Établissement inconnu"}
+                    </p>
                   ),
                 },
                 {

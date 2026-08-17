@@ -147,12 +147,14 @@ final class ScopeToCurrentEstablishment
      * Validates the header is a well-formed UUID, then confirms the
      * user has an active membership on that establishment.
      *
-     * Special case: a platform admin (`is_platform_admin = true`)
-     * is allowed to "impersonate" any establishment without a
-     * `user_establishment` row — that's how the SaaS support team
-     * can help a customer. The action is still logged in the
-     * `audit_logs` table via the AuditTrailObserver so any abuse is
-     * traceable.
+     * D-045 (11 août 2026) : le bypass `is_platform_admin` qui vivait
+     * ici a été retiré. L'éditeur n'a plus aucun mécanisme d'accès à
+     * l'exploitation d'un établissement, encadré ou non — même un
+     * compte plateforme doit détenir une ligne `user_establishment`
+     * active pour lire ou écrire sur un établissement, exactement
+     * comme n'importe quel autre utilisateur. Si un établissement a
+     * besoin d'aide, c'est lui qui crée un compte temporaire et en
+     * transmet les accès — voir D-045.
      */
     private function resolveFromHeader(string $header, User $user): string
     {
@@ -160,10 +162,6 @@ final class ScopeToCurrentEstablishment
 
         if ($candidate === '' || ! self::isValidUuid($candidate)) {
             abort(400, 'Invalid X-Establishment-Id header — must be a valid UUID.');
-        }
-
-        if ($user->is_platform_admin === true) {
-            return $candidate;
         }
 
         // Écart trouvé le 9 août 2026 (session parcours-portails,

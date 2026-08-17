@@ -20,10 +20,14 @@ final class PlatformTenantResource extends ApiResource
         /** @var \App\Domain\Establishment\Models\Establishment $est */
         $est = $this->resource;
 
-        $currentSub = $est->subscriptions
-            ->whereIn('status', ['active', 'trial', 'past_due'])
-            ->sortByDesc('current_period_starts_at')
-            ->first();
+        // SA-É1 (D-007, SA-2) — la souscription est celle du GROUPE
+        // propriétaire, pas de l'établissement (`$est->subscriptions`
+        // référençait une relation qui n'a jamais existé sur
+        // Establishment — trouvé en migrant ce champ).
+        $currentSub = $est->group?->subscription;
+        if ($currentSub !== null && ! in_array($currentSub->status, ['active', 'trialing', 'past_due'], true)) {
+            $currentSub = null;
+        }
 
         return [
             'id' => $est->id,
@@ -35,6 +39,9 @@ final class PlatformTenantResource extends ApiResource
             'star_rating' => $est->star_rating,
             'category' => $est->category,
             'status' => $est->status,
+            'validated_at' => $est->validated_at?->toIso8601String(),
+            'rejected_at' => $est->rejected_at?->toIso8601String(),
+            'rejection_reason' => $est->rejection_reason,
             'group_id' => $est->group_id,
             'group_name' => $est->group?->name,
             'subscription_status' => $currentSub?->status,

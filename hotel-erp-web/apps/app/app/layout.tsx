@@ -1,16 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { AppProviders } from "@/application/providers/app-providers";
 import "./globals.css";
 
-// D-043 — display face, utilisée avec retenue (titres de page, hero)
-// via la classe .font-display. next/font l'auto-héberge (pas de CDN,
-// pas de saut de mise en page).
-const fraunces = Fraunces({
+// D-044 — Geist Sans (texte courant, titres) + Geist Mono (chiffres
+// porteurs de sens), en remplacement d'IBM Plex Sans/Mono et Fraunces
+// (D-043). next/font auto-héberge (pas de CDN, pas de saut de mise en page).
+const geistSans = Geist({
   subsets: ["latin"],
-  weight: ["300", "500", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-fraunces",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-geist-sans",
+  display: "swap",
+});
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-geist-mono",
   display: "swap",
 });
 
@@ -20,12 +26,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#241A11",
+  themeColor: "#FAFAF8",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" suppressHydrationWarning className={fraunces.variable}>
+    <html lang="fr" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         <AppProviders>{children}</AppProviders>
       </body>

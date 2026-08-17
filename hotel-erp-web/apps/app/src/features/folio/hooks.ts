@@ -153,6 +153,37 @@ export function useCloseFolio() {
   });
 }
 
+/**
+ * Ouvre un folio supplémentaire sur une réservation (Sprint M3,
+ * multi-folios). Écran back-office uniquement (jamais monté côté
+ * terminal) : passe directement par l'api-client, sur le modèle de
+ * `useFolioAudit` — pas de `useFoliosRepository()` (offline PowerSync)
+ * pour un chemin qui ne s'exécute jamais hors-ligne.
+ *
+ * Remplace un `fetch()` brut vers `/api/v1/folios` trouvé à l'audit
+ * (pas d'auth, pas d'en-tête établissement, mauvaise route).
+ */
+export function useOpenFolio() {
+  const { session } = useSessionContextSafe();
+  const qc = useQueryClient();
+  return useMutation<
+    Folio,
+    ApiError,
+    { reservation_id: UUID; folio_type: "GUEST" | "CITY" | "PERSONAL" | "GROUP"; city_ledger_account_id?: UUID | null }
+  >({
+    mutationFn: async (input) => {
+      if (!session) throw new ApiError(401, { message: "Session requise." });
+      const client = createApiClient({ session });
+      const res = await client.folios.openFolio(input);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: queryKeys.folios.list({ reservation_id: data.reservation_id }) });
+      qc.invalidateQueries({ queryKey: queryKeys.folios.all });
+    },
+  });
+}
+
 export function useFolioAudit(folioId: UUID | undefined) {
   const { session } = useSessionContextSafe();
   return useQuery<ApiResponse<AuditLogEntry[]> | null>({

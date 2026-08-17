@@ -2,8 +2,6 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { EstablishmentSwitcher } from "./establishment-switcher";
@@ -12,7 +10,6 @@ import { BrandProvider } from "@/application/branding/brand-provider";
 import { useSessionContext } from "@/application/session/session-provider";
 import { setActiveEstablishment } from "@hotel-erp/state";
 import { ReverbProvider } from "@/application/realtime/reverb-provider";
-import { useT } from "@/i18n/i18n";
 
 /**
  * Premium backoffice shell.
@@ -42,9 +39,7 @@ export function BackofficeLayout({ children }: { children: React.ReactNode }) {
 function BackofficeShell({ children }: { children: React.ReactNode }) {
   const { session, hydrated, signOut } = useSessionContext();
   const router = useRouter();
-  const pathname = usePathname();
   const [collapsed, setCollapsed] = React.useState(false);
-  const t = useT();
 
   React.useEffect(() => {
     if (hydrated && !session) {
@@ -72,34 +67,6 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
   // déconnexion, avant que `router.push("/login")` ait pu aboutir :
   // le bouton semblait ne rien faire. Remonté avant le retour
   // anticipé pour respecter les Rules of Hooks.
-  const breadcrumbs = React.useMemo(() => {
-    const map: Record<string, string> = {
-      dashboard: t("nav.dashboard"),
-      rooms: t("nav.rooms"),
-      establishments: t("nav.profile"),
-      reservations: t("nav.reservations"),
-      configuration: t("nav.configuration"),
-      subscription: t("nav.subscription"),
-      terminals: "Terminaux",
-      pricing: "Tarification",
-      billing: t("nav.billing"),
-      pos: t("nav.pos"),
-      cash: "Caisse",
-      inventory: t("nav.inventory"),
-      purchasing: t("nav.purchasing"),
-      services: t("nav.services"),
-      login: t("auth.signIn"),
-    };
-    const parts = pathname.split("/").filter(Boolean);
-    return [
-      { label: t("nav.dashboard"), href: "/dashboard" },
-      ...parts
-        .map((p, i) => ({
-          label: map[p] ?? p.charAt(0).toUpperCase() + p.slice(1),
-          href: i === parts.length - 1 ? undefined : "/" + parts.slice(0, i + 1).join("/"),
-        })),
-    ];
-  }, [pathname, t]);
 
   if (!hydrated || !session) {
     return <PageSpinner label="Chargement de la session…" />;
@@ -119,7 +86,6 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
         style={{ paddingLeft: collapsed ? 68 : 256 }}
       >
         <Topbar
-          breadcrumbs={breadcrumbs}
           user={{
             name: session.user.name,
             email: session.user.email,
@@ -128,7 +94,7 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
           onSignOut={handleSignOut}
           beforeActions={<EstablishmentSwitcher />}
         />
-        <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-12">
+        <main className="px-6 py-8 lg:px-8">
           {children}
         </main>
       </div>

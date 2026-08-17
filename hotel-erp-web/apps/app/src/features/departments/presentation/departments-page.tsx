@@ -23,7 +23,7 @@ import {
   PageSpinner,
   EmptyState,
   Badge,
-  Sheet,
+  Modal,
   Field,
   Input,
   useToast,
@@ -351,7 +351,7 @@ function DepartmentSheet({
   const pending = create.isPending || update.isPending;
 
   return (
-    <Sheet
+    <Modal size="lg"
       open={open}
       onClose={onClose}
       title={isEdit ? `Modifier ${department?.name}` : "Nouveau département"}
@@ -420,6 +420,6 @@ function DepartmentSheet({
           </Button>
         </div>
       </form>
-    </Sheet>
+    </Modal>
   );
 }

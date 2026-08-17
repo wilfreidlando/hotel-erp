@@ -52,6 +52,30 @@ final class PlanController extends Controller
     }
 
     /**
+     * GET /api/v1/platform/plans
+     *
+     * Catalogue complet — tous statuts, publics et privés
+     * (négociations enterprise, SKU internes). Réservé à
+     * `platform.admin` (garde routeur, `api.platform.php`).
+     *
+     * Écart trouvé à l'audit du 11 août 2026 (C-2) : cette route
+     * pointait vers `index()` ci-dessus — le même filtre
+     * `status=active AND is_public=true` s'appliquait donc, alors que
+     * le commentaire de `index()` affirme que les plans privés « live
+     * exclusively on `/api/v1/platform/plans` ». L'écran d'admin
+     * plateforme ne pouvait structurellement jamais les afficher.
+     */
+    public function adminIndex(): JsonResponse
+    {
+        $plans = Plan::query()
+            ->orderBy('sort_order')
+            ->orderBy('price')
+            ->get();
+
+        return PlanResource::collection($plans)->response();
+    }
+
+    /**
      * POST /api/v1/subscription/plans
      */
     public function store(CreatePlanRequest $request, CreatePlanAction $action): JsonResponse

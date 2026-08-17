@@ -70,6 +70,14 @@ export const queryKeys = {
     list: (p?: Record<string, unknown>) => ["notifications", "list", p ?? {}] as const,
     unreadCount: () => ["notifications", "unread-count"] as const,
   },
+  groupNotifications: {
+    all: ["group-notifications"] as const,
+    list: (p?: Record<string, unknown>) => ["group-notifications", "list", p ?? {}] as const,
+    unreadCount: () => ["group-notifications", "unread-count"] as const,
+  },
+  platformEstablishmentValidation: {
+    pending: () => ["platform", "establishments", "pending-validation"] as const,
+  },
   surveys: {
     public: (token: string) => ["surveys", "public", token] as const,
   },

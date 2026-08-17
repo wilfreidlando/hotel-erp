@@ -1,7 +1,6 @@
 "use client";
 
-import * as React from "react";
-import { Building2, Plus } from "lucide-react";
+import { Building2 } from "lucide-react";
 import {
   PageHeader,
   Card,
@@ -31,13 +30,13 @@ export function PlatformGroupsPage() {
 
   return (
     <div className="space-y-8">
+      {/* Pas d'action « créer un groupe » ici : l'éditeur ne crée pas
+          les groupes (SA-1/D-024) — un « + » sans handler était
+          affiché avant ce correctif, cliquable sans rien faire. */}
       <PageHeader
         kicker="Catalogue"
         title="Groupes hôteliers"
         description="Vue SaaS — chaque ligne est un groupe commercial (chaîne hôtelière) avec ses établissements, son abonnement principal, et son MRR."
-        actions={
-          <Plus className="h-4 w-4 text-ink-400" />
-        }
       />
 
       {isLoading && <PageSpinner label="Chargement des groupes…" />}
