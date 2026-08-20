@@ -98,7 +98,15 @@
       "WALK_IN": "Walk-in",
       "CORPORATE": "Entreprise",
       "TRAVEL_AGENT": "Agence"
-    }
+    },
+    "guarantee": "Garantie",
+    "guarantee_reference": "Référence de garantie",
+    "guarantee_type": {
+      "CARD": "Carte bancaire (référence enregistrée, sans blocage bancaire)",
+      "DEPOSIT": "Dépôt, pré-paiement ou caution",
+      "AGENCY": "Prise en charge par une agence"
+    },
+    "no_guarantee": "Aucune garantie enregistrée"
   },
   "room": {
     "title": "Chambre",

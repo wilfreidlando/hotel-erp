@@ -18,9 +18,20 @@ import type { FolioLineSource } from "./folio";
 export type InvoiceStatus = "draft" | "issued" | "paid" | "partially_paid" | "overdue" | "cancelled" | "credited";
 export type InvoiceScope = "GLOBAL" | "ACCOMMODATION" | "F_B" | "EXTRAS";
 
+/**
+ * Chantier 21 — corrigé pour correspondre au contrat réel renvoyé par
+ * `InvoiceResource::toArray()` (`hotel-erp-api/app/Http/Resources/InvoiceResource.php`).
+ * La forme précédente (`code`, `label`, sans `id`/`tax_id`) ne
+ * correspondait à aucun champ réellement émis — sans écran de détail
+ * de facture jusqu'à ce chantier (M30-É11), l'écart n'avait jamais été
+ * exercé, même schéma que `CreateReservationInput` avant le chantier
+ * 5, Lot 7.
+ */
 export interface InvoiceTaxLine {
-  code: string;
-  label: string;
+  id: UUID;
+  tax_id: UUID | null;
+  tax_code: string;
+  tax_label: string;
   /** Decimal rate (e.g. 0.20 for 20% VAT). */
   rate: string;
   base: string;
@@ -28,17 +39,34 @@ export interface InvoiceTaxLine {
   is_inclusive: boolean;
 }
 
+/**
+ * Chantier 21 — corrigé : `InvoiceResource` ne renvoie ni `tax_lines`
+ * par ligne (les taxes sont agrégées au niveau de la facture, voir
+ * {@link Invoice.tax_lines}) ni de champ `date` (c'est `service_date`).
+ *
+ * `source` était typé `FolioLineSource` — un enum qui ne correspond
+ * pas à ce que porte réellement ce champ. En pratique, une ligne de
+ * facture de séjour reprend `FolioCharge.source`
+ * (`App\Domain\Folio\Enums\FolioChargeSource` côté serveur :
+ * `ROOM_CHARGE`, `POS`, `SPA`, `MINIBAR`, `ROOM_SERVICE`, `PARKING`,
+ * `LAUNDRY`, `MANUAL`, `TAX`, `OTHER` — un jeu de valeurs disjoint de
+ * `FolioLineSource`), et une ligne saisie manuellement peut porter
+ * n'importe quelle chaîne fournie par l'appelant
+ * (`CreateInvoiceInput.lines[].source`, optionnelle). Typé `string`
+ * plutôt que de figer un énum de plus, faux dans un cas ou l'autre.
+ */
 export interface InvoiceLine {
   id: UUID;
-  invoice_id: UUID;
-  source: FolioLineSource;
+  source: string | null;
   source_id: UUID | null;
   description: string;
-  quantity: number;
+  quantity: string;
   unit_price: string;
   amount: string;
-  tax_lines: InvoiceTaxLine[];
-  date: ISODateString;
+  tax_rate: string;
+  tax_id: UUID | null;
+  tax_amount: string;
+  service_date: ISODateString | null;
 }
 
 export interface Invoice {
@@ -77,6 +105,8 @@ export interface Invoice {
   tax_lines: InvoiceTaxLine[];
   /** Original invoice this credit note refunds (for avoirs). */
   refunds_invoice_id: UUID | null;
+  /** Free-form notes visible on the printed document (absente du type avant chantier 21). */
+  notes: string | null;
   created_at: ISODateString;
   updated_at: ISODateString;
 }

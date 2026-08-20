@@ -27,7 +27,17 @@ final class CreateReservationRequest extends FormRequest
     {
         return [
             'reference' => ['required', 'string', 'max:40'],
-            'source' => ['nullable', 'string', 'in:DIRECT,OTA,BOOKING_ENGINE,AGENT,GROUP'],
+            // Chantier 21 — la liste n'acceptait que 5 valeurs
+            // (DIRECT, OTA, BOOKING_ENGINE, AGENT, GROUP), alors que le
+            // contrat client (`ReservationSource` domain-types,
+            // M9-2 : « réception, téléphone, courriel, site, agence en
+            // ligne, interface applicative, agence ») en porte 9,
+            // WALK_IN inclus — le cas d'usage le plus fréquent d'un
+            // hôtel camerounais était donc rejeté par toute création
+            // de réservation walk-in réelle. Alignée sur l'union
+            // `ReservationSource` (bug bloquant trouvé en câblant
+            // l'écran de création, voir plan.md Chantier 21).
+            'source' => ['nullable', 'string', 'in:DIRECT,PHONE,EMAIL,BOOKING_ENGINE,CHANNEL_MANAGER,OTA,WALK_IN,CORPORATE,TRAVEL_AGENT'],
             'channel' => ['nullable', 'string', 'max:64'],
             'guest_id' => ['nullable', 'uuid'],
             'guest_full_name' => ['required', 'string', 'max:200'],

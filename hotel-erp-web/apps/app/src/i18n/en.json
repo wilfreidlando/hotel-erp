@@ -98,7 +98,15 @@
       "WALK_IN": "Walk-in",
       "CORPORATE": "Corporate",
       "TRAVEL_AGENT": "Travel agent"
-    }
+    },
+    "guarantee": "Guarantee",
+    "guarantee_reference": "Guarantee reference",
+    "guarantee_type": {
+      "CARD": "Card (reference on file, no bank hold)",
+      "DEPOSIT": "Deposit, prepayment or security deposit",
+      "AGENCY": "Agency billing"
+    },
+    "no_guarantee": "No guarantee on file"
   },
   "room": {
     "title": "Room",

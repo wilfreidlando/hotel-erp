@@ -85,7 +85,20 @@ export type ReservationSource =
   | "CORPORATE"
   | "TRAVEL_AGENT";
 
-export type GuaranteeType = "CARD" | "DEPOSIT" | "TRAVEL_AGENT" | "CORPORATE" | "NONE";
+/**
+ * Chantier 21 — corrigé : typé `CARD | DEPOSIT | TRAVEL_AGENT | CORPORATE | NONE`
+ * jusqu'ici, un jeu de valeurs qui ne correspond pas à
+ * `TakeGuaranteeAction::ALLOWED_TYPES` côté serveur (`NONE`, `CARD`,
+ * `DEPOSIT`, `AGENCY`) — envoyer `TRAVEL_AGENT` ou `CORPORATE` aurait
+ * levé `InvalidArgumentException: Unknown guarantee type`. Sans
+ * appelant réel jusqu'à ce chantier, l'écart n'avait jamais été
+ * exercé. M9-12 exige trois alternatives distinctes à l'empreinte
+ * bancaire (dépôt en espèces, pré-paiement, caution) que le serveur
+ * ne distingue pas non plus — un seul type `DEPOSIT` les couvre
+ * toutes : point ouvert, voir M9 zones ouvertes, non résolu ici par
+ * un enum inventé.
+ */
+export type GuaranteeType = "CARD" | "DEPOSIT" | "AGENCY" | "NONE";
 
 export interface Reservation {
   id: UUID;
@@ -115,9 +128,20 @@ export interface Reservation {
   internal_notes: string | null;
   /** Back-compat alias — older UIs refer to {@link internal_notes} as `notes`. */
   notes?: string | null;
-  guarantee_type: GuaranteeType;
+  /**
+   * Chantier 21 — corrigé : typé non-nullable jusqu'ici alors que
+   * `ReservationResource` renvoie `null` tant qu'aucune garantie n'a
+   * été prise (`Reservation::$guarantee_type` est `string|null` côté
+   * modèle serveur, jamais normalisé à `"NONE"`). Sans écran
+   * consommant ce champ avant ce chantier, l'écart n'avait jamais été
+   * exercé.
+   */
+  guarantee_type: GuaranteeType | null;
+  /** Jamais renseigné par `TakeGuaranteeAction` à ce jour (absent de `ReservationResource`) — voir M9 zones ouvertes. */
   guarantee_amount: string | null;
   guarantee_reference: string | null;
+  /** Absent du type jusqu'à ce chantier alors que `ReservationResource` le renvoie déjà. */
+  guarantee_taken_at: ISODateString | null;
   /** True when the booking was created offline (PowerSync). */
   created_offline: boolean;
   /** Lamport sequence (offline-first conflict resolution). */

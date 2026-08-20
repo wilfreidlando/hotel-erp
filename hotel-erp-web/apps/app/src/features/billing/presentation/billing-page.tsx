@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Plus, FileText, AlertCircle, Banknote, Euro } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Plus, Search, FileText, AlertCircle, Banknote, Euro } from "lucide-react";
 import {
   PageHeader,
   Button,
@@ -23,34 +24,21 @@ import {
   useSendReminder,
   useWriteOff,
 } from "./use-billing";
+import { FindStayInvoiceDialog } from "./find-stay-invoice-dialog";
 import { formatCurrency } from "@/presentation/formatters";
 import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useEstablishmentId } from "@hotel-erp/state";
-import type { Invoice, InvoiceStatus, Receivable, CityLedgerAccount } from "@hotel-erp/domain-types";
-
-const INVOICE_STATUS_VARIANT: Record<InvoiceStatus, "success" | "info" | "warning" | "danger" | "muted" | "neutral" | "gold"> = {
-  paid: "success",
-  issued: "info",
-  partially_paid: "warning",
-  overdue: "danger",
-  draft: "muted",
-  cancelled: "muted",
-  credited: "gold",
-};
-
-const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
-  paid: "Payée",
-  issued: "Émise",
-  partially_paid: "Partiellement payée",
-  overdue: "En retard",
-  draft: "Brouillon",
-  cancelled: "Annulée",
-  credited: "Avoir",
-};
+import { INVOICE_STATUS_LABEL, INVOICE_STATUS_VARIANT } from "@/presentation/status/status-registry";
+import type { Invoice, Receivable, CityLedgerAccount } from "@hotel-erp/domain-types";
 
 export function BillingPage() {
   const establishmentId = useEstablishmentId();
+  // Chantier 21 (M30-É11) — la facture de séjour est émise
+  // automatiquement au check-out (`ConsolidateFolioIntoInvoiceAction`).
+  // Ce dialogue la retrouve par référence de réservation ; voir son
+  // en-tête pour pourquoi ce n'est pas une création manuelle.
+  const [showFindInvoice, setShowFindInvoice] = React.useState(false);
 
   if (!establishmentId) {
     return (
@@ -68,11 +56,17 @@ export function BillingPage() {
         title="Facturation"
         description="Factures, paiements, créances et comptes city-ledger. Le cycle financier complet."
         actions={
-          <Button variant="gold" leftIcon={<Plus className="h-4 w-4" />}>
-            Nouvelle facture
+          <Button
+            variant="gold"
+            leftIcon={<Search className="h-4 w-4" />}
+            onClick={() => setShowFindInvoice(true)}
+          >
+            Facture d'un séjour
           </Button>
         }
       />
+
+      {showFindInvoice && <FindStayInvoiceDialog onClose={() => setShowFindInvoice(false)} />}
 
       <Tabs defaultValue="invoices">
         <TabsList>
@@ -91,6 +85,7 @@ export function BillingPage() {
 
 function InvoicesTab() {
   const establishmentId = useEstablishmentId();
+  const router = useRouter();
   const { data, isLoading } = useInvoiceList({ establishment_id: establishmentId ?? undefined });
   // F6-T3 — currency conversion: a USD invoice in an EUR-based
   // establishment shows "X USD ≈ Y EUR" below the base amount.
@@ -112,6 +107,7 @@ function InvoicesTab() {
         <DataTable<Invoice>
           rowKey={(i) => i.id}
           rows={items}
+          onRowClick={(i) => router.push(`/billing/${i.id}`)}
           columns={[
             {
               key: "number",

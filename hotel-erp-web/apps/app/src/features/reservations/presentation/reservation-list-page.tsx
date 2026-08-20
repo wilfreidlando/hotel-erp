@@ -26,6 +26,7 @@ import { useFolioList } from "@/features/folio/hooks";
 import { CheckInSheet } from "@/features/check-in/presentation/check-in-sheet";
 import { CheckOutFlow } from "@/features/check-in/presentation/check-out-flow";
 import { NoShowDialog } from "@/features/check-in/presentation/no-show-dialog";
+import { ReservationCreateSheet } from "./reservation-create/reservation-create-sheet";
 import type { Reservation, ReservationStatus, Room, RoomStatus } from "@hotel-erp/domain-types";
 import {
   RESERVATION_STATUS_LABEL,
@@ -52,6 +53,10 @@ export function ReservationListPage() {
   const [checkInFor, setCheckInFor] = React.useState<Reservation | null>(null);
   const [checkOutFor, setCheckOutFor] = React.useState<Reservation | null>(null);
   const [noShowFor, setNoShowFor] = React.useState<Reservation | null>(null);
+  // Chantier 21 (M9-É12) — sheet de création, cohérente avec le
+  // pattern déjà utilisé pour check-in/check-out plutôt qu'une
+  // nouvelle route dédiée.
+  const [showCreate, setShowCreate] = React.useState(false);
 
   // F2-T3 — Mark no-show mutation hook (shared via useReservationList export)
   const markNoShow = useMarkNoShowForAction();
@@ -87,7 +92,11 @@ export function ReservationListPage() {
         actions={
           <>
             <Button variant="outline">Export</Button>
-            <Button variant="gold" leftIcon={<Plus className="h-4 w-4" />}>
+            <Button
+              variant="gold"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => setShowCreate(true)}
+            >
               Nouvelle réservation
             </Button>
           </>
@@ -123,7 +132,11 @@ export function ReservationListPage() {
           icon={<CalendarCheck className="h-6 w-6" />}
           title="Aucune réservation"
           description="Aucune réservation ne correspond à vos critères."
-          action={<Button leftIcon={<Plus className="h-4 w-4" />}>Nouvelle réservation</Button>}
+          action={
+            <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreate(true)}>
+              Nouvelle réservation
+            </Button>
+          }
         />
       ) : (
         <DataTable
@@ -266,6 +279,13 @@ export function ReservationListPage() {
           reservationReference={noShowFor.reference}
           onClose={() => setNoShowFor(null)}
           onSuccess={() => setNoShowFor(null)}
+        />
+      )}
+
+      {showCreate && (
+        <ReservationCreateSheet
+          onClose={() => setShowCreate(false)}
+          onSuccess={() => setShowCreate(false)}
         />
       )}
     </div>

@@ -96,6 +96,7 @@ export type { PowerSyncCredentialsResponse } from "./modules/power-sync";
 
 export { ReservationsClient } from "./modules/reservations";
 export type {
+  GuestSearchResult,
   ListReservationAuditArgs,
   ListReservationsArgs,
 } from "./modules/reservations";

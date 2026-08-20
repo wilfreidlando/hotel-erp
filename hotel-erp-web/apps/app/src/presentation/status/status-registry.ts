@@ -23,9 +23,11 @@
 import type { Variant } from "@/presentation/primitives";
 import type {
   FolioStatus,
+  GuaranteeType,
   GuestType,
   HousekeepingTaskPriority,
   HousekeepingTaskStatus,
+  InvoiceStatus,
   MaintenancePriority,
   MaintenanceTicketStatus,
   PaymentMode,
@@ -142,6 +144,33 @@ export const FOLIO_STATUS_VARIANT: Record<FolioStatus, Variant> = {
   CANCELLED: "muted",
 };
 
+/**
+ * Origine d'une charge de folio / ligne de facture — chantier 21.
+ * Pas un enum `domain-types` unique : côté serveur, une ligne de
+ * facture de séjour reprend `FolioChargeSource`
+ * (`ROOM_CHARGE`, `POS`, `SPA`, `MINIBAR`, `ROOM_SERVICE`, `PARKING`,
+ * `LAUNDRY`, `MANUAL`, `TAX`, `OTHER`), tandis qu'une ligne saisie
+ * manuellement peut porter toute chaîne fournie par l'appelant — voir
+ * le commentaire de `InvoiceLine.source` dans
+ * `packages/domain-types/src/billing.ts`. `Record<string, string>`
+ * volontairement, avec un repli en français à l'appel plutôt qu'une
+ * valeur brute non traduite.
+ */
+export const FOLIO_CHARGE_SOURCE_LABEL: Record<string, string> = {
+  ROOM_CHARGE: "Hébergement",
+  RESERVATION: "Hébergement",
+  POS: "Restauration & Bar",
+  ROOM_SERVICE: "Room service",
+  MINIBAR: "Minibar",
+  SPA: "Spa & bien-être",
+  LAUNDRY: "Blanchisserie",
+  PARKING: "Parking",
+  MAINTENANCE: "Maintenance",
+  TAX: "Taxe",
+  MANUAL: "Frais divers",
+  OTHER: "Autres",
+};
+
 // ============================================================================
 // Payment statuses (Module 30)
 // ============================================================================
@@ -172,6 +201,63 @@ export const PAYMENT_MODE_LABEL: Record<PaymentMode, string> = {
   CITY_LEDGER: "City ledger",
   VOUCHER: "Bon / avoir",
   ONLINE_GATEWAY: "Paiement en ligne",
+};
+
+// ============================================================================
+// Invoice statuses (Module 30) — chantier 21
+// ============================================================================
+
+export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+  draft: "Brouillon",
+  issued: "Émise",
+  partially_paid: "Partiellement payée",
+  paid: "Payée",
+  overdue: "En retard",
+  cancelled: "Annulée",
+  credited: "Avoir",
+};
+
+export const INVOICE_STATUS_VARIANT: Record<InvoiceStatus, Variant> = {
+  draft: "muted",
+  issued: "info",
+  partially_paid: "warning",
+  paid: "success",
+  overdue: "danger",
+  cancelled: "muted",
+  credited: "gold",
+};
+
+// ============================================================================
+// Reservation guarantee (Module 9) — chantier 21
+// ============================================================================
+
+/**
+ * Types réellement acceptés par `TakeGuaranteeAction::ALLOWED_TYPES`
+ * (hors `NONE`, qui retire la garantie plutôt que d'en afficher une).
+ * M9-12 exige trois alternatives distinctes au blocage bancaire —
+ * dépôt en espèces, pré-paiement, caution — que le serveur ne
+ * distingue pas : un seul type `DEPOSIT` les couvre toutes, libellé
+ * en conséquence plutôt que de choisir arbitrairement l'une des trois.
+ * Voir M9 zones ouvertes.
+ *
+ * Fonctions `t()` plutôt que chaînes en dur : les libellés vivent
+ * dans `i18n/{fr,en}.json` (`reservation.guarantee_type.*`), seule
+ * source bilingue, et c'est le SEUL point où ils sont consommés —
+ * `reservation-create-guarantee-step.tsx` (création) et
+ * `reservation-detail-page.tsx` (consultation) passent tous deux par
+ * `pickLabel(GUARANTEE_TYPE_LABEL[type], t)`, jamais par une
+ * traduction locale dupliquée. Le libellé CARD ne dit jamais
+ * « empreinte » : D-026 pose que le blocage bancaire préalable
+ * n'existe pas sur ce marché — l'option enregistre une référence de
+ * carte, elle ne prétend pas garantir un prélèvement automatique.
+ */
+export const GUARANTEE_TYPE_LABEL: Record<
+  Exclude<GuaranteeType, "NONE">,
+  (t: (key: string) => string) => string
+> = {
+  CARD: (t) => t("reservation.guarantee_type.CARD"),
+  DEPOSIT: (t) => t("reservation.guarantee_type.DEPOSIT"),
+  AGENCY: (t) => t("reservation.guarantee_type.AGENCY"),
 };
 
 // ============================================================================

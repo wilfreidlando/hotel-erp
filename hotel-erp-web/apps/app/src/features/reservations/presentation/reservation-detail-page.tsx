@@ -50,6 +50,8 @@ import {
   PAYMENT_STATUS_LABEL,
   PAYMENT_STATUS_VARIANT,
   PAYMENT_MODE_LABEL,
+  GUARANTEE_TYPE_LABEL,
+  pickLabel,
 } from "@/presentation/status/status-registry";
 import { formatCurrency } from "@/presentation/formatters";
 import { useT } from "@/i18n/i18n";
@@ -162,6 +164,20 @@ export function ReservationDetailPage({ reservationId }: Props) {
                   label={t("reservation.channel." + r.source)}
                   value={RESERVATION_CHANNEL_LABEL[r.source]}
                 />
+                <Field
+                  label={t("reservation.guarantee")}
+                  value={
+                    r.guarantee_type && r.guarantee_type !== "NONE"
+                      ? pickLabel(GUARANTEE_TYPE_LABEL[r.guarantee_type], t)
+                      : t("reservation.no_guarantee")
+                  }
+                />
+                {r.guarantee_type && r.guarantee_reference && (
+                  <Field
+                    label={t("reservation.guarantee_reference")}
+                    value={r.guarantee_reference}
+                  />
+                )}
                 {r.notes && (
                   <Field
                     label={t("guest.notes")}

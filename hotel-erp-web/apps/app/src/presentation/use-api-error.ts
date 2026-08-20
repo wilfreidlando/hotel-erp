@@ -38,6 +38,30 @@ export interface ApiErrorHint {
   kind?: string;
 }
 
+/**
+ * Codes métier stables (voir chaque Action/Controller serveur pour la
+ * source) qui méritent un message plus précis que le message générique
+ * associé à leur statut HTTP. Complété au fil des chantiers plutôt que
+ * répliqué localement dans chaque écran — un seul mécanisme d'erreur
+ * pour tout le dépôt (règle du dépôt, `friendlyApiMessage`).
+ */
+const BUSINESS_ERROR_MESSAGES: Record<string, { kind: ApiErrorKind; title: string; message: string }> = {
+  // M9-6/M9-7 — ReservationUnavailableException (chantier 5, lot 7 ;
+  // consommé pour la première fois par un écran au chantier 21).
+  RESERVATION_UNAVAILABLE: {
+    kind: "conflict",
+    title: "Plus de disponibilité",
+    message:
+      "Cette catégorie de chambre n'a plus de disponibilité sur ces dates. Essayez une autre catégorie ou d'autres dates.",
+  },
+  // M30-8 — BillingController::issueInvoice() refuse une facture déjà émise.
+  INVOICE_NOT_DRAFT: {
+    kind: "conflict",
+    title: "Facture déjà émise",
+    message: "Cette facture a déjà été émise — une facture émise est définitive.",
+  },
+};
+
 function classify(hint: ApiErrorHint | Error | null | undefined): {
   kind: ApiErrorKind;
   title: string;
@@ -46,6 +70,9 @@ function classify(hint: ApiErrorHint | Error | null | undefined): {
   const status = hint && "status" in (hint as object) ? (hint as ApiErrorHint).status : undefined;
   const code = hint && "code" in (hint as object) ? (hint as ApiErrorHint).code : undefined;
 
+  if (code && BUSINESS_ERROR_MESSAGES[code]) {
+    return BUSINESS_ERROR_MESSAGES[code];
+  }
   if (status === 401) {
     return {
       kind: "unauthorized",

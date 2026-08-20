@@ -52,7 +52,10 @@ final class SyncReservationsController extends Controller
             'reservations' => ['required', 'array', 'min:1', 'max:500'],
             'reservations.*.id' => ['nullable', 'uuid'],
             'reservations.*.reference' => ['required', 'string', 'max:40'],
-            'reservations.*.source' => ['nullable', 'string', 'in:DIRECT,OTA,BOOKING_ENGINE,AGENT,GROUP'],
+            // Chantier 21 — même correction que CreateReservationRequest :
+            // alignée sur l'union `ReservationSource` (9 valeurs, WALK_IN
+            // inclus) plutôt que la liste tronquée d'origine.
+            'reservations.*.source' => ['nullable', 'string', 'in:DIRECT,PHONE,EMAIL,BOOKING_ENGINE,CHANNEL_MANAGER,OTA,WALK_IN,CORPORATE,TRAVEL_AGENT'],
             'reservations.*.channel' => ['nullable', 'string', 'max:64'],
             'reservations.*.guest_id' => ['nullable', 'uuid'],
             'reservations.*.guest_full_name' => ['required', 'string', 'max:200'],

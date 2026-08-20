@@ -38,6 +38,35 @@ import type {
   UUID,
 } from "@hotel-erp/domain-types";
 
+/**
+ * Chantier 21 — forme réelle renvoyée par
+ * `GuestController::search()` / `GuestResource::toArray()`
+ * (`hotel-erp-api/app/Http/Resources/GuestResource.php`). Volontairement
+ * distincte du type `Guest` du domaine (M24 — profil CDP complet), qui
+ * ne correspond pas non plus à ce que la ressource renvoie
+ * aujourd'hui (`full_name` vs `first_name`/`last_name`, `is_vip` vs
+ * `vip`, `blacklist_status` vs `is_blacklisted`, etc.) — écart plus
+ * large, propre à M24, non traité ici.
+ */
+export interface GuestSearchResult {
+  id: UUID;
+  external_id: string | null;
+  first_name: string | null;
+  last_name: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  nationality: string | null;
+  language: string | null;
+  birth_date: string | null;
+  vip_status: string | null;
+  is_vip: boolean;
+  blacklist_status: string | null;
+  is_blacklisted: boolean;
+  blacklist_reason: string | null;
+  blacklist_since: string | null;
+}
+
 export class ReservationsClient {
   public constructor(private readonly http: HttpClient) {}
 
@@ -122,13 +151,23 @@ export class ReservationsClient {
   }
 
   /**
-   * Take a guarantee (X6). Updates the reservation.guarantee.status to
-   * `TAKEN`. Typically called from the booking engine or the reception
-   * when the credit-card pre-authorisation succeeds.
+   * Take a guarantee (M9-11/M9-12). Sets `guarantee_type` +
+   * `guarantee_reference` on the reservation; moves a CONFIRMED
+   * reservation to GUARANTEED (see `TakeGuaranteeAction`).
+   *
+   * Chantier 21 — corrigé : le contrat déclaré ici (`amount` +
+   * `provider_reference`) ne correspond pas au contrat canonique lu
+   * côté serveur (`ReservationController::takeGuarantee()` —
+   * `guarantee_type` requis, parmi `CARD | DEPOSIT | AGENCY | NONE`,
+   * + `guarantee_reference` optionnelle). `amount` n'est lu nulle
+   * part côté serveur ; l'ancien contrat ne pouvait produire, via son
+   * repli de compatibilité, qu'une garantie `DEPOSIT` — jamais
+   * `CARD` ni `AGENCY`. Sans appelant réel jusqu'ici, l'écart n'avait
+   * jamais été exercé.
    */
   public async takeGuarantee(
     id: string,
-    input: { amount: string; provider_reference: string },
+    input: { guarantee_type: "CARD" | "DEPOSIT" | "AGENCY" | "NONE"; guarantee_reference?: string | null },
   ): Promise<ApiResponse<Reservation>> {
     return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/${id}/guarantee`, {
       method: "POST",
@@ -220,15 +259,30 @@ export class ReservationsClient {
    * Search for an existing guest by email / phone / name. Used by the
    * reservation form to dedupe before creating a new guest (Vol.1
    * §Module 24 — "Détection et fusion de doublons").
+   *
+   * Chantier 21 — le type de retour déclaré était `GuestMatch[]`
+   * (`{ guest, score, matched_on }`), un contrat qui n'a jamais existé
+   * côté serveur : sans appelant réel jusqu'ici, l'écart n'avait pas
+   * été détecté (même schéma que `CreateReservationInput` avant le
+   * chantier 5, Lot 7). `GuestController::search()` renvoie
+   * `GuestResource::collection()` — un tableau plat, sans score ni
+   * fusion de doublons (non implémentée). Corrigé pour refléter le
+   * contrat réel ({@link GuestSearchResult}) plutôt que de forcer un
+   * type aspirationnel sur une réponse qui ne le porte pas. Le type
+   * `Guest` du domaine (M24 complet — profil CDP) ne correspond pas
+   * non plus aux champs réellement renvoyés par `GuestResource`
+   * (`full_name`, `is_vip`, `blacklist_status`, …) — écart plus large,
+   * propre à M24, signalé mais non traité ici (hors périmètre de ce
+   * chantier).
    */
   public async searchGuests(query: {
     email?: string;
     phone?: string;
     last_name?: string;
     establishment_id?: UUID;
-  }): Promise<ApiResponse<GuestMatch[]>> {
+  }): Promise<ApiResponse<GuestSearchResult[]>> {
     const qs = `?${new URLSearchParams(query as Record<string, string>)}`;
-    return this.http.fetchJson<ApiResponse<GuestMatch[]>>(`/establishment/guests/search${qs}`);
+    return this.http.fetchJson<ApiResponse<GuestSearchResult[]>>(`/establishment/guests/search${qs}`);
   }
 
   public async getGuest(id: UUID): Promise<ApiResponse<Guest>> {

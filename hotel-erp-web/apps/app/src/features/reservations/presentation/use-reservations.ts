@@ -151,6 +151,39 @@ export function useCancelReservation() {
 }
 
 /**
+ * Chantier 21 — prise de garantie (M9-11/M9-12). Contrat client
+ * corrigé dans le même chantier (`ReservationsClient.takeGuarantee`,
+ * `packages/api-client/src/modules/reservations.ts`) pour refléter
+ * les types réellement acceptés par le serveur (CARD, DEPOSIT,
+ * AGENCY — jamais un type de garantie deviné ici).
+ */
+export function useTakeGuarantee() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<
+    Reservation,
+    ApiError,
+    { id: string; guarantee_type: "CARD" | "DEPOSIT" | "AGENCY"; guarantee_reference?: string | null }
+  >({
+    mutationFn: async ({ id, guarantee_type, guarantee_reference }) => {
+      const client = createApiClient({ session });
+      const res = await client.reservations.takeGuarantee(id, {
+        guarantee_type,
+        guarantee_reference,
+      });
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.detail(data.id) });
+      toast.success(`Garantie enregistrée pour la réservation ${data.reference}.`);
+    },
+    onError: (err) => toast.error(friendlyApiMessage(err)),
+  });
+}
+
+/**
  * Sprint M3 — Transfer a reservation to a different room (rehousing).
  * Wraps `client.reservations.transfer()`; invalidates both reservations
  * and rooms queries so the desk sees the room status change immediately.

@@ -62,8 +62,15 @@ export class BillingClient {
       body: JSON.stringify({ reason }),
     });
   }
+  /**
+   * Chantier 21 — corrigé : `fetchJson()` appelle systématiquement
+   * `res.json()`, ce qui échoue sur un flux PDF binaire (jamais
+   * exercé jusqu'ici, aucun écran n'appelait cette méthode). Le
+   * client expose déjà `fetchBlob()` exactement pour ce cas (voir son
+   * en-tête, `http-client.ts`) — jamais branché ici.
+   */
   public async downloadInvoicePdf(id: UUID): Promise<Blob> {
-    return this.http.fetchJson<Blob>(`/establishment/billing/invoices/${id}/pdf`);
+    return this.http.fetchBlob(`/establishment/billing/invoices/${id}/pdf`);
   }
 
   // ---- Credit notes (avoirs) ------------------------------------------
