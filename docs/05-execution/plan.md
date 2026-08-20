@@ -1092,6 +1092,7 @@ Ces quatre écarts n'ont pas été corrigés dans ce lot — audit uniquement. V
 
 ## Documents liés
 
+- [Prompts d'engagement — chantiers prioritaires](prompts-chantiers-prioritaires-2026-08-20.md) — prompts prêts à l'emploi pour engager les chantiers 6 (Lot 6), 11, 19, 20, 21, 22 avec un agent de développement
 - [Vérifications automatiques](verifications-automatiques.md) — le contenu du chantier 0
 - [Définition de terminé](../03-developpement/definition-of-done.md) · [Liaisons](../01-metier/liaisons-modules.md)
 - [Journal des décisions](../00-vision/journal-decisions.md)
