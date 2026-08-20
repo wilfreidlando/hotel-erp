@@ -80,6 +80,7 @@
 | **M9-26** | Le statut **liste noire** du client est vérifié automatiquement à la création de toute réservation | Specs V1 M9, confirmé |
 | **M9-27** | Une alerte **bloquante** est présentée avant toute confirmation. La réservation d'un client en liste noire exige une **validation managériale explicite, tracée** | Specs V1 M9, confirmé |
 | **M9-28** | Le périmètre d'application de la liste noire est **l'établissement**, jamais la plateforme | Tranché — [D-009](../../00-vision/journal-decisions.md#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance), voir écart M9-É1 |
+| **M9-29** | La **libération tardive** au check-out est facturée **uniquement** sur la quantité d'heures supplémentaires saisie par l'opérateur (`late_checkout_hours`), au tarif horaire de la politique early/late active. **Sans quantité saisie, aucune charge n'est calculée ni créée** — même si l'heure de départ enregistrée (`actual_check_out_time`) dépasse l'heure de libération. Le supplément est posé sur le folio ouvert (clé d'idempotence par réservation) et suit le circuit d'encaissement normal : folio déséquilibré → paiement → clôture | Tranché — [D-071](../../00-vision/journal-decisions.md#d-071--la-libération-tardive-nest-facturée-que-sur-la-quantité-saisie-par-lopérateur) |
 
 ---
 

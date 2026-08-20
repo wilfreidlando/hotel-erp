@@ -63,7 +63,7 @@ export function RoleThresholdsTab() {
         </div>
 
         {isLoading && <PageSpinner />}
-        {error && <PageError kind="load" description={friendlyApiMessage(error.message)} />}
+        {error && <PageError kind="load" description={friendlyApiMessage(error)} />}
         {!isLoading && items.length === 0 && (
           <EmptyState icon={<Gauge className="h-6 w-6" />} title="Aucun seuil" description="Définissez votre premier seuil de validation." />
         )}

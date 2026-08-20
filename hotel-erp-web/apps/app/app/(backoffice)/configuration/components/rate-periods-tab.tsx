@@ -89,7 +89,7 @@ export function RatePeriodsTab() {
 
         {isLoading && <PageSpinner />}
         {error && (
-          <PageError kind="load" description={friendlyApiMessage(error.message)} />
+          <PageError kind="load" description={friendlyApiMessage(error)} />
         )}
         {!isLoading && items.length === 0 && (
           <EmptyState

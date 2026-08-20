@@ -13,7 +13,7 @@
  */
 
 import * as React from "react";
-import { Card, CardHeader, CardBody, Badge, Spinner, EmptyState } from "@/presentation/primitives";
+import { Card, CardHeader, CardBody, Spinner, EmptyState } from "@/presentation/primitives";
 import { useFolioAuditLog, useReservationAuditLog } from "../hooks";
 import type { UUID } from "@hotel-erp/domain-types";
 
@@ -63,25 +63,20 @@ export function AuditTimeline({ entity, entityId }: Props) {
                       {humanizeAction(e.action)}
                     </p>
                     <p className="text-xs text-ink-500">
-                      {new Date(e.occurred_at).toLocaleString("fr-FR")} · par{" "}
-                      {e.actor_id ? e.actor_id.slice(0, 8) : "—"}
+                      {new Date(e.occurred_at).toLocaleString("fr-FR")}
+                      {e.actor_id ? " · par un membre de l'équipe" : ""}
                     </p>
                     {e.new_values && (
                       <details className="mt-1 text-xs">
                         <summary className="cursor-pointer text-sky-600">
                           Détails du changement
                         </summary>
-                        <pre className="mt-1 overflow-x-auto rounded bg-canvas-subtle p-2 text-xs">
-                          {JSON.stringify(
-                            { old: e.old_values, new: e.new_values },
-                            null,
-                            2,
-                          )}
-                        </pre>
+                        <div className="mt-1 rounded bg-canvas-subtle p-2">
+                          {renderChanges(e.old_values ?? {}, e.new_values)}
+                        </div>
                       </details>
                     )}
                   </div>
-                  <Badge variant="info">{e.action.split(".").pop()}</Badge>
                 </div>
               </li>
             ))}
@@ -106,5 +101,54 @@ function humanizeAction(action: string): string {
     "Reservation.no_show": "Marqué no-show",
     "Reservation.cancelled": "Réservation annulée",
   };
-  return map[action] ?? action;
+  if (map[action]) return map[action];
+
+  const tail = action.split(".").pop() ?? action;
+  const readable = tail.replace(/_/g, " ");
+  return readable.charAt(0).toUpperCase() + readable.slice(1);
+}
+
+function renderChanges(
+  oldValues: Record<string, unknown>,
+  newValues: Record<string, unknown>,
+): React.ReactNode {
+  const keys = Object.keys(newValues);
+  if (keys.length === 0) return "Aucun détail disponible.";
+
+  return (
+    <ul className="space-y-1">
+      {keys.map((key) => {
+        const oldVal = oldValues[key];
+        const newVal = newValues[key];
+        const label = humanizeKey(key);
+        if (oldVal === undefined) {
+          return (
+            <li key={key}>
+              <span className="text-ink-600">{label} :</span>{" "}
+              <span className="font-medium text-ink-900">{formatValue(newVal)}</span>
+            </li>
+          );
+        }
+        return (
+          <li key={key}>
+            <span className="text-ink-600">{label} :</span>{" "}
+            <span className="text-ink-400 line-through">{formatValue(oldVal)}</span>
+            {" → "}
+            <span className="font-medium text-ink-900">{formatValue(newVal)}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function humanizeKey(key: string): string {
+  const readable = key.replace(/_/g, " ");
+  return readable.charAt(0).toUpperCase() + readable.slice(1);
+}
+
+function formatValue(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
 }

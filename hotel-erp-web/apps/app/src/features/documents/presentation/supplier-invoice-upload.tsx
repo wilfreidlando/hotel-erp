@@ -23,6 +23,7 @@ import {
   type UploadSupplierInvoiceFormValues,
 } from "../schemas/documents.schema";
 import { useUploadSupplierInvoice } from "../hooks";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { UUID } from "@hotel-erp/domain-types";
 
 interface SupplierInvoiceUploadProps {
@@ -90,7 +91,7 @@ export function SupplierInvoiceUpload({
       onUploaded?.(doc.id);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de l'upload.");
+      setError(friendlyApiMessage(err, "le dépôt de la facture fournisseur"));
     }
   });
 
@@ -98,10 +99,9 @@ export function SupplierInvoiceUpload({
     <Modal title={`Facture fournisseur ${invoiceNumber}`} onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="rounded-md bg-canvas-subtle border border-ink-200 p-3 text-xs">
-          La facture scannée sera stockée dans la voûte M39, liée à
-          la facture métier <strong>#{invoiceNumber}</strong>. La
-          consultation est <strong>non anonymisable</strong> (obligation
-          comptable — M4-26).
+          La facture scannée sera conservée de façon sécurisée, liée à
+          la facture métier <strong>#{invoiceNumber}</strong>. Sa
+          consultation est <strong>traçée</strong> (obligation comptable).
         </div>
 
         <div>

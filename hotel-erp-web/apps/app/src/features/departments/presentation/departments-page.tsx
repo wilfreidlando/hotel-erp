@@ -22,6 +22,7 @@ import {
   ConfirmDialog,
 } from "@/presentation/primitives";
 import { useEstablishmentId } from "@hotel-erp/state";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
   useCreateDepartment,
   useDeleteDepartment,
@@ -90,7 +91,10 @@ export default function DepartmentsPage() {
 
       {isLoading && <PageSpinner label="Chargement des départements…" />}
       {error && (
-        <EmptyState title="Erreur" description={error.message} />
+        <EmptyState
+          title="Erreur"
+          description={friendlyApiMessage(error, "le chargement des départements")}
+        />
       )}
       {!isLoading && items.length === 0 && (
         <EmptyState

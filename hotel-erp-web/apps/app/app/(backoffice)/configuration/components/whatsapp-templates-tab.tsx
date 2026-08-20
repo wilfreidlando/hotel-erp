@@ -27,6 +27,8 @@ import {
 import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { WHATSAPP_TEMPLATE_STATUS_LABELS } from "@/presentation/status/status-labels";
 import type {
   CreateWhatsAppTemplateInput,
   UpdateWhatsAppTemplateInput,
@@ -173,7 +175,7 @@ export function WhatsAppTemplatesTab() {
                     {t.language.toUpperCase()} · {t.category}
                   </td>
                   <td className="px-3 py-3">
-                    <Badge variant="muted">{t.status}</Badge>
+                    <Badge variant="muted">{WHATSAPP_TEMPLATE_STATUS_LABELS[t.status] ?? t.status}</Badge>
                   </td>
                   <td className="px-3 py-3 text-right">
                     <div className="flex items-center justify-end gap-2">
@@ -277,7 +279,7 @@ function WhatsAppSheet({
         onClose();
       })
       .catch((err: Error) => {
-        toast.error(err.message);
+        toast.error(friendlyApiMessage(err, "l'enregistrement du modèle"));
       })
       .finally(() => setSubmitting(false));
   };

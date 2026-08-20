@@ -47,7 +47,7 @@ export default function PlatformEstablishmentValidationPage() {
 
       {isLoading && <PageSpinner label="Chargement de la file de validation…" />}
       {error && (
-        <PageError kind="load" description={friendlyApiMessage(error.message)} />
+        <PageError kind="load" description={friendlyApiMessage(error)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState

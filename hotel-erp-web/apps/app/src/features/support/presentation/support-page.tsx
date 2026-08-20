@@ -291,7 +291,9 @@ function NewTicketSheet({
         </Field>
 
         {create.isError && (
-          <Badge variant="danger">{create.error?.message}</Badge>
+          <Badge variant="danger">
+            {friendlyApiMessage(create.error, "la création du ticket")}
+          </Badge>
         )}
 
         <div className="flex items-center justify-end gap-2 border-t border-ink-100 pt-4">
@@ -380,7 +382,7 @@ function TicketDetailSheet({
         {isLoading && <PageSpinner label="Chargement du ticket…" />}
         {error && (
           <div className="px-6 py-4 text-sm text-ruby-700">
-            {error.message}
+            {friendlyApiMessage(error, "le chargement du ticket")}
           </div>
         )}
         {ticket && (

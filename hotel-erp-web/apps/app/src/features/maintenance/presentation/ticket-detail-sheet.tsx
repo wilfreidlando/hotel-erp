@@ -34,6 +34,7 @@ import {
 } from "../domain/maintenance";
 import { Badge } from "@/presentation/primitives";
 import { cn } from "@hotel-erp/utils";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { MaintenanceTicket } from "@hotel-erp/domain-types";
 import { availableActions } from "../domain/maintenance";
 
@@ -90,7 +91,10 @@ export function TicketDetailSheet({
         {isLoading && <PageSpinner label="Chargement du ticket…" />}
         {error && (
           <div className="p-6">
-            <EmptyState title="Ticket introuvable" description={error.message} />
+            <EmptyState
+              title="Ticket introuvable"
+              description={friendlyApiMessage(error, "le chargement du ticket")}
+            />
           </div>
         )}
       </Modal>
@@ -185,35 +189,11 @@ export function TicketDetailSheet({
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Meta
             label="Chambre"
-            value={ticket.room_id.slice(0, 8) + "…"}
-          />
-          <Meta
-            label="Établissement"
-            value={ticket.establishment_id.slice(0, 8) + "…"}
-          />
-          <Meta
-            label="Ouvert par"
-            value={ticket.opened_by_user_id.slice(0, 8) + "…"}
-          />
-          <Meta
-            label="Assigné à"
-            value={
-              ticket.assigned_to_user_id
-                ? ticket.assigned_to_user_id.slice(0, 8) + "…"
-                : "—"
-            }
+            value={ticket.room_number ? `Chambre ${ticket.room_number}` : "Chambre"}
           />
           <Meta label="Ouvert le" value={formatDate(ticket.opened_at)} />
           <Meta label="Résolu le" value={formatDate(ticket.resolved_at)} />
           <Meta label="Fermé le" value={formatDate(ticket.closed_at)} />
-          <Meta
-            label="Fermé par"
-            value={
-              ticket.closed_by_user_id
-                ? ticket.closed_by_user_id.slice(0, 8) + "…"
-                : "—"
-            }
-          />
         </section>
 
         {ticket.resolution_note && (
@@ -243,7 +223,7 @@ export function TicketDetailSheet({
                     setActiveFlow(activeFlow === "start" ? null : "start")
                   }
                 >
-                  Démarrer (IN_PROGRESS)
+                  Démarrer
                 </Button>
               )}
               {canResolve && (
@@ -377,9 +357,8 @@ function ClosedHint({ status }: { status: MaintenanceTicket["status"] }) {
           Ticket {TICKET_STATUS_LABELS[status].toLowerCase()}
         </p>
         <p className="mt-1 text-xs text-ink-500 leading-relaxed">
-          Aucune transition supplémentaire n'est possible. Le statut{" "}
-          <strong>{status}</strong> est terminal (cf.{" "}
-          <code>MaintenanceTicketStatus::isTerminal()</code> backend).
+          Aucune autre action n'est possible sur ce ticket : il est
+          clôturé.
         </p>
       </div>
     </div>

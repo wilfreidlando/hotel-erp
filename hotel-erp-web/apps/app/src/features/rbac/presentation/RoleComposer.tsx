@@ -12,6 +12,7 @@ import {
   useToast,
 } from "@/presentation/primitives";
 import { cn } from "@hotel-erp/utils";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 /**
  * Étape 1 fondation rôles (chantier 17, 17 août 2026) — composant
@@ -142,7 +143,7 @@ export function RoleComposer({
 
   const handleCreate = async () => {
     if (!newRole.slug || !newRole.name) {
-      toast.error("Le slug et le nom sont obligatoires.");
+      toast.error("L'identifiant et le nom sont obligatoires.");
       return;
     }
     try {
@@ -155,7 +156,7 @@ export function RoleComposer({
       setCreateOpen(false);
       toast.success("Rôle créé.");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur lors de la création.");
+      toast.error(friendlyApiMessage(e, "la création du rôle"));
     }
   };
 
@@ -313,12 +314,12 @@ export function RoleComposer({
             </div>
             <div className="space-y-3 px-5 py-4">
               <label className="block">
-                <span className="text-label text-ink-700">Slug</span>
+                <span className="text-label text-ink-700">Identifiant</span>
                 <input
                   value={newRole.slug}
                   onChange={(e) => setNewRole({ ...newRole, slug: e.target.value })}
                   className="mt-1 w-full rounded-md border border-ink-200 bg-canvas px-3 py-2 text-sm font-mono"
-                  placeholder="custom_role"
+                  placeholder="ex: receptionniste_nuit"
                   data-testid="role-slug-input"
                 />
               </label>
@@ -392,7 +393,7 @@ function PermissionChip({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-ink-900">{permission.slug}</span>
+            <span className="text-sm font-medium text-ink-900">{permission.name}</span>
             {permission.is_sensitive ? (
               <Badge variant="warning">{sensitiveLabel}</Badge>
             ) : null}

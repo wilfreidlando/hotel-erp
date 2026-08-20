@@ -156,7 +156,7 @@ function UsersTab() {
 
       {isLoading && <PageSpinner label="Chargement des utilisateurs…" />}
       {error && (
-        <PageError kind="load" description={friendlyApiMessage(error.message)} />
+        <PageError kind="load" description={friendlyApiMessage(error)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
@@ -454,7 +454,12 @@ function SessionsTab() {
       </Card>
 
       {isLoading && <PageSpinner />}
-      {error && <EmptyState title="Erreur" description={error.message} />}
+      {error && (
+        <EmptyState
+          title="Erreur"
+          description={friendlyApiMessage(error, "le chargement des sessions")}
+        />
+      )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState title="Aucune session active" />
       )}
@@ -612,8 +617,10 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
                     <p className="font-medium text-ink-900">
                       {b.role_name ?? "Rôle inconnu"}
                     </p>
-                    <p className="mt-0.5 font-mono text-xs text-ink-500">
-                      {b.role_slug}
+                    <p className="mt-0.5 text-xs text-ink-500">
+                      {b.role_name && b.role_name !== "Rôle inconnu"
+                        ? b.role_name
+                        : "Rôle"}
                       {b.establishment_id && (
                         <> · {b.establishment_id ? "autre établissement" : "portée groupe"}</>
                       )}
@@ -666,7 +673,7 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
                   <option value="">— Sélectionner —</option>
                   {grantable.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.name} — {r.description ?? r.slug}
+                      {r.name}
                     </option>
                   ))}
                 </Select>
@@ -756,7 +763,7 @@ function InvitationsTab() {
 
       {isLoading && <PageSpinner label="Chargement des invitations…" />}
       {error && (
-        <PageError kind="load" description={friendlyApiMessage(error.message)} />
+        <PageError kind="load" description={friendlyApiMessage(error)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState

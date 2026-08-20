@@ -19,6 +19,8 @@ import { usePlatformKpis } from "../use-platform";
 import { formatCurrency, formatPercent } from "@/presentation/formatters";
 import type { PlatformAnalyticsPeriod, PlatformRevenueTrendPoint } from "@hotel-erp/domain-types";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { SAAS_SUBSCRIPTION_STATUS_LABEL } from "@/presentation/status/status-registry";
+import { statusLabel } from "@/presentation/status/status-labels";
 
 const PERIOD_LABEL: Record<PlatformAnalyticsPeriod, string> = {
   "30d": "30 derniers jours",
@@ -93,7 +95,7 @@ export default function PlatformDashboardPage() {
       </div>
 
       {isLoading && <PageSpinner label="Chargement des indicateurs…" />}
-      {error && <PageError kind="load" description={friendlyApiMessage(error.message)} />}
+      {error && <PageError kind="load" description={friendlyApiMessage(error)} />}
 
       {!isLoading && !error && data && (
         <>
@@ -200,7 +202,7 @@ export default function PlatformDashboardPage() {
                 <ul className="space-y-2">
                   {data.subscriptions.by_status.map((s) => (
                     <li key={s.status} className="flex items-center justify-between">
-                      <Badge variant={STATUS_BADGE[s.status] ?? "muted"}>{s.status}</Badge>
+                      <Badge variant={STATUS_BADGE[s.status] ?? "muted"}>{statusLabel(SAAS_SUBSCRIPTION_STATUS_LABEL, s.status)}</Badge>
                       <span className="font-mono text-sm tabular-nums text-ink-900">{s.count}</span>
                     </li>
                   ))}
@@ -217,7 +219,7 @@ export default function PlatformDashboardPage() {
                 <ul className="space-y-2">
                   {data.establishments.by_status.map((s) => (
                     <li key={s.status} className="flex items-center justify-between">
-                      <Badge variant={STATUS_BADGE[s.status] ?? "muted"}>{s.status}</Badge>
+                      <Badge variant={STATUS_BADGE[s.status] ?? "muted"}>{statusLabel(SAAS_SUBSCRIPTION_STATUS_LABEL, s.status)}</Badge>
                       <span className="font-mono text-sm tabular-nums text-ink-900">{s.count}</span>
                     </li>
                   ))}

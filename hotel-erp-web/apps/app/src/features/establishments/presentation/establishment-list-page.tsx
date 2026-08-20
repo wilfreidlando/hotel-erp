@@ -221,7 +221,7 @@ export function EstablishmentListPage() {
 
       {isLoading && <PageSpinner label="Chargement des établissements…" />}
       {error && (
-        <PageError kind="load" description={friendlyApiMessage(error.message)} />
+        <PageError kind="load" description={friendlyApiMessage(error)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState

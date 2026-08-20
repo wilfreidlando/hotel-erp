@@ -2,41 +2,26 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Api\V1\Billing\BillingController;
-use App\Http\Controllers\Api\V1\Configuration\CurrencyController;
-use App\Http\Controllers\Api\V1\Configuration\DocumentTemplateController;
-use App\Http\Controllers\Api\V1\Configuration\EmailTemplateController;
-use App\Http\Controllers\Api\V1\Configuration\RatePeriodController;
-use App\Http\Controllers\Api\V1\Configuration\RoleThresholdController;
-use App\Http\Controllers\Api\V1\Configuration\SmsTemplateController;
-use App\Http\Controllers\Api\V1\Configuration\TaxController;
-use App\Http\Controllers\Api\V1\Configuration\WorkflowController;
 use App\Http\Controllers\Api\V1\Establishment\BrandController;
 use App\Http\Controllers\Api\V1\Establishment\DepartmentController;
 use App\Http\Controllers\Api\V1\Establishment\EstablishmentController;
 use App\Http\Controllers\Api\V1\Establishment\GroupController;
+use App\Http\Controllers\Api\V1\Establishment\Structure\StructureController;
 use App\Http\Controllers\Api\V1\Establishment\TerminalController;
 use App\Http\Controllers\Api\V1\Establishment\UserEstablishmentController;
+use App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController;
+use App\Http\Controllers\Api\V1\Identity\AuditLogController;
 use App\Http\Controllers\Api\V1\Identity\AuthController;
 use App\Http\Controllers\Api\V1\Identity\InvitationController;
 use App\Http\Controllers\Api\V1\Identity\RoleController;
 use App\Http\Controllers\Api\V1\Identity\SessionController;
 use App\Http\Controllers\Api\V1\Identity\UserController;
-use App\Http\Controllers\Api\V1\Integration\IntegrationController;
-use App\Http\Controllers\Api\V1\Pos\PosController;
-use App\Http\Controllers\Api\V1\Rate\RatePlanController;
-use App\Http\Controllers\Api\V1\ReservationController;
-use App\Http\Controllers\Api\V1\RoomCategoryController;
+use App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController;
 use App\Http\Controllers\Api\V1\RoomController;
-use App\Http\Controllers\Api\V1\Sync\SyncRoomsController;
-use App\Http\Controllers\Api\V1\RoomCategoryEquipmentController;
-use App\Http\Controllers\Api\V1\RoomCategoryPhotoController;
-use App\Http\Controllers\Api\V1\Services\MinibarController;
-use App\Http\Controllers\Api\V1\Services\RoomServiceController;
-use App\Http\Controllers\Api\V1\Services\SpaController;
-use App\Http\Controllers\Api\V1\Inventory\InventoryController;
-use App\Http\Controllers\Api\V1\Purchasing\PurchasingController;
+use App\Http\Controllers\Api\V1\Subscription\PlanController;
+use App\Http\Controllers\Api\V1\Subscription\SubscriptionController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 /*
 |--------------------------------------------------------------------------
@@ -152,15 +137,15 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         // assignment flow (operator picks a floor, the room rack only
         // shows rooms on that floor).
         Route::middleware(['auth:sanctum'])->prefix('{establishmentId}/structure')->group(function (): void {
-            Route::get('buildings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listBuildings']);
-            Route::post('buildings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createBuilding']);
-            Route::patch('buildings/{id}', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'updateBuilding']);
-            Route::delete('buildings/{id}', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'deleteBuilding']);
-            Route::get('buildings/{buildingId}/wings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listWings']);
-            Route::post('buildings/{buildingId}/wings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createWing']);
-            Route::get('buildings/{buildingId}/floors', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listFloors']);
-            Route::post('buildings/{buildingId}/floors', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createFloor']);
-            Route::get('cartography', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'cartography']);
+            Route::get('buildings', [StructureController::class, 'listBuildings']);
+            Route::post('buildings', [StructureController::class, 'createBuilding']);
+            Route::patch('buildings/{id}', [StructureController::class, 'updateBuilding']);
+            Route::delete('buildings/{id}', [StructureController::class, 'deleteBuilding']);
+            Route::get('buildings/{buildingId}/wings', [StructureController::class, 'listWings']);
+            Route::post('buildings/{buildingId}/wings', [StructureController::class, 'createWing']);
+            Route::get('buildings/{buildingId}/floors', [StructureController::class, 'listFloors']);
+            Route::post('buildings/{buildingId}/floors', [StructureController::class, 'createFloor']);
+            Route::get('cartography', [StructureController::class, 'cartography']);
         });
     });
 
@@ -183,28 +168,28 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
 
     // Module 15 — Housekeeping tasks (planning + tracking)
     Route::prefix('housekeeping-tasks')->group(function (): void {
-        Route::get('/', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'index']);
-        Route::post('/', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'store']);
-        Route::post('generate-daily', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'generateDaily']);
-        Route::get('{id}', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'show']);
-        Route::post('{id}/start', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'start']);
-        Route::post('{id}/complete', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'complete']);
-        Route::post('{id}/inspect', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'inspect']);
-        Route::post('{id}/reject', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'reject']);
-        Route::post('{id}/reassign', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'reassign']);
-        Route::post('{id}/signal-anomaly', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'signalAnomaly']);
-        Route::post('{id}/cancel', [\App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController::class, 'cancel']);
+        Route::get('/', [HousekeepingTaskController::class, 'index']);
+        Route::post('/', [HousekeepingTaskController::class, 'store']);
+        Route::post('generate-daily', [HousekeepingTaskController::class, 'generateDaily']);
+        Route::get('{id}', [HousekeepingTaskController::class, 'show']);
+        Route::post('{id}/start', [HousekeepingTaskController::class, 'start']);
+        Route::post('{id}/complete', [HousekeepingTaskController::class, 'complete']);
+        Route::post('{id}/inspect', [HousekeepingTaskController::class, 'inspect']);
+        Route::post('{id}/reject', [HousekeepingTaskController::class, 'reject']);
+        Route::post('{id}/reassign', [HousekeepingTaskController::class, 'reassign']);
+        Route::post('{id}/signal-anomaly', [HousekeepingTaskController::class, 'signalAnomaly']);
+        Route::post('{id}/cancel', [HousekeepingTaskController::class, 'cancel']);
     });
 
     // Module 16 — Maintenance tickets (full state machine)
     Route::prefix('maintenance-tickets')->group(function (): void {
-        Route::get('/', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'index']);
-        Route::post('/', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'store']);
-        Route::get('{id}', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'show']);
-        Route::post('{id}/start', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'start']);
-        Route::post('{id}/resolve', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'resolve']);
-        Route::post('{id}/cancel', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'cancel']);
-        Route::post('{id}/close', [\App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController::class, 'close']);
+        Route::get('/', [MaintenanceTicketController::class, 'index']);
+        Route::post('/', [MaintenanceTicketController::class, 'store']);
+        Route::get('{id}', [MaintenanceTicketController::class, 'show']);
+        Route::post('{id}/start', [MaintenanceTicketController::class, 'start']);
+        Route::post('{id}/resolve', [MaintenanceTicketController::class, 'resolve']);
+        Route::post('{id}/cancel', [MaintenanceTicketController::class, 'cancel']);
+        Route::post('{id}/close', [MaintenanceTicketController::class, 'close']);
     });
 
     // Module 4 — Administration & Sécurité des accès
@@ -248,7 +233,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
     // establishment admins are SQL-scoped to their establishment via
     // the X-Establishment-Id header.
     Route::prefix('audit-logs')->group(function (): void {
-        Route::get('/', [\App\Http\Controllers\Api\V1\Identity\AuditLogController::class, 'index']);
+        Route::get('/', [AuditLogController::class, 'index']);
     });
 });
 
@@ -285,7 +270,7 @@ Route::middleware(['auth:sanctum'])->prefix('auth')->group(function (): void {
 Route::get('/health', fn () => response()->json([
     'data' => ['status' => 'ok', 'service' => 'hotel-erp-api'],
     'meta' => [
-        'request_id' => request()->headers->get('X-Request-Id', (string) \Illuminate\Support\Str::ulid()),
+        'request_id' => request()->headers->get('X-Request-Id', (string) Str::ulid()),
         'server_time' => now()->toIso8601String(),
     ],
 ]));
@@ -303,22 +288,33 @@ Route::prefix('subscription')->group(function (): void {
     // applicative de la FormRequest s'appliquait, aucune défense en
     // profondeur. Le commentaire d'origine (« super admin only »)
     // n'était donc pas appliqué par le routeur.
-    Route::get('plans', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'index']);
-    Route::get('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'show']);
+    Route::get('plans', [PlanController::class, 'index']);
+    Route::get('plans/{id}', [PlanController::class, 'show']);
 
     Route::middleware(['auth:sanctum', 'platform.admin'])->group(function (): void {
-        Route::post('plans', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'store']);
-        Route::patch('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'update']);
-        Route::delete('plans/{id}', [\App\Http\Controllers\Api\V1\Subscription\PlanController::class, 'destroy']);
+        Route::post('plans', [PlanController::class, 'store']);
+        Route::patch('plans/{id}', [PlanController::class, 'update']);
+        Route::delete('plans/{id}', [PlanController::class, 'destroy']);
     });
 
     Route::middleware(['auth:sanctum'])->group(function (): void {
-        Route::get('/', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'show']);
-        Route::post('/', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'subscribe']);
-        Route::post('change-plan', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'changePlan']);
-        Route::post('suspend', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'suspend']);
-        Route::post('reactivate', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'reactivate']);
-        Route::post('cancel', [\App\Http\Controllers\Api\V1\Subscription\SubscriptionController::class, 'cancel']);
+        Route::get('/', [SubscriptionController::class, 'show']);
+    });
+
+    // Mutations d'administration d'abonnement (souscrire, changer de
+    // plan, suspendre, réactiver, résilier) — `super admin` uniquement.
+    // M7-É11 (20 août 2026) : ce groupe de routes était jusqu'ici sous
+    // `auth:sanctum` seul, sans `platform.admin`. N'importe quel
+    // utilisateur authentifié — y compris un compte d'exploitation d'un
+    // établissement — pouvait désigner un `subscription_id` dans le corps
+    // et exécuter la mutation. Voir la fiche M07 pour le détail et la
+    // preuve (Chantier 19).
+    Route::middleware(['auth:sanctum', 'platform.admin'])->group(function (): void {
+        Route::post('/', [SubscriptionController::class, 'subscribe']);
+        Route::post('change-plan', [SubscriptionController::class, 'changePlan']);
+        Route::post('suspend', [SubscriptionController::class, 'suspend']);
+        Route::post('reactivate', [SubscriptionController::class, 'reactivate']);
+        Route::post('cancel', [SubscriptionController::class, 'cancel']);
     });
 });
 
@@ -346,6 +342,3 @@ Route::prefix('subscription')->group(function (): void {
 // consume (Module 8 Tarification, Module 9 Réservations, Module 30
 // Facturation). Plus document numbering, payment methods,
 // languages, public holidays.
-
-use App\Http\Controllers\Api\V1\Rate\PromoCodeController;
-use App\Http\Controllers\Api\V1\Rate\YieldRuleController;

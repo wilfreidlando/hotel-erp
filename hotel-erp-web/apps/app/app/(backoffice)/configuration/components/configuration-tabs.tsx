@@ -173,7 +173,7 @@ function PolicyDeleteButton({ policy }: { policy: Policy }) {
       <ConfirmDialog
         open={open}
         title="Supprimer cette politique ?"
-        description={`« ${policy.name} » (${policy.type}) sera retirée. Les contrats existants ne sont pas affectés.`}
+        description={`« ${policy.name} » (${POLICY_LABEL[policy.type] ?? policy.type}) sera retirée. Les contrats existants ne sont pas affectés.`}
         confirmLabel="Supprimer"
         variant="destructive"
         loading={del.isPending}

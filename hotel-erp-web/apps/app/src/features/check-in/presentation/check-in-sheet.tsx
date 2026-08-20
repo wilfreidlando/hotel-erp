@@ -12,6 +12,7 @@ import * as React from "react";
 import { Button } from "@/presentation/primitives";
 import { Modal } from "@/presentation/primitives/sheet";
 import { useCheckIn } from "./use-check-in-out";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 interface Room {
   id: string;
@@ -49,9 +50,7 @@ export function CheckInSheet({
       onSuccess?.(reservationId);
       onClose();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Erreur lors du check-in.",
-      );
+      setError(friendlyApiMessage(err, "le check-in"));
     }
   }, [roomId, checkIn, reservationId, onSuccess, onClose]);
 
@@ -76,7 +75,7 @@ export function CheckInSheet({
             )}
             {availableRooms.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.number} {r.status ? `(${r.status})` : null}
+                {r.number}
               </option>
             ))}
           </select>

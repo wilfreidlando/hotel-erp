@@ -9,6 +9,7 @@ import {
   Card, CardContent, PageHeader, Breadcrumbs, Button, Input,
 } from "@/presentation/primitives";
 import { BrandMark } from "@/presentation/branding/brand-mark";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { UtensilsCrossed, ArrowRight } from "lucide-react";
 import { useToast } from "@/presentation/primitives";
 
@@ -69,7 +70,7 @@ export function NewSalePage() {
       toast.success(`Vente ${data.number} ouverte.`);
       router.push(`/pos/sale/${data.id}`);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyApiMessage(e, "l'ouverture de la vente")),
   });
 
   return (

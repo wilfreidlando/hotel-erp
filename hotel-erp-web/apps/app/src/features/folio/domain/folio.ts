@@ -45,3 +45,24 @@ export function canPerformFolioAction(
 ): boolean {
   return availableFolioActions(status).includes(action);
 }
+
+/** Libellé métier d'une ligne de folio. */
+export const FOLIO_LINE_KIND_LABEL: Record<string, string> = {
+  ROOM: "Chambre",
+  FOOD_BEVERAGE: "Restaurant / Bar",
+  MINIBAR: "Minibar",
+  SPA: "Spa",
+  WELLNESS: "Bien-être",
+  CONFERENCE: "Salle de réunion",
+  EXTRA_BED: "Lit supplémentaire",
+  PET: "Animal",
+  CITY_TAX: "Taxe de séjour",
+  VAT: "TVA",
+  TOURISM_TAX: "Taxe de tourisme",
+  GESTURE_COMMERCIAL: "Gestes commerciaux",
+  PAYMENT: "Paiement",
+  REFUND: "Remboursement",
+  DEPOSIT: "Acompte",
+  ADJUSTMENT: "Ajustement",
+  TRANSFER: "Transfert",
+};

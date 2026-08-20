@@ -25,6 +25,7 @@ import {
 } from "./use-billing";
 import { formatCurrency } from "@/presentation/formatters";
 import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useEstablishmentId } from "@hotel-erp/state";
 import type { Invoice, InvoiceStatus, Receivable, CityLedgerAccount } from "@hotel-erp/domain-types";
 
@@ -200,8 +201,8 @@ function ReceivablesTab() {
   React.useEffect(() => {
     if (remind.isSuccess) toast.success("Relance envoyée.");
     if (writeOff.isSuccess) toast.success("Créance passée en perte.");
-    if (remind.isError && remind.error) toast.error(remind.error.message);
-    if (writeOff.isError && writeOff.error) toast.error(writeOff.error.message);
+    if (remind.isError && remind.error) toast.error(friendlyApiMessage(remind.error, "le rappel de facture"));
+    if (writeOff.isError && writeOff.error) toast.error(friendlyApiMessage(writeOff.error, "la passation en perte"));
   }, [remind.isSuccess, remind.isError, remind.error, writeOff.isSuccess, writeOff.isError, writeOff.error, toast]);
 
   if (isLoading) return <PageSpinner label="Chargement des créances…" />;

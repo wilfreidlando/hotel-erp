@@ -130,7 +130,7 @@ export function TerminalLayout({ children }: { children: React.ReactNode }) {
             isLoading={syncing}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
-            {syncing ? "Sync..." : "Sync"}
+            {syncing ? "Transmission en cours…" : "Transmettre"}
           </Button>
           <Button
             size="sm"

@@ -30,6 +30,7 @@ export interface CheckInInput {
 
 export interface CheckOutInput {
   idempotency_key?: string;
+  late_checkout_hours?: number;
   notes?: string;
   force?: boolean;
   satisfaction_score?: number;

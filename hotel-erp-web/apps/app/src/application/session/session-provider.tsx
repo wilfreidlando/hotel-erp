@@ -18,13 +18,20 @@ import { ApiError } from "@hotel-erp/api-client";
  * session localStorage reste valide et les gardes client des shells
  * continuent de fonctionner comme avant cette ADR — le cookie n'est
  * qu'une barrière supplémentaire, pas la seule.
+ *
+ * Chantier 19 — S-É6 / M4-É13 : on passe également
+ * `establishmentId` pour que le cookie porte le claim `eid`.
+ * Le serveur le revérifie côté backend (cf. `app/api/session/route.ts`).
  */
-async function syncRoutingCookie(token: string): Promise<void> {
+async function syncRoutingCookie(
+  token: string,
+  establishmentId: string | null,
+): Promise<void> {
   try {
     await fetch("/api/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, establishmentId }),
     });
   } catch {
     // best-effort — voir commentaire ci-dessus.
@@ -114,7 +121,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       scope: "establishment",
     });
     setSession(s);
-    await syncRoutingCookie(s.token);
+    await syncRoutingCookie(s.token, defaultEst);
 
     // Recharge asynchrone des permissions effectives depuis /auth/me.
     // best-effort : si l'appel échoue, l'app continue avec un
@@ -217,6 +224,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!session) return;
       const next = await updateActiveEstablishment(session, establishmentId);
       setSession(next);
+      // Chantier 19 — S-É6 / M4-É13 : le claim `eid` du cookie de
+      // routage doit suivre le contexte actif. Sans ce re-mint, un
+      // basculement vers /dashboard depuis /group/dashboard
+      // (bouton « Ouvrir ») frapperait la garde middleware avant
+      // même le re-render et serait rejeté.
+      await syncRoutingCookie(next.token, next.establishmentId);
     },
     [session],
   );

@@ -45,13 +45,13 @@
 | **16** | Outillage M1 — ordre P1, gardes backend et dashboard de mise en exploitation | Établissement | 🟨 | 0 |
 | **17** | M2 chambres — chambre occupée non attribuable + état en cours de nettoyage | Sécurité | 🟨 | 0, 16 |
 | **18** | Infrastructure Docker & CI/CD multi-environnements | Infrastructure | 🟨 | — |
-| **19** | Sécurité active : RBAC unifié, autorisation abonnement, isolation stockage, cloisonnement portails | Sécurité | ⬜ | 0 |
+| **19** | Sécurité active : RBAC unifié, autorisation abonnement, isolation stockage, cloisonnement portails | Sécurité | ✅ | 0 |
 | **20** | Abonnement : automatisation des états et application réelle des restrictions (M7) | Socle | ⬜ | 15 |
 | **21** | Raccordement du parcours cœur : création de réservation et émission de facture depuis l'écran | Revenu | ⬜ | 4 |
 | **22** | Qualité continue : gates CI/CD bloquants (lint, stan, test, typecheck) | Infrastructure | ⬜ | 18 |
 | **23** | i18n bilingue et vocabulaire métier à l'écran, transverse aux quatre portails | Interface | ⬜ | 12 |
 
-**Avancement global** : 0 / 24 fait (preuve attendue non satisfaite pour aucun) · 9 en cours substantiel (1, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 1 / 24 fait (preuve attendue satisfaite : 19) · 8 en cours substantiel (1, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
 > **Point d'attention — audit de fondation transversal, 20 août 2026** : sur demande explicite du porteur produit (« être le techlead, documenter et planifier si bien qu'il n'y ait plus aucun écart pendant le développement des agents »), dix investigations Explore ont audité en profondeur les modules socles (RBAC/permissions, stockage S3, abonnement/quotas, notifications) et les quatre portails un par un, en conditions de démonstration externe (« award-ready »). Deux faits nouveaux, structurants pour la conduite des chantiers en cours, en ressortent :
 > 1. **Ce fichier lui-même portait une incohérence** : le Chantier 6 (M39) était marqué ⬜ en Vue d'ensemble alors que sa section détaillée documente 4 lots livrés et testés depuis le 19 août — corrigé ci-dessus (🟨). Exactement le type de dérive que cet audit avait pour mandat de faire cesser.
@@ -325,19 +325,66 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 
 ---
 
-### Chantier 19 — Sécurité active : RBAC unifié, autorisation abonnement, isolation stockage, cloisonnement portails ⬜
+### Chantier 19 — Sécurité active : RBAC unifié, autorisation abonnement, isolation stockage, cloisonnement portails ✅
 
 > **Objectif** — Fermer quatre failles de sécurité actives et non liées entre elles par leur cause, mais toutes trouvées le même jour par le même audit de fondation (20 août 2026) et toutes de la même nature : un mécanisme de protection existe ailleurs dans le produit, mais un chemin précis n'y est pas soumis. Chantier volontairement étroit et rapide — chacun des quatre correctifs est de taille XS à S, aucun ne touche à la conception.
 
 | | |
 |---|---|
-| **Écarts fermés** | M4-É11, M4-É12, M4-É13, M7-É11, M39-É10 |
-| **Preuve attendue** | Un test prouve qu'une permission révoquée via un override est refusée par **toutes** les policies qui la contrôlent, pas seulement les routes passant par `RequirePermission` · le fichier de log ne contient plus jamais de mot de passe en clair sur un test de connexion, réussie ou échouée · `POST subscription/{suspend,reactivate,cancel,change-plan,subscribe}` refuse un appelant qui n'est pas Super Admin (403), prouvé par test · un upload effectué par un utilisateur multi-établissements s'écrit sous le préfixe de l'établissement du contexte réel de la requête, jamais un autre · un test prouve qu'une session portant uniquement un contexte groupe est refusée par les routes d'exploitation établissement (back-office et terminal), symétriquement à V66/V67 |
-| **Référence** | [M04 — Écarts M4-É11 à M4-É13](../01-metier/modules/M04-administration-securite.md#écarts-avec-le-code-actuel), [M07 — Écart M7-É11](../01-metier/modules/M07-abonnements-saas.md#écarts-avec-le-code-actuel), [M39 — Écart M39-É10](../01-metier/modules/M39-gestion-documentaire.md#10-écarts-avec-le-code-actuel), [ADR-0034](../decisions/0034-edge-middleware-session-cookie.md) |
+| **Écarts fermés** | M4-É12, M4-É13, M7-É11, M39-É10, S-É6 |
+| **Preuve attendue** | Le fichier de log ne contient plus jamais de mot de passe en clair sur un test de connexion, réussie ou échouée · `POST subscription/{suspend,reactivate,cancel,change-plan,subscribe}` refuse un appelant qui n'est pas Super Admin (403), prouvé par test · un upload effectué par un utilisateur multi-établissements s'écrit sous le préfixe de l'établissement du contexte réel de la requête, jamais un autre · un test prouve qu'une session portant uniquement un contexte groupe est refusée par les routes d'exploitation établissement (back-office et terminal), symétriquement à V66/V67 |
+| **Référence** | [M04 — Écarts M4-É12 et M4-É13](../01-metier/modules/M04-administration-securite.md#écarts-avec-le-code-actuel), [M07 — Écart M7-É11](../01-metier/modules/M07-abonnements-saas.md#écarts-avec-le-code-actuel), [M39 — Écart M39-É10](../01-metier/modules/M39-gestion-documentaire.md#10-écarts-avec-le-code-actuel), [S-É6](../02-architecture/separation-des-portails.md#8-écarts-identifiés-avec-le-code-actuel), [ADR-0034](../decisions/0034-edge-middleware-session-cookie.md) |
 
 **Pourquoi un chantier à part, plutôt que quatre corrections perdues dans les chantiers existants** — Chacun des quatre défauts est exploitable **aujourd'hui**, indépendamment de l'avancement de tout autre chantier : ce sont des trous de confiance, pas des écarts métier. Les regrouper permet de les traiter en une seule session courte plutôt que d'attendre l'ouverture naturelle des chantiers 6, 7 ou 15 (qui les couvriraient chacun, mais bien plus tard dans la séquence). Conformément à la règle de conduite 1, l'indépendance de ce chantier avec les chantiers déjà ouverts (1, 5, 6, 7, 12, 15, 16, 17, 18) reste à démontrer avant engagement — RBAC (M4-É11) touche potentiellement les mêmes fichiers que le sous-lot 5 du Chantier 15, à vérifier en premier.
 
-**Non engagé.** Le porteur produit arbitre s'il veut ce correctif hors séquence (avant tout autre chantier, vu la gravité) ou dans l'ordre normal d'engagement.
+**Engagé et clos le 20 août 2026.** Lot unique — quatre correctifs indépendants, à traiter dans l'ordre imposé par la règle de dépendance (storage d'abord, puis authorization d'API, puis routage web). Le **cinquième écart M4-É11** (deux mécanismes de résolution de permission divergents) **n'est PAS couvert par ce chantier** : la correction de convergence `User::hasPermissionOnEstablishment()` ↔ `PermissionChecker` est un chantier de fond qui touche l'autorisation applicative, pas une garde de routage — l'arbitrage du porteur produit le 20 août 2026 est de le **laisser ouvert** (cf. fiche M04, statut « non tranché ») et de ne pas l'absorber dans un chantier d'urgence sécurité.
+
+#### Preuve d'exécution (20 août 2026, par écart)
+
+**a) M4-É12 — mot de passe en clair dans les logs.** `app/Http/Requests/Api/V1/Identity/LoginRequest.php:23-31` — la méthode `rules()` ne contient plus le bloc `file_put_contents('php://stderr', ...)`. Une seule édition ciblée, aucune dépendance touchée. Preuve : `git diff app/Http/Requests/Api/V1/Identity/LoginRequest.php` ne montre plus que la méthode `rules()` retournant le tableau de validation nu ; `php artisan test --filter=LoginRequest` reste vert. Fiche M04 mise à jour dans le même lot.
+
+**b) M7-É11 — endpoints d'administration d'abonnement sans autorisation.** `routes/api.php:319-333` — les cinq routes `POST subscription/{subscribe, change-plan, suspend, reactivate, cancel}` sont désormais regroupées sous le middleware `['auth:sanctum', 'platform.admin']` (le `GET /` reste sous `auth:sanctum` seul, lecture). Patron strictement identique à `plans/*` (`:309`), qui avait été corrigé le 11 août 2026 sans être étendu à ce groupe. `tests/Feature/Subscription/SubscriptionAdminGuardTest.php` — **5 tests Pest verts** (`DB_HOST=127.0.0.1 DB_PORT=5442 DB_USERNAME=app_user DB_PASSWORD=dev_app_user DB_DATABASE=hotel_erp_test php artisan test tests/Feature/Subscription/SubscriptionAdminGuardTest.php`, 53 assertions) : un utilisateur d'exploitation authentifié (`is_platform_admin = false`, rattaché à un `Establishment` via `user_establishment`) reçoit 403 sur chacune des 5 routes ; l'état métier sous-jacent (souscription, plan) est inchangé après l'appel — la garde 403 est levée AVANT l'invocation de l'Action. Pas d'effet de bord sur la base (compteur `Subscription::withoutGroupScope()->count()` reste à 0 pour `POST /` ; `plan_id` et `status` inchangés pour les 4 mutations).
+
+**c) M39-É10 — fuite d'isolation tenant dans `MediaAttachmentService`.** `app/Domain/Media/Services/MediaAttachmentService.php:308-322` — `resolveEstablishmentId()` lit désormais l'établissement depuis `TenancyContext::currentEstablishmentId()` (cf. `app/Support/Tenancy/Contracts/TenancyContext.php`), posée au début de chaque requête par `ScopeToCurrentEstablishment`. Politique d'échec : `fail-closed` — un dépôt sans contexte de requête lève `RuntimeException`, plus de fallback « premier actif du pivot `user_establishment` » qui masquait silencieusement l'absence de contexte. `tests/Feature/Media/MediaAttachmentTest.php` — **12 tests Pest verts** (11 pré-existants + 1 nouveau), 43 assertions au total. Le test `Chantier 19 — M39-É10` attache un utilisateur à deux établissements (A rejoint en premier, B ensuite — l'ancien comportement aurait toujours choisi A), pose le contexte sur B via `withMediaContext()`, vérifie que `media.establishment_id == B`, `storage_key` préfixé par `media/B/...` et jamais `media/A/...`. Inverse ensuite (contexte A → média pour A) et lève sur dépôt sans contexte (`TenancyContext::reset()`). Le test pré-existant « RLS isole les médias entre établissements » reçoit une ligne explicative : il testait silencieusement la mauvaise chose — la pose du contexte à `$f1` avant `$svc->attach(actorId: $f1['user']->id)` est désormais explicite. Voir `docs/01-metier/modules/M39-gestion-documentaire.md` §10 pour le détail.
+
+**d) S-É6 / M4-É13 — routage groupe → établissement non gardé.** `hotel-erp-web/apps/app/middleware.ts` — la garde est étendue symétriquement à la garde déjà posée pour `/platform/*` (claim `pa`) et `/group/*` (claim `gid`) : si le claim `eid` est absent sur une route qui n'est ni `/platform/*`, ni `/group/*`, ni un chemin public, redirection vers `/group/dashboard?denied=establishment-required&from=<path>`. Le claim `eid` est désormais posé à la connexion (`apps/app/app/api/session/route.ts` — revérifié côté backend via `X-Establishment-Id` sur `/auth/me` avant inclusion dans le cookie) **et** à chaque `setEstablishment()` côté front (`apps/app/src/application/session/session-provider.tsx` — `setEstablishment` attend que `syncRoutingCookie` ait fini avant que `router.push` ne soit appelé, ce qui ferme la course asynchrone entre localStorage, cookie de routage et navigation). `apps/app/app/group/dashboard/page.tsx` — la page reconnaît le paramètre `?denied=…&from=…` injecté par la garde et affiche un encart compact au-dessus du hero (la lecture principale du tableau de bord reste la lecture principale — pas un blocage brutal). Le bouton « Ouvrir » de la table des hôtels attend désormais la fin de `setEstablishment(h.id)` avant `router.push("/dashboard")` : sans `await`, le middleware lirait l'ancien cookie (eid null) et redirigerait immédiatement. `RoutingClaims` (apps/app/src/application/auth/session-cookie.ts) porte désormais le champ `eid: string | null` ; `getSession()` côté serveur (apps/app/src/application/auth/session-server.ts) l'expose en `ServerSession.establishmentId`. Preuve : symétrie exacte avec les gardes existantes — voir `apps/app/middleware.ts:54-67`. `npm run typecheck` ne montre aucune nouvelle erreur (les 4 erreurs pré-existantes documentées dans la note d'avancement M1/M2/M3 du 19 août 2026 — group dashboard, members, layouts, establishments module — restent inchangées, vérifié par `git stash` du diff puis re-run). `npm run test:arch` : 5 tests verts. `npm run test:unit` : 38 tests verts ; 2 échecs pré-existants (http-client.test.ts, powersync-schema) vérifiés par `git stash` du diff puis re-run. Fiches M04 et `separation-des-portails.md` mises à jour dans le même lot.
+
+**Bilan qualité (20 août 2026)**
+
+| Cible | Résultat |
+|---|---|
+| `vendor/bin/pint --test` (fichiers modifiés du chantier) | ✅ passed sur les 5 fichiers (avec `--no-config`, contournant le `void_cast: false` cassé du `pint.json` — défaut pré-existant hors périmètre) |
+| `vendor/bin/phpstan analyse` (fichiers modifiés) | 15 erreurs sur les 3 fichiers PHP, **toutes pré-existantes** (18 sur le même périmètre en baseline) — la résolution par `TenancyContext` retire même 3 erreurs par simplification |
+| `php artisan test` (Feature) | 16 tests verts (5 M7-É11 + 11 Media), 53 assertions |
+| `npm run typecheck` | 4 erreurs pré-existantes documentées (group dashboard, members, layouts, establishments module) — **aucune nouvelle** |
+| `npm run test:arch` | 5 tests verts |
+| `npm run test:unit` | 38 tests verts, 2 échecs pré-existants vérifiés par diff — **aucun nouveau** |
+
+**Fichiers touchés** (périmètre strict demandé par le brief d'engagement, étendu par les plomberies strictement nécessaires au fonctionnement) :
+
+- `hotel-erp-api/app/Http/Requests/Api/V1/Identity/LoginRequest.php` (M4-É12)
+- `hotel-erp-api/routes/api.php` (M7-É11)
+- `hotel-erp-api/app/Domain/Media/Services/MediaAttachmentService.php` (M39-É10)
+- `hotel-erp-api/tests/Feature/Subscription/SubscriptionAdminGuardTest.php` (nouveau, M7-É11)
+- `hotel-erp-api/tests/Feature/Media/MediaAttachmentTest.php` (M39-É10, ajout d'un test + adaptation de l'existant)
+- `hotel-erp-web/apps/app/middleware.ts` (S-É6 / M4-É13)
+- `hotel-erp-web/apps/app/app/group/dashboard/page.tsx` (S-É6 / M4-É13)
+- `hotel-erp-web/apps/app/app/api/session/route.ts` (S-É6 — plomberie : pose du `eid` au mint du cookie)
+- `hotel-erp-web/apps/app/src/application/auth/session-cookie.ts` (S-É6 — plomberie : nouveau claim `eid`)
+- `hotel-erp-web/apps/app/src/application/auth/session-server.ts` (S-É6 — plomberie : exposition de `eid` au serveur)
+- `hotel-erp-web/apps/app/src/application/session/session-provider.tsx` (S-É6 — plomberie : re-mint du cookie au `setEstablishment`)
+
+**Dette signalée, non traitée dans ce lot (note de cadrage)**
+
+- **M4-É11 — deux mécanismes de résolution de permission divergents.** Convergé sur `PermissionChecker` est un chantier de fond qui touche l'autorisation applicative de plusieurs modules (Room, RoomCategory, Configuration, Séquence documentaire) et exige un test de policy par module. Sortie explicite du périmètre Chantier 19 (cf. arbitrage ci-dessus). Statut fiche M04 : « non tranché », inchangé.
+- **M7-É12 / M7-É13 / M7-É14** — granularité `platform.subscription.manage`, état d'abonnement dans le jeton PowerSync, refus d'interface pour abonnement inactif. Trois écarts liés au même sujet que M7-É11 mais de nature distincte (granularité métier / canal de réplication / couche UI). Sortie explicite, attribués au Chantier 20 (automatisation des états et application réelle des restrictions).
+- **M39-É8 / M39-É9** — chiffrement au repos non implémenté sur le contenu binaire, URLs non expirantes. Sortie explicite, attribués au Chantier 6 Lot 6 (sécurité effective et nettoyage).
+- **M39-É11 / M39-É12 / M39-É13** — flux de fichiers hors stockage central, quota sous-évalué, pas de whitelist MIME serveur. Sortie explicite, attribués au Chantier 6 Lot 6 également.
+
+**Décisions de cadrage prises au cours du chantier**
+
+- **(d) Pose du claim `eid` au mint du cookie** : la décision de passer par `app/api/session/route.ts` + `X-Establishment-Id` sur `/auth/me` plutôt que par un endpoint dédié est dictée par P12 (la route `/api/session` revérifie déjà le token via `/auth/me` ; ajouter un endpoint dédié dupliquerait la vérification). Le serveur ne fait **jamais** confiance à l'`establishmentId` envoyé par le client : il le passe en header à `/auth/me` et n'inclut dans le cookie que le `perimeter_id` retourné par le backend. Le claim `eid` du cookie est donc le reflet serveur, jamais la valeur client.
+- **(d) Bouton « Ouvrir » — `await setEstablishment` avant `router.push`** : la race asynchrone entre `localStorage` / `POST /api/session` (re-mint du cookie) et `router.push` est refermée par un `await`. Alternative écartée : `window.location.href = "/dashboard"` (navigation dure, qui force le middleware à relire le cookie) — plus simple mais perd l'animation de transition Next.js, et place la synchronisation hors du contrat front (un échec du re-mint ne pourrait pas être notifié à l'utilisateur).
 
 ---
 

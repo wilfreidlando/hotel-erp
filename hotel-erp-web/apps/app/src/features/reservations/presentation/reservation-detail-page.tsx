@@ -38,6 +38,7 @@ import { PageHeader } from "@/presentation/primitives/page-header";
 import { useReservation } from "@/features/reservations/presentation/use-reservations";
 import { AuditTimeline } from "@/features/audit/presentation/audit-timeline";
 import { useFolioList, useFolio } from "@/features/folio/hooks";
+import { FOLIO_LINE_KIND_LABEL } from "@/features/folio/domain/folio";
 import { usePaymentList } from "@/features/billing/presentation/use-billing";
 import { useQuery } from "@tanstack/react-query";
 import { useSessionContext } from "@/application/session/session-provider";
@@ -79,7 +80,7 @@ export function ReservationDetailPage({ reservationId }: Props) {
   }
 
   const r = reservationQuery.data;
-  const nights = Math.max(
+  const nights = r.nights ?? Math.max(
     1,
     Math.round(
       (new Date(r.check_out_date).getTime() - new Date(r.check_in_date).getTime()) /
@@ -300,7 +301,7 @@ function FolioRecap({ folioId }: { folioId: string | undefined }) {
                   className="flex items-center justify-between border-b border-ink-100 pb-1"
                 >
                   <div className="flex items-center gap-2">
-                    <Badge variant="info">{line.kind}</Badge>
+                    <Badge variant="info">{FOLIO_LINE_KIND_LABEL[line.kind] ?? line.kind}</Badge>
                     <span className="text-ink-700">
                       {line.description ?? line.label}
                     </span>

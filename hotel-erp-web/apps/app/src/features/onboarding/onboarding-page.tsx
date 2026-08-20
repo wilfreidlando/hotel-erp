@@ -21,6 +21,7 @@ import {
   Spinner
 } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useEstablishmentId } from "@hotel-erp/state";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
@@ -242,7 +243,7 @@ function Step1Rooms({
       setCreatedCategory(cat);
       toast.success(`Catégorie « ${cat.name} » créée.`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur.");
+      toast.error(friendlyApiMessage(e, "la création de la catégorie"));
     }
   });
 
@@ -263,7 +264,7 @@ function Step1Rooms({
         });
         ok++;
       } catch (e) {
-        toast.error(`Chambre ${number} : ${e instanceof Error ? e.message : "erreur"}`);
+        toast.error(`Chambre ${number} : ${friendlyApiMessage(e, "la création de la chambre")}`);
       }
     }
     if (ok > 0) {
@@ -442,7 +443,7 @@ function Step2Rate({
       toast.success("Plan tarifaire créé.");
       onComplete();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur.");
+      toast.error(friendlyApiMessage(e, "la création du plan tarifaire"));
     }
   });
 
@@ -571,7 +572,7 @@ function Step3Team({
       toast.success(`Invitation envoyée à ${values.email}.`);
       onComplete();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur.");
+      toast.error(friendlyApiMessage(e, "l'envoi de l'invitation"));
     }
   });
 

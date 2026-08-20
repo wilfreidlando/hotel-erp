@@ -6,6 +6,7 @@ namespace App\Domain\Media\Services;
 
 use App\Domain\Document\Services\DocumentStorageService;
 use App\Domain\Media\Models\MediaAttachment;
+use App\Support\Tenancy\Contracts\TenancyContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -273,27 +274,48 @@ final class MediaAttachmentService
     }
 
     /**
-     * Résolution de l'establishment_id à partir de l'utilisateur
-     * authentifié. L'utilisateur doit avoir au moins un rattachement
-     * actif. Le médium est par construction isolé par établissement.
+     * Résolution de l'establishment_id.
+     *
+     * Source de vérité : {@see TenancyContext},
+     * posée au début de chaque requête par `ScopeToCurrentEstablishment`
+     * (et, côté back-office, par le header `X-Establishment-Id`).
+     *
+     * Chantier 19 — M39-É10 (20 août 2026) : la résolution précédente
+     * — « premier établissement actif de l'utilisateur, trié par
+     * `joined_at` » — contournait le cloisonnement dès qu'un utilisateur
+     * était rattaché à plusieurs établissements : un dépôt effectué
+     * depuis le contexte B pouvait s'écrire sous le préfixe S3 et la
+     * métadonnée `establishment_id` de l'établissement A. Source de la
+     * fuite d'isolation sur le chemin nominal du module central
+     * lui-même — donc plus grave qu'un contournement externe, car elle
+     * touche l'infrastructure censée garantir l'isolation à tous les
+     * modules qui l'utilisent.
+     *
+     * Politique d'échec : `fail-closed`. Un dépôt sans contexte
+     * d'établissement lève une exception — il n'y a plus de fallback
+     * "premier actif" qui masquerait silencieusement l'absence de
+     * contexte. Le contrôle RBAC finira la résolution (vérification
+     * que l'utilisateur a effectivement accès à cet établissement),
+     * mais la résolution initiale du contexte est désormais non
+     * négociable : c'est la requête qui le porte, pas l'utilisateur.
+     *
+     * Le paramètre `$actorId` est conservé pour la traçabilité (cf.
+     * colonne `created_by` de `media_attachments`) et pour permettre
+     * un futur croisement explicite « l'acteur a-t-il le droit
+     * d'écrire dans l'établissement du contexte ? » — mais il n'est
+     * plus utilisé pour dériver l'établissement.
      */
     private function resolveEstablishmentId(string $actorId): string
     {
-        $row = DB::table('users')
-            ->where('id', $actorId)
-            ->first();
-        if (! $row) {
-            throw new \RuntimeException('MediaAttachment: utilisateur introuvable.');
-        }
-        // L'user peut avoir plusieurs établissements. On prend le
-        // premier actif — le contrôle RBAC finira la résolution.
-        $establishmentId = DB::table('user_establishment')
-            ->where('user_id', $actorId)
-            ->where('active', true)
-            ->orderBy('joined_at')
-            ->value('establishment_id');
-        if (! $establishmentId) {
-            throw new \RuntimeException('MediaAttachment: aucun établissement actif pour cet utilisateur.');
+        /** @var TenancyContext $context */
+        $context = app(TenancyContext::class);
+        $establishmentId = $context->currentEstablishmentId();
+
+        if (! is_string($establishmentId) || $establishmentId === '') {
+            throw new \RuntimeException(
+                'MediaAttachment: aucun établissement dans le contexte de la requête. '
+                .'ScopeToCurrentEstablishment doit tourner avant tout dépôt.'
+            );
         }
 
         return $establishmentId;

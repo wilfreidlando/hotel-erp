@@ -173,7 +173,7 @@ export function PlatformPlansPage() {
               header: "Statut",
               cell: (p) => (
                 <Badge variant={p.status === "active" ? "success" : "muted"}>
-                  {p.status === "active" ? "Actif" : p.status}
+                  {p.status === "active" ? "En vigueur" : "Archivé"}
                 </Badge>
               ),
             },

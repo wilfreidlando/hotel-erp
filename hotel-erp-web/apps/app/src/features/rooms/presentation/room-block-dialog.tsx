@@ -38,6 +38,7 @@ import { blockRoomSchema } from "../schemas/room.schema";
 import { isRoomAssignable } from "@/features/room/domain/room";
 import { ROOM_STATUS_LABEL } from "@/presentation/status/status-registry";
 import { cn } from "@hotel-erp/utils";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { Room, RoomStatus } from "@hotel-erp/domain-types";
 
 type FormValues = z.infer<typeof blockRoomSchema>;
@@ -88,7 +89,7 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
       toast.success(`Chambre ${room.number} bloquée.`);
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur lors du blocage.");
+      toast.error(friendlyApiMessage(e, "le blocage de la chambre"));
     }
   });
 
@@ -101,7 +102,7 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
       toast.success(`Chambre ${room.number} libérée.`);
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur lors de la libération.");
+      toast.error(friendlyApiMessage(e, "la libération de la chambre"));
     }
   };
 

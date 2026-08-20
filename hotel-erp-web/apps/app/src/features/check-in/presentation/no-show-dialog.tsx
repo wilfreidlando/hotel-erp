@@ -29,6 +29,7 @@ import {
 } from "@/presentation/primitives";
 import { useMarkNoShow } from "./use-check-in-out";
 import { noShowSchema } from "../schemas/check-in.schema";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 type NoShowValues = z.infer<typeof noShowSchema>;
 
@@ -64,7 +65,7 @@ export function NoShowDialog({
       reset({ reason: "" });
       onSuccess();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur lors du no-show.");
+      toast.error(friendlyApiMessage(e, "le marquage no-show"));
     }
   });
 
@@ -74,9 +75,9 @@ export function NoShowDialog({
         <div className="px-6 pt-4">
           <ModalDescription>
             La réservation <span className="font-mono">{reservationReference}</span>{" "}
-            sera marquée NO_SHOW et la chambre sera libérée. Une
-            pénalité sera appliquée au folio selon votre politique
-            NoShowPolicy.
+            sera marquée comme non présentée et la chambre sera libérée.
+            Une pénalité sera appliquée au compte du client selon la
+            politique de l'établissement.
           </ModalDescription>
         </div>
 

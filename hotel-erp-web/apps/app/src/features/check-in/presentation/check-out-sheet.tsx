@@ -28,7 +28,6 @@ import {
   CardHeader,
   CardBody,
   Badge,
-  EmptyState,
 } from "@/presentation/primitives";
 import { Modal } from "@/presentation/primitives/sheet";
 import { useCheckOut } from "./use-check-in-out";
@@ -36,13 +35,13 @@ import { PaymentDialog } from "./payment-dialog";
 import { useFolio } from "@/features/folio/hooks";
 import type { UUID } from "@hotel-erp/domain-types";
 import { formatCurrency } from "@/presentation/formatters";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 interface CheckOutSheetProps {
   reservationId: string;
   folioId?: UUID;
   outstandingBalance?: string;
   currency?: string;
-  nightlyRate?: string;
   /** Standard check-out hour (24h). Default 11 = 11:00 AM. */
   standardCheckoutHour?: number;
   onClose: () => void;
@@ -54,7 +53,6 @@ export function CheckOutSheet({
   folioId,
   outstandingBalance,
   currency = "EUR",
-  nightlyRate,
   standardCheckoutHour = 11,
   onClose,
   onSuccess,
@@ -73,60 +71,63 @@ export function CheckOutSheet({
   const effectiveCurrency = folioQuery.data?.data?.currency ?? currency;
   const hasOutstanding = balanceCents > 0;
 
-  // F2-T4 — early/late fee preview.
-  const lateFeeCents = React.useMemo(() => {
-    if (!nightlyRate) return 0;
-    const hourlyRateCents = Math.round((parseFloat(nightlyRate) * 100) / 24);
-    const currentHour = new Date().getHours();
-    if (currentHour <= standardCheckoutHour) return 0;
-    const hoursLate = currentHour - standardCheckoutHour;
-    // Same approximation as backend EarlyLatePolicy.computeLateCheckoutFeeCents
-    return hoursLate * hourlyRateCents;
-  }, [nightlyRate, standardCheckoutHour]);
+  // F2-T4 — late check-out fee. M9 (D-071) : le supplément n'existe QUE
+  // si l'opérateur saisit une quantité. Aucune dérivation automatique
+  // (ni heure courante, ni heure de départ) — sans quantité saisie,
+  // le backend ne calcule aucune charge.
+  const [lateCheckoutHours, setLateCheckoutHours] = React.useState(0);
 
   const submit = React.useCallback(async () => {
     setError(null);
     try {
-      await checkOut.mutateAsync({});
+      await checkOut.mutateAsync({ late_checkout_hours: lateCheckoutHours });
       onSuccess?.(reservationId);
       onClose();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Erreur lors du check-out.",
-      );
+      setError(friendlyApiMessage(err, "le check-out"));
     }
-  }, [checkOut, reservationId, onSuccess, onClose]);
+  }, [checkOut, reservationId, onSuccess, onClose, lateCheckoutHours]);
 
   return (
     <>
       <Modal title="Check-out" onClose={onClose}>
         <div className="space-y-4">
           <p className="text-sm text-ink-700">
-            Confirmez le départ du client. La chambre passera en
-            VACANT_DIRTY (à nettoyer) et le folio sera soldé.
+            Confirmez le départ du client. La chambre sera signalée comme
+            à nettoyer et les consommations du séjour seront facturées.
           </p>
 
-          {/* F2-T4 — late check-out fee preview */}
-          {lateFeeCents > 0 && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
-              <p className="text-xs uppercase tracking-wider text-amber-700">
-                Supplément late check-out
-              </p>
-              <p className="mt-1 font-mono text-sm tabular-nums text-amber-900">
-                +{formatCurrency(lateFeeCents / 100, effectiveCurrency)}
-              </p>
-              <p className="mt-1 text-xs text-amber-700">
-                Départ après {standardCheckoutHour}h00 — facturation par heure
-                selon votre EarlyLatePolicy.
-              </p>
-            </div>
-          )}
+          {/* F2-T4 — late check-out fee: operator-entered quantity (M9, D-071) */}
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
+            <p className="text-xs uppercase tracking-wider text-amber-700">
+              Libération tardive
+            </p>
+            <p className="mt-1 text-xs text-amber-700">
+              Si le client libère la chambre après l'heure prévue
+              ({standardCheckoutHour}h00), indiquez le nombre d'heures
+              supplémentaires à facturer. Sans indication, aucun
+              supplément n'est appliqué.
+            </p>
+            <input
+              type="number"
+              min={0}
+              max={48}
+              value={lateCheckoutHours === 0 ? "" : lateCheckoutHours}
+              placeholder="Heures supplémentaires"
+              onChange={(e) =>
+                setLateCheckoutHours(
+                  Math.max(0, Math.min(48, Number(e.target.value) || 0)),
+                )
+              }
+              className="mt-2 w-full rounded-md border border-amber-300 bg-white px-3 py-2 text-sm text-ink-900"
+            />
+          </div>
 
           {/* Folio summary — opens PaymentDialog instead of inline form */}
           <Card>
             <CardHeader>
               <p className="text-xs uppercase tracking-wider text-ink-500">
-                Solde folio
+                Compte client
               </p>
               <p className="mt-1 font-mono text-lg tabular-nums text-ink-900">
                 {formatCurrency(balanceCents / 100, effectiveCurrency)}
@@ -140,8 +141,8 @@ export function CheckOutSheet({
             {hasOutstanding && folioId && (
               <CardBody>
                 <p className="mb-3 text-xs text-ink-600">
-                  Le backend refusera la clôture tant que le solde n'est pas 0.
-                  Utilisez le bouton ci-dessous pour encaisser.
+                  Il reste un montant à régler sur le compte du client.
+                  Enregistrez le paiement avant de confirmer le départ.
                 </p>
                 <div className="flex justify-end">
                   <Button
@@ -170,7 +171,7 @@ export function CheckOutSheet({
               disabled={checkOut.isPending || hasOutstanding}
               title={
                 hasOutstanding
-                  ? "Le folio n'est pas soldé — enregistrez un paiement d'abord."
+                  ? "Réglez le montant restant avant de confirmer le départ."
                   : "Confirmer le check-out"
               }
             >

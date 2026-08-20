@@ -31,6 +31,8 @@ import {
 import { useCityLedgerList } from "@/features/billing/presentation/use-billing";
 import { useFolioList, useOpenFolio } from "@/features/folio/hooks";
 import { cn } from "@hotel-erp/utils";
+import { formatCurrency } from "@/presentation/formatters";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 const folioTypeSchema = z.object({
   folio_type: z.enum(["GUEST", "CITY", "PERSONAL", "GROUP"]),
@@ -93,12 +95,12 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
         city_ledger_account_id:
           values.folio_type === "CITY" ? values.city_ledger_account_id : null,
       });
-      toast.success(`Folio ${values.folio_type} ouvert.`);
+      toast.success(`Compte ${FOLIO_TYPE_LABEL[values.folio_type]} ouvert.`);
       onOpened?.(folio.id);
       foliosQuery.refetch?.();
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur lors de l'ouverture du folio.");
+      toast.error(friendlyApiMessage(e, "l'ouverture du compte"));
     }
   });
 
@@ -107,18 +109,18 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
       <form onSubmit={onSubmit} className="space-y-4 px-6 py-4">
         <header className="border-b border-ink-100 pb-4">
           <h2 className="font-display text-lg text-ink-900">
-            Ouvrir un folio supplémentaire
+            Ouvrir un compte supplémentaire
           </h2>
           <p className="text-xs text-ink-500">
-            Multi-folios par réservation (DCD Module 14) — corporate,
-            groupe, accompagnant.
+            Pour fractionner les frais du séjour : compte d'entreprise,
+            groupe ou d'un accompagnant.
           </p>
         </header>
 
         {existingFolios.length > 0 && (
           <div className="rounded-md border border-ink-200 bg-canvas-subtle p-3">
             <p className="text-xs uppercase tracking-wider text-ink-500">
-              Folios existants ({existingFolios.length})
+              Comptes existants ({existingFolios.length})
             </p>
             <ul className="mt-2 space-y-1">
               {existingFolios.map((f) => (
@@ -127,8 +129,8 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
                   className="flex items-center justify-between text-sm"
                 >
                   <span>{FOLIO_TYPE_LABEL[f.folio_type]}</span>
-                  <span className="font-mono text-xs tabular-nums text-ink-700">
-                    {(f.balance_cents / 100).toFixed(2)} {f.currency}
+                  <span className="tabular-nums text-ink-700">
+                    {formatCurrency(f.balance_cents / 100, f.currency)}
                   </span>
                 </li>
               ))}
@@ -138,7 +140,7 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
 
         <label className="block">
           <span className="text-xs uppercase tracking-wider text-ink-500">
-            Type de folio
+            Type de compte
           </span>
           <Select
             {...register("folio_type")}
@@ -161,7 +163,7 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
         {folioType === "CITY" && (
           <label className="block">
             <span className="text-xs uppercase tracking-wider text-ink-500">
-              Compte city ledger
+              Compte d'entreprise
             </span>
             <Select
               {...register("city_ledger_account_id")}
@@ -183,8 +185,8 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
               </p>
             )}
             <p className="mt-1 text-xs text-ink-500">
-              Requis pour un folio CITY (les charges seront facturées à
-              l'entreprise plutôt qu'au client).
+              Requis pour un compte d'entreprise (les frais seront
+              facturés à l'entreprise plutôt qu'au client).
             </p>
           </label>
         )}
@@ -193,9 +195,8 @@ export function FolioTypeSelector({ reservationId, open, onClose, onOpened }: Pr
         {folioType &&
           existingFolios.some((f) => f.folio_type === folioType) && (
             <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-              Un folio {FOLIO_TYPE_LABEL[folioType]} existe déjà pour cette
-              réservation. Le backend le retournera sans en créer un
-              nouveau.
+              Un compte {FOLIO_TYPE_LABEL[folioType]} existe déjà pour cette
+              réservation. Il sera réutilisé tel quel.
             </div>
           )}
 

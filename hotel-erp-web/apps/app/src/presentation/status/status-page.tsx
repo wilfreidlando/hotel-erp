@@ -73,7 +73,7 @@ export function StatusPage() {
     <div className="mx-auto max-w-3xl space-y-6 p-6">
       <PageHeader
         title="Statut de la plateforme"
-        subtitle="Transparence opérationnelle (ADR-0024)"
+        subtitle="État des services en temps réel"
       />
 
       <Card>
@@ -86,62 +86,20 @@ export function StatusPage() {
           ) : health ? (
             <div className="space-y-3">
               <ServiceRow
-                name="API"
+                name="Accès au système"
                 status={health.status}
-                detail={`version ${health.version}`}
+                detail={`Version ${health.version}`}
               />
               <ServiceRow
-                name="Reverb (real-time)"
+                name="Notifications en temps réel"
                 status={health.reverb === "ok" ? "ok" : "degraded"}
-                detail="WebSocket temps réel"
               />
               <ServiceRow
-                name="PowerSync (offline)"
+                name="Disponibilité hors ligne"
                 status={health.powersync === "ok" ? "ok" : "degraded"}
-                detail="Sync offline-first"
               />
             </div>
           ) : null}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <h2 className="text-base font-semibold">Documentation</h2>
-        </CardHeader>
-        <CardBody>
-          <ul className="space-y-2 text-sm">
-            <li>
-              <a href="/docs/HF1-runtime-critical" className="text-sky-600 hover:underline">
-                HF1 — Runtime critical fixes
-              </a>
-            </li>
-            <li>
-              <a href="/docs/HF1bis-checkinout" className="text-sky-600 hover:underline">
-                HF1bis — Check-in/out transactionnel
-              </a>
-            </li>
-            <li>
-              <a href="/docs/M2-hotel-features" className="text-sky-600 hover:underline">
-                M2 — Fonctionnalités hôtelières (night audit, room charge, etc.)
-              </a>
-            </li>
-            <li>
-              <a href="/docs/F1-offline-first" className="text-sky-600 hover:underline">
-                F1 — Offline-first reception
-              </a>
-            </li>
-            <li>
-              <a href="/docs/F2-checkinout-complete" className="text-sky-600 hover:underline">
-                F2 — Check-in/out complet frontend
-              </a>
-            </li>
-            <li>
-              <a href="/docs/F3-folio-audit-survey" className="text-sky-600 hover:underline">
-                F3 — Folio + Audit + Satisfaction survey
-              </a>
-            </li>
-          </ul>
         </CardBody>
       </Card>
     </div>
@@ -163,13 +121,21 @@ function ServiceRow({
       : status === "degraded"
         ? "warning"
         : "danger";
+  const label =
+    status === "ok"
+      ? "Opérationnel"
+      : status === "degraded"
+        ? "Perturbé"
+        : status === "down"
+          ? "Indisponible"
+          : "Inconnu";
   return (
     <div className="flex items-center justify-between">
       <div>
         <p className="font-medium">{name}</p>
         {detail && <p className="text-xs text-ink-500">{detail}</p>}
       </div>
-      <Badge variant={variant as "success" | "warning" | "danger"}>{status}</Badge>
+      <Badge variant={variant as "success" | "warning" | "danger"}>{label}</Badge>
     </div>
   );
 }

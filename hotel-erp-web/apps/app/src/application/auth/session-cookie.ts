@@ -21,18 +21,36 @@ export interface RoutingClaims {
   pa: boolean;
   /** group_id, ou null */
   gid: string | null;
+  /**
+   * Établissement actif, ou null si la session ne porte pas de
+   * contexte d'exploitation. Source : `Session.establishmentId`
+   * (localStorage), transmise par `POST /api/session` à chaque
+   * connexion et à chaque `setEstablishment()`.
+   *
+   * Chantier 19 — S-É6 / M4-É13 (20 août 2026) : ce champ existe
+   * désormais parce que la garde de routage doit pouvoir distinguer
+   * une session « groupe seul » (gid set, eid null) — qui n'a
+   * aucun droit d'exploitation établissement — d'une session
+   * « groupe + établissement » (gid et eid set) — qui peut
+   * naviguer dans l'établissement ciblé depuis le portail groupe
+   * (cf. `app/group/dashboard/page.tsx`, bouton « Ouvrir »).
+   */
+  eid: string | null;
   /** Expiration, epoch secondes. */
   exp: number;
 }
 
-// Pas de champ `eid` (établissement actif) : le déterminer exigerait une
-// 4ᵉ copie de la règle de sélection par défaut, déjà dupliquée trois
-// fois dans le code (session-provider.tsx, session-server.ts, le
-// backend). Le garde back-office existant ne vérifie de toute façon que
-// la présence d'une session, jamais l'établissement — ce cookie n'a
-// donc pas besoin de le porter pour trancher P5 (cloisonnement de
-// portail). Si un besoin de portée établissement apparaît au niveau
-// middleware, il doit d'abord unifier cette règle à une seule source.
+// Note de cadrage — le commentaire précédent affirmait que la
+// détermination de l'établissement actif exigerait une 4ᵉ copie de
+// la règle de sélection. Le Chantier 19 lève cette hypothèse : la
+// règle de résolution reste **uniquement** dans
+// `session-provider.tsx::pickDefaultEstablishmentId()` et dans
+// `setEstablishment()` — c'est l'endroit où vit la décision
+// utilisateur (« sur quel établissement je veux travailler »), pas
+// dans le cookie. Le cookie ne porte que la **valeur** choisie.
+// Conséquence : aucune copie supplémentaire de la logique n'est
+// introduite. La garde middleware n'a plus qu'à vérifier la
+// présence du claim.
 
 function getSecret(): string {
   const secret = process.env.SESSION_COOKIE_SECRET;

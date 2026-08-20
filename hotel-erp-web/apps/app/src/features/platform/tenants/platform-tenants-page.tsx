@@ -15,6 +15,8 @@ import {
 import { usePlatformTenants } from "@/features/platform/use-platform";
 import type { PlatformTenant } from "@hotel-erp/domain-types";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { TENANT_STATUS_LABELS } from "@/presentation/status/status-labels";
+import { SAAS_SUBSCRIPTION_STATUS_LABEL } from "@/presentation/status/status-registry";
 
 const STATUS_VARIANT = {
   active: "success",
@@ -71,7 +73,7 @@ export default function PlatformTenantsPage() {
 
       {isLoading && <PageSpinner label="Chargement des établissements…" />}
       {error && (
-        <PageError kind="load" description={friendlyApiMessage(error.message)} />
+        <PageError kind="load" description={friendlyApiMessage(error)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
@@ -124,7 +126,7 @@ export default function PlatformTenantsPage() {
                 header: "Statut",
                 width: "120px",
                 cell: (t) => (
-                  <Badge variant={STATUS_VARIANT[t.status]}>{t.status}</Badge>
+                  <Badge variant={STATUS_VARIANT[t.status]}>{TENANT_STATUS_LABELS[t.status] ?? t.status}</Badge>
                 ),
               },
               {
@@ -138,7 +140,7 @@ export default function PlatformTenantsPage() {
                           SUB_STATUS_VARIANT[t.subscription_status]
                         }
                       >
-                        {t.subscription_status}
+                        {SAAS_SUBSCRIPTION_STATUS_LABEL[t.subscription_status] ?? t.subscription_status}
                       </Badge>
                       {t.subscription_plan_name && (
                         <p className="mt-0.5 text-[10px] text-ink-500">

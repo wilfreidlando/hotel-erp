@@ -6,6 +6,7 @@ import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { SignupArgs, SignupResult } from "@hotel-erp/api-client";
 
 /**
@@ -60,7 +61,7 @@ export function useSignup() {
         toast.error("Ce plan n'est pas disponible. Choisissez un autre plan.");
         return;
       }
-      toast.error(err.message || "Inscription impossible. Réessayez.");
+      toast.error(friendlyApiMessage(err, "l'inscription"));
     },
   });
 }

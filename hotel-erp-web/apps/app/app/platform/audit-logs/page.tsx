@@ -122,7 +122,7 @@ export default function PlatformAuditLogsPage() {
 
       {isLoading && <PageSpinner label="Chargement du journal…" />}
       {error && (
-        <PageError kind="load" description={friendlyApiMessage(error.message)} />
+        <PageError kind="load" description={friendlyApiMessage(error)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState

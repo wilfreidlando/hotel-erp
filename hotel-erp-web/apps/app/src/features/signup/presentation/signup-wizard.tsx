@@ -16,6 +16,7 @@ import {
   Spinner
 } from "@/presentation/primitives";
 import { useSignup } from "../use-signup";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { PublicPlan } from "@/application/marketing/public-plan";
 import { formatPrice } from "@/application/marketing/public-plan";
 
@@ -480,7 +481,7 @@ export function SignupWizard({ plans, defaultPlanCode }: SignupWizardProps) {
       },
       {
         onError: (err) => {
-          setApiError(err.message || "Inscription impossible. Réessayez.");
+          setApiError(friendlyApiMessage(err, "l'inscription"));
         },
       },
     );

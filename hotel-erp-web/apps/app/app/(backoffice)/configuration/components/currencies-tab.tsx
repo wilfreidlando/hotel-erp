@@ -30,6 +30,7 @@ import {
 } from "@/features/configuration/hooks";
 import type { Currency } from "@hotel-erp/domain-types";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { CURRENCY_STATUS_LABELS } from "@/presentation/status/status-labels";
 
 export function CurrenciesTab() {
   const { data, isLoading, error } = useCurrencyList();
@@ -66,7 +67,7 @@ export function CurrenciesTab() {
 
         {isLoading && <PageSpinner />}
         {error && (
-          <PageError kind="load" description={friendlyApiMessage(error.message)} />
+          <PageError kind="load" description={friendlyApiMessage(error)} />
         )}
         {!isLoading && items.length === 0 && (
           <EmptyState
@@ -118,7 +119,7 @@ export function CurrenciesTab() {
                     ) : c.status === "active" ? (
                       <Badge variant="success">Active</Badge>
                     ) : (
-                      <Badge variant="muted">{c.status}</Badge>
+                      <Badge variant="muted">{CURRENCY_STATUS_LABELS[c.status] ?? c.status}</Badge>
                     )}
                   </td>
                   <td className="px-3 py-3">

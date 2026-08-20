@@ -29,6 +29,7 @@ import {
   type UploadIdentityDocumentFormValues,
 } from "../schemas/documents.schema";
 import { useUploadIdentityDocument } from "../hooks";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 interface IdentityDocumentUploadProps {
   open: boolean;
@@ -103,7 +104,7 @@ export function IdentityDocumentUpload({
       onUploaded?.(doc.id);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de l'upload.");
+      setError(friendlyApiMessage(err, "l'ajout de la pièce d'identité"));
     }
   });
 

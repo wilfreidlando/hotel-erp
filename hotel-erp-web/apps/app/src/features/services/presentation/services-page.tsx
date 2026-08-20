@@ -33,6 +33,7 @@ import {
   SPA_BOOKING_STATUS_LABELS,
   CONFERENCE_BOOKING_STATUS_LABELS,
   EVENT_KIND_LABELS,
+  SERVICE_ORDER_STATUS_LABELS,
 } from "@/presentation/status/status-labels";
 
 export function ServicesPage() {
@@ -444,7 +445,7 @@ function ServiceOrderCard({ order, icon }: { order: ServiceOrder; icon: React.Re
           </p>
         </div>
         <Badge variant={order.status === "delivered" ? "success" : order.status === "cancelled" ? "muted" : "info"}>
-          {order.status}
+          {SERVICE_ORDER_STATUS_LABELS[order.status] ?? order.status}
         </Badge>
       </div>
       {order.room_number && (

@@ -9,6 +9,7 @@ import { z } from "zod";
 import { Hotel, ArrowRight, ShieldCheck, AlertCircle, KeyRound, ArrowLeft } from "lucide-react";
 import { Button, Input, Field, Card } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { Session } from "@hotel-erp/auth";
 
 /**
@@ -70,7 +71,7 @@ export default function LoginPage() {
       }
       router.replace(resolvePostLoginPath(result.session.user));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erreur inconnue");
+      setError(friendlyApiMessage(e, "la connexion"));
     } finally {
       setSubmitting(false);
     }
@@ -85,8 +86,8 @@ export default function LoginPage() {
       if (result.kind === "ok") {
         router.replace(resolvePostLoginPath(result.session.user));
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Code invalide");
+    } catch {
+      setError("Code invalide ou expiré. Vérifiez et réessayez.");
     } finally {
       setSubmitting(false);
     }

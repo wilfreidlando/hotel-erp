@@ -32,6 +32,7 @@ import {
   type SupportTicketPriority,
   type SupportTicketStatus,
 } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 /**
  * /platform/support — vendor support console (Sprint 6B-3).
@@ -129,7 +130,7 @@ export default function PlatformSupportPage() {
       {error && (
         <Card>
           <CardContent className="p-4 text-sm text-ruby-700">
-            {error.message}
+            {friendlyApiMessage(error, "le chargement des tickets")}
           </CardContent>
         </Card>
       )}

@@ -38,6 +38,7 @@ import {
 import { Modal } from "@/presentation/primitives/sheet";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useSessionContext } from "@/application/session/session-provider";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { createApiClient } from "@hotel-erp/auth";
 import { queryKeys } from "@hotel-erp/query";
 import {
@@ -211,7 +212,7 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
         onFullyPaid?.();
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur lors du paiement.");
+      toast.error(friendlyApiMessage(e, "le paiement"));
     }
   });
 

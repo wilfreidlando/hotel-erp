@@ -168,7 +168,7 @@ export default function ReceptionPage() {
   const departures = departuresQuery.data?.items ?? data?.today.departures ?? [];
 
   if (stateQuery.isLoading || arrivalsQuery.isLoading || departuresQuery.isLoading) {
-    return <PageSpinner label="Connexion au serveur…" />;
+    return <PageSpinner label="Chargement des informations…" />;
   }
 
   return (

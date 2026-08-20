@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -66,7 +67,7 @@ function DefaultFallback({ error, onRetry }: { error: Error; onRetry: () => void
           Une erreur inattendue est survenue
         </h1>
         <p className="mt-3 text-sm text-ink-500 leading-relaxed">
-          {error.message}
+          {friendlyApiMessage(error)}
         </p>
       </div>
       <Button onClick={onRetry} leftIcon={<RefreshCw className="h-4 w-4" />}>

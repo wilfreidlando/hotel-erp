@@ -16,6 +16,7 @@ import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   PageHeader, Button, Badge, Input, Select, DataTable, PageSpinner, useToast,
 } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
   Heart, Trash2, Plus, Award, Sparkles, ChevronRight, AlertCircle,
 } from "lucide-react";
@@ -81,7 +82,7 @@ export default function GuestDetailPage() {
       qc.invalidateQueries({ queryKey: ["guest-preferences", guestId] });
       toast.success("Préférence enregistrée.");
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => toast.error(friendlyApiMessage(err, "l'enregistrement de la préférence")),
   });
 
   const deletePref = useMutation({

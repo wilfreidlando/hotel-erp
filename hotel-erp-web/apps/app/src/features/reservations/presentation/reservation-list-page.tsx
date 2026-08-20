@@ -20,6 +20,7 @@ import {
 } from "@/presentation/primitives";
 import { useReservationList } from "./use-reservations";
 import { useMarkNoShow } from "@/features/check-in/presentation/use-check-in-out";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
 import { useFolioList } from "@/features/folio/hooks";
 import { CheckInSheet } from "@/features/check-in/presentation/check-in-sheet";
@@ -56,7 +57,7 @@ export function ReservationListPage() {
   const markNoShow = useMarkNoShowForAction();
 
   React.useEffect(() => {
-    if (error) toast.error(error.message);
+    if (error) toast.error(friendlyApiMessage(error, "le chargement des réservations"));
   }, [error, toast]);
 
   if (isLoading) return <PageSpinner label="Chargement des réservations…" />;

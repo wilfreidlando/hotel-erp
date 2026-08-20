@@ -65,7 +65,7 @@ export function PlatformRolesPage() {
 
       {isLoading && <PageSpinner label="Chargement des rôles…" />}
       {rolesError && (
-        <PageError kind="load" description={friendlyApiMessage(rolesError.message)} />
+        <PageError kind="load" description={friendlyApiMessage(rolesError)} />
       )}
       {!isLoading && !rolesError && items.length === 0 && (
         <EmptyState

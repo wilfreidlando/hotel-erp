@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Building2,
@@ -69,10 +69,21 @@ export default function GroupDashboardPage() {
 
 function GroupDashboardContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const t = useT();
-  const { session, hydrated } = useSessionContext();
+  const { session, hydrated, setEstablishment } = useSessionContext();
   const network = useNetworkStatus();
   const { data, isLoading, error, refetch, isFetching } = useGroupDashboard();
+
+  // Chantier 19 — S-É6 / M4-É13 (20 août 2026) : la garde middleware
+  // peut rediriger ici avec `?denied=establishment-required&from=…`
+  // quand une session groupe-pur tente une route d'exploitation
+  // établissement. On ne l'affiche pas en plein écran : le
+  // tableau de bord reste la lecture principale, l'encart
+  // « denied » est un bandeau compact au-dessus du hero.
+  const deniedFromEstablishment =
+    searchParams.get("denied") === "establishment-required";
+  const deniedFromPath = searchParams.get("from");
 
   if (!hydrated) {
     return <PageSpinner label={t("group.dashboard.loading")} />;
@@ -199,6 +210,22 @@ function GroupDashboardContent() {
 
   return (
     <div className="space-y-10">
+      {/* Chantier 19 — S-É6 : bandeau de refus explicite quand la
+          garde middleware a redirigé une session groupe-pur hors
+          d'une route d'exploitation. Pas un blocage brutal :
+          l'utilisateur voit pourquoi il a été ramené ici. */}
+      {deniedFromEstablishment ? (
+        <Notice
+          kind="denied"
+          title={t("group.dashboard.denied.title")}
+          description={
+            deniedFromPath
+              ? t("group.dashboard.denied.descriptionWithPath", { path: deniedFromPath })
+              : t("group.dashboard.denied.description")
+          }
+        />
+      ) : null}
+
       {/* Hero consolidé — la thèse du portail siège. */}
       <Hero
         groupName={data.group_name}
@@ -255,8 +282,15 @@ function GroupDashboardContent() {
                     key={h.id}
                     hotel={h}
                     isCurrent={h.id === session.establishmentId}
-                    onSwitch={() => {
-                      setActiveEstablishment(h.id);
+                    onSwitch={async () => {
+                      // Chantier 19 — S-É6 / M4-É13 : il faut
+                      // attendre que `setEstablishment` ait fini
+                      // (localStorage + cookie de routage re-minté)
+                      // AVANT `router.push`. Sinon, le middleware
+                      // lit l'ancien cookie (eid null) et redirige
+                      // immédiatement vers /group/dashboard avec
+                      // le paramètre `denied`.
+                      await setEstablishment(h.id);
                       router.push("/dashboard");
                     }}
                   />

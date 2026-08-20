@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Rate\Actions;
 
+use App\Domain\Establishment\Support\NightCalculator;
+use App\Domain\Establishment\Support\NightHoursResolver;
 use App\Domain\Rate\Actions\Inputs\CalculateRateInput;
 use App\Domain\Rate\Exceptions\InvalidRatePeriodException;
 use App\Domain\Rate\Exceptions\RatePlanNotFoundException;
@@ -35,6 +37,10 @@ use App\Domain\Support\BaseAction;
  */
 final class CalculateRateAction extends BaseAction
 {
+    public function __construct(
+        private readonly NightHoursResolver $nightHours,
+    ) {}
+
     /**
      * @return array<int,array{date:string,price:string,currency:string,source:string}>
      */
@@ -71,8 +77,16 @@ final class CalculateRateAction extends BaseAction
             ));
         }
 
-        // Length-of-stay restriction.
-        $nights = (int) $arrival->diff($departure)->days;
+        // Length-of-stay restriction — la nuitée est comptée selon
+        // les heures configurées de l'établissement du plan tarifaire
+        // (NightCalculator), pas la seule différence de dates.
+        $hours = $this->nightHours->resolve((string) $plan->establishment_id);
+        $nights = NightCalculator::count(
+            checkInDate: \Carbon\CarbonImmutable::parse($arrival->format('Y-m-d')),
+            checkOutDate: \Carbon\CarbonImmutable::parse($departure->format('Y-m-d')),
+            checkInTime: $hours['check_in_time'],
+            checkOutTime: $hours['check_out_time'],
+        );
         if (! $plan->acceptsLengthOfStay($nights)) {
             throw new InvalidRatePeriodException(sprintf(
                 "Stay of %d night(s) is outside the plan's length-of-stay window [%d..%d].",

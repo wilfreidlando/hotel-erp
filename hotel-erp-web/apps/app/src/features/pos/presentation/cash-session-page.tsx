@@ -12,6 +12,7 @@ import {
   Banknote, Power, Lock, Receipt, TrendingUp, CircleDollarSign,
 } from "lucide-react";
 import { formatCurrency, formatDateTime } from "@/presentation/formatters";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useToast } from "@/presentation/primitives";
 import type { CashSession as DomainCashSession, UUID } from "@hotel-erp/domain-types";
 
@@ -46,7 +47,7 @@ export function CashSessionPage() {
       qc.invalidateQueries({ queryKey: ["cash-session-current"] });
       toast.success("Session de caisse ouverte.");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyApiMessage(e, "l'ouverture de la session")),
   });
 
   const closeSession = useMutation({
@@ -61,7 +62,7 @@ export function CashSessionPage() {
       qc.invalidateQueries({ queryKey: ["cash-session-current"] });
       toast.success("Session clôturée.");
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyApiMessage(e, "la clôture de la session")),
   });
 
   return (

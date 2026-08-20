@@ -26,6 +26,7 @@ import { usePostFolioCharge } from "@/features/folio/hooks";
 import { postChargeSchema } from "../schemas/folio.schema";
 import { cn } from "@hotel-erp/utils";
 import type { UUID } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 type FormValues = z.infer<typeof postChargeSchema>;
 
@@ -77,10 +78,10 @@ export function PostChargeDialog({ folioId, open, onClose, postedByUserId }: Pro
   const onSubmit = handleSubmit(async (values) => {
     try {
       await postCharge.mutateAsync(values);
-      toast.success("Charge ajoutée au folio.");
+      toast.success("Dépense ajoutée au compte.");
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur lors de la charge.");
+      toast.error(friendlyApiMessage(e, "l'ajout de la dépense"));
     }
   });
 
@@ -89,10 +90,11 @@ export function PostChargeDialog({ folioId, open, onClose, postedByUserId }: Pro
       <form onSubmit={onSubmit} className="space-y-4 px-6 py-4">
         <header className="border-b border-ink-100 pb-4">
           <h2 className="font-display text-lg text-ink-900">
-            Poster une charge
+            Ajouter une dépense
           </h2>
           <p className="text-xs text-ink-500">
-            Charge manuelle (minibar, spa, blanchisserie, etc.) sur le folio.
+            Consommation du séjour (minibar, spa, blanchisserie, etc.)
+            à reporter sur le compte du client.
           </p>
         </header>
 
@@ -143,7 +145,7 @@ export function PostChargeDialog({ folioId, open, onClose, postedByUserId }: Pro
 
         <label className="block">
           <span className="text-xs uppercase tracking-wider text-ink-500">
-            Prix unitaire (en centimes)
+            Prix unitaire
           </span>
           <Input
             type="number"
@@ -151,7 +153,7 @@ export function PostChargeDialog({ folioId, open, onClose, postedByUserId }: Pro
             min={0}
             {...register("unit_price_cents", { valueAsNumber: true })}
             className={cn("mt-1 w-full", errors.unit_price_cents && "border-ruby-300")}
-            placeholder="Ex: 1500 pour 15,00 EUR"
+            placeholder="Montant unitaire"
           />
           {errors.unit_price_cents && (
             <p className="mt-1 text-xs text-ruby-600">{errors.unit_price_cents.message}</p>

@@ -78,23 +78,24 @@ export function WorkflowsTab() {
           <h3 className="font-display text-xl text-ink-900">
             Workflows d'automatisation
           </h3>
-          <Button variant="primary" onClick={() => toast.info("Editor à venir (sprint spare).")}>
+          <Button
+            variant="primary"
+            onClick={() => toast.info("La création de workflows arrive prochainement.")}
+          >
             Nouveau workflow
           </Button>
         </div>
         <p className="mt-1 text-xs text-ink-500">
-          Circuits d'approbation et d'orchestration (Module 6, ADR-0027).
-          L'exécution continue des workflows arrive dans un sprint futur —
-          aujourd'hui seule l'évaluation ponctuelle via{" "}
-          <code className="font-mono">POST /workflows/{`{id}`}/evaluate</code>{" "}
-          est supportée.
+          Automatisez les étapes de vos circuits d'approbation. L'exécution
+          continue arrive prochainement ; l'évaluation ponctuelle d'un
+          workflow reste disponible dès aujourd'hui.
         </p>
       </CardHeader>
       <CardBody>
         {items.length === 0 ? (
           <EmptyState
             title="Aucun workflow configuré"
-            description="Le moteur d'exécution sera livré en Sprint M3. Pour l'instant, le backend expose l'évaluation à la demande."
+            description="Créez vos premiers circuits d'automatisation pour gagner du temps au quotidien."
           />
         ) : (
           <div className="space-y-2">
@@ -105,15 +106,20 @@ export function WorkflowsTab() {
               >
                 <div>
                   <p className="text-sm font-medium text-ink-900">
-                    {w.name}{" "}
-                    <span className="font-mono text-xs text-ink-500">({w.code})</span>
+                    {w.name}
                   </p>
                   <p className="text-xs text-ink-500">
-                    {w.entity_type} · {w.trigger_event} · {w.steps_count ?? 0} étape(s)
+                    {w.steps_count ?? 0} étape(s)
                   </p>
                 </div>
-                <Badge variant={w.status === "active" ? "success" : "neutral"}>
-                  {w.status}
+                <Badge
+                  variant={w.status === "active" ? "success" : "neutral"}
+                >
+                  {w.status === "active"
+                    ? "Actif"
+                    : w.status === "archived"
+                      ? "Archivé"
+                      : "Brouillon"}
                 </Badge>
               </div>
             ))}

@@ -19,7 +19,6 @@ import { z } from "zod";
 import { Card, CardBody, Button, Spinner, EmptyState } from "@/presentation/primitives";
 import { PageHeader } from "@/presentation/primitives/page-header";
 import { createApiClient } from "@hotel-erp/auth";
-import { ApiError } from "@hotel-erp/api-client";
 import type { ApiResponse, Survey, SubmitSurveyInput } from "@hotel-erp/domain-types";
 import { useToast } from "@/presentation/primitives";
 
@@ -52,12 +51,10 @@ export function PublicSurveyPage({ token }: { token: string }) {
           setSurvey(res.data);
           if (res.data.submitted) setSubmitted(true);
         }
-      } catch (e) {
+      } catch {
         if (!cancelled) {
           setError(
-            e instanceof ApiError
-              ? `Erreur : ${e.message}`
-              : "Impossible de charger l'enquête.",
+            "Impossible de charger l'enquête. Vérifiez que le lien est valide et n'a pas expiré.",
           );
         }
       } finally {
@@ -92,8 +89,8 @@ export function PublicSurveyPage({ token }: { token: string }) {
       await client.surveys.submitSurvey(token, payload);
       setSubmitted(true);
       toast.success("Merci pour votre retour !");
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Erreur lors de l'envoi.");
+    } catch {
+      toast.error("L'envoi de votre retour a échoué. Veuillez réessayer.");
     } finally {
       setSubmitting(false);
     }

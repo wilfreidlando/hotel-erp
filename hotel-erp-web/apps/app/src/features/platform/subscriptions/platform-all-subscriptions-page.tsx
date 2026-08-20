@@ -18,6 +18,7 @@ import {
   useReactivateSubscription,
 } from "@/features/platform/use-platform";
 import type { SaasSubscriptionStatus, SaasSubscription } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 const STATUS_VARIANT: Record<
   SaasSubscriptionStatus,
@@ -113,13 +114,13 @@ export default function PlatformAllSubscriptionsPage() {
       <PageHeader
         kicker="Clients"
         title="Toutes les subscriptions"
-        description="Vue cross-tenant de l'ensemble des abonnements SaaS actifs et en essai. Calculée côté backend depuis les tables `subscriptions` + `establishments` + `plans`."
+        description="Vue consolidée de l'ensemble des abonnements SaaS actifs et en essai des clients."
       />
 
       {error && (
         <Card>
           <CardContent className="py-6 text-sm text-ruby-700">
-            Impossible de charger les abonnements : {String(error)}
+            {friendlyApiMessage(error, "le chargement des abonnements")}
           </CardContent>
         </Card>
       )}

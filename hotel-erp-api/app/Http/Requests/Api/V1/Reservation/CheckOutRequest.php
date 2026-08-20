@@ -26,6 +26,7 @@ final class CheckOutRequest extends FormRequest
     {
         return [
             'actual_check_out_time' => ['nullable', 'date'],
+            'late_checkout_hours' => ['nullable', 'integer', 'min:0', 'max:48'],
             'idempotency_key' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'force' => ['nullable', 'boolean'],

@@ -7,6 +7,8 @@ namespace App\Domain\Reservation\Actions;
 use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
 use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
 use App\Domain\Reservation\Events\ReservationCreated;
+use App\Domain\Establishment\Support\NightCalculator;
+use App\Domain\Establishment\Support\NightHoursResolver;
 use App\Domain\Reservation\Exceptions\ReservationUnavailableException;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationLine;
@@ -49,6 +51,7 @@ final class CreateReservationAction extends BaseAction
         private readonly QuoteReservationAction $quote,
         private readonly PersistReservationPricingAction $persistPricing,
         private readonly CheckReservationAvailabilityAction $checkAvailability,
+        private readonly NightHoursResolver $nightHours,
     ) {}
 
     public function execute(CreateReservationInput $input): Reservation
@@ -83,6 +86,11 @@ final class CreateReservationAction extends BaseAction
                 );
             }
 
+            // M9 — les heures configurées de l'établissement bornent la
+            // nuitée (voir NightCalculator) : résolues une seule fois
+            // ici, réutilisées pour la réservation et sa ligne.
+            $hours = $this->nightHours->resolve($establishmentId);
+
             // M9-6/M9-7/M9-É8 — la disponibilité de la catégorie est
             // vérifiée avant toute écriture, que la demande vienne
             // d'un guichet en ligne ou d'une remontée hors-ligne
@@ -102,7 +110,12 @@ final class CreateReservationAction extends BaseAction
                 );
             }
 
-            $nights = max(1, (int) $input->check_in_date->diffInDays($input->check_out_date));
+            $nights = NightCalculator::count(
+                checkInDate: $input->check_in_date,
+                checkOutDate: $input->check_out_date,
+                checkInTime: $hours['check_in_time'],
+                checkOutTime: $hours['check_out_time'],
+            );
             $lamportSeq = $this->lamportClock->next($establishmentId, 'reservations');
 
             // Sprint B2 — compute the canonical price BEFORE persisting.

@@ -41,11 +41,17 @@ import { FolioTypeSelector } from "./folio-type-selector";
 import { AuditTimeline } from "@/features/audit/presentation/audit-timeline";
 import {
   availableFolioActions,
+  FOLIO_STATUS_LABEL,
+  FOLIO_LINE_KIND_LABEL,
   type FolioStatus,
 } from "@/features/folio/domain/folio";
-import { canPerformReservationAction } from "@/features/reservations/domain/reservation";
 import { useReservation } from "@/features/reservations/presentation/use-reservations";
 import type { FolioLine, UUID } from "@hotel-erp/domain-types";
+import { FOLIO_TYPE_LABEL } from "@hotel-erp/domain-types";
+import {
+  RESERVATION_STATUS_LABEL,
+} from "@/features/reservations/domain/reservation";
+import { formatCurrency } from "@/presentation/formatters";
 
 interface Props {
   reservationId: UUID;
@@ -62,11 +68,14 @@ export function ReservationFolioPage({ reservationId }: Props) {
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title={`Folio${folio ? ` — ${folio.id.slice(0, 8)}` : ""}`}
+        title="Compte client"
         breadcrumbs={[
           { label: "Réservations", href: "/reservations" },
-          { label: reservationId.slice(0, 8), href: `/reservations/${reservationId}` },
-          { label: "Folio" },
+          {
+            label: reservationQuery.data?.reference ?? "Réservation",
+            href: `/reservations/${reservationId}`,
+          },
+          { label: "Compte client" },
         ]}
       />
 
@@ -74,8 +83,8 @@ export function ReservationFolioPage({ reservationId }: Props) {
         <Spinner />
       ) : !folio ? (
         <EmptyState
-          title="Aucun folio"
-          description="Cette réservation n'a pas encore de folio. Vérifiez qu'elle est confirmée."
+          title="Aucun compte client"
+          description="Cette réservation n'a pas encore de compte client. Vérifiez qu'elle est confirmée."
         />
       ) : (
         <FolioDetail folioId={folio.id} reservationId={reservationId} folioStatus={folio.status} />
@@ -84,7 +93,8 @@ export function ReservationFolioPage({ reservationId }: Props) {
       {reservationQuery.data && (
         <p className="text-xs text-ink-500">
           Réservation {reservationQuery.data.reference} · statut{" "}
-          {reservationQuery.data.status}
+          {RESERVATION_STATUS_LABEL[reservationQuery.data.status] ??
+            reservationQuery.data.status}
         </p>
       )}
     </div>
@@ -129,12 +139,12 @@ function FolioDetail({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <StatCard
           label="Solde"
-          value={`${(folio.balance_cents / 100).toFixed(2)} ${folio.currency}`}
+          value={formatCurrency(folio.balance_cents / 100, folio.currency)}
           variant={folio.balance_cents === 0 ? "success" : "warning"}
         />
         <StatCard
           label="Statut"
-          value={folio.status}
+          value={FOLIO_STATUS_LABEL[folio.status] ?? folio.status}
           variant={folio.status === "OPEN" ? "info" : "default"}
         />
         <StatCard label="Ouvert le" value={new Date(folio.opened_at).toLocaleDateString("fr-FR")} />
@@ -196,8 +206,10 @@ function FolioDetail({
                   columns={[
                     {
                       key: "source",
-                      header: "Source",
-                      cell: (line) => <Badge variant="info">{line.kind}</Badge>,
+                      header: "Type",
+                      cell: (line) => (
+                        <Badge variant="info">{FOLIO_LINE_KIND_LABEL[line.kind] ?? line.kind}</Badge>
+                      ),
                     },
                     { key: "description", header: "Description", cell: (line) => line.description },
                     {
@@ -208,16 +220,15 @@ function FolioDetail({
                     },
                     {
                       key: "unit_price",
-                      header: "P.U. (cents)",
+                      header: "P.U.",
                       align: "right",
-                      cell: (line) => line.unit_price_cents.toLocaleString("fr-FR"),
+                      cell: (line) => formatCurrency(line.unit_price_cents / 100, folio.currency),
                     },
                     {
                       key: "total",
                       header: "Total",
                       align: "right",
-                      cell: (line) =>
-                        `${(line.total_cents / 100).toFixed(2)} ${folio.currency}`,
+                      cell: (line) => formatCurrency(line.total_cents / 100, folio.currency),
                     },
                     {
                       key: "occurred_at",
@@ -271,13 +282,15 @@ function FolioDetail({
                       className="flex items-center justify-between rounded-md border border-ink-200 bg-canvas px-3 py-2"
                     >
                       <div className="flex items-center gap-2">
-                        <Badge variant="info">{f.folio_type}</Badge>
+                        <Badge variant="info">
+                          {FOLIO_TYPE_LABEL[f.folio_type] ?? f.folio_type}
+                        </Badge>
                         <span className="text-xs text-ink-500">
-                          {f.status}
+                          {FOLIO_STATUS_LABEL[f.status] ?? f.status}
                         </span>
                       </div>
-                      <span className="font-mono text-xs tabular-nums">
-                        {(f.balance_cents / 100).toFixed(2)} {f.currency}
+                      <span className="text-sm tabular-nums text-ink-900">
+                        {formatCurrency(f.balance_cents / 100, f.currency)}
                       </span>
                     </li>
                   ))}

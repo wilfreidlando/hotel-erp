@@ -18,6 +18,7 @@ import {
   Badge,
   Spinner
 } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useAddHotelToGroup } from "../hooks";
 
@@ -327,7 +328,9 @@ export function AddHotelSheet({
         </div>
 
         {addHotel.isError && addHotel.error?.code !== "PLAN_LIMIT_REACHED" && (
-          <Badge variant="danger">{addHotel.error?.message}</Badge>
+          <Badge variant="danger">
+            {friendlyApiMessage(addHotel.error, "la création de l'établissement")}
+          </Badge>
         )}
       </form>
     </Modal>

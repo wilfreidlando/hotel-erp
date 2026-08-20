@@ -207,7 +207,7 @@ export class ReservationsClient {
    */
   public async checkOut(
     id: string,
-    input: { idempotency_key?: string } = {},
+    input: { idempotency_key?: string; late_checkout_hours?: number } = {},
   ): Promise<ApiResponse<Reservation>> {
     return this.http.fetchJson<ApiResponse<Reservation>>(
       `/establishment/reservations/${id}/check-out`,

@@ -111,6 +111,13 @@ export const ESTABLISHMENT_STATUS_LABELS = {
 
 export type EstablishmentStatus = keyof typeof ESTABLISHMENT_STATUS_LABELS;
 
+// ─── Établissements côté plateforme (tenant) ─────────────────────────
+export const TENANT_STATUS_LABELS = {
+  ...ESTABLISHMENT_STATUS_LABELS,
+  pending_validation: "En attente de validation",
+  rejected: "Refusé",
+} as const;
+
 // ─── Catégories de chambre ───────────────────────────────────────────
 export const CATEGORY_STATUS_LABELS = {
   active: "En vente",
@@ -510,6 +517,70 @@ export const GROUP_ROLE_LABELS: Record<string, string> = {
   group_hr_manager: "Responsable RH groupe",
   group_auditor: "Lecteur consolidé",
 };
+
+// ─── Taxes (M6) ───────────────────────────────────────────────────────
+export const TAX_TYPE_LABELS = {
+  vat: "TVA",
+  tourist_tax: "Taxe de séjour",
+  service_charge: "Frais de service",
+  local: "Taxe locale",
+} as const;
+
+export const TAX_STATUS_LABELS = {
+  draft: "Brouillon",
+  active: "En vigueur",
+  inactive: "Désactivée",
+} as const;
+
+// ─── Devises (M6) ─────────────────────────────────────────────────────
+export const CURRENCY_STATUS_LABELS = {
+  active: "Active",
+  inactive: "Désactivée",
+  draft: "Brouillon",
+} as const;
+
+// ─── Modèles de documents / e-mail (M5) ───────────────────────────────
+export const TEMPLATE_STATUS_LABELS = {
+  active: "Actif",
+  inactive: "Désactivé",
+  draft: "Brouillon",
+} as const;
+
+// ─── Modèles WhatsApp (M5) ────────────────────────────────────────────
+export const WHATSAPP_TEMPLATE_STATUS_LABELS = {
+  draft: "Brouillon",
+  pending: "En attente de validation",
+  approved: "Validé",
+  rejected: "Refusé",
+  paused: "En pause",
+} as const;
+
+// ─── Commandes de services (M15) ──────────────────────────────────────
+export const SERVICE_ORDER_STATUS_LABELS = {
+  draft: "Brouillon",
+  submitted: "Transmise",
+  accepted: "Acceptée",
+  in_progress: "En cours",
+  ready: "Prête",
+  delivered: "Livrée",
+  cancelled: "Annulée",
+} as const;
+
+// ─── Règles de yield (M8) ─────────────────────────────────────────────
+export const YIELD_CONDITION_KIND_LABELS = {
+  OCCUPANCY_ABOVE: "Taux d'occupation supérieur à",
+  OCCUPANCY_BELOW: "Taux d'occupation inférieur à",
+  DAYS_BEFORE_ARRIVAL_BELOW: "Arrivée dans moins de",
+  DAYS_BEFORE_ARRIVAL_ABOVE: "Arrivée dans plus de",
+  LOS_ABOVE: "Durée de séjour supérieure à",
+} as const;
+
+export const YIELD_ADJUSTMENT_KIND_LABELS = {
+  PERCENT_INCREASE: "+",
+  PERCENT_DECREASE: "−",
+  AMOUNT_INCREASE: "+",
+  AMOUNT_DECREASE: "−",
+} as const;
 
 // ─── Helper ──────────────────────────────────────────────────────────
 /** Libellé générique d'un statut à partir d'un registre. */

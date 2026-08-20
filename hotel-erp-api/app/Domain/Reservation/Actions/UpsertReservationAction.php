@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Establishment\Support\NightCalculator;
+use App\Domain\Establishment\Support\NightHoursResolver;
 use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
 use App\Domain\Reservation\Actions\Inputs\SyncReservationInput;
 use App\Domain\Reservation\Exceptions\ReservationConflictException;
@@ -45,6 +47,7 @@ final class UpsertReservationAction extends BaseAction
         private readonly LamportClock $lamportClock,
         private readonly CreateReservationAction $createReservation,
         private readonly CheckReservationAvailabilityAction $checkAvailability,
+        private readonly NightHoursResolver $nightHours,
     ) {}
 
     public function execute(SyncReservationInput $input): Reservation
@@ -137,6 +140,7 @@ final class UpsertReservationAction extends BaseAction
                 }
 
                 $newLamport = $this->lamportClock->next($existing->establishment_id, 'reservations');
+                $hours = $this->nightHours->resolve($existing->establishment_id);
                 $existing->update([
                     'reference' => $input->reference,
                     'source' => $input->source,
@@ -148,7 +152,12 @@ final class UpsertReservationAction extends BaseAction
                     'guest_country_code' => $input->guest_country_code,
                     'check_in_date' => $input->check_in_date,
                     'check_out_date' => $input->check_out_date,
-                    'nights' => max(1, (int) $input->check_in_date->diffInDays($input->check_out_date)),
+                    'nights' => NightCalculator::count(
+                        checkInDate: $input->check_in_date,
+                        checkOutDate: $input->check_out_date,
+                        checkInTime: $hours['check_in_time'],
+                        checkOutTime: $hours['check_out_time'],
+                    ),
                     'adults' => $input->adults,
                     'children' => $input->children,
                     'infants' => $input->infants,

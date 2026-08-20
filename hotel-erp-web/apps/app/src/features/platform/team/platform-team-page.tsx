@@ -22,6 +22,7 @@ import {
   Spinner,
   ConfirmDialog,
 } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useSessionContext } from "@/application/session/session-provider";
 import {
   useInviteVendorStaff,
@@ -540,7 +541,9 @@ function InviteStaffSheet({
         </div>
 
         {invite.isError && (
-          <Badge variant="danger">{invite.error?.message}</Badge>
+          <Badge variant="danger">
+            {friendlyApiMessage(invite.error, "l'envoi de l'invitation")}
+          </Badge>
         )}
 
         <div className="flex items-center justify-end gap-2 border-t border-ink-100 pt-4">

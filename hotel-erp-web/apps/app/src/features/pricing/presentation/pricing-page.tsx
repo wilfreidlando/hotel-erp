@@ -35,6 +35,8 @@ import {
   useDeleteYieldRule,
 } from "./use-pricing";
 import { useEstablishmentId } from "@hotel-erp/state";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { TAX_STATUS_LABELS, TAX_TYPE_LABELS, YIELD_CONDITION_KIND_LABELS, YIELD_ADJUSTMENT_KIND_LABELS, statusLabel } from "@/presentation/status/status-labels";
 import type { RatePlan, RatePlanStatus, RatePeriodSeason, PromoCode } from "@hotel-erp/domain-types";
 
 const STATUS_VARIANT: Record<RatePlanStatus, "success" | "muted" | "neutral"> = {
@@ -102,7 +104,7 @@ function RatePlansTab() {
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Plan tarifaire supprimé.");
-    if (del.isError && del.error) toast.error(del.error.message);
+    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
   }, [del.isSuccess, del.isError, del.error, toast]);
 
   if (isLoading) return <PageSpinner label="Chargement des plans tarifaires…" />;
@@ -214,7 +216,7 @@ function RatePeriodsTab() {
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Période supprimée.");
-    if (del.isError && del.error) toast.error(del.error.message);
+    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
   }, [del.isSuccess, del.isError, del.error, toast]);
 
   if (isLoading) return <PageSpinner label="Chargement des saisons…" />;
@@ -298,7 +300,7 @@ function TaxesTab() {
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Taxe supprimée.");
-    if (del.isError && del.error) toast.error(del.error.message);
+    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
   }, [del.isSuccess, del.isError, del.error, toast]);
 
   if (isLoading) return <PageSpinner label="Chargement des taxes…" />;
@@ -331,9 +333,9 @@ function TaxesTab() {
               columns={[
                 { key: "code", header: "Code", cell: (t) => <span className="font-mono text-xs text-ink-900">{t.code}</span> },
                 { key: "name", header: "Libellé", cell: (t) => <span className="text-sm text-ink-900">{t.name}</span> },
-                { key: "type", header: "Type", cell: (t) => <Badge variant="muted">{t.type}</Badge> },
+                { key: "type", header: "Type", cell: (t) => <Badge variant="muted">{statusLabel(TAX_TYPE_LABELS, t.type)}</Badge> },
                 { key: "rate", header: "Taux", align: "right", cell: (t) => <span className="font-mono text-sm tabular-nums text-ink-900">{(parseFloat(t.rate) * 100).toFixed(2)} %</span> },
-                { key: "status", header: "Statut", cell: (t) => <Badge variant={t.status === "active" ? "success" : "muted"}>{t.status}</Badge> },
+                { key: "status", header: "Statut", cell: (t) => <Badge variant={t.status === "active" ? "success" : "muted"}>{statusLabel(TAX_STATUS_LABELS, t.status)}</Badge> },
                 { key: "inclusive", header: "Inclus", cell: (t) => t.is_inclusive ? <Badge variant="info">Inclus</Badge> : <span className="text-xs text-ink-400">—</span> },
                 {
                   key: "actions", header: "", align: "right", cell: (t) => (
@@ -377,7 +379,7 @@ function PromoCodesTab() {
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Code promo supprimé.");
-    if (del.isError && del.error) toast.error(del.error.message);
+    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
   }, [del.isSuccess, del.isError, del.error, toast]);
 
   if (isLoading) return <PageSpinner label="Chargement des codes promo…" />;
@@ -464,7 +466,7 @@ function YieldRulesTab() {
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Règle supprimée.");
-    if (del.isError && del.error) toast.error(del.error.message);
+    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
   }, [del.isSuccess, del.isError, del.error, toast]);
 
   if (isLoading) return <PageSpinner label="Chargement des règles de yield…" />;
@@ -496,9 +498,9 @@ function YieldRulesTab() {
                 <div key={r.id} className="flex items-center justify-between rounded-md border border-ink-100 bg-canvas p-3">
                   <div>
                     <p className="text-sm font-medium text-ink-900">{r.name}</p>
-                    <p className="font-mono text-xs text-ink-500">
-                      {r.condition.kind} ≥ {r.condition.threshold} → {r.adjustment.kind} {r.adjustment.value}
-                    </p>
+<p className="font-mono text-xs text-ink-500">
+  {statusLabel(YIELD_CONDITION_KIND_LABELS, r.condition.kind)} {r.condition.threshold} → {statusLabel(YIELD_ADJUSTMENT_KIND_LABELS, r.adjustment.kind)}{r.adjustment.kind.startsWith("PERCENT") ? `${r.adjustment.value} %` : r.adjustment.value}
+</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant={r.is_active ? "success" : "muted"}>

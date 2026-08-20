@@ -1217,6 +1217,31 @@ Pas de tier « forbidden » : on n'empêche jamais une transition. Le terrain ga
 
 ---
 
+### D-071 — La libération tardive n'est facturée que sur la quantité saisie par l'opérateur
+
+**Statut** : Acté — arbitrage direct du porteur produit, 20 août 2026, dans le cadre de l'avancement M9 (chantier de la nuitée).
+
+**Contexte** — Le code postait automatiquement un supplément « late check-out » calculé depuis l'heure courante du serveur au clic (`now()->format('G')`), sans jamais lire le champ `actual_check_out_time` pourtant accepté par la requête. Conséquence : le montant facturé dépendait de l'heure de l'opération, pas du départ réel, et une charge non nulle postée juste avant la clôture du folio rendait celui-ci déséquilibré — la clôture échouait et l'ensemble était annulé par rollback.
+
+Le porteur produit tranche explicitement : **le supplément n'existe QUE si l'opérateur saisit une quantité.** Aucune dérivation automatique — ni `now()`, ni `actual_check_out_time`. Sans quantité saisie, aucune charge n'est calculée ni créée, même si l'heure de départ enregistrée dépasse l'heure de libération.
+
+**Décision** — Le check-out (`CheckInOutController::checkOut`) :
+- lit `late_checkout_hours` (nouveau champ de `CheckOutRequest`, entier 0-48) ;
+- si `late_checkout_hours` est absent ou nul, **aucun calcul, aucune charge** ;
+- s'il est positif, résout la politique early/late active de l'établissement et poste une charge de folio `source_reference: 'late-checkout'` au tarif `late_checkout_fee_per_hour`, quantité = heures saisies, dans **sa propre transaction committée avant la clôture** ;
+- la clé d'idempotence `late-checkout:{reservation_id}` garantit qu'un rappel de check-out ne reposte pas la charge ;
+- si la charge déséquilibre le folio, la clôture refuse (409 `FOLIO_NOT_BALANCED`) et l'opérateur enregistre le paiement puis rappelle le check-out — le supplément suit le circuit d'encaissement normal.
+
+La règle du **multiple de 25** pour le franc CFA ([D-032](journal-decisions.md#d-032--arrondi-monétaire-au-multiple-de-25-en-franc-cfa)) s'applique au total à payer ; la quantité d'heures reste un entier saisi par l'opérateur.
+
+**Conséquences** —
+- `CheckOutRequest` accepte `late_checkout_hours` (nullable, 0-48).
+- Le front (`CheckOutSheet`) remplace l'aperçu auto-calculé depuis l'heure courante par un **champ de saisie opérateur** de la quantité d'heures supplémentaires.
+- Le calcul auto depuis `now()` est supprimé ; `actual_check_out_time` reste un enregistrement d'information, jamais un déclencheur de facturation.
+- `computeLateCheckoutFeeCents` reste disponible pour d'éventuels affichages d'information mais n'est plus le moteur du check-out.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

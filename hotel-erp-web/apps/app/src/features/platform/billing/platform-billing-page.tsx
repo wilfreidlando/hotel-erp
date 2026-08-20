@@ -87,7 +87,7 @@ export function PlatformBillingPage() {
       </div>
 
       {isLoading && <PageSpinner label="Chargement des factures…" />}
-      {error && <PageError kind="load" description={friendlyApiMessage(error.message)} />}
+      {error && <PageError kind="load" description={friendlyApiMessage(error)} />}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
           icon={<Receipt className="h-6 w-6" />}

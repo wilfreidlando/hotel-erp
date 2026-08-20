@@ -28,9 +28,11 @@ import {
   useDocumentTemplateList,
   useUpsertDocumentTemplate,
   useDeleteDocumentTemplate,
+  DOCUMENT_TYPE_LABEL,
 } from "@/features/configuration/hooks";
-import type { DocumentTemplate, DocumentTemplateFormat } from "@hotel-erp/domain-types";
+import type { DocumentTemplate, DocumentTemplateFormat, DocumentType } from "@hotel-erp/domain-types";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { TEMPLATE_STATUS_LABELS } from "@/presentation/status/status-labels";
 
 const FORMATS: DocumentTemplateFormat[] = ["html", "markdown", "blade"];
 
@@ -77,7 +79,7 @@ export function DocumentTemplatesTab() {
 
         {isLoading && <PageSpinner />}
         {error && (
-          <PageError kind="load" description={friendlyApiMessage(error.message)} />
+          <PageError kind="load" description={friendlyApiMessage(error)} />
         )}
         {!isLoading && items.length === 0 && (
           <EmptyState
@@ -112,7 +114,7 @@ export function DocumentTemplatesTab() {
                 <tr key={t.id}>
                   <td className="px-3 py-3 text-sm text-ink-900">{t.name}</td>
                   <td className="px-3 py-3">
-                    <Badge variant="muted">{t.type}</Badge>
+                    <Badge variant="muted">{DOCUMENT_TYPE_LABEL[t.type as DocumentType] ?? t.type}</Badge>
                     <span className="ml-2 font-mono text-xs uppercase text-ink-500">
                       {t.language}
                     </span>
@@ -127,7 +129,7 @@ export function DocumentTemplatesTab() {
                       </Badge>
                     )}
                     <Badge variant={t.status === "active" ? "success" : "muted"}>
-                      {t.status}
+                      {TEMPLATE_STATUS_LABELS[t.status] ?? t.status}
                     </Badge>
                   </td>
                   <td className="px-3 py-3">

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Reservation\Actions;
 
 use App\Domain\Configuration\Models\Tax;
+use App\Domain\Establishment\Support\NightCalculator;
+use App\Domain\Establishment\Support\NightHoursResolver;
 use App\Domain\Rate\Actions\CalculateRateAction;
 use App\Domain\Rate\Actions\Inputs\CalculateRateInput;
 use App\Domain\Rate\Models\RatePlan;
@@ -49,6 +51,7 @@ final class QuoteReservationAction extends BaseAction
 
     public function __construct(
         private readonly CalculateRateAction $calculateRate,
+        private readonly NightHoursResolver $nightHours,
     ) {}
 
     /**
@@ -73,17 +76,17 @@ final class QuoteReservationAction extends BaseAction
             );
         }
 
-        $nights = $this->calculateRate->execute(new CalculateRateInput(
+        $rateRows = $this->calculateRate->execute(new CalculateRateInput(
             rate_plan_id: $input->rate_plan_id,
             room_category_id: $input->room_category_id,
             arrival_date: $input->check_in_date,
             departure_date: $input->check_out_date,
         ));
 
-        $currency = $nights[0]['currency'] ?? $plan->currency;
+        $currency = $rateRows[0]['currency'] ?? $plan->currency;
 
         $nightsSubtotal = '0.00';
-        foreach ($nights as $row) {
+        foreach ($rateRows as $row) {
             $nightsSubtotal = bcadd($nightsSubtotal, (string) $row['price'], 2);
         }
 
@@ -135,8 +138,19 @@ final class QuoteReservationAction extends BaseAction
 
         $grand = bcadd($subtotal, $taxTotal, 2);
 
+        // M9 — la nuitée affichée suit la règle métier (heures
+        // configurées de l'établissement), pas le nombre de lignes du
+        // breakdown (qui reste la granularité tarifaire par date).
+        $hours = $this->nightHours->resolve((string) $plan->establishment_id);
+        $nights = NightCalculator::count(
+            checkInDate: $input->check_in_date,
+            checkOutDate: $input->check_out_date,
+            checkInTime: $hours['check_in_time'],
+            checkOutTime: $hours['check_out_time'],
+        );
+
         return [
-            'nights' => count($nights),
+            'nights' => $nights,
             'currency' => $currency,
             'rate_plan' => [
                 'id' => $plan->id,
@@ -145,7 +159,7 @@ final class QuoteReservationAction extends BaseAction
                 'type' => $plan->type,
                 'type_label' => RatePlanType::tryFrom($plan->type)?->label() ?? $plan->type,
             ],
-            'nights_breakdown' => $nights,
+            'nights_breakdown' => $rateRows,
             'subtotal' => $subtotal,
             'taxes' => $taxLines,
             'tax_total' => $taxTotal,

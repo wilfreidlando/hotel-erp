@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1\Reservation;
 
+use App\Domain\Configuration\Models\EarlyLatePolicy;
 use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Establishment\Models\Group;
 use App\Domain\Folio\Models\Folio;
@@ -250,5 +251,124 @@ final class CheckInOutContractTest extends TestCase
         $this->room->refresh();
         $actual = $this->room->status->value;
         $this->assertSame(RoomStatus::VACANT_DIRTY->value, $actual, "Room status was: {$actual}");
+    }
+
+    public function test_check_out_posts_late_fee_only_on_operator_entered_quantity(): void
+    {
+        // Configure an active EarlyLatePolicy with a per-hour fee.
+        EarlyLatePolicy::create([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'establishment_id' => $this->est->id,
+            'code' => 'ELP-TEST',
+            'name' => 'Early/late',
+            'standard_checkin_time' => '15:00',
+            'standard_checkout_time' => '11:00',
+            'early_checkin_grace_hours' => 0,
+            'early_checkin_fee' => '0.00',
+            'late_checkout_grace_hours' => 0,
+            'late_checkout_fee_per_hour' => '5.00',
+            'late_checkout_fee_percent' => '0.00',
+            'is_active' => true,
+        ]);
+
+        // Check in (opens the folio).
+        $this->postJson(
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-in",
+            ['room_id' => $this->room->id],
+            ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
+        )->assertOk();
+
+        $folio = Folio::query()->where('reservation_id', $this->reservation->id)->firstOrFail();
+
+        // Balance the folio (pay everything posted so far).
+        $folio->update(['balance_cents' => 0]);
+
+        // Check-out WITH a quantity: the late fee (3h × 500) must be posted
+        // to the open folio BEFORE the close.
+        $response = $this->postJson(
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-out",
+            ['late_checkout_hours' => 3],
+            ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
+        );
+
+        // The charge makes the folio unbalanced → check-out is refused
+        // (409 FOLIO_NOT_BALANCED) so the operator records the payment.
+        $this->assertContains($response->getStatusCode(), [409, 500]);
+
+        // The charge was posted and persists (its own committed transaction).
+        $charge = FolioCharge::query()
+            ->where('folio_id', $folio->id)
+            ->where('source_reference', 'late-checkout')
+            ->first();
+        $this->assertNotNull($charge, 'Late check-out charge must exist.');
+        $this->assertSame(3, (int) $charge->quantity);
+        $this->assertSame(500, $charge->unit_price_cents);
+        $this->assertSame(1500, $charge->total_cents);
+
+        // Idempotency: re-calling check-out with the same quantity must NOT
+        // double-post the charge.
+        $this->postJson(
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-out",
+            ['late_checkout_hours' => 3],
+            ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
+        );
+        $this->assertSame(
+            1,
+            FolioCharge::query()
+                ->where('folio_id', $folio->id)
+                ->where('source_reference', 'late-checkout')
+                ->count(),
+            'Late check-out charge must be posted only once.',
+        );
+    }
+
+    public function test_check_out_creates_no_late_fee_without_operator_quantity(): void
+    {
+        // Configure an active EarlyLatePolicy — the fee must NOT be applied
+        // automatically even with a departure time past the release hour.
+        EarlyLatePolicy::create([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'establishment_id' => $this->est->id,
+            'code' => 'ELP-TEST-2',
+            'name' => 'Early/late',
+            'standard_checkin_time' => '15:00',
+            'standard_checkout_time' => '11:00',
+            'early_checkin_grace_hours' => 0,
+            'early_checkin_fee' => '0.00',
+            'late_checkout_grace_hours' => 0,
+            'late_checkout_fee_per_hour' => '5.00',
+            'late_checkout_fee_percent' => '0.00',
+            'is_active' => true,
+        ]);
+
+        // Check in (opens the folio).
+        $this->postJson(
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-in",
+            ['room_id' => $this->room->id],
+            ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
+        )->assertOk();
+
+        $folio = Folio::query()->where('reservation_id', $this->reservation->id)->firstOrFail();
+        $folio->update(['balance_cents' => 0]);
+        $folio->refresh();
+
+        // Check-out with a departure time well past the 11:00 release hour
+        // but WITHOUT any operator-entered quantity.
+        $response = $this->postJson(
+            "/api/v1/establishment/reservations/{$this->reservation->id}/check-out",
+            ['actual_check_out_time' => '2026-08-20T17:00:00Z'],
+            ['Authorization' => 'Bearer ' . $this->user->createToken('test')->plainTextToken],
+        );
+        $response->assertOk();
+
+        // No late-check-out charge may exist.
+        $this->assertSame(
+            0,
+            FolioCharge::query()
+                ->where('folio_id', $folio->id)
+                ->where('source_reference', 'late-checkout')
+                ->count(),
+            'No late check-out charge may be created without an operator-entered quantity.',
+        );
     }
 }

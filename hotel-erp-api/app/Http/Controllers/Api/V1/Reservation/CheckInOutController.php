@@ -204,27 +204,80 @@ final class CheckInOutController extends Controller
      */
     public function checkOut(CheckOutRequest $request, string $id): JsonResponse
     {
-        return DB::transaction(function () use ($request, $id): JsonResponse {
+        $reservation = Reservation::query()
+            ->where('id', $id)
+            ->with('lines', 'folios')
+            ->firstOrFail();
+
+        // Idempotency — already checked out? Return current state.
+        if ($reservation->statusEnum() === ReservationStatus::CHECKED_OUT) {
+            return (new ReservationResource($reservation))->response();
+        }
+
+        // CK-T6: state machine.
+        if (! $reservation->statusEnum()->canTransitionTo(ReservationStatus::CHECKED_OUT)) {
+            throw new InvalidReservationTransitionException(
+                from: $reservation->statusEnum(),
+                to: ReservationStatus::CHECKED_OUT,
+            );
+        }
+
+        $actorId = (string) ($request->user()?->getAuthIdentifier() ?? UuidV7::fresh());
+
+        // M2-T5 — Late check-out fee.
+        //
+        // M9 — Règle arbitrée (D-071) : le supplément n'existe QUE si
+        // l'opérateur saisit une quantité (`late_checkout_hours`).
+        // Aucune dérivation automatique — ni `now()`, ni
+        // `actual_check_out_time`. Sans quantité saisie, aucune charge
+        // n'est calculée ni créée, même si l'heure de départ enregistrée
+        // dépasse l'heure de libération.
+        //
+        // La charge est postée sur le folio OUVERT dans sa propre
+        // transaction (committée), AVANT la clôture. Si le supplément
+        // déséquilibre le folio, la clôture refuse (409 FOLIO_NOT_BALANCED)
+        // et l'opérateur enregistre le paiement, puis rappelle
+        // check-out. La clé d'idempotence `late-checkout:{reservation}`
+        // garantit qu'un rappel ne reposte pas la charge.
+        $lateHours = (int) ($request->input('late_checkout_hours') ?? 0);
+        if ($lateHours > 0) {
+            $line = $reservation->lines()->whereNotNull('room_id')->first();
+            $openFolio = $reservation->folios()->where('status', 'OPEN')->first();
+            if ($line !== null && $openFolio !== null) {
+                $latePolicy = EarlyLatePolicy::query()
+                    ->where('establishment_id', $reservation->establishment_id)
+                    ->where('is_active', true)
+                    ->first();
+                if ($latePolicy !== null) {
+                    $feePerHourCents = (int) round(((float) $latePolicy->late_checkout_fee_per_hour) * 100);
+                    $feeCents = $lateHours * $feePerHourCents;
+                    if ($feeCents > 0) {
+                        $this->postCharge->execute(new PostChargeInput(
+                            folio_id: $openFolio->id,
+                            description: sprintf(
+                                'Supplément late check-out (%dh, politique %s)',
+                                $lateHours,
+                                $latePolicy->code,
+                            ),
+                            unit_price_cents: $feePerHourCents,
+                            quantity: $lateHours,
+                            source: FolioChargeSource::MANUAL,
+                            source_reference: 'late-checkout',
+                            source_refs: ['reservation_line_id' => $line->id],
+                            posted_by_user_id: $actorId,
+                            idempotency_key: "late-checkout:{$reservation->id}",
+                        ));
+                    }
+                }
+            }
+        }
+
+        return DB::transaction(function () use ($request, $id, $actorId): JsonResponse {
             $reservation = Reservation::query()
                 ->where('id', $id)
                 ->with('lines', 'folios')
                 ->lockForUpdate()
                 ->firstOrFail();
-
-            // Idempotency — already checked out? Return current state.
-            if ($reservation->statusEnum() === ReservationStatus::CHECKED_OUT) {
-                return (new ReservationResource($reservation))->response();
-            }
-
-            // CK-T6: state machine.
-            if (! $reservation->statusEnum()->canTransitionTo(ReservationStatus::CHECKED_OUT)) {
-                throw new InvalidReservationTransitionException(
-                    from: $reservation->statusEnum(),
-                    to: ReservationStatus::CHECKED_OUT,
-                );
-            }
-
-            $actorId = (string) ($request->user()?->getAuthIdentifier() ?? UuidV7::fresh());
 
             // 1. Close every open folio. Any non-zero balance throws
             // `FolioNotBalancedException` and rolls back the
@@ -234,49 +287,6 @@ final class CheckInOutController extends Controller
             foreach ($folios as $folio) {
                 $this->closeFolio->execute($folio->id, $actorId);
                 $closedFolioIds[] = $folio->id;
-            }
-
-            // M2-T5 — Late check-out fee, posted BEFORE the invoice
-            // consolidation so it appears on the folio breakdown.
-            $line = $reservation->lines()->whereNotNull('room_id')->first();
-            if ($line !== null) {
-                $latePolicy = EarlyLatePolicy::query()
-                    ->where('establishment_id', $reservation->establishment_id)
-                    ->where('is_active', true)
-                    ->first();
-                if ($latePolicy !== null) {
-                    $departureHour = (int) now()->format('G');
-                    $nightlyCents = (int) round(((float) $line->nightly_rate) * 100);
-                    $feeCents = $latePolicy->computeLateCheckoutFeeCents($departureHour, $nightlyCents);
-                    if ($feeCents > 0) {
-                        // We need to re-open the just-closed folio
-                        // temporarily so the charge can be posted, then
-                        // close again. This is a no-op if the folio
-                        // remained open (e.g. only one folio).
-                        $folioForLateCharge = $reservation->folios()->where('id', $closedFolioIds[0])->first();
-                        if ($folioForLateCharge !== null && $folioForLateCharge->status === \App\Domain\Folio\Enums\FolioStatus::CLOSED) {
-                            $folioForLateCharge->update(['status' => \App\Domain\Folio\Enums\FolioStatus::OPEN->value]);
-                        }
-                        $this->postCharge->execute(new PostChargeInput(
-                            folio_id: $folioForLateCharge?->id ?? $closedFolioIds[0],
-                            description: sprintf(
-                                'Supplément late check-out (%dh, politique %s)',
-                                $departureHour,
-                                $latePolicy->code,
-                            ),
-                            unit_price_cents: $feeCents,
-                            quantity: 1,
-                            source: FolioChargeSource::MANUAL,
-                            source_reference: 'late-checkout',
-                            source_refs: ['reservation_line_id' => $line->id],
-                            posted_by_user_id: $actorId,
-                        ));
-                        // Re-close + re-check balance.
-                        if ($folioForLateCharge !== null) {
-                            $this->closeFolio->execute($folioForLateCharge->id, $actorId);
-                        }
-                    }
-                }
             }
 
             // 2. Move the physical room to VACANT_DIRTY (needs cleaning).
@@ -305,7 +315,7 @@ final class CheckInOutController extends Controller
 
             $fresh = $reservation->fresh('lines');
 
-            // Sprint M2-T4 — Auto-generate the consolidated stay invoice
+            // 4. Sprint M2-T4 — Auto-generate the consolidated stay invoice
             // (draft state). The operator can review then explicitly
             // issue it via POST /billing/invoices/{id}/issue.
             $this->consolidateInvoice->execute($fresh);

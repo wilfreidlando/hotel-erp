@@ -26,6 +26,7 @@ import {
   type ViewIdentityDocumentFormValues,
 } from "../schemas/documents.schema";
 import { useViewIdentityDocument } from "../hooks";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { UUID } from "@hotel-erp/domain-types";
 
 interface IdentityDocumentViewerProps {
@@ -89,11 +90,7 @@ export function IdentityDocumentViewer({
       window.open(result.url, "_blank", "noopener,noreferrer");
       onClose();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Erreur lors de la consultation.",
-      );
+      setError(friendlyApiMessage(err, "la consultation de la pièce"));
     }
   });
 

@@ -26,6 +26,13 @@ export interface ServerSession {
   isPlatformAdmin: boolean;
   groupId: string | null;
   userId: string;
+  /**
+   * Établissement actif, ou null si la session ne porte pas de
+   * contexte d'exploitation. Source : claim `eid` du cookie
+   * `mh_ctx`, posé côté serveur après revérification du
+   * rattachement (`app/api/session/route.ts`). Chantier 19 — S-É6.
+   */
+  establishmentId: string | null;
 }
 
 export async function getSession(): Promise<ServerSession | null> {
@@ -36,5 +43,6 @@ export async function getSession(): Promise<ServerSession | null> {
     isPlatformAdmin: claims.pa,
     groupId: claims.gid,
     userId: claims.uid,
+    establishmentId: claims.eid,
   };
 }

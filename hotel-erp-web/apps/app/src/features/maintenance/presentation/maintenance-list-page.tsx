@@ -92,7 +92,7 @@ export function MaintenanceListPage() {
 
   if (error) {
     return (
-      <PageError kind="load" description={friendlyApiMessage(error.message)} />
+      <PageError kind="load" description={friendlyApiMessage(error)} />
     );
   }
 

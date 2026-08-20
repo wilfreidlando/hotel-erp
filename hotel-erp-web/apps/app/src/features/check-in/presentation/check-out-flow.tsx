@@ -9,9 +9,8 @@
  *   - folioId            (to useRecordFolioPayment)
  *   - outstandingBalance (for the CheckOutSheet UI)
  *   - currency           (for display)
- *   - nightlyRate        (for F2-T4 late fee preview)
  *
- * Sprint F2-T2 + F2-T4.
+ * Sprint F2-T2.
  */
 
 import * as React from "react";
@@ -20,14 +19,12 @@ import { useFolioList } from "@/features/folio/hooks";
 
 interface Props {
   reservationId: string;
-  nightlyRate?: string;
   onClose: () => void;
   onSuccess?: (reservationId: string) => void;
 }
 
 export function CheckOutFlow({
   reservationId,
-  nightlyRate,
   onClose,
   onSuccess,
 }: Props) {
@@ -41,7 +38,6 @@ export function CheckOutFlow({
       folioId={folio?.id}
       outstandingBalance={balance}
       currency={folio?.currency ?? "EUR"}
-      nightlyRate={nightlyRate}
       onClose={onClose}
       onSuccess={onSuccess}
     />

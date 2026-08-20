@@ -17,6 +17,7 @@ import {
   useUpdateGroupEstablishment,
 } from "./use-mutations";
 import type { GroupEstablishment } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 /**
  * Établissement — formulaire latéral (création / édition).
@@ -223,7 +224,7 @@ export function EstablishmentFormSheet({
 
         {mut.isError && (
           <p className="text-xs text-ruby-600" role="alert">
-            {mut.error.message}
+            {friendlyApiMessage(mut.error, "l'enregistrement de l'établissement")}
           </p>
         )}
       </form>

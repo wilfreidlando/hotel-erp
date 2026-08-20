@@ -22,18 +22,6 @@ final class LoginRequest extends FormRequest
 
     public function rules(): array
     {
-        // Sprint 6B-1.3: log every login attempt so we can see
-        // whether the body is parsed (hang was traced to a
-        // deadlock between the auth middleware and the
-        // ScopeToCurrentEstablishment middleware).
-        file_put_contents(
-            'php://stderr',
-            "\n[LoginRequest] ct=" . $this->headers->get('Content-Type')
-            . " cl=" . $this->headers->get('Content-Length')
-            . " body=" . substr($this->getContent() ?? '', 0, 80)
-            . " all=" . json_encode($this->all())
-            . "\n",
-        );
         return [
             'email' => ['required', 'string', 'email:rfc', 'max:191'],
             'password' => ['required', 'string', 'min:1', 'max:255'],

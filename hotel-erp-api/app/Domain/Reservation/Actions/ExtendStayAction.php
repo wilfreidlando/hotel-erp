@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Establishment\Support\NightCalculator;
+use App\Domain\Establishment\Support\NightHoursResolver;
 use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
 use App\Domain\Reservation\Events\StayExtended;
 use App\Domain\Reservation\Models\Reservation;
@@ -29,6 +31,7 @@ final class ExtendStayAction extends BaseAction
     public function __construct(
         private readonly QuoteReservationAction $quote,
         private readonly PersistReservationPricingAction $persistPricing,
+        private readonly NightHoursResolver $nightHours,
     ) {}
 
     public function execute(
@@ -51,9 +54,17 @@ final class ExtendStayAction extends BaseAction
             $newCheckout = CarbonImmutable::parse($reservation->check_out_date)
                 ->addDays($additionalNights);
 
+            $hours = $this->nightHours->resolve($reservation->establishment_id);
+            $newNights = NightCalculator::count(
+                checkInDate: CarbonImmutable::instance($reservation->check_in_date),
+                checkOutDate: $newCheckout,
+                checkInTime: $hours['check_in_time'],
+                checkOutTime: $hours['check_out_time'],
+            );
+
             $reservation->update([
                 'check_out_date' => $newCheckout,
-                'nights' => $reservation->nights + $additionalNights,
+                'nights' => $newNights,
             ]);
 
             // Extend the last (or only) line covering the new date.
@@ -64,7 +75,7 @@ final class ExtendStayAction extends BaseAction
             if ($lastLine !== null) {
                 $lastLine->update([
                     'check_out_date' => $newCheckout,
-                    'nights' => $lastLine->nights + $additionalNights,
+                    'nights' => $newNights,
                 ]);
             }
 

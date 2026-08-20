@@ -25,6 +25,7 @@ import {
 } from "@/features/configuration/hooks";
 import type { EmailTemplate } from "@hotel-erp/domain-types";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { TEMPLATE_STATUS_LABELS } from "@/presentation/status/status-labels";
 
 const LANGUAGES = [
   { code: "fr", label: "Français" },
@@ -85,7 +86,7 @@ export function EmailTemplatesTab() {
 
         {isLoading && <PageSpinner />}
         {error && (
-          <PageError kind="load" description={friendlyApiMessage(error.message)} />
+          <PageError kind="load" description={friendlyApiMessage(error)} />
         )}
         {!isLoading && items.length === 0 && (
           <EmptyState
@@ -138,7 +139,7 @@ export function EmailTemplatesTab() {
                       </Badge>
                     )}
                     <Badge variant={t.status === "active" ? "success" : "muted"}>
-                      {t.status}
+                      {TEMPLATE_STATUS_LABELS[t.status] ?? t.status}
                     </Badge>
                   </td>
                   <td className="px-3 py-3">

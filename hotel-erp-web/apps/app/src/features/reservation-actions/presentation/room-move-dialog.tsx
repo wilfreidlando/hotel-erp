@@ -30,7 +30,8 @@ import {
 } from "@/presentation/primitives";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
 import { useTransferRoom } from "@/features/reservations/presentation/use-reservations";
-import { isRoomAssignable, ROOM_STATUSES } from "@/features/room/domain/room";
+import { isRoomAssignable } from "@/features/room/domain/room";
+import { useApiError } from "@/presentation/use-api-error";
 import { cn } from "@hotel-erp/utils";
 import type { Room, RoomStatus, UUID } from "@hotel-erp/domain-types";
 
@@ -59,6 +60,7 @@ export function RoomMoveDialog({
   const roomsQuery = useRoomList({ per_page: 200 });
   const transferRoom = useTransferRoom();
   const toast = useToast();
+  const { showError } = useApiError();
 
   const {
     register,
@@ -94,7 +96,7 @@ export function RoomMoveDialog({
       onTransferred?.(newRoomId);
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur lors du transfert.");
+      showError(e, "le transfert de réservation");
     }
   });
 
@@ -113,9 +115,8 @@ export function RoomMoveDialog({
             Transférer la réservation
           </h2>
           <p className="text-xs text-ink-500">
-            L'ancienne chambre sera libérée (VACANT_DIRTY → ménage) et
-            la nouvelle chambre sera marquée OCCUPIED_CLEAN. Action
-            atomique.
+            L'ancienne chambre sera libérée et signalée au ménage, puis la
+            nouvelle chambre sera occupée par le client.
           </p>
         </header>
 
@@ -124,8 +125,8 @@ export function RoomMoveDialog({
             <p className="text-xs uppercase tracking-wider text-ink-500">
               Chambre actuelle
             </p>
-            <p className="mt-1 text-sm font-mono text-ink-900">
-              {currentRoomId.slice(0, 8)}
+            <p className="mt-1 text-sm font-medium text-ink-900">
+              Chambre en cours d'occupation
             </p>
           </div>
         )}
@@ -144,10 +145,7 @@ export function RoomMoveDialog({
             <option value="">— Sélectionner —</option>
             {candidateRooms.map((r: Room) => (
               <option key={r.id} value={r.id}>
-                Chambre {r.number} (étage {r.floor ?? "?"}) —{" "}
-                {ROOM_STATUSES.includes(r.status as RoomStatus)
-                  ? r.status
-                  : r.status}
+                Chambre {r.number} (étage {r.floor ?? "?"}) — disponible
               </option>
             ))}
           </Select>
@@ -158,8 +156,8 @@ export function RoomMoveDialog({
           )}
           {candidateRooms.length === 0 && (
             <p className="mt-1 text-xs text-amber-700">
-              Aucune chambre assignable actuellement (toutes occupees ou
-              bloquees).
+              Aucune chambre disponible actuellement (toutes occupées ou en
+              attente de ménage).
             </p>
           )}
         </label>

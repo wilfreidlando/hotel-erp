@@ -29,6 +29,7 @@ import {
 } from "@/presentation/primitives";
 import { useHasPermission } from "@/application/rbac/usePermission";
 import { useUploadMedia } from "../hooks";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
   uploadMediaSchema,
   type UploadMediaFormValues,
@@ -109,7 +110,7 @@ export function MediaUploader({
       onUploaded?.({ id: media.id, url: media.url });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de l'upload.");
+      setError(friendlyApiMessage(err, "l'ajout du média"));
     }
   });
 

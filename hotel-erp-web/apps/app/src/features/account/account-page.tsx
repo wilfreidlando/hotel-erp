@@ -75,7 +75,7 @@ export default function AccountPage() {
       toast.success("Profil mis à jour.");
     },
     onError: (err: unknown) =>
-      toast.error(err instanceof Error ? err.message : "Erreur."),
+      toast.error(friendlyApiMessage(err, "la mise à jour du profil")),
   });
 
   const enableMfa = useMutation({
@@ -98,7 +98,7 @@ export default function AccountPage() {
       toast.success("MFA activé.");
     },
     onError: (err: unknown) =>
-      toast.error(err instanceof Error ? err.message : "Code invalide."),
+      toast.error(friendlyApiMessage(err, "la vérification du code")),
   });
 
   const disableMfa = useMutation({
@@ -111,7 +111,7 @@ export default function AccountPage() {
       toast.success("MFA désactivé.");
     },
     onError: (err: unknown) =>
-      toast.error(err instanceof Error ? err.message : "Erreur."),
+      toast.error(friendlyApiMessage(err, "la désactivation du MFA")),
   });
 
   return (

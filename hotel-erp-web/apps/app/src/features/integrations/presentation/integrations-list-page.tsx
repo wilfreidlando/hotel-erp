@@ -118,7 +118,7 @@ export function IntegrationsListPage() {
 
       {isLoading && <PageSpinner label="Chargement des connecteurs…" />}
       {error && (
-        <PageError kind="load" description={friendlyApiMessage(error.message)} />
+        <PageError kind="load" description={friendlyApiMessage(error)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
@@ -414,7 +414,7 @@ function IntegrationDetailSheet({
           <p className="mt-2 text-sm text-ink-700">
             Statut courant :{" "}
             <Badge variant={STATUS_VARIANT[integration.status]}>
-              {integration.status}
+              {INTEGRATION_STATUS_LABELS[integration.status] ?? integration.status}
             </Badge>
           </p>
           <p className="mt-2 text-xs text-ink-500">
