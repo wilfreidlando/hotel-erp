@@ -5,7 +5,7 @@
 >
 > **Règle absolue** : l'état d'un chantier se met à jour **dans le même lot** que le code. Un avancement mis à jour « plus tard » est faux dès le lendemain — c'est exactement ce qui a périmé le plan précédent.
 
-**Dernière mise à jour** : 11 août 2026 (audit design + cloisonnement des portails — chantiers 7 et 12) · **Branche de travail** : `develop`
+**Dernière mise à jour** : 20 août 2026 (audit de fondation — socle transversal : RBAC, stockage, abonnement, notifications, cohérence des quatre portails) · **Branche de travail** : `develop`
 
 ---
 
@@ -45,8 +45,21 @@
 | **16** | Outillage M1 — ordre P1, gardes backend et dashboard de mise en exploitation | Établissement | 🟨 | 0 |
 | **17** | M2 chambres — chambre occupée non attribuable + état en cours de nettoyage | Sécurité | 🟨 | 0, 16 |
 | **18** | Infrastructure Docker & CI/CD multi-environnements | Infrastructure | 🟨 | — |
+| **19** | Sécurité active : RBAC unifié, autorisation abonnement, isolation stockage, cloisonnement portails | Sécurité | ⬜ | 0 |
+| **20** | Abonnement : automatisation des états et application réelle des restrictions (M7) | Socle | ⬜ | 15 |
+| **21** | Raccordement du parcours cœur : création de réservation et émission de facture depuis l'écran | Revenu | ⬜ | 4 |
+| **22** | Qualité continue : gates CI/CD bloquants (lint, stan, test, typecheck) | Infrastructure | ⬜ | 18 |
+| **23** | i18n bilingue et vocabulaire métier à l'écran, transverse aux quatre portails | Interface | ⬜ | 12 |
 
-**Avancement global** : 0 / 19 fait (preuve attendue non satisfaite pour aucun) · 8 en cours substantiel (1, 5, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 0 / 24 fait (preuve attendue non satisfaite pour aucun) · 9 en cours substantiel (1, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+
+> **Point d'attention — audit de fondation transversal, 20 août 2026** : sur demande explicite du porteur produit (« être le techlead, documenter et planifier si bien qu'il n'y ait plus aucun écart pendant le développement des agents »), dix investigations Explore ont audité en profondeur les modules socles (RBAC/permissions, stockage S3, abonnement/quotas, notifications) et les quatre portails un par un, en conditions de démonstration externe (« award-ready »). Deux faits nouveaux, structurants pour la conduite des chantiers en cours, en ressortent :
+> 1. **Ce fichier lui-même portait une incohérence** : le Chantier 6 (M39) était marqué ⬜ en Vue d'ensemble alors que sa section détaillée documente 4 lots livrés et testés depuis le 19 août — corrigé ci-dessus (🟨). Exactement le type de dérive que cet audit avait pour mandat de faire cesser.
+> 2. **Quatre failles de sécurité actives** (indépendantes de toute priorité de chantier, exploitables dès aujourd'hui) ont été trouvées : un mot de passe en clair dans les logs d'authentification (M4-É12), les endpoints d'administration d'abonnement sans autorisation Super Admin (M7-É11), une fuite d'isolation tenant dans le service de stockage central lui-même (M39-É10), un rôle Groupe qui peut naviguer jusqu'à des écrans d'exploitation établissement (M4-É13). Voir Chantier 19.
+>
+> **Correction apportée dans le même lot, par discipline de vérification** : la piste d'investigation initiale de cet audit soupçonnait une régression sur la planification de `subscriptions:renew-due` (Chantier 15, sous-lot 6) — en ne lisant que `routes/console.php`. Une relecture ciblée a montré que la tâche **est bien planifiée**, dans `app/Providers/AppServiceProvider.php:88-100` (le dépôt planifie à deux endroits distincts, sans que ce soit documenté nulle part comme une convention — à noter comme source de confusion future, pas comme un défaut à corriger). Le Chantier 15 sous-lot 6 reste donc exact tel que déclaré. Cet aller-retour est volontairement laissé visible ici : vérifier avant d'écrire vaut mieux que corriger après avoir publié un fait faux.
+>
+> Détail complet, portail par portail et mécanisme par mécanisme, dans les écarts ajoutés aux fiches M04, M07, M09, M30, M39, M41 et dans les niveaux Super Admin/Groupe (même lot que cette mise à jour). Conformément à la règle de conduite 6, **aucun arbitrage de priorité n'est tranché ici** — les chantiers 19 à 23 sont ajoutés avec leur preuve attendue, l'ordre d'engagement reste à décider avec le porteur produit face aux chantiers déjà ouverts.
 
 > **Point d'attention — conduite du chantier, 18 août 2026 (chantier 5)** : engagé alors que les chantiers 1, 7, 12, 15, 16, 17, 18 sont encore ouverts. Indépendance vérifiée avant engagement, pas seulement supposée (règle de conduite 1) : trois investigations factuelles ont confirmé qu'aucun fichier du circuit de remontée (`Sync/*`, `offline/*`, `repositories/src/*/powersync-*`) n'est actuellement touché par le chantier 16 (Outillage M1, en cours). Seuls deux fichiers du périmètre (`SyncRoomsController.php`, `config/powersync.php`) portent des retouches **déjà livrées** par le chantier 18 (correctif JWT `kid`, ajout d'un statut de chambre) — narrow, non structurel, sans conflit de conception. Le chantier 5 est volumineux (7 domaines métier) : le risque de chevauchement futur avec le chantier 16 doit être réévalué à chaque lot, pas seulement à l'engagement.
 
@@ -312,6 +325,22 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 
 ---
 
+### Chantier 19 — Sécurité active : RBAC unifié, autorisation abonnement, isolation stockage, cloisonnement portails ⬜
+
+> **Objectif** — Fermer quatre failles de sécurité actives et non liées entre elles par leur cause, mais toutes trouvées le même jour par le même audit de fondation (20 août 2026) et toutes de la même nature : un mécanisme de protection existe ailleurs dans le produit, mais un chemin précis n'y est pas soumis. Chantier volontairement étroit et rapide — chacun des quatre correctifs est de taille XS à S, aucun ne touche à la conception.
+
+| | |
+|---|---|
+| **Écarts fermés** | M4-É11, M4-É12, M4-É13, M7-É11, M39-É10 |
+| **Preuve attendue** | Un test prouve qu'une permission révoquée via un override est refusée par **toutes** les policies qui la contrôlent, pas seulement les routes passant par `RequirePermission` · le fichier de log ne contient plus jamais de mot de passe en clair sur un test de connexion, réussie ou échouée · `POST subscription/{suspend,reactivate,cancel,change-plan,subscribe}` refuse un appelant qui n'est pas Super Admin (403), prouvé par test · un upload effectué par un utilisateur multi-établissements s'écrit sous le préfixe de l'établissement du contexte réel de la requête, jamais un autre · un test prouve qu'une session portant uniquement un contexte groupe est refusée par les routes d'exploitation établissement (back-office et terminal), symétriquement à V66/V67 |
+| **Référence** | [M04 — Écarts M4-É11 à M4-É13](../01-metier/modules/M04-administration-securite.md#écarts-avec-le-code-actuel), [M07 — Écart M7-É11](../01-metier/modules/M07-abonnements-saas.md#écarts-avec-le-code-actuel), [M39 — Écart M39-É10](../01-metier/modules/M39-gestion-documentaire.md#10-écarts-avec-le-code-actuel), [ADR-0034](../decisions/0034-edge-middleware-session-cookie.md) |
+
+**Pourquoi un chantier à part, plutôt que quatre corrections perdues dans les chantiers existants** — Chacun des quatre défauts est exploitable **aujourd'hui**, indépendamment de l'avancement de tout autre chantier : ce sont des trous de confiance, pas des écarts métier. Les regrouper permet de les traiter en une seule session courte plutôt que d'attendre l'ouverture naturelle des chantiers 6, 7 ou 15 (qui les couvriraient chacun, mais bien plus tard dans la séquence). Conformément à la règle de conduite 1, l'indépendance de ce chantier avec les chantiers déjà ouverts (1, 5, 6, 7, 12, 15, 16, 17, 18) reste à démontrer avant engagement — RBAC (M4-É11) touche potentiellement les mêmes fichiers que le sous-lot 5 du Chantier 15, à vérifier en premier.
+
+**Non engagé.** Le porteur produit arbitre s'il veut ce correctif hors séquence (avant tout autre chantier, vu la gravité) ou dans l'ordre normal d'engagement.
+
+---
+
 ## Phase Marché
 
 > **Point d'attention — avancement M1/M2/M3, 19 août 2026** : le parcours gérant d'hôtel est désormais fonctionnel de bout en bout. Toutes les actions M1/M2/M3 sont utilisables côté front avec les permissions RBAC correctes.
@@ -379,6 +408,26 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 | **Référence** | [M30](../01-metier/modules/M30-facturation.md), [M14](../01-metier/modules/M14-check-in-check-out.md) |
 
 **Le cœur du produit.** Tant que ce chantier n'est pas fait, l'établissement ne peut pas facturer de façon fiable — et c'est la raison d'être d'un système de gestion hôtelière.
+
+**Ce chantier porte la chaîne backend** (folio → facture, immuabilité, taxe de séjour). L'audit du 20 août 2026 a trouvé un trou distinct et plus en amont, purement d'écran : voir Chantier 21.
+
+---
+
+### Chantier 21 — Raccordement du parcours cœur : création de réservation et émission de facture depuis l'écran ⬜
+
+> **Objectif** — Faire que le cycle fondateur d'un PMS — réservation → check-in → charges → check-out → facture — soit démontrable et exploitable **depuis l'écran**, du premier geste au dernier. Aujourd'hui, il l'est au milieu seulement.
+
+| | |
+|---|---|
+| **Écarts fermés** | M9-É12, M30-É11 |
+| **Preuve attendue** | Un parcours navigateur crée une réservation depuis `/reservations` (back-office) sans passer par une API directe · un parcours navigateur émet et télécharge une facture depuis le folio d'une réservation check-outée · les deux hooks déjà écrits (`useCreateReservation`, `useCreateInvoice`/`useIssueInvoice`) ont un appelant réel |
+| **Référence** | [M9 — Écart M9-É12](../01-metier/modules/M09-reservations.md#écarts-avec-le-code-actuel), [M30 — Écart M30-É11](../01-metier/modules/M30-facturation.md#écarts-avec-le-code-actuel) |
+
+**Constat de l'audit du 20 août 2026** : le backend des deux écrans manquants est complet et déjà prouvé par des tests serveur (`CreateReservationAction` avec revalidation de disponibilité, Chantier 5 Lot 7 ; endpoints d'émission de facture, Chantier 5 Lot 3). Seul le raccordement front manque — un formulaire de création de réservation, un écran/action d'émission de facture. Le mode Terminal ne comble aucun des deux trous : ses tuiles d'action renvoient vers les mêmes écrans back-office cassés.
+
+**Pourquoi un chantier à part plutôt qu'un ajout au Chantier 4** — Le Chantier 4 porte la correction de la **chaîne de données** (égalité folio/factures, immuabilité, taxes). Celui-ci porte le **raccordement à l'écran** de deux fonctions déjà correctes côté serveur — plus proche d'un Chantier 21 « bouton mort » que d'un Chantier 4 « conception financière ». Les deux peuvent être menés par des personnes différentes sans collision de fichiers (Chantier 4 touche `app/Domain/Billing`/`app/Domain/Reservation`, celui-ci touche `hotel-erp-web/apps/app/src/features/{reservations,billing}/presentation`).
+
+**Non engagé.**
 
 ---
 
@@ -499,6 +548,15 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 
 **Chantier 5 — les sept lots sont fermés.** Reste avant clôture effective (marqueur 🟨→✅ en Vue d'ensemble) : le parcours navigateur de bout en bout (`/webapp-testing`, coupure réseau réelle sur un terminal, une écriture par domaine, reconnexion, retour à zéro du compteur) et la relecture finale de `definition-of-done.md` — non faits dans ce lot, à faire avant de déclarer le chantier clos.
 
+**Avertissement de l'audit de fondation du 20 août 2026, avant de lancer cette preuve** — un audit de code (pas encore le parcours navigateur lui-même, mais une lecture ligne à ligne du câblage Terminal) a trouvé quatre défauts qui feraient **échouer** la preuve de bout en bout si elle était tentée aujourd'hui sans correction préalable :
+
+1. **Le compteur d'opérations en attente reste à zéro pendant toute une coupure réseau.** `setOfflinePendingWrites()` (`packages/offline/src/status-store.ts`) n'est appelé que depuis `refreshSyncStatus()`, elle-même appelée uniquement depuis `uploadData()` (`offline-provider.tsx`) — que PowerSync n'invoque **que lorsqu'il est connecté**. Une écriture faite hors-ligne s'empile bien dans `pending_mutations`, mais l'indicateur (O18, censé la refléter en continu) reste à 0 jusqu'à la reconnexion.
+2. **Puis passe en alarme rouge non masquable dès la première synchronisation.** `pending > 0` déclenche `kind: "error"` (`offline-provider.tsx`), que `terminal-layout.tsx` traduit en fond rouge + bandeau non masquable — alors qu'une file non vide juste après reconnexion est le fonctionnement **nominal**, pas un échec.
+3. **Check-in et check-out contournent entièrement la couche offline.** `use-check-in-out.ts` appelle `createApiClient({ session })` en HTTP direct, jamais un repository PowerSync, sans `onMutate` ni patch optimiste — réseau coupé, ces deux gestes échouent purement et simplement plutôt que d'être mis en file.
+4. **Les deux seuls écrans Terminal réels ne couvrent qu'une fraction du besoin** : `(terminal)/reception` (dont les tuiles d'action renvoient vers le back-office online-only, où l'indicateur de synchronisation disparaît) et `(terminal)/kds` (cuisine, 100% en ligne, aucune capacité offline). Aucun écran Terminal dédié n'existe pour le ménage, la caisse ou le point de vente — cohérent avec ce que documentent déjà les Lots 4/5/6 ci-dessus (« aucun écran Terminal, la preuve reste serveur + repository »), mais qui signifie que la preuve de bout en bout ne peut aujourd'hui porter que sur réception et check-in/check-out — précisément le point cassé par le défaut 3.
+
+Aucun de ces quatre points n'a de test qui le détecte aujourd'hui : `apps/app/e2e/offline-isolation.spec.ts` coupe le réseau mais n'exécute aucune action ni ne vérifie de reconnexion ; `smoke.spec.ts` avale son propre échec par un `.catch()`. **Recommandation, non tranchée** : traiter les points 1 à 3 avant de lancer la preuve de bout en bout de ce chantier — sinon la preuve échouera et il faudra revenir ici de toute façon. Détail complet à verser dans `M09-reservations.md` (renvoi déjà posé, M9-É12) et dans une future fiche Terminal si elle est créée.
+
 **Plan détaillé** (contexte, patrons de référence, table par domaine, stratégie des cinq preuves) : voir la session de planification du 18 août 2026 — à archiver dans `docs/05-execution/` une fois le chantier clos, conformément à la convention des sessions précédentes (`prompt-session-parcours-portails-2026-08-09.md`).
 
 ---
@@ -536,6 +594,7 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 | **3bis — Premier consommateur externe (M33 Achats)** | Catégorie `supplier_invoice` ajoutée à l'enum M39, `UploadSupplierInvoiceAction` qui consomme `StoreDocumentAction` (M14 → M39 ↔ M33 ↔ S3). Lie `supplier_invoices.document_id` | ✅ livré 19 août 2026 — **4 tests Pest verts** | Tests Pest (cf. `tests/Feature/Purchasing/UploadSupplierInvoiceTest.php`) : la facture fournisseur est stockée avec `owner_type=vendor, owner_id=supplier.id`, trace audit émise, checksum SHA-256 posé, URL S3 consultable. Prouve que l'infrastructure M39 est consommable par les modules métier sans dette de couplage |
 | **4 — Retiré** | ~~Listener `InvoiceIssued` → `ArchiveInvoiceDocumentAction`~~ | — | **Correction de cadrage du 19 août 2026** : la facture M30 est un *rendu* d'une donnée structurée (table `invoices`), pas un document importé. Archiver le PDF dans M39 créerait une seconde source de vérité qui peut dériver de la donnée canonique. La primitive `RenderDocumentTemplateAction` (Lot 2) suffit pour produire le PDF à la demande pour download. Chaque module producteur qui doit *importer* un document (M13, M33, M16, M28, M36, M35) ajoute sa propre action en s'engageant — l'infrastructure M39 (Lot 1) est déjà prête. |
 | **5 — Capture hors-ligne** | Table `documents` dans `packages/offline/src/schema.ts`, `PowerSyncDocumentsRepository`, chiffrement AES-GCM local, route `POST /establishment/sync/documents` | ⬜ **gelé — état de la dépendance au 20 août 2026 : les 7 lots du Chantier 5 sont fermés côté code et tests (dernier en date, Lot 7 Réservations), mais le chantier lui-même reste 🟨 tant que sa propre preuve de clôture (parcours navigateur de bout en bout, relecture `definition-of-done.md`) n'est pas faite. Ce lot reste gelé jusqu'à ce marqueur ✅, pas seulement jusqu'à la fin du dernier lot** | Les 5 preuves de `offline-powersync.md §8.4` |
+| **6 — Sécurité effective et nettoyage** (découvert par audit, 20 août 2026) | Chiffrement au repos réellement implémenté dans `DocumentStorageService::create()` (M39-É8) · réexamen du bucket en lecture publique / passage à des URLs signées et expirantes (M39-É9) · correction de `MediaAttachmentService::resolveEstablishmentId()` pour utiliser `TenancyContext` plutôt que « premier établissement actif » (M39-É10 — **fuite tenant sur le chemin nominal**, traité en urgence par le Chantier 19, pas à refaire ici en double) · migration des PDF de factures (M30, M7 SaaS) vers M39 via `StoreDocumentAction` et suppression du code mort `RoomCategoryPhoto` (M39-É11, les deux volets) · whitelist MIME serveur (M39-É13) | ⬜ **non engagé** | Un test prouve qu'un blob déposé n'est pas lisible en clair sur S3 · une URL de document expire · un upload multi-établissements s'écrit sous le bon préfixe · aucun fichier n'existe hors de `documents/{establishment_id}/…` ou `media/{establishment_id}/…` |
 
 ### Avancement M2/M3 (19 août 2026)
 
@@ -584,6 +643,24 @@ Avancement ciblé sur les écarts qui bloquent ou dégradent le parcours métier
 | **Référence** | [M41](../01-metier/modules/M41-notifications.md) |
 
 **Dépend de M5** pour au moins un canal externe — SMS ou messagerie, prioritaires sur le marché cible.
+
+**Portée précisée par l'audit de fondation du 20 août 2026** : une cartographie complète événement → notification (~140 événements de domaine, ~16 listeners réels) a été ajoutée à la fiche M41, section « Couverture réelle événement → notification ». Elle donne la liste exacte des événements orphelins (émis, jamais écoutés) et jamais émis, classés par domaine — ce chantier n'a plus à redécouvrir ce périmètre à son engagement. Nouvel écart **M41-É9** (diffusion temps réel Reverb câblée côté client, jamais alimentée côté serveur) : **question de cadrage non tranchée** — appartient-il au périmètre de ce chantier (« canaux réels ») ou à un lot distinct ? À arbitrer avec le porteur produit avant d'engager.
+
+---
+
+### Chantier 20 — Abonnement : automatisation des états et application réelle des restrictions (M7) ⬜
+
+> **Objectif** — Faire que le droit d'usage décrit par M7 soit réellement appliqué : une souscription change d'état **toute seule** quand la période l'exige, un dépassement de quota **bloque réellement** ce que la politique du plan prévoit de bloquer, et l'utilisateur voit une conséquence compréhensible plutôt qu'une erreur brute.
+
+| | |
+|---|---|
+| **Écarts fermés** | M7-É10, M7-É12, M7-É13, M7-É14 |
+| **Preuve attendue** | Un abonnement en impayé au-delà du délai contractuel (M7-19) passe automatiquement en `suspended`, sans intervention humaine, prouvé par test sur une tâche planifiée réellement enregistrée — `SuspendSubscriptionAction` n'a aujourd'hui que deux appelants manuels · un quota d'établissements dépassé est refusé **quel que soit le point d'entrée** utilisé pour créer l'établissement (pas seulement `add-hotel`) · un abonnement suspendu révoque l'accès PowerSync en file, pas seulement à l'expiration naturelle du JWT (charge utile actuelle : sub/aud/iss/iat/nbf/exp/establishment_id/terminal_id — aucun état d'abonnement) · un utilisateur établissement voit un message en langage métier, dans sa langue, pour les codes réels `SUBSCRIPTION_SUSPENDED` (423), `SUBSCRIPTION_CANCELLED` et `NO_SUBSCRIPTION` (402) · un responsable de groupe voit, sur l'écran souscription, la liste des établissements concrètement impactés par une suspension |
+| **Référence** | [M07 — Écarts M7-É10 à M7-É14](../01-metier/modules/M07-abonnements-saas.md#écarts-avec-le-code-actuel) |
+
+**Dépend du Chantier 15** (portail Super Admin, RBAC dynamique et facturation SaaS) dont il complète le travail — la génération de facture existe, ce chantier s'occupe de ce qui se passe **après**, quand la facture n'est pas payée.
+
+**Non engagé.** M7-É11 (endpoints d'administration sans autorisation) est traité séparément et en urgence par le Chantier 19 — ne pas le refermer ici en doublon.
 
 ---
 
@@ -658,6 +735,16 @@ Dix-sept écarts supplémentaires trouvés par cette deuxième vague (M-EX-16 à
 **Résultat vérifié en navigateur, à la fin des deux vagues** : les quatre portails se connectent, naviguent (aucun lien mort sur 8+5+20+2 écrans testés) et se déconnectent correctement depuis l'écran. La donnée métier reste incomplète sur l'établissement (M-EX-27 à M-EX-30) — chantier de raccordement à part, pas un défaut de connexion.
 
 **Ce qui reste avant de pouvoir clore ce chantier** : l'annuaire de correspondance (le volet le plus gros, non entamé), la question d'architecture `user_groups`/`user_roles` ci-dessus, les six écarts M-EX-27 à M-EX-32 (routes backend manquantes/cassées, écran KDS, mauvais composant sur `/platform/subscriptions`), et deux défauts pré-existants sans rapport avec ce chantier découverts en chemin — `Reservation::factory()` ne résout pas sa factory (convention de nommage) et `ScopeToCurrentEstablishmentTest`/`SignupApiTest` échouent pour des raisons antérieures au 18 juillet 2026. Le catalogue de rôles (M4-É7), la contrainte de périmètre (V49) et le moteur RBAC (vague 0.9, désormais 11/11 verte) sont en revanche solidement posés et prouvés — et, depuis cette journée, réellement exercés en API **et** en navigateur sur les quatre portails.
+
+**Audit de fondation du 20 août 2026 — cinq écarts supplémentaires, dont un critique de cloisonnement.** Validation du portail groupe écran par écran, en tant que Product Manager avant démonstration externe — versés dans `docs/01-metier/niveau-groupe/README.md` sous **GR-É10 à GR-É14** :
+
+- **GR-É13, critique et hors périmètre de ce chantier, traité par le Chantier 19** : un rôle Groupe peut atteindre les écrans d'exploitation établissement (grille des chambres, caisse) par un simple clic sur « Ouvrir » du tableau de bord groupe — `middleware.ts` ne garde le routage que dans le sens `/platform`↔`/group` entrant, jamais dans le sens groupe→back-office sortant. Recoupe M4-É13.
+- **GR-É10** — 7 des 13 écrans attendus en §7 de la fiche groupe restent absents (comparatif inter-établissements, consolidation financière, modèles publiés M6, contrats-cadres B2B, directeurs d'établissement, RH groupe). Recoupe partiellement le Chantier 13 (M40, décisionnel) déjà planifié, mais contrats-cadres/directeurs/RH n'y sont pas couverts.
+- **GR-É11** — la page souscription groupe a ses 4 actions désactivées dans le code alors que les 5 routes backend fonctionnent — vitrine, pas un écran opérationnel.
+- **GR-É12** — un établissement nouvellement créé s'affiche « État non renseigné » (type front incomplet) et contourne le contrôle de quota d'établissements (mauvaise route appelée par l'écran de création).
+- **GR-É14, faible** — deux écrans injoignables par la navigation (`/group/roles`, `/group/notifications`), une clé i18n mal composée affichée brute en sidebar repliée.
+
+Ces cinq écarts s'ajoutent à « ce qui reste avant de pouvoir clore ce chantier » ci-dessus. Aucun n'a été corrigé dans ce lot — audit uniquement, correction à planifier.
 
 **Sous-lot ajouté** : la migration des 10 modèles les plus touchés (`Room`, `Reservation`, `Folio`, `Payment`, `PosOrder`, `HousekeepingTask`, `MaintenanceTicket`, `InventoryMovement`, `Establishment`, `Group`) vers le pattern trait + scope (ADR-0033 §5). Sans ce sous-lot, l'ADR-0033 reste un document ; avec lui, l'isolation devient *involontairement correcte* — un modèle sans trait sera refusé en CI par `tests/Architecture/TenantScopeCoverageTest.php`.
 
@@ -769,6 +856,28 @@ Reste ouvert sans bloquer : la variante de contraste renforcé pour l'extérieur
 
 ---
 
+### Chantier 23 — i18n bilingue et vocabulaire métier à l'écran, transverse aux quatre portails ⬜
+
+> **Objectif** — Faire que le français et l'anglais soient réellement disponibles partout où le produit s'affiche (exigence de conformité, pas de confort — Cameroun officiellement bilingue), et qu'aucun terme du métier du développeur (statut brut, UUID, nom de classe, numéro de module interne) ne reste visible à l'écran.
+
+| | |
+|---|---|
+| **Preuve attendue** | Aucune chaîne de texte en dur ne subsiste sur un échantillon représentatif d'écrans par portail (mesure : proportion de fichiers `.tsx` import­ant le mécanisme i18n, en hausse mesurable par rapport à l'état constaté) · un test d'architecture peut détecter une régression (chaîne FR en dur ajoutée après coup) · aucun statut brut, UUID tronqué ou numéro de module interne (« Module 9 », « (D-048) ») ne reste dans un libellé utilisateur |
+| **Référence** | [ui-ux.md](ui-ux.md), [`.claude/rules/interfaces.md`](../../.claude/rules/interfaces.md) |
+
+**Constat de l'audit du 20 août 2026, par portail** — l'infrastructure i18n (`src/i18n/i18n.tsx`, dictionnaires `fr.json`/`en.json`) existe et est **complète et symétrique** là où elle est utilisée (le portail Groupe : 288 clés de chaque côté, 0 manquante), ce qui prouve que le mécanisme lui-même n'est pas en cause — seule son adoption est très inégale :
+
+| Portail | Adoption mesurée | Symptômes visibles |
+|---|---|---|
+| Super Admin | 0% (aucun fichier de `src/features/platform/`) | Statuts bruts (`past_due`, `sso`), références doc (« (SA-10) », « Module 4 ») |
+| Terminal | 0% (aucun `useTranslation` sous `app/(terminal)/`) | `Intl.DateTimeFormat("fr-FR")` en dur, cinq UUID tronqués visibles sur la fiche ticket accessible depuis le Terminal |
+| Groupe | ~100% sur les écrans livrés, 4 fuites ponctuelles | Terme banni « Siège » affiché en dur (indépendant de l'i18n — glossaire, pas traduction) |
+| Établissement (back-office) | 23 composants sur 112 (~20%) | Statuts bruts (`VACANT_DIRTY`), UUID tronqué en titre de folio, colonne « P.U. (cents) », vingt écrans avec un numéro de module en sur-titre |
+
+**Non engagé.** Volume important (plus de 200 écrans au total) — probablement à scinder en sous-lots par portail plutôt qu'un seul lot monolithique, le portail Groupe servant de patron puisqu'il est déjà conforme.
+
+---
+
 ## Phase Pilotage
 
 ### Chantier 13 — Décisionnel et consolidation (M40) ⬜
@@ -835,6 +944,30 @@ Reste ouvert sans bloquer : la variante de contraste renforcé pour l'extérieur
 | 7 — Tableau de bord | ✅ | Filtre de période (30 j/90 j/depuis le 1er janvier/12 mois/historique complet) ; revenu par devise, jamais mélangé ; tendance mensuelle à partir des factures réellement émises ; classement des groupes par facturation ; consommation de quota (adoption) |
 
 **Dette assumée, documentée, non traitée dans ce chantier** : garde-fou « dernier Super administrateur » à l'échelle globale (au-delà de l'auto-révocation déjà bloquée) ; assignation d'un rôle personnalisé à un membre d'équipe plateforme (l'écran permet de composer un rôle, pas encore de l'assigner à un membre — seuls les 5 rôles catalogue restent assignables via `/platform/team`) ; aucune exécution réelle de la suite de tests dans cette session.
+
+**Audit de fondation du 20 août 2026 — quatre écarts supplémentaires trouvés en exploration libre, malgré les 8 sous-lots ci-dessus tous marqués ✅.** Les sous-lots livrés sont réels (API vivante, aucune donnée mockée en dur, cloisonnement métier respecté) mais la preuve versée pour chacun ne couvrait pas l'exploration libre du portail écran par écran — c'est exactement ce qu'un audit Product Manager fait différemment d'un test Pest. Versés dans `docs/01-metier/niveau-super-admin/README.md` sous **SA-É9 à SA-É12** :
+
+- **SA-É10** — trois écrans cassent une démonstration au premier clic : `/platform/roles` est rendu hors du `PlatformShell` (navigation qui disparaît entièrement) ; `/platform/audit-logs` affiche des UUID bruts, des noms de classes PHP et deux blocs de JSON brut (`old_values`/`new_values`) ; la suspension d'un abonnement (`/platform/all-subscriptions`) passe par un `window.prompt()` navigateur sans confirmation ni gestion d'erreur, avec des noms de table SQL affichés en sous-titre.
+- **SA-É11** — six écrans (`dashboard`, `tenants`, `groups`, `billing`, `validation`, `audit-logs`) appellent `friendlyApiMessage(error.message)` au lieu de `friendlyApiMessage(error)` — bug systématique qui masque le vrai statut HTTP derrière un message générique. Aucun état hors-ligne ni donnée-périmée sur le portail.
+- **SA-É9** — deux capacités commerciales structurantes du README (invitation d'un groupe, fiche souscription détaillée) n'ont aucun écran, bien que le sous-lot 6 ait livré la facturation elle-même.
+- **SA-É12** — portail 100% français codé en dur (l'infrastructure i18n existe et est utilisée ailleurs dans le produit, mais aucun fichier de `src/features/platform/` ne l'appelle) ; statuts techniques bruts affichés (`past_due`, `sso`, `sla_24_7`) ; références documentaires visibles à l'écran (« (SA-10) », « (D-048) », « Module 4 »).
+
+Ces quatre écarts n'ont pas été corrigés dans ce lot — audit uniquement. Vu leur nature (corrections ciblées, pas de refonte), ils sont candidats à un sous-lot 8 court plutôt qu'à un chantier séparé — à arbitrer avec le porteur produit.
+
+---
+
+### Chantier 22 — Qualité continue : gates CI/CD bloquants ⬜
+
+> **Objectif** — Faire qu'aucun code non testé, non typé ou non linté ne puisse atteindre la production, en ajoutant au pipeline ce qui manque : des jobs de vérification, pas seulement de déploiement.
+
+| | |
+|---|---|
+| **Preuve attendue** | `.gitlab-ci.yml` fait échouer la pipeline sur `vendor/bin/pint --test`, `phpstan analyse`, `php artisan test`, `npm run typecheck:all`, `npm run test:arch`, `npm run test:unit` avant tout job de déploiement · un commit qui casse un test ne peut pas être fusionné sur `main` |
+| **Référence** | [ADR-0047](../decisions/0047-infra-multi-environnements.md) |
+
+**Constat de l'audit du 20 août 2026** : le Chantier 18 (infrastructure, ✅ sur ses 8 lots) a rendu les quatre environnements réellement déployables, mais `.gitlab-ci.yml` ne contient **que** des jobs de déploiement (`deploy-dev` auto sur toute branche hors `main`, `deploy-staging` manuel, `deploy-prod` auto sur `main`) — aucun job de lint, d'analyse statique, de test ou de typecheck. Ce n'est pas un défaut du Chantier 18 (hors de son objectif écrit), mais un trou qui devient plus coûteux chaque jour où d'autres chantiers avancent sans filet — cohérent avec le critère 2 de priorisation de ce document (« ce qui coûte plus cher chaque jour d'attente »).
+
+**Non engagé.**
 
 ---
 

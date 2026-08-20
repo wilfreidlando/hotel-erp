@@ -1,7 +1,7 @@
 # Niveau 1 — Super Admin (éditeur de la plateforme)
 
 > **Statut** : lot 4 — soumis à validation
-> **Dernière mise à jour** : 8 août 2026
+> **Dernière mise à jour** : 20 août 2026 (écarts SA-É9 à SA-É12, audit de fondation du portail)
 > **Prérequis de lecture** : [multi-tenant.md](../../02-architecture/multi-tenant.md), [permissions.md](../../02-architecture/permissions.md), [separation-des-portails.md](../../02-architecture/separation-des-portails.md)
 > **Processus détaillés** : [processus.md](processus.md)
 
@@ -218,6 +218,12 @@ Dérivés des specs V2 §Module 7 (confirmé) et complétés par les décisions 
 | ~~SA-É6~~ | ✅ **Résolu le 17 août 2026 (D-047)** — l'écran « Enseignes » (lecture seule consolidée, arbitrage du 11 août 2026) est **retiré** du portail plateforme : plus aucun écran de niveau groupe (marques) n'y est exposé | — | D-047 |
 | ~~SA-É7~~ | ✅ **Résolu** — le mécanisme de demande de support (file de tickets, réponse, changement de statut, sans accès aux données) est implémenté et fonctionnel côté API et écran. Reste une dette documentaire distincte, non bloquante : aucune règle numérotée ne fixe le cycle de vie du ticket (statuts, SLA, priorisation) — à écrire dans une prochaine fiche | — | D-045 |
 | **SA-É8** | Aucune procédure de fin de vie d'un groupe client : résiliation, conservation, restitution, suppression | **Moyenne** | SA-9 |
+| **SA-É9** | **Deux capacités commerciales structurantes sont absentes de l'écran.** Aucun écran d'invitation d'un groupe — le tunnel d'entrée commercial, cœur du modèle ([M7-10, M7-11](../modules/M07-abonnements-saas.md)) — et aucune **fiche souscription détaillée** : ni échéance, ni historique des changements, ni quota d'établissements, ni changement de forfait. `/platform/all-subscriptions` n'est qu'une liste, sans détail | **Élevée** | SA-1, SA-1ter, SA-5, §7 |
+| **SA-É10** | **Plusieurs écrans cassent une démonstration en exploration libre.** `app/platform/roles/page.tsx` rend `PlatformRolesPage` sans l'envelopper dans `PlatformShell`, contrairement aux dix autres routes — la navigation disparaît entièrement au clic. `app/platform/audit-logs/page.tsx` affiche des identifiants techniques bruts, des noms de classes PHP et deux blocs `<pre>` de JSON brut (`old_values` / `new_values`) : la structure de la base est exposée directement à l'écran. `subscriptions/platform-all-subscriptions-page.tsx:81` déclenche la suspension d'un abonnement par un `window.prompt()` du navigateur (« Raison de la suspension (audit log) : »), sans confirmation ni gestion d'erreur, et affiche en sous-titre des noms de tables réelles (`subscriptions`, `establishments`, `plans`) | **Élevée** | [U41](../../03-developpement/ui-ux.md#11-ce-qui-est-interdit), [U6](../../03-developpement/ui-ux.md#2-ce-que-le-terminal-impose-et-que-le-bureau-nimpose-pas), [D-039](../../00-vision/journal-decisions.md#d-039--linterface-ne-parle-que-le-métier-hôtelier) |
+| **SA-É11** | **Bug systématique cassant tous les messages d'erreur non-401.** Six écrans — `dashboard`, `tenants`, `groups`, `billing`, `validation`, `audit-logs` — appellent `friendlyApiMessage(error.message)` au lieu de `friendlyApiMessage(error)` : en passant une chaîne au lieu de l'objet, le code perd le statut HTTP et affiche toujours un message générique, y compris pour un droit refusé ou une panne serveur. Par ailleurs, **aucun état hors-ligne ni donnée-périmée n'existe nulle part sur ce portail** | **Moyenne** | [U39](../../03-developpement/ui-ux.md#8-le-vocabulaire-visible--linterface-ne-parle-que-le-métier), [ui-ux §4](../../03-developpement/ui-ux.md#4-les-états-obligatoires-de-tout-écran) |
+| **SA-É12** | **Portail entièrement en français codé en dur.** L'infrastructure de traduction existe (`src/i18n/i18n.tsx`) et sert ailleurs dans le produit, mais aucun fichier de `src/features/platform/` ni `platform-shell.tsx` ne l'utilise : 100 % des chaînes du portail éditeur sont écrites en dur. S'y ajoutent des statuts techniques affichés bruts (`past_due`, `trialing`, `sso`, `sla_24_7`) et des références documentaires visibles à l'écran (« (SA-10) », « (D-048) », « Module 4 ») | **Moyenne** | [U17, U32](../../03-developpement/ui-ux.md#7-langue-montants-formats), U41 |
+
+*SA-É9 à SA-É12 relevés le 20 août 2026, audit de fondation du portail plateforme, écran par écran, avant démonstration externe.*
 
 ---
 

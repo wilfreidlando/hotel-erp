@@ -166,6 +166,8 @@ Chaque catégorie différée naîtra avec son module : à l'engagement de M33, p
 | Download | URL S3 **stable**, fournie par l'API après contrôle RBAC + RLS — **pas d'URL signée, pas d'expiration** | ADR-0051 §3.4 |
 | Intégrité | SHA-256 vérifié à la lecture, `REVOKE UPDATE, DELETE` sur `document_versions` | ADR-0051 §3.5, [ADR-0054](../../decisions/0054-immutabilite-et-revocation.md) |
 
+> ⚠️ **Ce tableau décrit l'intention de l'ADR-0051, pas l'état du code.** Le chiffrement au repos du contenu binaire (ligne « Chiffrement au repos ») n'est pas implémenté et l'URL stable s'appuie sur un bucket en lecture publique : voir **M39-É8** et **M39-É9** en section 10 avant de considérer ces lignes comme acquises.
+
 ## 10. Écarts avec le code actuel
 
 > **M39 est entièrement absent du code** — aucun modèle, aucune table, aucune route, aucun composant.
@@ -179,6 +181,28 @@ Chaque catégorie différée naîtra avec son module : à l'engagement de M33, p
 | **M39-É5** | Aucune capture de document hors-ligne | Moyenne | Tranché — Lot 6, post-Chantier 5 |
 | **M39-É6** | Aucune consommation du quota de stockage (événement émis, compteur = chantier 7) | Moyenne | Tranché — Lot 1 (événement seul), compteur M7 hors Lot 6 |
 | **M39-É7** | Aucune trace des consultations de documents sensibles | Moyenne | Tranché — Lot 1, M39-11 |
+| **M39-É8** | Le chiffrement au repos promis par M39-12 / [ADR-0051 §3.3](../../decisions/0051-stockage-chiffrement-repos.md) n'est pas implémenté — le blob est écrit en clair sur S3 | **Critique** | Constaté par audit |
+| **M39-É9** | Bucket S3 en lecture publique, URLs non expirantes — l'isolation ne repose que sur la non-devinabilité de l'UUID | **Critique** | Trade-off assumé par [ADR-0051 §3.4](../../decisions/0051-stockage-chiffrement-repos.md), à réexaminer |
+| **M39-É10** | Fuite d'isolation tenant dans le service central lui-même — l'établissement d'un dépôt est déduit de l'appartenance de l'utilisateur, pas du contexte de la requête | **Critique** | Constaté par audit, non tranché |
+| **M39-É11** | Deux flux de fichiers bypassent le stockage central — PDF de factures écrits sur disque local, code legacy `RoomCategoryPhoto` résiduel | Moyenne | Constaté par audit |
+| **M39-É12** | Le quota de stockage sous-compte la consommation réelle — les médias du même bucket ne sont pas agrégés | Faible | Constaté par audit |
+| **M39-É13** | Aucune whitelist MIME côté serveur, aucun antivirus — la restriction de type n'existe que côté front | Moyenne | Constaté par audit |
+
+### Détail des écarts M39-É8 à M39-É13
+
+Ces six écarts ont été relevés par un **audit de fondation indépendant** conduit après la livraison des Lots 0 à 3bis, sur lecture du code réel. Ce ne sont **pas des régressions** du travail livré : les tests des lots concernés passent toujours — ils ne couvraient simplement pas ces axes. Ce sont des **trous de couverture de la preuve du Lot 1**, à traiter dans un lot de suite du même chantier. Le statut ✅ des lots déjà livrés n'est pas remis en cause.
+
+**M39-É8 — Chiffrement au repos non implémenté.** `app/Domain/Document/Services/DocumentStorageService.php::create()` (~ligne 67-77) écrit le blob **en clair** sur S3 : aucune option `ServerSideEncryption`, aucun chiffrement applicatif du contenu du fichier. Le champ `is_encrypted` (~ligne 87) n'est qu'un booléen recopié depuis `$category->contains_pii` (`StoreDocumentAction.php:60`, `AppendDocumentVersionAction.php:49`) — il ne déclenche aucun chiffrement réel. Seul `pii_payload_encrypted` (métadonnées structurées, **pas** le fichier) est effectivement chiffré, via le cast Eloquent `'encrypted:array'` sur `DocumentVersion.php:70`. M39-12 et ADR-0051 §3.3 restent donc des engagements non tenus pour le contenu binaire des documents.
+
+**M39-É9 — Bucket public, URL permanente.** `DocumentStorageService::url()` (~ligne 101-104) retourne une URL stable sans expiration ; le bucket `documents/*` est configuré en lecture publique (ADR-0051 §3.4). L'isolation entre établissements repose donc **uniquement** sur la non-devinabilité de l'UUID présent dans le chemin — ce qui contredit `.claude/rules/service.md`, qui exige une isolation à deux niveaux indépendants (applicatif **et** stockage). Une URL qui fuite — journal, historique de navigateur, en-tête `Referer` — donne un accès permanent et sans authentification à un document d'un établissement quelconque.
+
+**M39-É10 — Établissement déduit au lieu d'être lu du contexte.** `app/Domain/Media/Services/MediaAttachmentService.php::resolveEstablishmentId()` (~ligne 280-299) résout l'établissement d'un dépôt en prenant « le premier établissement actif de l'utilisateur trié par `joined_at` », et **non** le contexte réel de la requête (`TenancyContext`). Pour un utilisateur rattaché à plusieurs établissements — un directeur, par exemple — un dépôt effectué depuis l'établissement B peut s'écrire sous le préfixe S3 et la métadonnée `establishment_id` de l'établissement A. C'est une fuite d'isolation sur le **chemin nominal** du module central lui-même, donc plus grave qu'un contournement externe : elle touche l'infrastructure censée garantir l'isolation à tous les modules qui l'utilisent.
+
+**M39-É11 — Flux de fichiers hors stockage central.** (a) Les PDF de factures — hôtelières **et** SaaS — sont écrits sur disque local hors du module M39 : `app/Domain/Billing/Actions/GenerateInvoicePdfAction.php:40-63` et `app/Domain/Subscription/Actions/GenerateSubscriptionInvoicePdfAction.php` utilisent `storage_path('app/pdfs/...')`, sans `establishment_id` dans le chemin (sharding sur 2 caractères de l'UUID de facture), sans checksum, sans journal d'accès, et de façon éphémère en environnement conteneurisé. Cela contredit la **Règle d'or** de la section 6 : la génération passe bien par la primitive partagée `RenderDocumentTemplateAction`, mais le **résultat n'est ensuite ni stocké ni servi via M39** — il l'est par un chemin disque parallèle. (b) Le code legacy `RoomCategoryPhoto` subsiste alors que sa table a été supprimée par une migration récente et sa route débranchée : `app/Domain/RoomCategory/Actions/UploadPhotoAction.php` écrit sur le disque `s3` (et non `s3_documents`), à la suite d'un paramètre `options: 's3'` que Laravel interprète comme un nom de disque ; `RoomCategoryPhotoController::destroy` supprime une clé S3 mal dérivée, et échoue silencieusement. Code mort, mais rebranchable par erreur — à retirer explicitement : modèle, contrôleur, Resource, les deux factories dupliquées, et l'import résiduel dans `routes/api.php`.
+
+**M39-É12 — Quota sous-évalué.** `app/Domain/Document/Services/StorageQuotaService.php` (~ligne 31-48) n'agrège que `document_versions`. Or les médias — photos de chambre, de catégorie — écrivent dans le **même bucket** sous `media/…` (`MediaAttachmentService.php`) sans être comptés. Non bloquant aujourd'hui (M39-6 / M39-É6 : le quota reste informatif), mais le chiffre affiché au groupe est faux.
+
+**M39-É13 — Aucun contrôle de type ni de contenu côté serveur.** Le dépôt d'un document (`DocumentsController::store`, `appendVersion`) ne valide que `['required','file','max:10240']` — aucune règle `mimes:`. N'importe quel type de fichier peut donc être déposé côté API, la restriction `accept="image/jpeg,image/png,image/webp,application/pdf"` du front (`identity-document-upload.tsx`) étant purement côté client, donc contournable. Aucun scan de contenu (antivirus / malware) n'existe nulle part dans le dépôt.
 
 ## 11. Zones ouvertes
 

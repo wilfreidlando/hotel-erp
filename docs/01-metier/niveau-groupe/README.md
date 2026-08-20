@@ -1,7 +1,7 @@
 # Niveau 2 — Groupe
 
 > **Statut** : lot 5 — soumis à validation
-> **Dernière mise à jour** : 8 août 2026
+> **Dernière mise à jour** : 20 août 2026 (écarts GR-É10 à GR-É14, audit de fondation du portail)
 > **Prérequis de lecture** : [multi-tenant.md](../../02-architecture/multi-tenant.md), [permissions.md](../../02-architecture/permissions.md), [separation-des-portails.md](../../02-architecture/separation-des-portails.md)
 > **Processus détaillés** : [processus.md](processus.md)
 
@@ -245,6 +245,13 @@ Elles existeraient encore si tous les établissements du groupe fermaient demain
 | **GR-É7** | Aucun contrat-cadre B2B de niveau groupe | **Moyenne** |
 | **GR-É8** | Aucun référentiel RH, ni au groupe ni à l'établissement — le module M35 n'existe pas | **Moyenne** |
 | **GR-É9** | Aucune notion de collaborateur mutualisé ni de mandat de mise en service | **Faible** |
+| **GR-É10** | **Sept des treize écrans attendus n'existent pas, dont tout le décisionnel.** Sur les treize écrans listés en §7, six seulement existent — établissements, marques, membres, souscription, notifications, rôles. Manquent : comparatif inter-établissements, consolidation financière, modèles publiés (M6), contrats-cadres B2B, directeurs d'établissement (GR-4bis), RH groupe, annuaire de correspondance client. Le décisionnel consolidé — comparatif et consolidation financière — recoupe le chantier 13 (M40), déjà planifié comme non engagé ; **l'absence des écrans opérationnels du niveau lui-même — contrats-cadres, directeurs, RH — n'est couverte par aucun chantier existant** | **Élevée** |
+| **GR-É11** | **La souscription groupe est une vitrine désactivée.** `app/group/subscription/subscription-page.tsx` affiche l'état de la souscription en lecture seule : les quatre actions, dont la mise à niveau, sont `disabled` dans le code alors que les cinq routes serveur correspondantes existent et fonctionnent (`routes/api.group.php:88-93`). Aucune facture SaaS n'est visible côté groupe, contrairement à ce qu'annonce l'écran « Souscription » du §7 | **Élevée** |
+| **GR-É12** | **Un établissement nouvellement créé s'affiche avec un état illisible, sans contrôle de quota.** `packages/domain-types/src/group.ts` ne connaît pas l'état « en attente de validation » pour `GroupEstablishment.status` — seulement `draft`, `active`, `paused`, `archived` : un hôtel fraîchement créé retombe sur « État non renseigné » dans son badge, alors que GR-4 fait de cet état une étape obligatoire. La création passe par `POST /group/establishments` (`use-mutations.ts`) et non par `establishments/add-hotel`, ce qui **contourne le contrôle du quota d'établissements et le provisionnement d'essai** attendus par [M7-3 et M7-13](../modules/M07-abonnements-saas.md) | **Élevée** |
+| **GR-É13** | **Terme proscrit affiché en permanence à l'écran.** Le [glossaire](../../04-glossaire.md) bannit « Siège » à l'écran, or `group.shell.brandTitle` vaut « Siège » et s'affiche en haut de la barre latérale de **chaque** écran groupe (`group-shell.tsx`) | **Moyenne** |
+| **GR-É14** | **Navigation cassée : deux écrans injoignables, une clé de traduction affichée brute.** `/group/roles` n'est lié depuis aucune navigation du portail — écran mort. `/group/notifications` n'est atteignable que par la cloche, absente de la barre latérale. Un défaut de composition de clé de traduction (`group-sidebar.tsx`, ``t(`group.${labelKey}`)`` appliqué à un `labelKey` déjà complet) affiche `[missing: group.group.nav.dashboard]` en infobulle lorsque la barre latérale est repliée | **Faible** |
+
+*GR-É10 à GR-É14 relevés le 20 août 2026, audit de fondation du portail groupe, écran par écran, avant démonstration externe.*
 
 ---
 

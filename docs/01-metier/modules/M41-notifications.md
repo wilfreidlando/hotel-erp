@@ -145,6 +145,55 @@ Le module existe à l'état d'ébauche : un service de distribution, un modèle 
 | **M41-É6** | Aucun traitement du déclenchement **hors-ligne** ni de la conservation de l'horodatage d'origine | **Moyenne** | Tranché — M41-14, M41-15 |
 | **M41-É7** | Aucun **journal d'envoi** : impossible de savoir ce qui a été envoyé, à qui, par quel canal, avec quel résultat | **Moyenne** | Tranché — §Données |
 | **M41-É8** | Le catalogue couvre vingt-et-un types, principalement liés au séjour et aux opérations. Manquent les alertes de sécurité, de validation, de plateforme et de qualité | **Faible** | Tranché — §Catalogue |
+| **M41-É9** | **Le canal temps réel est câblé côté client, mais rien n'est jamais diffusé côté serveur** — voir le détail ci-dessous | **Élevée** | Constaté par audit |
+
+### M41-É9 — Le canal temps réel est câblé côté client mais rien n'est jamais diffusé côté serveur
+
+Le client existe et est sérieux : `hotel-erp-web/apps/app/src/application/realtime/reverb-provider.tsx` (WebSocket natif, reconnexion, ping), monté dans `backoffice-layout.tsx`, consommé par la cloche de notification (`topbar.tsx`) sur un canal `private-establishment.{id}` pour les événements `notification.new` / `notification.read`.
+
+Mais côté serveur, `grep -rn "ShouldBroadcast" app/` ne retourne aucun résultat : `NotificationDispatcher::dispatch()` (`app/Support/Notifications/NotificationDispatcher.php:122`) fait `$this->events->dispatch('notification.broadcast.'.$userId, ...)` — un événement Laravel **interne**, à nom dynamique, sans aucun listener, qui ne touche jamais le driver Reverb.
+
+Les canaux déclarés dans `routes/channels.php` sont nommés `establishment.{id}` sans le préfixe `private-` attendu côté client — désaccord supplémentaire, même si le mécanisme de diffusion était câblé.
+
+En pratique, le centre de notifications fonctionne uniquement par un **polling 30 secondes** (`topbar.tsx`), documenté dans son propre commentaire comme un simple repli — c'est en réalité le seul chemin qui fonctionne.
+
+### Couverture réelle événement → notification (audit du 20 août 2026)
+
+**Le fait structurant** : l'auto-discovery Laravel des listeners est explicitement désactivée (`bootstrap/app.php`, `withEvents(discover: false)`), motivée par [ADR-0036](../../decisions/0036-disable-laravel-event-auto-discovery.md) pour éviter le double déclenchement. **Tout câblage événement → notification passe donc par un seul point** : `app/Providers/DomainServiceProvider.php::registerDomainListeners()` (~lignes 276-418). Un événement qui n'y est pas explicitement listé ne notifie jamais personne, même si l'événement est bien émis côté domaine.
+
+Aucun listener trouvé n'est orphelin — tous ceux qui sont écrits sont enregistrés. Le problème n'est donc **pas un défaut de câblage**, mais l'**absence de listener** pour des événements pourtant émis, ou l'absence de l'événement lui-même.
+
+| Domaine | Alerte attendue | État réel |
+|---|---|---|
+| Séjour | Réservation créée | ✅ fonctionnel (`ReservationCreated` → `NotifyOnReservationCreated`) |
+| Séjour | Réservation confirmée | ⚠️ orpheline — `ConfirmReservationAction.php:85` émet, type `RESERVATION_CONFIRMED` jamais consommé |
+| Séjour | Réservation annulée | ⚠️ orpheline — `CancelReservationAction.php:54`, type `RESERVATION_CANCELLED` inutilisé |
+| Séjour | Check-in / check-out | ✅ fonctionnels |
+| Séjour | No-show requalifié | ⚠️ orpheline — `MarkNoShowAction.php:73`, type `NO_SHOW_PENALTY_POSTED` inutilisé |
+| Séjour | Check-in imminent · VIP attendu · anniversaire | ❌ jamais émis, aucun événement ni tâche planifiée |
+| Chambres | Prête / sale / bloquée | ✅ seul bloc entièrement complet (5 listeners `NotifyOnRoom*`) |
+| Opérations | Ticket maintenance ouvert | ✅ fonctionnel |
+| Opérations | Ticket maintenance résolu | ⚠️ orpheline — `ResolveMaintenanceTicketAction.php:53`, type inutilisé |
+| Opérations | Tâche ménage assignée/terminée | ⚠️ orpheline — `HousekeepingTaskCompleted` (`CompleteHousekeepingTaskAction.php:60`) sans listener notification (seul l'événement homonyme du domaine Room est câblé) |
+| Opérations | Maintenance préventive | ❌ jamais émis |
+| **Finance** | **Paiement reçu** | ⚠️ **orpheline** — `RecordPaymentAction.php:106` + `PostPaymentAction.php:51` émettent, type `PAYMENT_RECEIVED` jamais consommé. Aucun contrôle croisé sur l'encaissement |
+| Finance | Facture émise | ⚠️ orpheline — `InvoiceIssued` ne déclenche que l'écriture comptable, aucune notification |
+| **Finance** | **Facture impayée / échéance** | ❌ **jamais émis** — aucun événement, aucune commande planifiée d'échéancier |
+| Finance | Écart de caisse | ⚠️ orpheline — `CloseCashSessionAction.php:69` |
+| Stocks | Seuil bas / rupture | ✅ seule chaîne financière/opérationnelle complète (`StockLevelLow`/`StockOutOfStock`) |
+| Validation | Demande en attente (achats) | ⚠️ orpheline — `PurchaseRequestSubmitted`, sans listener |
+| Validation | Validée/refusée | ✅ pour établissement · ⚠️ orpheline pour achats |
+| **Sécurité** | **Terminal révoqué** | ⚠️ orpheline — `RevokeTerminalAction.php:44` |
+| **Sécurité** | **Accès support ouvert** | ❌ **jamais émis** — aucun événement `SupportAccess*` dans tout le dépôt |
+| **Sécurité** | **Connexion suspecte** | ❌ **jamais émis** — zéro occurrence de `suspicious`/`failed_login` |
+| Sécurité | Incident grave | ❌ jamais émis |
+| Plateforme | Quota dépassé | ⚠️ orpheline — `QuotaExceeded` émis (`RecordQuotaUsageAction.php:92`), sans listener |
+| Plateforme | Quota approché | ❌ jamais émis — pas de seuil d'approche, seulement le dépassement (M41-11 sans support) |
+| Plateforme | Souscription suspendue | ⚠️ orpheline — `SuspendSubscriptionAction.php:46` |
+| **Plateforme** | **Établissement à valider** | ❌ **jamais émis** — `EstablishmentIncomplete` sans listener. Le Super Admin n'est jamais prévenu qu'un dossier attend (l'alerte de validation/refus existe, mais pas celle de la demande entrante) |
+| Qualité | Avis négatif / réclamation | ❌ `app/Domain/Complaint/` et `app/Domain/Reputation/` n'ont aucun dossier `Events/` — modèles muets |
+
+**Bilan chiffré** : ~16 listeners de notification pour ~140 événements de domaine définis. 11 alertes fonctionnelles, ~12 événements orphelins, ~10 alertes jamais émises.
 
 **Ce qui est conforme** : le principe de déclenchement par événement métier est respecté — des écouteurs distincts réagissent aux événements sans que les modules émetteurs connaissent la notification · un service de distribution centralisé existe · les notifications portent une gravité et un lien vers l'objet concerné.
 

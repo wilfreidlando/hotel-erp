@@ -1,7 +1,7 @@
 # Séparation structurelle des trois niveaux
 
 > **Statut** : lot 3bis — soumis à validation
-> **Dernière mise à jour** : 8 août 2026
+> **Dernière mise à jour** : 20 août 2026 (resynchronisation S-É1 à S-É3 avec l'état réel du Chantier 7, ajout S-É6)
 > **Fonde** : [P5](../00-vision/principes-directeurs.md#p5--trois-portails-trois-périmètres-cloisonnés), [P14](../00-vision/principes-directeurs.md#p14--la-séparation-des-trois-niveaux-est-structurelle-pas-seulement-conceptuelle)
 > **Décision** : [D-013](../00-vision/journal-decisions.md#d-013--les-trois-niveaux-sont-structurellement-séparés-dans-le-code)
 > **Prérequis de lecture** : [multi-tenant.md](multi-tenant.md), [permissions.md](permissions.md)
@@ -146,15 +146,16 @@ Ces vérifications sont exécutables automatiquement et doivent l'être, en cont
 
 ## 8. Écarts identifiés avec le code actuel
 
-Constatés le 8 août 2026, en lecture seule.
+Constatés le 8 août 2026, en lecture seule — statuts S-É1 à S-É3 resynchronisés le 20 août 2026 avec l'avancement réel du Chantier 7 (`plan.md`), S-É6 ajouté le même jour par un audit de fondation indépendant.
 
 | # | Écart constaté | Interdit violé | Gravité |
 |---|---|---|---|
-| **S-É1** | Le seul écran de consolidation groupe est **greffé dans le portail établissement** et **désactive l'isolation** pour fonctionner. | X3 + X2 | **Élevée — inchangé au 9 août 2026.** Le backend a gagné trois fichiers de routes distincts (`api.establishment.php`, `api.group.php`, `api.platform.php`, ADR-0031), mais l'écran (Next.js) n'a pas été touché : la greffe côté interface subsiste |
-| **S-É2** | L'accès de l'éditeur est un **mécanisme transversal** appliqué à l'ensemble des routes d'exploitation, et non une habilitation. | X2 | **Élevée** |
-| **S-É3** | L'administration du groupe est **réservée au portail éditeur** : le responsable de groupe n'a aucun accès à son propre niveau. | X3 | 🟨 **En correction (9 août 2026)** — `routes/api.group.php` et `GroupRoleController`/`GroupMemberController` donnent au responsable de groupe un accès API à son propre périmètre (rôles, membres). Côté écran, non vérifié |
+| **S-É1** | Le seul écran de consolidation groupe est **greffé dans le portail établissement** et **désactive l'isolation** pour fonctionner. | X3 + X2 | ✅ **Fermé (9 août 2026)** — surface Next.js `(group)` dédiée créée (`app/(group)/{layout,dashboard/page}.tsx`, shell `group-shell.tsx`/`group-sidebar.tsx`), l'ancienne page greffée `app/dashboard/chain/page.tsx` supprimée, `EstablishmentSwitcher` redirige vers `/group/dashboard`. Preuve : `docs/05-execution/plan.md` § Chantier 7 |
+| **S-É2** | L'accès de l'éditeur est un **mécanisme transversal** appliqué à l'ensemble des routes d'exploitation, et non une habilitation. | X2 | ✅ **Fermé (11 août 2026, [D-045](../00-vision/journal-decisions.md#d-045))** — le bypass `is_platform_admin` a été retiré (`ScopeToCurrentEstablishment.php`), ainsi que les permissions `PLATFORM_GROUP_IMPERSONATE` et de grant/revoke d'accès support (`Permission.php`). Confirmé par audit de fondation le 20 août 2026 — `docs/01-metier/niveau-super-admin/README.md` marque déjà SA-É3/SA-É4 « Résolu » |
+| **S-É3** | L'administration du groupe est **réservée au portail éditeur** : le responsable de groupe n'a aucun accès à son propre niveau. | X3 | ✅ **Fermé, côté écran désormais vérifié (20 août 2026)** — 6 écrans du portail groupe existent et sont fonctionnels (dashboard, établissements, marques, membres, souscription, notifications) ; 7 restent absents (décisionnel, contrats-cadres, RH, directeurs) — c'est un écart de **complétude**, pas de cloisonnement. Voir `docs/01-metier/niveau-groupe/README.md#GR-É10` |
 | **S-É4** | Les deux modes de l'établissement (back-office et terminal) existent bien comme parties distinctes — **c'est la seule frontière correctement posée aujourd'hui**. | — | Conforme |
 | **S-É5** | Le socle partagé mélange des éléments réellement communs (composants visuels, types, outillage) et des éléments qui décident du cloisonnement (choix du mode d'accès aux données selon le contexte). | S3, X5 | **Moyenne** |
+| **S-É6** | **Nouveau (20 août 2026)** — la garde de routage `middleware.ts` (ADR-0034) ne bloque que les entrées vers `/platform/*` et `/group/*` ; rien ne bloque, dans l'autre sens, une session groupe pure sur les routes d'exploitation établissement (back-office, terminal). Le tableau de bord groupe y conduit activement (bouton « Ouvrir » → `router.push("/dashboard")`). | X2 (mécanisme transversal de facto, dans le sens inverse de S-É2) | **Critique — faille active.** Recoupe M4-É13 et GR-É13, traité par `docs/05-execution/plan.md` § Chantier 19 |
 
 ---
 
