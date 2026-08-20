@@ -8,8 +8,11 @@ use App\Domain\Room\Actions\Inputs\ChangeRoomStatusInput;
 use App\Domain\Room\Events\RoomStatusChanged;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatusHistory;
+use App\Domain\Room\Models\RoomStatusTransition;
+use App\Domain\Room\Models\RoomStatusTransitionKind;
 use App\Domain\Support\BaseAction;
 use App\Support\Lamport\LamportClock;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Changes a room's status and records the transition in history.
@@ -24,7 +27,8 @@ final class ChangeRoomStatusAction extends BaseAction
     public function execute(Room $room, ChangeRoomStatusInput $input): Room
     {
         return $this->transaction(function () use ($room, $input): Room {
-            $previousStatus = $room->status->value;
+            $previousStatusEnum = $room->status;
+            $previousStatus = $previousStatusEnum->value;
             $newStatus = $input->new_status;
 
             // LWW: skip if incoming lamport_seq is not newer
@@ -46,6 +50,25 @@ final class ChangeRoomStatusAction extends BaseAction
                 'synced_at' => now(),
             ]);
 
+            // M2-É4 — classifier la transition pour l'analyse BI.
+            // Toute transition inhabituelle est tracée en
+            // `RoomStatusTransitionKind::Unusual` et journalisée au
+            // niveau `warning` — pas une erreur, un signal à
+            // inspecter (Q2 fiche M2).
+            // Chantier 5, Lot 5 — même correctif que BlockRoomAction :
+            // `classify()` attend l'enum, pas la chaîne.
+            $transitionKind = RoomStatusTransition::classify($previousStatusEnum, $newStatus);
+            if ($transitionKind === RoomStatusTransitionKind::UNUSUAL) {
+                Log::warning('room.status.unusual_transition', [
+                    'room_id' => $room->id,
+                    'establishment_id' => $room->establishment_id,
+                    'from' => $previousStatus,
+                    'to' => $newStatus->value,
+                    'actor_id' => $input->actor_id,
+                    'terminal_id' => $input->terminal_id,
+                ]);
+            }
+
             // Record in immutable history table
             RoomStatusHistory::create([
                 'room_id' => $room->id,
@@ -55,6 +78,7 @@ final class ChangeRoomStatusAction extends BaseAction
                 'changed_by_user_id' => $input->actor_id,
                 'terminal_id' => $input->terminal_id,
                 'reason' => $input->reason,
+                'transition_kind' => $transitionKind->value,
                 'changed_at' => now(),
             ]);
 

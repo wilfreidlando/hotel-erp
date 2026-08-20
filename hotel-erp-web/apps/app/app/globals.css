@@ -283,6 +283,18 @@
   }
 }
 
+@layer components {
+  /* Chantier 16 — Animations de dialogue (D-041 §4.7 — 160 ms) */
+  @keyframes dialog-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes dialog-rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+}
+
 @layer utilities {
   .divider {
     height: 1px;

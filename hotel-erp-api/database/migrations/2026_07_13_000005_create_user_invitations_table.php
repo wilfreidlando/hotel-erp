@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\Schema;
  * raw token is only ever returned to the inviter (admin console)
  * and to the invitee via email. We never store the cleartext.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('user_invitations', function (Blueprint $table) {

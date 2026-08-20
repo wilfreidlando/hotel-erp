@@ -41,6 +41,19 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Thrown by a module client method whose backend route doesn't exist
+ * yet — surfaces a clear runtime error instead of a silent 404.
+ * Shared across modules (was duplicated in `maintenance.ts`, moved
+ * here chantier 5, Lot 5, when Maintenance stopped needing it).
+ */
+export class BackendEndpointNotImplementedError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = "BackendEndpointNotImplementedError";
+  }
+}
+
 export interface HttpClientOptions {
   /** Override the base URL. Defaults to `NEXT_PUBLIC_API_BASE_URL`. */
   baseUrl?: string;
@@ -228,6 +241,104 @@ export class HttpClient {
 
       // 204 No Content.
       if (res.status === 204) return undefined as unknown as T;
+      return (await res.json()) as T;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  /**
+   * GET a binary response (PDF download) with the same auth headers
+   * as `fetchJson`, but returning a `Blob` instead of parsing JSON —
+   * the bearer token lives in `localStorage`, not a cookie (ADR-0034),
+   * so a plain `<a href>` can never carry it. The caller turns the
+   * blob into an object URL to open/save it.
+   */
+  public async fetchBlob(
+    path: string,
+    opts: { params?: Record<string, unknown>; signal?: AbortSignal } = {},
+  ): Promise<Blob> {
+    const url = this.buildUrl(path, opts.params);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+    if (opts.signal) {
+      if (opts.signal.aborted) controller.abort();
+      else opts.signal.addEventListener("abort", () => controller.abort(), { once: true });
+    }
+
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          Accept: "application/pdf",
+          "Accept-Language": this.locale,
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          ...this.extraHeaders,
+        },
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new ApiError(res.status, body);
+      }
+      return await res.blob();
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  /**
+   * Multipart upload (file). Used for document / photo upload
+   * (M39, M3 photos de catégories de chambres). Accepts a `FormData`
+   * whose entries are sent as-is — caller is responsible for
+   * assembling the right field names.
+   *
+   * The same onUnauthorized retry path applies. The auth token is
+   * attached but `Content-Type` is left unset so the browser sets the
+   * proper `multipart/form-data; boundary=…` header.
+   */
+  public async fetchFormData<T>(
+    path: string,
+    form: FormData,
+    opts: { params?: Record<string, unknown>; signal?: AbortSignal } = {},
+  ): Promise<T> {
+    const url = this.buildUrl(path, opts.params);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+
+    if (opts.signal) {
+      if (opts.signal.aborted) controller.abort();
+      else opts.signal.addEventListener("abort", () => controller.abort(), { once: true });
+    }
+
+    try {
+      const doFetch = (): Promise<Response> => fetch(url, {
+        method: "POST",
+        body: form,
+        signal: controller.signal,
+        headers: {
+          Accept: "application/json",
+          "Accept-Language": this.locale,
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          ...this.extraHeaders,
+        },
+      });
+
+      let res = await doFetch();
+
+      // 401 — single refresh + retry.
+      if (res.status === 401 && this.onUnauthorized) {
+        const fresh = await this.onUnauthorized();
+        if (fresh) {
+          this.token = fresh;
+          res = await doFetch();
+        }
+      }
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new ApiError(res.status, body);
+      }
+
       return (await res.json()) as T;
     } finally {
       clearTimeout(timeout);

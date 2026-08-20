@@ -8,7 +8,6 @@ use Database\Factories\Domain\Inventory\Models\StockItemFactory;
 use Database\Factories\Domain\Inventory\Models\StockWarehouseFactory;
 use Database\Factories\Domain\Establishment\Models\EstablishmentFactory;
 
-uses(\Tests\TestCase::class);
 
 beforeEach(function (): void {
     $this->artisan('migrate:fresh');

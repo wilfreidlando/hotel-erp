@@ -1,37 +1,44 @@
 # =============================================================================
-# Hotel ERP Web — Standalone stack (production-ready)
+# Hotel ERP Web — Standalone stack (dev / staging / prod)
 # =============================================================================
 # Ce compose est AUTONOME : il ne contient QUE le frontend Next.js.
 # Il ne démarre PAS postgres/redis — il consomme l'API via une URL
-# externe configurée via NEXT_PUBLIC_API_BASE_URL.
+# externe configurée via NEXT_PUBLIC_API_BASE_URL. Il peut aussi être
+# combiné au projet API via `docker-compose.deploy.yml` (racine, voir
+# ADR-0047) pour un déploiement conjoint sur un même hôte (dev, staging).
+#
+# Aucun `container_name:` : les environnements se distinguent par le nom
+# de PROJET Compose (`-p hotel-erp-<env>`), jamais par un nom de service ou
+# de conteneur codé en dur — ce qui permet à dev et staging de cohabiter
+# sur le même VPS (D-063) sans collision.
 #
 # Architecture :
-#   - web   : Next.js (port 3000, exposé sur réseau Docker privé)
+#   - web   : Next.js (port 3000, réseau Docker privé + nginx-proxy)
 #
-# L'API tourne sur un AUTRE serveur (cf. hotel-erp-api/docker-compose.yml).
-# Les deux stacks communiquent via le réseau externe `hotel-erp-net`
-# (partagé entre tous les VPS) OU via une URL publique.
+# L'API peut tourner sur le même hôte ou un AUTRE serveur (cf.
+# hotel-erp-api/docker-compose.yml) — communication via une URL publique
+# (NEXT_PUBLIC_API_BASE_URL), jamais via le réseau Docker interne.
 #
-# Usage :
-#   cp .env.prod.example .env && edit .env
-#   # NEXT_PUBLIC_API_BASE_URL=https://api.hotel-erp.example.com/api/v1
-#   # NEXT_PUBLIC_REVERB_HOST=api.hotel-erp.example.com
-#   docker compose up -d --wait
+# Usage (voir docs/operations/docker.md) :
+#   cp .env.<env>.example .env && edit .env
+#   # NEXT_PUBLIC_API_BASE_URL=https://api-<env>.hotel-erp.example/api/v1
+#   # NEXT_PUBLIC_REVERB_HOST=ws-<env>.hotel-erp.example
+#   docker compose -p hotel-erp-<env> --env-file .env up -d --wait
 #
-# Le reverse proxy externe (nginx-proxy, Traefik, Caddy) doit forwarder
-# le trafic HTTPS vers ce conteneur sur le port 3000.
+# Reverse proxy : `nginx-proxy` (+ compagnon Let's Encrypt), déjà en
+# exploitation sur le VPS, réseau externe partagé entre TOUTES les
+# applications qui y tournent (jamais namespacé par environnement).
 # =============================================================================
 
 services:
 
-  # ── Web (Next.js) ───────────────────────────────────────────────
+  # ── Web (Next.js) — exposé au reverse proxy externe ──────────────
   web:
     build:
       context: ..
       dockerfile: hotel-erp-web/Dockerfile
       target: app
     image: hotel-erp/web:latest
-    container_name: hotel-erp-web
     restart: unless-stopped
     env_file: .env
     # En prod on reste en non-root (uid 1001 = nextjs).
@@ -47,11 +54,26 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+    # VIRTUAL_HOST/LETSENCRYPT_HOST : consommés par le reverse proxy
+    # `nginx-proxy` externe — découverte et TLS automatiques (ADR-0047 §3.4).
+    environment:
+      VIRTUAL_HOST: "${WEB_VIRTUAL_HOST}"
+      VIRTUAL_PORT: "3000"
+      LETSENCRYPT_HOST: "${WEB_VIRTUAL_HOST}"
+      LETSENCRYPT_EMAIL: "${LETSENCRYPT_EMAIL}"
     networks:
       hotel-erp-net:
         aliases: [web, frontend, nextjs, hotel-erp-web]
+      nginx-proxy:
 
 networks:
+  # Réseau interne au projet — nom DISTINCT par environnement (D-063).
+  # Provisionné une fois par : docker network create "${DOCKER_NETWORK}"
   hotel-erp-net:
-    name: ${DOCKER_NETWORK:-hotel-erp-net}
+    name: ${DOCKER_NETWORK:?DOCKER_NETWORK doit être défini dans .env, distinct par environnement}
+    external: true
+  # Réseau du reverse proxy externe `nginx-proxy` — GLOBAL au VPS, jamais
+  # namespacé par environnement (ADR-0047 §3.4).
+  nginx-proxy:
+    name: ${NGINX_PROXY_NETWORK:-nginx-proxy}
     external: true

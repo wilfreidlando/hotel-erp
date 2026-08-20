@@ -5,36 +5,29 @@
  * `hotel-erp-api/app/Http/Resources/Room/` and the enums in
  * `hotel-erp-api/app/Domain/Room/Models/`.
  *
- * Naming convention: values are snake_case to match the JSON wire
- * format. TypeScript case names are SCREAMING_SNAKE_CASE for the
- * PHP-style enum cases.
+ * Convention : les valeurs sont en **snake_case** pour correspondre
+ * au format JSON produit par `RoomResource` (`$this->status->value`
+ * sur l'enum PHP). Chantier 17 — M2-É3 ajoute `cleaning_in_progress`.
+ *
+ * L'ancien type `RoomStatusLegacy` (snake_case) devient la source de
+ * vérité ; l'ancien `RoomStatus` (SCREAMING_SNAKE_CASE — un drift
+ * historique) reste exporté comme `RoomStatusPhpEnum` pour les
+ * consommateurs qui se réfèrent au **nom de cas** de l'enum PHP
+ * plutôt qu'à sa valeur.
  */
 
 import type { ISODateString, UUID } from "./common";
 
 /**
- * SCREAMING_SNAKE_CASE — must match `RoomStatus` enum cases in PHP
- * and the wire format produced by `RoomResource`. The legacy
- * snake_case values (`vacant_clean`, …) are kept as deprecated aliases
- * on {@link RoomStatusLegacy} for back-compat with older UI code.
- *
- * Order is the canonical "rack" order (clean → dirty → occupied → blocked).
+ * Statuts d'une chambre, tels que véhiculés par l'API (`status`
+ * dans la réponse JSON). La source de vérité est l'enum PHP
+ * `App\Domain\Room\Models\RoomStatus` ; toute valeur ajoutée ici
+ * doit exister dans cet enum.
  */
 export type RoomStatus =
-  | "VACANT_CLEAN"
-  | "VACANT_DIRTY"
-  | "OCCUPIED_CLEAN"
-  | "OCCUPIED_DIRTY"
-  | "VACANT_INSPECTED"
-  | "BLOCKED"
-  | "OUT_OF_SERVICE"
-  | "OUT_OF_ORDER";
-
-/** Legacy snake_case aliases — kept for back-compat with pages written
- *  against the older `domain-types` declaration. */
-export type RoomStatusLegacy =
   | "vacant_clean"
   | "vacant_dirty"
+  | "cleaning_in_progress"
   | "occupied_clean"
   | "occupied_dirty"
   | "inspected"
@@ -42,16 +35,46 @@ export type RoomStatusLegacy =
   | "out_of_service"
   | "out_of_order";
 
+/**
+ * Noms de cas de l'enum PHP — pour les consommateurs qui se réfèrent
+ * au nom SCREAMING_SNAKE_CASE plutôt qu'à la valeur snake_case
+ * (ex : libellés de rôles, sélecteurs dans le code UI).
+ */
+export type RoomStatusPhpEnum =
+  | "VACANT_CLEAN"
+  | "VACANT_DIRTY"
+  | "CLEANING_IN_PROGRESS"
+  | "OCCUPIED_CLEAN"
+  | "OCCUPIED_DIRTY"
+  | "VACANT_INSPECTED"
+  | "BLOCKED"
+  | "OUT_OF_SERVICE"
+  | "OUT_OF_ORDER";
+
+/** Mapping PHP enum case ↔ valeur API. */
+export const ROOM_STATUS_PHP_TO_VALUE: Record<RoomStatusPhpEnum, RoomStatus> = {
+  VACANT_CLEAN: "vacant_clean",
+  VACANT_DIRTY: "vacant_dirty",
+  CLEANING_IN_PROGRESS: "cleaning_in_progress",
+  OCCUPIED_CLEAN: "occupied_clean",
+  OCCUPIED_DIRTY: "occupied_dirty",
+  VACANT_INSPECTED: "inspected",
+  BLOCKED: "blocked",
+  OUT_OF_SERVICE: "out_of_service",
+  OUT_OF_ORDER: "out_of_order",
+};
+
 /** Tints used by the room rack grid (Tailwind-friendly hex). */
 export const ROOM_STATUS_TINTS: Record<RoomStatus, string> = {
-  VACANT_CLEAN: "bg-green-50 text-green-800 border-green-200",
-  VACANT_DIRTY: "bg-amber-50 text-amber-900 border-amber-200",
-  OCCUPIED_CLEAN: "bg-blue-50 text-blue-900 border-blue-200",
-  OCCUPIED_DIRTY: "bg-rose-50 text-rose-900 border-rose-200",
-  VACANT_INSPECTED: "bg-teal-50 text-teal-800 border-teal-200",
-  BLOCKED: "bg-purple-50 text-purple-900 border-purple-200",
-  OUT_OF_SERVICE: "bg-gray-100 text-gray-700 border-gray-300",
-  OUT_OF_ORDER: "bg-gray-200 text-gray-800 border-gray-400",
+  vacant_clean: "bg-green-50 text-green-800 border-green-200",
+  vacant_dirty: "bg-amber-50 text-amber-900 border-amber-200",
+  cleaning_in_progress: "bg-sky-50 text-sky-900 border-sky-200",
+  occupied_clean: "bg-blue-50 text-blue-900 border-blue-200",
+  occupied_dirty: "bg-rose-50 text-rose-900 border-rose-200",
+  inspected: "bg-teal-50 text-teal-800 border-teal-200",
+  blocked: "bg-purple-50 text-purple-900 border-purple-200",
+  out_of_service: "bg-gray-100 text-gray-700 border-gray-300",
+  out_of_order: "bg-gray-200 text-gray-800 border-gray-400",
 };
 
 /** SCREAMING_SNAKE_CASE — matches `RoomBedType` enum cases in PHP. */

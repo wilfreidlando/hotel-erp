@@ -96,6 +96,13 @@ export interface OpenPosSaleInput {
   covers?: number;
   channel?: PosSaleChannel;
   notes?: string | null;
+  /**
+   * Client-generated id (UUIDv7) for a sale opened offline — the local
+   * optimistic row and the server row must share it (chantier 5,
+   * Lot 4). Omitted for an online open: the server mints its own.
+   */
+  id?: UUID;
+  idempotency_key?: string;
 }
 
 // ---- Sale lines ----------------------------------------------------
@@ -225,7 +232,15 @@ export interface SettlePosSaleInput {
     method: PaymentMode;
     amount: string;
     provider_reference?: string | null;
+    /** Clé d'idempotence du paiement lui-même (chantier 5, Lot 4). */
+    idempotency_key?: string;
   }>;
+  /**
+   * Clé d'idempotence du règlement lui-même — distincte de la clé par
+   * paiement. Sans elle, un rejeu incrémenterait `paid_amount` une
+   * seconde fois même si chaque paiement, lui, reste dédupliqué.
+   */
+  idempotency_key?: string;
 }
 
 // ---- List query types ----------------------------------------------

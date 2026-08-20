@@ -37,14 +37,18 @@ return [
         'http://localhost:8000',
     ]),
 
-    'allowed_origins_patterns' => [
-        // Accept any localhost / 127.0.0.1 port during dev — we
-        // already restrict the api group to known routes via the
-        // `paths` key, so this loose origin list is safe in dev.
+    // Bug corrigé (18 août 2026) : cette clé était déclarée deux fois —
+    // la seconde (vide) écrasait silencieusement celle-ci en PHP, donc le
+    // motif ci-dessous n'était JAMAIS appliqué. Un développeur dont le
+    // port dev sortait de la liste 3000-3003 en dur ci-dessus (ex. 3100,
+    // port déjà pris par un autre projet sur la machine) se heurtait à un
+    // CORS refusé sans raison apparente.
+    'allowed_origins_patterns' => env('APP_ENV', 'production') === 'production' ? [] : [
+        // Accepte n'importe quel port localhost/127.0.0.1 hors production
+        // — le groupe api est déjà restreint aux routes connues via la
+        // clé `paths`, donc cette liste large est sûre hors prod.
         '#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#',
     ],
-
-    'allowed_origins_patterns' => [],
 
     'allowed_headers' => ['*'],
 

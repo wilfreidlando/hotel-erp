@@ -8,6 +8,7 @@
  */
 import type {
   ApiResponse,
+  CreateReservationInput,
   PaginatedResult,
   Reservation,
   UUID,
@@ -46,6 +47,11 @@ export class HttpReservationsRepository implements ReservationsRepository {
     throw new Error(
       "HttpReservationsRepository.watch is not supported — use PowerSyncReservationsRepository",
     );
+  }
+
+  async create(input: CreateReservationInput): Promise<Reservation> {
+    const res = await this.client.reservations.create(input);
+    return res.data;
   }
 
   async checkIn(args: CheckInArgs): Promise<Reservation> {

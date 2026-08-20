@@ -12,7 +12,6 @@ use Database\Factories\Domain\Establishment\Models\EstablishmentFactory;
  * This test enforces the rule at the StockConsumptionService level
  * — stations route through the warehouse kind, never cross.
  */
-uses(\Tests\TestCase::class);
 
 beforeEach(function (): void {
     $this->artisan('migrate:fresh');

@@ -32,7 +32,7 @@
 | **M4-2** | Trois périmètres d'habilitation : plateforme, groupe, établissement. Un rôle ne vaut que dans le sien | Tranché — [permissions §2](../../02-architecture/permissions.md#2-les-trois-périmètres-dhabilitation) |
 | **M4-3** | Un utilisateur peut détenir plusieurs habilitations, y compris à des niveaux différents. Elles restent **strictement indépendantes** | Tranché — permissions A1 |
 | **M4-4** | Les permissions effectives dans un périmètre sont l'**union** des rôles détenus **dans ce périmètre**. Jamais l'union entre périmètres | Tranché — permissions A2 |
-| **M4-5** | Le catalogue de rôles est **fermé**. Un rôle peut être affiné **par retrait** de permissions, jamais par ajout | Tranché — [D-021](../../00-vision/journal-decisions.md#d-021--catalogue-de-rôles-fermé-affinable-par-retrait-seulement) |
+| **M4-5** | ~~Le catalogue de rôles est **fermé**. Un rôle peut être affiné **par retrait** de permissions, jamais par ajout~~ | Supersédé par [D-046](../../00-vision/journal-decisions.md#d-046--composition-libre-de-rôles-personnalisés-ajout-et-retrait-aux-trois-périmètres--supersède-d-021) — la composition est désormais **libre** (ajout et retrait) aux trois périmètres. Le catalogue de rôles reste la base (rôles système non modifiables), mais chaque dirigeant peut créer des rôles personnalisés et les composer librement |
 | **M4-6** | Le rôle **plateforme est exclusif** : un membre de l'équipe éditeur en détient exactement un | Tranché — [D-011](../../00-vision/journal-decisions.md#d-011--le-vendor-staff-nest-pas-un-quatrième-acteur-cest-le-catalogue-de-rôles-du-périmètre-plateforme) |
 | **M4-7** | Nul n'accorde une permission qu'il ne détient pas. Nul n'accorde hors de son périmètre. Nul ne s'auto-attribue une habilitation | Tranché — permissions G1 à G3 |
 | **M4-8** | Le responsable de groupe désigne le **directeur d'établissement**, et lui seul. Tous les autres rôles sont attribués depuis l'établissement | Tranché — [D-020](../../00-vision/journal-decisions.md#d-020--le-responsable-de-groupe-désigne-le-directeur-détablissement-et-lui-seul) |
@@ -86,7 +86,7 @@
 | Entité | Rôle |
 |---|---|
 | **Utilisateur** | Compte d'accès à la plateforme |
-| **Rôle** | Ensemble nommé de permissions, catalogue fermé et global |
+| **Rôle** | Ensemble nommé de permissions, catalogue **système** global + rôles personnalisés (D-046) composables librement par ajout/retrait  |
 | **Permission** | Droit unitaire : module · objet · action |
 | **Habilitation** | Rattachement utilisateur × périmètre × rôle, daté et révocable |
 | **Invitation** | Proposition de rejoindre un périmètre, nominative, à durée limitée, à usage unique |

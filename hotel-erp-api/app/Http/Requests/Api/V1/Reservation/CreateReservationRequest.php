@@ -49,6 +49,8 @@ final class CreateReservationRequest extends FormRequest
             'terminal_id' => ['nullable', 'string', 'max:64'],
             'idempotency_key' => ['nullable', 'uuid'],
             'lamport_seq' => ['nullable', 'integer', 'min:0'],
+            // Chantier 5, Lot 7 — id client (création hors-ligne).
+            'id' => ['nullable', 'uuid'],
         ];
     }
 }

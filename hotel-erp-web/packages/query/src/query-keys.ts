@@ -8,6 +8,31 @@ export const queryKeys = {
     invitations: () => ["auth", "invitations"] as const,
     invitation: (id: string) => ["auth", "invitations", id] as const,
   },
+  /**
+   * RBAC — caches des matrices rôle × permission. Étape 1 fondation
+   * rôles (chantier 17, 17 août 2026). Ces clefs sont scopées
+   * par scope (`establishment` / `group` / `platform`) et par
+   * granularité (catalogue, rôles, assignations courantes). Le
+   * composant `<RoleComposer>` les invalide lors des mutations
+   * (`createRole`, `updateRolePermissions`, `deleteRole`).
+   */
+  rbac: {
+    establishment: {
+      permissions: () => ["rbac", "establishment", "permissions"] as const,
+      roles: () => ["rbac", "establishment", "roles"] as const,
+      assignments: () => ["rbac", "establishment", "assignments"] as const,
+    },
+    group: {
+      permissions: () => ["rbac", "group", "permissions"] as const,
+      roles: () => ["rbac", "group", "roles"] as const,
+      assignments: () => ["rbac", "group", "assignments"] as const,
+    },
+    platform: {
+      permissions: () => ["rbac", "platform", "permissions"] as const,
+      roles: () => ["rbac", "platform", "roles"] as const,
+      assignments: () => ["rbac", "platform", "assignments"] as const,
+    },
+  },
   establishments: {
     all: ["establishments"] as const,
     list: (p?: Record<string, unknown>) => ["establishments", "list", p ?? {}] as const,
@@ -17,7 +42,7 @@ export const queryKeys = {
     all: ["rooms"] as const,
     list: (p?: Record<string, unknown>) => ["rooms", "list", p ?? {}] as const,
     detail: (id: string) => ["rooms", "detail", id] as const,
-    rack: (p: { establishment_id: string; date?: string; floor?: number }) =>
+    rack: (p: { establishment_id: string; building?: string; floor?: number; date?: string }) =>
       ["rooms", "rack", p] as const,
   },
   reservations: {
@@ -105,6 +130,12 @@ export const queryKeys = {
     goodsReceipts: (p?: Record<string, unknown>) => ["purchasing", "goods-receipts", p ?? {}] as const,
     supplierInvoices: (p?: Record<string, unknown>) => ["purchasing", "supplier-invoices", p ?? {}] as const,
     dashboard: (id: string) => ["purchasing", "dashboard", id] as const,
+  },
+  documents: {
+    all: ["documents"] as const,
+    quota: (establishmentId: string) =>
+      ["documents", "quota", establishmentId] as const,
+    detail: (id: string) => ["documents", "detail", id] as const,
   },
   maintenance: {
     all: ["maintenance"] as const,

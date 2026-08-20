@@ -26,12 +26,6 @@ export interface SyncEquipmentInput {
   equipment: Array<{ name: string; quantity: number }>;
 }
 
-export interface AddPhotoInput {
-  url: string;
-  caption?: string | null;
-  order?: number;
-}
-
 export interface ChangeRoomCategoryArgs {
   room_id: UUID;
   to_category_id: UUID;
@@ -109,38 +103,11 @@ export class RoomCategoriesClient {
     );
   }
 
-  /** POST /room-categories/{categoryId}/photos — upload/add a photo. */
-  public async addPhoto(
-    categoryId: UUID,
-    payload: AddPhotoInput,
-  ): Promise<ApiResponse<unknown>> {
-    return this.http.fetchJson<ApiResponse<unknown>>(
-      `/establishment/room-categories/${categoryId}/photos`,
-      { method: "POST", body: JSON.stringify(payload) },
-    );
-  }
-
-  /** DELETE /room-categories/{categoryId}/photos/{photoId} */
-  public async deletePhoto(
-    categoryId: UUID,
-    photoId: UUID,
-  ): Promise<void> {
-    await this.http.fetchJson<null>(
-      `/establishment/room-categories/${categoryId}/photos/${photoId}`,
-      { method: "DELETE" },
-    );
-  }
-
-  /** PUT /room-categories/{categoryId}/photos/reorder */
-  public async reorderPhotos(
-    categoryId: UUID,
-    orderedIds: UUID[],
-  ): Promise<ApiResponse<unknown>> {
-    return this.http.fetchJson<ApiResponse<unknown>>(
-      `/establishment/room-categories/${categoryId}/photos/reorder`,
-      { method: "PUT", body: JSON.stringify({ ordered_ids: orderedIds }) },
-    );
-  }
+  /**
+   * Phase 1 — Les photos de catégorie vivent maintenant dans
+   * `media_attachments` (polymorphe). Plus de CRUD legacy par
+   * catégorie. Consommer `client.media.*` à la place.
+   */
 
   /** GET /room-categories/{categoryId}/upgrade-rules */
   public async listUpgradeRules(categoryId: UUID): Promise<ApiResponse<unknown>> {

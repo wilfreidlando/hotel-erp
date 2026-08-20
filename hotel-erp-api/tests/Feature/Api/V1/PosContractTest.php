@@ -14,6 +14,8 @@ use App\Domain\Pos\Models\PosSale;
 use App\Domain\Pos\Models\PosSaleLine;
 use App\Domain\Pos\Models\PosTable;
 use App\Domain\Pos\Models\PosItem;
+use App\Domain\Subscription\Models\Plan;
+use App\Domain\Subscription\Models\Subscription;
 use Database\Factories\Domain\Pos\Models\PosItemFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -46,6 +48,33 @@ final class PosContractTest extends TestCase
         $group = Group::factory()->create();
         $this->est = Establishment::factory()->create(['group_id' => $group->id]);
         $this->user = User::factory()->create();
+
+        // `EnsureEstablishmentActive` (pré-existant) bloque toute route
+        // établissement sans abonnement actif du groupe — même
+        // correctif que `PortalJourneyTest`/`FolioSyncTest` (chantier 5).
+        $plan = Plan::create([
+            'code' => 'test-plan-' . substr((string) $this->est->id, 0, 8),
+            'name' => 'Plan de test',
+            'status' => Plan::STATUS_ACTIVE,
+            'billing_period' => Plan::PERIOD_MONTHLY,
+            'price' => 65_000,
+            'currency' => 'XAF',
+            'included_notifications_per_period' => 0,
+            'included_storage_bytes' => 0,
+            'included_users' => 10,
+            'included_establishments' => 10,
+            'overage_policy' => Plan::OVERAGE_BLOCK,
+            'overage_unit_price' => 0,
+            'features' => [],
+            'trial_days' => 0,
+        ]);
+        Subscription::withoutGroupScope()->create([
+            'plan_id' => $plan->id,
+            'group_id' => $group->id,
+            'status' => Subscription::STATUS_ACTIVE,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
 
         // Attach the user to the establishment so TenancyContext can
         // resolve the scope (mid-required for pos routes).

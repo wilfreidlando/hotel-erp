@@ -159,14 +159,20 @@ export function RepositoryProvider({
           establishments: new HttpEstablishmentsRepository(client),
           reservations: new PowerSyncReservationsRepository(db, {
             terminalId: terminalId ?? "unknown-terminal",
+            establishmentId: session.establishmentId ?? "unknown-establishment",
           }),
           maintenance: new PowerSyncMaintenanceRepository(db),
           folios: new PowerSyncFoliosRepository(db, {
             terminalId: terminalId ?? "unknown-terminal",
           }),
-          pos: new PowerSyncPosRepository(db),
+          pos: new PowerSyncPosRepository(db, {
+            terminalId: terminalId ?? "unknown-terminal",
+            userId: session.user.id,
+          }),
           purchasing: new HttpPurchasingRepository(client),
-          inventory: new PowerSyncInventoryRepository(db),
+          inventory: new PowerSyncInventoryRepository(db, {
+            terminalId: terminalId ?? "unknown-terminal",
+          }),
           housekeeping: new HttpHousekeepingRepository(client),
           services: new HttpServicesRepository(client),
         });

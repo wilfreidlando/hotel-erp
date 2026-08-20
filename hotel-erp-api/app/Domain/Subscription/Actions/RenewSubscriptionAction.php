@@ -37,6 +37,16 @@ final class RenewSubscriptionAction extends BaseAction
             $now = Carbon::now();
             $plan = $subscription->plan;
 
+            // Une période d'essai qui arrive à échéance se convertit
+            // en abonnement payant au moment du renouvellement — rien
+            // d'autre dans le domaine ne pilotait cette transition
+            // (chantier 15, lot 6) : sans ce garde-fou, une
+            // souscription restait TRIALING indéfiniment tout en se
+            // faisant facturer normalement dès son premier renouvellement.
+            if ($subscription->status === Subscription::STATUS_TRIALING) {
+                $subscription->status = Subscription::STATUS_ACTIVE;
+            }
+
             // Apply pending plan change (downgrade scheduled at period end).
             if ($subscription->pending_plan_id !== null) {
                 $subscription->plan_id = $subscription->pending_plan_id;

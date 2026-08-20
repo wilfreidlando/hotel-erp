@@ -25,7 +25,8 @@ use Illuminate\Support\Facades\Schema;
  *  - stock_transfers
  *  - stock_lot_movements
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // ============================================================

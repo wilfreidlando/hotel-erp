@@ -8,7 +8,6 @@ use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Inventory\Enums\StockItemKind;
 use App\Domain\Inventory\Enums\Unit;
 use App\Domain\Inventory\Models\StockItem;
-use App\Domain\Inventory\Models\StockWarehouse;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -26,6 +25,7 @@ class StockItemFactory extends Factory
             'Beurre demi-sel', 'Lait UHT 1L', 'Espresso Beans',
             'Glace vanille pot', 'Caramel beurre salé', 'Farine T55',
         ]);
+
         return [
             'establishment_id' => Establishment::factory(),
             'sku' => strtoupper(fake()->bothify('SKU-####')),

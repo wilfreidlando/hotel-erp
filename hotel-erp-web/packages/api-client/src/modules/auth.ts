@@ -177,9 +177,20 @@ export class AuthClient {
     });
   }
 
-  /** GET /auth/me — current user (with roles + establishments when loaded). */
-  public async me(): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>("/auth/me");
+  /**
+   * GET /auth/me — current user (with roles + establishments when loaded).
+   * Étape 1 fondation rôles (chantier 17, 17 août 2026) : la
+   * réponse retourne `permissions[]`, `scope` et `perimeter_id`
+   * en plus du `UserResource` standard. Le front les hydrate dans
+   * `Session.permissions` / `Session.scope` pour le hook
+   * `usePermission()` et le composant `<Permission>` (règle U15).
+   */
+  public async me(): Promise<ApiResponse<User & {
+    permissions: string[];
+    scope: import("@hotel-erp/auth").SessionScope;
+    perimeter_id: string | null;
+  }>> {
+    return this.http.fetchJson("/auth/me");
   }
 
   /** POST /auth/mfa/enable — returns the TOTP secret + otpauth URL. */

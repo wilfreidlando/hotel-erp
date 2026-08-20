@@ -54,7 +54,7 @@ class StockMovement extends Model
     protected $table = 'stock_movements';
 
     protected $fillable = [
-        'establishment_id', 'stock_item_id', 'warehouse_id', 'type',
+        'id', 'establishment_id', 'stock_item_id', 'warehouse_id', 'type',
         'quantity', 'unit_cost', 'total_cost', 'source_type', 'source_id',
         'reason', 'stock_operation_id', 'actor_user_id', 'terminal_id',
         'occurred_at', 'created_offline', 'lamport_seq', 'synced_at',

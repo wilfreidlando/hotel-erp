@@ -18,7 +18,7 @@ import type {
   ApiResponse,
   PaginatedResult,
 } from "@hotel-erp/domain-types";
-import { BackendEndpointNotImplementedError } from "./maintenance";
+import { BackendEndpointNotImplementedError } from "../http-client";
 
 const NOT_WIRED_MSG =
   "WhatsApp Business API integration non branchée côté backend — sprint différé.";

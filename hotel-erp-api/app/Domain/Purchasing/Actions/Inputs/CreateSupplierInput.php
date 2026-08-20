@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domain\Purchasing\Actions\Inputs;
 
-use App\Domain\Purchasing\Exceptions\SupplierDuplicateException;
-
 final readonly class CreateSupplierInput
 {
     public function __construct(

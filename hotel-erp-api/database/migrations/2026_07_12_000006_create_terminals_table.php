@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\Schema;
  * Types: reception, restaurant_pos, bar_pos, housekeeping_tablet,
  * maintenance_tablet, caisse, kiosk, management.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('terminals', function (Blueprint $table) {
@@ -46,7 +46,7 @@ return new class extends Migration {
             $table->index(['establishment_id', 'type']);
         });
 
-        DB::statement("ALTER TABLE terminals REPLICA IDENTITY FULL");
+        DB::statement('ALTER TABLE terminals REPLICA IDENTITY FULL');
 
         DB::statement('ALTER TABLE terminals ENABLE ROW LEVEL SECURITY');
         DB::statement('ALTER TABLE terminals FORCE ROW LEVEL SECURITY');

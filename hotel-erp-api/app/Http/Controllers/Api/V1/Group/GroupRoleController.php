@@ -87,26 +87,7 @@ final class GroupRoleController extends Controller
 
         $this->assertCan($request, PermissionEnum::GROUP_ROLE_UPDATE);
 
-        $role = Role::query()
-            ->where('id', $id)
-            ->where('scope', RoleScope::GROUP->value)
-            ->where(function ($q) use ($groupId) {
-                $q->where(function ($q2) {
-                    $q2->where('is_custom', false)->whereNull('owner_group_id');
-                })->orWhere('owner_group_id', $groupId);
-            })
-            ->first();
-        if ($role === null) {
-            return $this->error('role_not_found', 404);
-        }
-
-        $payload = $request->validated();
-        $input = new UpdateRolePermissionsInput(
-            role_id: $role->id,
-            owner_establishment_id: null,
-            remove: $payload['remove'] ?? [],
-            actor_id: (string) $request->user()?->getAuthIdentifier(),
-        );
+        $input = UpdateRolePermissionsInput::fromRequest($request);
         $role = $this->updatePermissions->execute($input);
 
         return response()->json(['data' => $role]);
@@ -138,7 +119,6 @@ final class GroupRoleController extends Controller
 
         $this->deleteRole->execute(
             role: $role,
-            establishmentId: $groupId,
             actorId: (string) $request->user()?->getAuthIdentifier(),
         );
 

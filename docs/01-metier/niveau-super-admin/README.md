@@ -155,12 +155,14 @@ Dérivés des specs V2 §Module 7 (confirmé) et complétés par les décisions 
 | **Consommation des quotas** | Suivi temps réel par groupe, ventilable par établissement, avec seuils d'alerte |
 | **Facturation SaaS** | Factures émises, statut de règlement, relances, impayés |
 | **File de validation des établissements** | Demandes en attente, avec l'information nécessaire à la décision et la saisie du motif en cas de refus |
-| **Demandes de support** | File, état, historique, lien vers l'accès support éventuel |
-| **Accès support** | Accès en cours, expiration, historique complet. Visible aussi côté client |
-| **Équipe éditeur** | Membres, rôles, invitations, révocations |
-| **Journal d'audit plateforme** | Actions de l'éditeur, filtrables, en particulier les accès support |
+| **Demandes de support** | File, état, historique — sans accès aux données du client (D-045, aucun lien vers un « accès support » : ce mécanisme n'existe plus) |
+| **Rôles & permissions** | Catalogue des rôles plateforme, matrice de permissions, composition libre de rôles personnalisés ([D-046](../../00-vision/journal-decisions.md#d-046--composition-libre-de-rôles-personnalisés-ajout-et-retrait-aux-trois-périmètres--supersède-d-021)) |
+| **Équipe éditeur** | Membres, rôles (catalogue et personnalisés), invitations, révocations |
+| **Journal d'audit plateforme** | Actions de l'éditeur, filtrables |
 
-**Écran explicitement absent** : toute vue d'exploitation — réservations, chambres, folios, clients hébergés. Y compris en lecture, y compris « pour aider ».
+**Écran retiré** : « Accès support » (habilitation, expiration, historique) — sans objet depuis [D-045](../../00-vision/journal-decisions.md#d-045--léditeur-na-aucun-mécanisme-daccès-à-lexploitation-dun-établissement-encadré-ou-non--supersède-le-mécanisme-de-d-012) : aucun mécanisme d'accès plateforme à l'exploitation n'existe plus, encadré ou non.
+
+**Écran explicitement absent** : toute vue d'exploitation — réservations, chambres, folios, clients hébergés. Y compris en lecture, y compris « pour aider ». Et, depuis [D-047](../../00-vision/journal-decisions.md#d-047--lécran--enseignes--est-retiré-du-portail-plateforme--supersède-larbitrage-sa-é6-du-11-août-2026) : l'écran « Enseignes » — la Marque reste gérée exclusivement au niveau groupe.
 
 ---
 
@@ -213,8 +215,8 @@ Dérivés des specs V2 §Module 7 (confirmé) et complétés par les décisions 
 | ~~SA-É3~~ | ✅ **Résolu le 11 août 2026 (D-045)** — l'accès de l'éditeur était un contournement global et permanent. Le bypass `is_platform_admin` a été retiré de `ScopeToCurrentEstablishment` : il n'existe plus **aucun** mécanisme d'accès, encadré ou non | — | D-045 |
 | ~~SA-É4~~ | ✅ **Résolu le 11 août 2026 (D-045)** — la permission `platform.group.impersonate` a été retirée | — | D-045 |
 | **SA-É5** | L'administration du groupe est **enfermée dans le portail éditeur** : c'est l'éditeur qui gère les groupes, pas leurs responsables | **Élevée** | [D-013](../../00-vision/journal-decisions.md#d-013--les-trois-niveaux-sont-structurellement-séparés-dans-le-code) |
-| **SA-É6** | Le portail éditeur expose des écrans qui relèvent du niveau groupe (marques, tableau de bord de groupe) — **écran « Enseignes » : conserver côté plateforme en lecture seule consolidée, sur arbitrage du 11 août 2026** (pas un retrait complet) | **Moyenne** | §4, séparation X3 |
-| **SA-É7** | Sans objet depuis D-045 : il ne peut plus y avoir d'« accès support encadré » à construire, puisqu'aucun accès plateforme à l'exploitation n'existe. Reste réellement ouvert : le mécanisme de demande de support (ticket, sans accès aux données) | **Moyenne** | D-045 |
+| ~~SA-É6~~ | ✅ **Résolu le 17 août 2026 (D-047)** — l'écran « Enseignes » (lecture seule consolidée, arbitrage du 11 août 2026) est **retiré** du portail plateforme : plus aucun écran de niveau groupe (marques) n'y est exposé | — | D-047 |
+| ~~SA-É7~~ | ✅ **Résolu** — le mécanisme de demande de support (file de tickets, réponse, changement de statut, sans accès aux données) est implémenté et fonctionnel côté API et écran. Reste une dette documentaire distincte, non bloquante : aucune règle numérotée ne fixe le cycle de vie du ticket (statuts, SLA, priorisation) — à écrire dans une prochaine fiche | — | D-045 |
 | **SA-É8** | Aucune procédure de fin de vie d'un groupe client : résiliation, conservation, restitution, suppression | **Moyenne** | SA-9 |
 
 ---

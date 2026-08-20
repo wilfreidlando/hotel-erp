@@ -33,6 +33,10 @@ final class SettlePosSaleRequest extends FormRequest
             'payments.*.method' => ['required', 'in:CASH,CARD,BANK_TRANSFER,CHECK,CITY_LEDGER,VOUCHER,ONLINE_GATEWAY'],
             'payments.*.amount' => ['required', 'numeric', 'min:0.01'],
             'payments.*.provider_reference' => ['nullable', 'string', 'max:128'],
+            'payments.*.idempotency_key' => ['nullable', 'string', 'max:64'],
+            // Clé du règlement lui-même — distincte de la clé par
+            // paiement (chantier 5, Lot 4, ADR-0049).
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

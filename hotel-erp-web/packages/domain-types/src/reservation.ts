@@ -188,29 +188,45 @@ export interface ReservationQuote {
   }>;
 }
 
+/**
+ * Chantier 5, Lot 7 — corrigé pour correspondre au contrat réel du
+ * backend (`CreateReservationRequest::rules()`). La forme précédente
+ * (`establishment_id`, `guest: {first_name,...}`, `room_id`,
+ * `internal_notes`) ne correspondait à aucun champ lu côté serveur —
+ * `establishment_id` n'est jamais accepté (déduit du `TenancyContext`)
+ * et le reste n'a jamais eu de correspondant. Sans appelant réel
+ * (`useCreateReservation` n'était invoqué nulle part), l'écart n'avait
+ * jamais été détecté.
+ */
 export interface CreateReservationInput {
-  establishment_id: UUID;
+  reference: string;
+  source?: ReservationSource;
+  channel?: string | null;
   guest_id?: UUID;
-  /** Inline guest creation — used when the guest is new. */
-  guest?: {
-    first_name: string;
-    last_name: string;
-    email?: string | null;
-    phone?: string | null;
-    locale?: string;
-  };
-  room_id?: UUID | null;
-  room_category_id?: UUID;
+  guest_full_name: string;
+  guest_email?: string | null;
+  guest_phone?: string | null;
+  guest_locale?: string;
+  guest_country_code?: string | null;
   check_in_date: ISODateString;
   check_out_date: ISODateString;
-  adults: number;
+  adults?: number;
   children?: number;
-  source?: ReservationSource;
+  infants?: number;
+  room_category_id?: UUID;
   rate_plan_id?: UUID;
-  internal_notes?: string | null;
+  currency?: string;
+  special_requests?: string | null;
+  metadata?: Record<string, unknown>;
+  /** Écriture hors-ligne — id UUIDv7 généré côté terminal. */
+  id?: UUID;
+  idempotency_key?: string;
+  created_offline?: boolean;
+  terminal_id?: string;
+  lamport_seq?: number;
 }
 
-export interface UpdateReservationInput extends Partial<Omit<CreateReservationInput, "establishment_id">> {}
+export interface UpdateReservationInput extends Partial<CreateReservationInput> {}
 
 export interface CancelReservationInput {
   reason: string;

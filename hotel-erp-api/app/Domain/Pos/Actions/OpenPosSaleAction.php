@@ -26,6 +26,27 @@ final class OpenPosSaleAction extends BaseAction
     public function execute(OpenPosSaleInput $input, string $serverUserId): PosSale
     {
         return $this->transaction(function () use ($input, $serverUserId): PosSale {
+            // Chantier 5, Lot 4 (ADR-0049/0050) — une remontée
+            // hors-ligne rejouée après coupure doit retrouver la même
+            // vente, jamais en créer une seconde. Vérifie d'abord
+            // l'id client (la ligne locale optimiste peut déjà exister
+            // côté serveur suite à une première tentative réussie dont
+            // la réponse s'est perdue), puis la clé d'idempotence.
+            if ($input->id !== null) {
+                $existing = PosSale::find($input->id);
+                if ($existing !== null) {
+                    return $existing;
+                }
+            } elseif ($input->idempotency_key !== null) {
+                $existing = PosSale::query()
+                    ->where('establishment_id', $input->establishment_id)
+                    ->where('idempotency_key', $input->idempotency_key)
+                    ->first();
+                if ($existing !== null) {
+                    return $existing;
+                }
+            }
+
             // Reserve the table if provided.
             if ($input->table_id !== null) {
                 $table = PosTable::find($input->table_id);
@@ -51,7 +72,9 @@ final class OpenPosSaleAction extends BaseAction
             $number = sprintf('R-%s-%s', now()->format('Ymd'), $sequence);
 
             $sale = PosSale::create([
+                ...($input->id !== null ? ['id' => $input->id] : []),
                 'establishment_id' => $input->establishment_id,
+                'idempotency_key' => $input->idempotency_key,
                 'number' => $number,
                 'table_id' => $input->table_id,
                 'folio_id' => $input->folio_id,

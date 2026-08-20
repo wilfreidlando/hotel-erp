@@ -58,6 +58,10 @@ enum Permission: string
     case PLATFORM_SUBSCRIPTION_SUSPEND = 'platform.subscription.suspend';
     case PLATFORM_SUBSCRIPTION_REACTIVATE = 'platform.subscription.reactivate';
     case PLATFORM_SUBSCRIPTION_INVOICE_READ = 'platform.subscription.invoice.read';
+    // D-046/ADR-0037, chantier 15 lot 6 — la facturation SaaS
+    // devient un vrai cycle géré (génération manuelle, changement de
+    // statut, avoir), distinct de la lecture seule.
+    case PLATFORM_SUBSCRIPTION_INVOICE_MANAGE = 'platform.subscription.invoice.manage';
     case PLATFORM_SUBSCRIPTION_EXPORT_LEDGER = 'platform.subscription.export_ledger';
 
     // Plateforme · équipe éditeur
@@ -70,13 +74,20 @@ enum Permission: string
     case PLATFORM_SUPPORT_TICKET_READ = 'platform.support.ticket.read';
     case PLATFORM_SUPPORT_TICKET_REPLY = 'platform.support.ticket.reply';
     case PLATFORM_SUPPORT_TICKET_CHANGE_STATUS = 'platform.support.ticket.change_status';
-    case PLATFORM_SUPPORT_GRANT_ACCESS = 'platform.support.grant_access';
-    case PLATFORM_SUPPORT_REVOKE_ACCESS = 'platform.support.revoke_access';
+    // PLATFORM_SUPPORT_GRANT_ACCESS / PLATFORM_SUPPORT_REVOKE_ACCESS
+    // retirées (D-045) — l'éditeur n'a plus aucun mécanisme d'accès
+    // à l'exploitation d'un établissement, encadré ou non.
     case PLATFORM_AUDIT_LOG_READ = 'platform.audit_log.read';
 
     // Plateforme · configuration globale
     case PLATFORM_CONFIG_READ = 'platform.config.read';
     case PLATFORM_CONFIG_UPDATE = 'platform.config.update';
+
+    // Plateforme · rôles (D-046, ADR-0037 — RBAC dynamique composable)
+    case PLATFORM_ROLE_CREATE = 'platform.role.create';
+    case PLATFORM_ROLE_READ = 'platform.role.read';
+    case PLATFORM_ROLE_UPDATE = 'platform.role.update';
+    case PLATFORM_ROLE_DELETE = 'platform.role.delete';
 
     // ═══════════════════════════════════════════════════════════════
     //  GROUPE — siège client
@@ -223,6 +234,22 @@ enum Permission: string
     case ESTABLISHMENT_RATE_UPDATE = 'establishment.rate.update';
     case ESTABLISHMENT_DOCUMENT_TEMPLATE_UPDATE = 'establishment.document_template.update';
 
+    // Établissement · documents (M39)
+    case ESTABLISHMENT_DOCUMENT_READ = 'establishment.document.read';
+    case ESTABLISHMENT_DOCUMENT_LIST = 'establishment.document.list';
+    case ESTABLISHMENT_DOCUMENT_CREATE = 'establishment.document.create';
+    case ESTABLISHMENT_DOCUMENT_ARCHIVE = 'establishment.document.archive';
+    case ESTABLISHMENT_DOCUMENT_DOWNLOAD = 'establishment.document.download';
+    case ESTABLISHMENT_DOCUMENT_VIEW_SENSITIVE = 'establishment.document.view-sensitive';
+    case ESTABLISHMENT_DOCUMENT_ANONYMISE = 'establishment.document.anonymise';
+
+    // Établissement · médias polymorphiques (Phase 1)
+    // Service unique consommé par M2 Room, M3 RoomCategory, M34 Product,
+    // M16 Maintenance, M39 Document, M1 Establishment, M4 User, etc.
+    case ESTABLISHMENT_MEDIA_READ = 'establishment.media.read';
+    case ESTABLISHMENT_MEDIA_WRITE = 'establishment.media.write';
+    case ESTABLISHMENT_MEDIA_DELETE = 'establishment.media.delete';
+
     // Établissement · stocks
     case ESTABLISHMENT_INVENTORY_READ = 'establishment.inventory.read';
     case ESTABLISHMENT_INVENTORY_MOVE = 'establishment.inventory.move';
@@ -330,6 +357,7 @@ enum Permission: string
             str_starts_with($this->value, 'platform.support.') => 'Plateforme › Support',
             str_starts_with($this->value, 'platform.audit_log.') => 'Plateforme › Audit',
             str_starts_with($this->value, 'platform.config.') => 'Plateforme › Configuration',
+            str_starts_with($this->value, 'platform.role.') => 'Plateforme › Rôles',
 
             str_starts_with($this->value, 'group.establishment.') => 'Groupe › Établissements',
             str_starts_with($this->value, 'group.brand.') => 'Groupe › Marques',
@@ -358,6 +386,8 @@ enum Permission: string
             str_starts_with($this->value, 'establishment.policy.') => 'Établissement › Politiques',
             str_starts_with($this->value, 'establishment.rate.') => 'Établissement › Tarification',
             str_starts_with($this->value, 'establishment.document_template.') => 'Établissement › Modèles de documents',
+            str_starts_with($this->value, 'establishment.document.') => 'Établissement › Documents',
+            str_starts_with($this->value, 'establishment.media.') => 'Établissement › Médias',
             str_starts_with($this->value, 'establishment.inventory.') => 'Établissement › Stocks',
             str_starts_with($this->value, 'establishment.purchasing.') => 'Établissement › Achats',
             str_starts_with($this->value, 'establishment.accounting.') => 'Établissement › Comptabilité',
@@ -392,6 +422,7 @@ enum Permission: string
             self::PLATFORM_SUBSCRIPTION_SUSPEND => 'Suspendre une souscription (impayé)',
             self::PLATFORM_SUBSCRIPTION_REACTIVATE => 'Réactiver une souscription',
             self::PLATFORM_SUBSCRIPTION_INVOICE_READ => 'Consulter une facture SaaS',
+            self::PLATFORM_SUBSCRIPTION_INVOICE_MANAGE => 'Générer, changer le statut ou corriger (avoir) une facture SaaS',
             self::PLATFORM_SUBSCRIPTION_EXPORT_LEDGER => 'Exporter le grand livre SaaS',
 
             self::PLATFORM_TEAM_INVITE => 'Inviter un membre de l\'équipe éditeur',
@@ -402,12 +433,15 @@ enum Permission: string
             self::PLATFORM_SUPPORT_TICKET_READ => 'Consulter un ticket support',
             self::PLATFORM_SUPPORT_TICKET_REPLY => 'Répondre à un ticket support',
             self::PLATFORM_SUPPORT_TICKET_CHANGE_STATUS => 'Changer le statut d\'un ticket',
-            self::PLATFORM_SUPPORT_GRANT_ACCESS => 'Accorder un accès support',
-            self::PLATFORM_SUPPORT_REVOKE_ACCESS => 'Révoquer un accès support',
             self::PLATFORM_AUDIT_LOG_READ => 'Consulter le journal d\'audit plateforme',
 
             self::PLATFORM_CONFIG_READ => 'Consulter la configuration plateforme',
             self::PLATFORM_CONFIG_UPDATE => 'Modifier la configuration plateforme',
+
+            self::PLATFORM_ROLE_CREATE => 'Créer un rôle plateforme',
+            self::PLATFORM_ROLE_READ => 'Consulter les rôles plateforme',
+            self::PLATFORM_ROLE_UPDATE => 'Modifier un rôle plateforme',
+            self::PLATFORM_ROLE_DELETE => 'Supprimer un rôle plateforme',
 
             self::GROUP_ESTABLISHMENT_CREATE => 'Créer un établissement',
             self::GROUP_ESTABLISHMENT_READ => 'Consulter un établissement',
@@ -531,6 +565,18 @@ enum Permission: string
             self::ESTABLISHMENT_RATE_UPDATE => 'Modifier une grille tarifaire',
             self::ESTABLISHMENT_DOCUMENT_TEMPLATE_UPDATE => 'Modifier un modèle de document',
 
+            self::ESTABLISHMENT_DOCUMENT_READ => 'Consulter un document',
+            self::ESTABLISHMENT_DOCUMENT_LIST => 'Lister les documents',
+            self::ESTABLISHMENT_DOCUMENT_CREATE => 'Déposer un document',
+            self::ESTABLISHMENT_DOCUMENT_ARCHIVE => 'Archiver un document',
+            self::ESTABLISHMENT_DOCUMENT_DOWNLOAD => 'Télécharger un document',
+            self::ESTABLISHMENT_DOCUMENT_VIEW_SENSITIVE => 'Consulter un document sensible (PII)',
+            self::ESTABLISHMENT_DOCUMENT_ANONYMISE => 'Anonymiser un document (RGPD)',
+
+            self::ESTABLISHMENT_MEDIA_READ => 'Consulter les médias (photos, plans)',
+            self::ESTABLISHMENT_MEDIA_WRITE => 'Déposer / modifier un média',
+            self::ESTABLISHMENT_MEDIA_DELETE => 'Supprimer / anonymiser un média',
+
             self::ESTABLISHMENT_INVENTORY_READ => 'Consulter le stock',
             self::ESTABLISHMENT_INVENTORY_MOVE => 'Enregistrer un mouvement de stock',
             self::ESTABLISHMENT_INVENTORY_TRANSFER => 'Transférer du stock entre magasins',
@@ -576,10 +622,10 @@ enum Permission: string
             self::PLATFORM_GROUP_REACTIVATE,
             self::PLATFORM_SUBSCRIPTION_SUSPEND,
             self::PLATFORM_SUBSCRIPTION_REACTIVATE,
-            self::PLATFORM_SUPPORT_GRANT_ACCESS,
-            self::PLATFORM_SUPPORT_REVOKE_ACCESS,
             self::PLATFORM_TEAM_UPDATE_ROLE,
             self::PLATFORM_TEAM_REVOKE,
+            self::PLATFORM_ROLE_UPDATE,
+            self::PLATFORM_ROLE_DELETE,
 
             self::GROUP_ESTABLISHMENT_CREATE,
             self::GROUP_ESTABLISHMENT_DESIGNATE_DIRECTOR,
@@ -614,7 +660,10 @@ enum Permission: string
             self::ESTABLISHMENT_ROLE_DELETE,
             self::ESTABLISHMENT_PERMISSION_OVERRIDE,
             self::ESTABLISHMENT_PURCHASING_APPROVE,
-            self::ESTABLISHMENT_PURCHASING_PAY => true,
+            self::ESTABLISHMENT_PURCHASING_PAY,
+            self::ESTABLISHMENT_DOCUMENT_VIEW_SENSITIVE,
+            self::ESTABLISHMENT_DOCUMENT_ANONYMISE => true,
+            self::ESTABLISHMENT_MEDIA_DELETE => true,
             default => false,
         };
     }

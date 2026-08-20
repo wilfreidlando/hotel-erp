@@ -6,6 +6,4 @@ namespace App\Domain\Room\Exceptions;
 
 use RuntimeException;
 
-final class InvalidRoomStatusTransitionException extends RuntimeException
-{
-}
+final class InvalidRoomStatusTransitionException extends RuntimeException {}

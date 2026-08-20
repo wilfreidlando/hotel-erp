@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Room\Actions;
 
 use App\Domain\Room\Models\Room;
+use App\Domain\Room\Models\RoomStatus;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /**
@@ -13,7 +14,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 final class GetRoomListAction
 {
     /**
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      */
     public function execute(
         array $filters = [],
@@ -50,10 +51,13 @@ final class GetRoomListAction
         }
 
         if (! empty($filters['available'])) {
-            $query->whereIn('status', [
-                'vacant_clean',
-                'inspected',
-            ]);
+            // Chantier 17 — M2-É1 : « disponible » passe par le contrat
+            // `RoomStatus::isAssignable()` plutôt que par une liste de
+            // chaînes dupliquée. Single source of truth dans l'enum.
+            $query->whereIn('status', array_map(
+                fn (RoomStatus $s): string => $s->value,
+                array_filter(RoomStatus::cases(), fn (RoomStatus $s): bool => $s->isAssignable()),
+            ));
         }
 
         return $query->paginate(min($perPage, 100));

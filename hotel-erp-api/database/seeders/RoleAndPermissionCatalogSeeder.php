@@ -11,6 +11,8 @@ use App\Domain\Identity\Enums\RoleScope;
 use App\Domain\Identity\Enums\VendorRole;
 use App\Domain\Identity\Models\Permission as PermissionModel;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Identity\Models\User;
+use App\Domain\Identity\Models\UserRole;
 use Illuminate\Database\Seeder;
 
 /**
@@ -35,6 +37,83 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
         $this->syncPlatformRoles();
         $this->syncGroupRoles();
         $this->syncEstablishmentRoles();
+        $this->backfillPlatformUserRoles();
+    }
+
+    /**
+     * ADR-0037 — Rattrapage : tout utilisateur portant `vendor_role`
+     * sans rattachement `user_roles` plateforme actif correspondant
+     * (ex. créé directement par un seeder, avant que ce mécanisme
+     * n'existe) obtient un rattachement. Idempotent — ne crée rien
+     * si le rattachement correct existe déjà.
+     *
+     * `PermissionChecker` interroge désormais `user_roles` pour le
+     * périmètre plateforme (`require.permission:platform.*`) ; sans
+     * ce rattrapage, tout compte seedé directement en base perdrait
+     * silencieusement ses accès plateforme.
+     */
+    private function backfillPlatformUserRoles(): void
+    {
+        $now = now();
+
+        $users = User::query()
+            ->where('is_platform_admin', true)
+            ->whereNotNull('vendor_role')
+            ->get(['id', 'vendor_role']);
+
+        foreach ($users as $user) {
+            // `vendor_role` est casté en enum par le modèle User (voir
+            // User::$casts) — déjà une instance VendorRole ici, jamais
+            // une string. `tryFrom((string) ...)` levait une erreur de
+            // conversion (corrigé le 18 août 2026, trouvé au premier
+            // `db:seed` réellement exécuté sur cette base).
+            $vendorRole = $user->vendor_role;
+            if (! $vendorRole instanceof VendorRole) {
+                continue;
+            }
+
+            $role = Role::query()
+                ->where('slug', $vendorRole->value)
+                ->where('scope', RoleScope::PLATFORM->value)
+                ->where('is_custom', false)
+                ->first();
+            if ($role === null) {
+                continue;
+            }
+
+            $hasActiveMatch = UserRole::query()
+                ->where('user_id', $user->id)
+                ->where('role_id', $role->id)
+                ->whereNull('group_id')
+                ->whereNull('establishment_id')
+                ->whereNull('revoked_at')
+                ->exists();
+            if ($hasActiveMatch) {
+                continue;
+            }
+
+            // Révoque un éventuel rattachement plateforme actif
+            // périmé (pointant vers un autre rôle) avant d'en créer
+            // un nouveau — un seul rattachement plateforme actif à
+            // la fois.
+            UserRole::query()
+                ->where('user_id', $user->id)
+                ->whereNull('group_id')
+                ->whereNull('establishment_id')
+                ->whereNull('revoked_at')
+                ->update([
+                    'revoked_at' => $now,
+                    'revoked_reason' => 'Rattrapage RBAC (ADR-0037) — resynchronisation avec vendor_role.',
+                ]);
+
+            UserRole::create([
+                'user_id' => $user->id,
+                'role_id' => $role->id,
+                'group_id' => null,
+                'establishment_id' => null,
+                'granted_at' => $now,
+            ]);
+        }
     }
 
     /**
@@ -266,8 +345,6 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
                 Permission::PLATFORM_SUPPORT_TICKET_READ->value,
                 Permission::PLATFORM_SUPPORT_TICKET_REPLY->value,
                 Permission::PLATFORM_SUPPORT_TICKET_CHANGE_STATUS->value,
-                Permission::PLATFORM_SUPPORT_GRANT_ACCESS->value,
-                Permission::PLATFORM_SUPPORT_REVOKE_ACCESS->value,
                 Permission::PLATFORM_AUDIT_LOG_READ->value,
                 Permission::PLATFORM_GROUP_READ->value,
                 Permission::PLATFORM_GROUP_LIST->value,
@@ -277,6 +354,7 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
                 Permission::PLATFORM_SUBSCRIPTION_SUSPEND->value,
                 Permission::PLATFORM_SUBSCRIPTION_REACTIVATE->value,
                 Permission::PLATFORM_SUBSCRIPTION_INVOICE_READ->value,
+                Permission::PLATFORM_SUBSCRIPTION_INVOICE_MANAGE->value,
                 Permission::PLATFORM_SUBSCRIPTION_EXPORT_LEDGER->value,
                 Permission::PLATFORM_GROUP_READ->value,
                 Permission::PLATFORM_GROUP_LIST->value,

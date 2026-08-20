@@ -31,9 +31,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $to_category_id
  * @property string $surcharge_type
  * @property string $surcharge_value
- * @property bool   $auto_propose
- * @property int    $priority
- * @property bool   $is_active
+ * @property bool $auto_propose
+ * @property int $priority
+ * @property bool $is_active
  */
 class CategoryUpgradeRule extends Model
 {
@@ -45,7 +45,9 @@ class CategoryUpgradeRule extends Model
     protected $table = 'category_upgrade_rules';
 
     public const SURCHARGE_FIXED = 'fixed';
+
     public const SURCHARGE_PERCENT = 'percent';
+
     public const SURCHARGE_PER_NIGHT = 'per_night';
 
     protected $fillable = [
@@ -84,6 +86,7 @@ class CategoryUpgradeRule extends Model
     {
         $base = (float) $baseRate;
         $value = (float) $this->surcharge_value;
+
         return match ($this->surcharge_type) {
             self::SURCHARGE_PERCENT => number_format($base * ($value / 100), 2, '.', ''),
             self::SURCHARGE_PER_NIGHT => number_format($value * $nights, 2, '.', ''),

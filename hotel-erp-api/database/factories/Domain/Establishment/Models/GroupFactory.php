@@ -17,8 +17,8 @@ class GroupFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->company() . ' Hospitality Group',
-            'legal_name' => fake()->company() . ' SAS',
+            'name' => fake()->company().' Hospitality Group',
+            'legal_name' => fake()->company().' SAS',
             'tax_id' => fake()->numerify('##############'),
             'country_code' => fake()->randomElement(['FR', 'CM', 'DE', 'ES', 'US', 'BR']),
             'status' => 'active',

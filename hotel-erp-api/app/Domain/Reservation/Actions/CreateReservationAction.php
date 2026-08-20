@@ -7,6 +7,7 @@ namespace App\Domain\Reservation\Actions;
 use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
 use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
 use App\Domain\Reservation\Events\ReservationCreated;
+use App\Domain\Reservation\Exceptions\ReservationUnavailableException;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationLine;
 use App\Domain\Reservation\Models\ReservationStatus;
@@ -47,6 +48,7 @@ final class CreateReservationAction extends BaseAction
         private readonly LamportClock $lamportClock,
         private readonly QuoteReservationAction $quote,
         private readonly PersistReservationPricingAction $persistPricing,
+        private readonly CheckReservationAvailabilityAction $checkAvailability,
     ) {}
 
     public function execute(CreateReservationInput $input): Reservation
@@ -61,6 +63,16 @@ final class CreateReservationAction extends BaseAction
                     return $existing;
                 }
             }
+            // Un rejeu par id client (pas de clé fournie, ou clé
+            // absente côté serveur pour une raison quelconque) doit
+            // retrouver la même réservation plutôt que d'en tenter
+            // une seconde (chantier 5, Lot 7, ADR-0050 §2.7).
+            if ($input->id !== null) {
+                $existing = Reservation::query()->find($input->id);
+                if ($existing !== null) {
+                    return $existing;
+                }
+            }
 
             $establishmentId = app(\App\Support\Tenancy\Contracts\TenancyContext::class)
                 ->currentEstablishmentId();
@@ -71,6 +83,25 @@ final class CreateReservationAction extends BaseAction
                 );
             }
 
+            // M9-6/M9-7/M9-É8 — la disponibilité de la catégorie est
+            // vérifiée avant toute écriture, que la demande vienne
+            // d'un guichet en ligne ou d'une remontée hors-ligne
+            // (chantier 5, Lot 7). Sans `room_category_id` (devis
+            // libre, catégorie non encore choisie), rien à vérifier.
+            if ($input->room_category_id !== null
+                && ! $this->checkAvailability->isAvailable(
+                    $establishmentId,
+                    $input->room_category_id,
+                    $input->check_in_date,
+                    $input->check_out_date,
+                )) {
+                throw new ReservationUnavailableException(
+                    roomCategoryId: $input->room_category_id,
+                    checkInDate: $input->check_in_date->toDateString(),
+                    checkOutDate: $input->check_out_date->toDateString(),
+                );
+            }
+
             $nights = max(1, (int) $input->check_in_date->diffInDays($input->check_out_date));
             $lamportSeq = $this->lamportClock->next($establishmentId, 'reservations');
 
@@ -78,16 +109,27 @@ final class CreateReservationAction extends BaseAction
             // If the rate engine raises (e.g. RatePlanNotFoundException),
             // the whole transaction rolls back and the caller gets a
             // clean 4xx response with the stable error code.
-            $quoteResult = $this->quote->execute(new QuoteRequestInput(
-                rate_plan_id: $input->rate_plan_id,
-                room_category_id: $input->room_category_id,
-                check_in_date: $input->check_in_date,
-                check_out_date: $input->check_out_date,
-                adults: $input->adults,
-                children: $input->children,
-            ));
+            //
+            // Chantier 5, Lot 7 — sans `rate_plan_id` (devis libre,
+            // tarif non encore choisi), il n'y a rien à chiffrer : la
+            // réservation reste DRAFT avec des montants à 0, au même
+            // titre que `room_category_id` optionnel plus haut. Forcer
+            // un tarif ici casserait toute création sans plan tarifaire
+            // déjà résolu, alors que `CreateReservationRequest` le
+            // déclare explicitement `nullable`.
+            $quoteResult = $input->rate_plan_id !== null
+                ? $this->quote->execute(new QuoteRequestInput(
+                    rate_plan_id: $input->rate_plan_id,
+                    room_category_id: $input->room_category_id,
+                    check_in_date: $input->check_in_date,
+                    check_out_date: $input->check_out_date,
+                    adults: $input->adults,
+                    children: $input->children,
+                ))
+                : null;
 
             $reservation = Reservation::create([
+                ...($input->id !== null ? ['id' => $input->id] : []),
                 'establishment_id' => $establishmentId,
                 'is_master' => true,
                 'reference' => $input->reference,
@@ -108,13 +150,20 @@ final class CreateReservationAction extends BaseAction
                 'room_category_id' => $input->room_category_id,
                 'rate_plan_id' => $input->rate_plan_id,
                 'currency' => $input->currency,
-                'status' => ReservationStatus::DRAFT,
+                'status' => ($input->status ?? ReservationStatus::DRAFT)->value,
                 'special_requests' => $input->special_requests,
                 'metadata' => $input->metadata,
                 'created_by_user_id' => $input->created_by_user_id,
                 'created_offline' => $input->created_offline,
                 'terminal_id' => $input->terminal_id,
-                'synced_at' => $input->created_offline ? null : now(),
+                // Chantier 5, Lot 7 — cette Action ne s'exécute que
+                // côté serveur : si elle tourne, la ligne est en
+                // train d'être synchronisée maintenant, que
+                // `created_offline` soit vrai ou faux. `synced_at`
+                // marque toujours l'instant présent (le ternaire
+                // précédent le mettait à `null` pour toute création
+                // hors-ligne, y compris au moment même de la remontée).
+                'synced_at' => now(),
                 'lamport_seq' => max($lamportSeq, $input->lamport_seq),
                 'idempotency_key' => $input->idempotency_key,
                 // Sprint B2 — the price is set by the persist step
@@ -143,13 +192,23 @@ final class CreateReservationAction extends BaseAction
                 'status' => 'EXPECTED',
                 'created_offline' => $input->created_offline,
                 'terminal_id' => $input->terminal_id,
-                'synced_at' => $input->created_offline ? null : now(),
+                // Chantier 5, Lot 7 — cette Action ne s'exécute que
+                // côté serveur : si elle tourne, la ligne est en
+                // train d'être synchronisée maintenant, que
+                // `created_offline` soit vrai ou faux. `synced_at`
+                // marque toujours l'instant présent (le ternaire
+                // précédent le mettait à `null` pour toute création
+                // hors-ligne, y compris au moment même de la remontée).
+                'synced_at' => now(),
                 'lamport_seq' => max($lamportSeq, $input->lamport_seq),
             ]);
 
             // Sprint B2 — now that the row + line exist, apply the
             // computed price to them. Uses the same transaction.
-            $this->persistPricing->apply($reservation->fresh(), $quoteResult);
+            // Skipped entirely for an unpriced draft (no rate_plan_id).
+            if ($quoteResult !== null) {
+                $this->persistPricing->apply($reservation->fresh(), $quoteResult);
+            }
 
             $this->emit(new ReservationCreated(
                 reservation: $reservation->fresh('lines'),

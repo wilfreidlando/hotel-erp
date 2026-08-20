@@ -6,6 +6,7 @@ import type {
   ApiResponse,
   MaintenanceTicket,
   MaintenanceTicketStatus,
+  OpenMaintenanceTicketInput,
   PaginatedResult,
   UUID,
 } from "@hotel-erp/domain-types";
@@ -38,6 +39,11 @@ export class HttpMaintenanceRepository implements MaintenanceRepository {
     throw new Error(
       "HttpMaintenanceRepository.watch is not supported — use PowerSyncMaintenanceRepository",
     );
+  }
+
+  async create(input: OpenMaintenanceTicketInput): Promise<MaintenanceTicket> {
+    const res = await this.client.maintenance.openTicket(input);
+    return res.data;
   }
 
   async start(input: { id: UUID; actor_id?: string }): Promise<MaintenanceTicket> {

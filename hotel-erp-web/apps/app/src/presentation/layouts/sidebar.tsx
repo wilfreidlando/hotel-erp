@@ -5,10 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  LayoutGrid,
   Building2,
   Hotel,
   CalendarCheck,
   BedDouble,
+  Map as MapIcon,
   Settings,
   MonitorSmartphone,
   CreditCard,
@@ -54,6 +56,9 @@ const NAV_SECTIONS: NavSection[] = [
     label: "Hébergement",
     items: [
       { href: "/rooms", label: "Chambres", icon: BedDouble },
+      { href: "/rooms/rack", label: "Plan des chambres", icon: LayoutGrid },
+      { href: "/rooms/cleaning", label: "Tableau de ménage", icon: Brush },
+      { href: "/rooms/cartography", label: "Cartographie", icon: MapIcon },
       { href: "/categories", label: "Catégories", icon: Hotel },
       { href: "/housekeeping", label: "Housekeeping", icon: Brush },
       { href: "/maintenance", label: "Maintenance", icon: Wrench },

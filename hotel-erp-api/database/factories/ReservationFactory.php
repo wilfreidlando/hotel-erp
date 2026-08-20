@@ -26,7 +26,7 @@ class ReservationFactory extends Factory
         return [
             'establishment_id' => Establishment::factory(),
             'is_master' => true,
-            'reference' => 'RES-' . strtoupper(fake()->bothify('??##??##')),
+            'reference' => 'RES-'.strtoupper(fake()->bothify('??##??##')),
             'source' => fake()->randomElement(['DIRECT', 'OTA', 'BOOKING_ENGINE', 'AGENT']),
             'channel' => fake()->optional()->randomElement(['booking.com', 'expedia', 'direct-web']),
             'guest_id' => null,

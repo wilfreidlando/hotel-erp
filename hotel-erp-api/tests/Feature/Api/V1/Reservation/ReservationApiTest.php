@@ -15,6 +15,8 @@ use App\Domain\Room\Models\RoomStatus;
 use App\Domain\RoomCategory\Models\RoomCategory;
 use App\Support\Ids\UuidV7;
 use App\Support\Lamport\LamportClock;
+use Illuminate\Contracts\Redis\Connection as RedisConnection;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Mockery;
@@ -40,11 +42,26 @@ final class ReservationApiTest extends TestCase
 
         $this->app->instance('tenancy.disabled', true);
 
-        $this->app->instance(LamportClock::class, Mockery::mock(LamportClock::class)
-            ->shouldReceive('next')
-            ->andReturnUsing(static fn (string $e, string $scope = 'global'): int => 1)
-            ->getMock(),
-        );
+        // Chantier 5, Lot 7 — `LamportClock` est `final` : Mockery ne
+        // peut plus produire un double injectable à sa place. Vraie
+        // instance, adossée à un redis/db factices déterministes.
+        $counter = 0;
+        $redis = Mockery::mock(RedisConnection::class);
+        $redis->shouldReceive('incr')->andReturnUsing(static function () use (&$counter): int {
+            return ++$counter;
+        });
+        $redis->shouldReceive('get')->andReturnNull();
+        $redis->shouldReceive('set')->andReturnNull();
+        $redis->shouldReceive('incrby')->andReturnUsing(static function (string $key, int $by) use (&$counter): int {
+            $counter += $by;
+            return $counter;
+        });
+        $db = Mockery::mock(ConnectionInterface::class);
+        $table = Mockery::mock(\Illuminate\Database\Query\Builder::class);
+        $table->shouldReceive('where')->andReturnSelf();
+        $table->shouldReceive('value')->andReturnNull();
+        $db->shouldReceive('table')->andReturn($table);
+        $this->app->instance(LamportClock::class, new LamportClock('test-lamport', $db, $redis));
 
         $this->establishment = Establishment::factory()->create();
         $this->user = User::factory()->create();
@@ -319,8 +336,8 @@ final class ReservationApiTest extends TestCase
             ->postJson('/api/v1/establishment/sync/reservations', $payload)
             ->assertOk()
             ->assertJsonPath('data.synced', 1)
-            ->assertJsonPath('data.conflicts', 0)
-            ->assertJsonPath('data.reservations.data.0.reference', 'RES-OFFLINE-001');
+            ->assertJsonCount(0, 'data.rejected')
+            ->assertJsonPath('data.entities.0.reference', 'RES-OFFLINE-001');
 
         $this->assertDatabaseHas('reservations', [
             'reference' => 'RES-OFFLINE-001',
@@ -395,7 +412,8 @@ final class ReservationApiTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('data.synced', 0)
-            ->assertJsonPath('data.conflicts', 1);
+            ->assertJsonCount(1, 'data.rejected')
+            ->assertJsonPath('data.rejected.0.reason_code', 'LAMPORT_CONFLICT');
 
         $existing->refresh();
         $this->assertSame('CONFIRMED', $existing->status->value, 'Stale write must NOT mutate state.');

@@ -29,7 +29,7 @@ class IntegrationFactory extends Factory
             'establishment_id' => Establishment::factory(),
             'type' => IntegrationType::GENERIC,
             'status' => IntegrationStatus::PENDING,
-            'name' => fake()->company() . ' Integration',
+            'name' => fake()->company().' Integration',
             'description' => fake()->sentence(),
             'endpoint_url' => fake()->url(),
             'metadata' => null,

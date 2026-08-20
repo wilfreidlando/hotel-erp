@@ -9,7 +9,7 @@
  * first check-in/out (PowerSync impl). HTTP impl writes to the backend
  * directly; PowerSync impl writes locally then queues a sync row.
  */
-import type { Reservation, UUID } from "@hotel-erp/domain-types";
+import type { CreateReservationInput, Reservation, UUID } from "@hotel-erp/domain-types";
 import type { Paginated, Query } from "../core/repository";
 
 export interface CheckInArgs {
@@ -35,6 +35,14 @@ export interface ReservationsRepository {
   findById(id: UUID): Promise<Reservation | null>;
   list(query?: Query<Reservation>): Promise<Paginated<Reservation>>;
   watch(query?: Query<Reservation>): AsyncIterable<Reservation[]>;
+
+  /**
+   * Chantier 5, Lot 7 — verbe de création manquant côté hors-ligne
+   * (M9-É8) : le contrat n'exposait que les transitions post-création
+   * (check-in/check-out/no-show), jamais la prise de réservation
+   * elle-même.
+   */
+  create(input: CreateReservationInput): Promise<Reservation>;
 
   /**
    * Sprint F1-T2 — check-in mutation. Returns the updated reservation

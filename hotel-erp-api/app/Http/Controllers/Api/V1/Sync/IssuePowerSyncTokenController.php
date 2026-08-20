@@ -109,7 +109,11 @@ final class IssuePowerSyncTokenController extends Controller
      */
     private static function signHs256(array $payload, string $secret): string
     {
-        $header = ['typ' => 'JWT', 'alg' => 'HS256'];
+        // `kid` doit matcher la clé statique déclarée dans le
+        // `client_auth.jwks.keys[].kid` du service PowerSync — sans lui,
+        // la vérification JWKS échoue silencieusement dès qu'il y a plus
+        // d'une clé déclarée (ADR-0047, câblage infra du 18 août 2026).
+        $header = ['typ' => 'JWT', 'alg' => 'HS256', 'kid' => 'hotel-erp-api-hs256'];
         $headerB64 = self::base64UrlEncode((string) json_encode($header, JSON_UNESCAPED_SLASHES));
         $payloadB64 = self::base64UrlEncode((string) json_encode($payload, JSON_UNESCAPED_SLASHES));
         $signingInput = $headerB64 . '.' . $payloadB64;

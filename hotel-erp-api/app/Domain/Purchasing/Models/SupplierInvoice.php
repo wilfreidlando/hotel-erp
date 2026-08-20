@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * Purchasing — Supplier invoice (facture fournisseur).
@@ -25,20 +26,20 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $supplier_id
  * @property string|null $po_id
  * @property string $invoice_number
- * @property \Illuminate\Support\Carbon $invoice_date
- * @property \Illuminate\Support\Carbon $due_date
+ * @property Carbon $invoice_date
+ * @property Carbon $due_date
  * @property string $subtotal
  * @property string $tax_total
  * @property string $total
  * @property string $currency
  * @property SupplierInvoiceStatus $status
- * @property \Illuminate\Support\Carbon|null $matched_at
+ * @property Carbon|null $matched_at
  * @property string|null $matched_by
  * @property array|null $match_variances
  * @property string|null $approved_by
- * @property \Illuminate\Support\Carbon|null $approved_at
+ * @property Carbon|null $approved_at
  * @property string|null $paid_by
- * @property \Illuminate\Support\Carbon|null $paid_at
+ * @property Carbon|null $paid_at
  * @property string|null $dispute_reason
  * @property string|null $document_id
  */

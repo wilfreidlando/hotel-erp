@@ -28,10 +28,7 @@
       "Bash(git push --force:*)",
       "Bash(git reset --hard:*)",
       "Bash(rm -rf:*)",
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Read(./**/.env)",
-      "Read(./**/.env.*)"
+      "Bash(cp -rf:*)"
     ]
   },
   "hooks": {

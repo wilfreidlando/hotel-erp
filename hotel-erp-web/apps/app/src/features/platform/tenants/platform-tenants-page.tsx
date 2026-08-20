@@ -1,6 +1,8 @@
 "use client";
 
-import { Building2 } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Building2, X } from "lucide-react";
 import {
   PageHeader,
   Card,
@@ -30,13 +32,14 @@ const SUB_STATUS_VARIANT = {
 } as const;
 
 /**
- * Cross-tenant view of every operational tenant.
- *
- * Replaces the previous "endpoint à venir" placeholder now that
- * `/api/v1/platform/tenants` exists.
+ * Vue plateforme de tous les établissements clients, tous groupes
+ * confondus.
  */
 export default function PlatformTenantsPage() {
-  const { data, isLoading, error } = usePlatformTenants();
+  const searchParams = useSearchParams();
+  const groupId = searchParams.get("group_id") ?? undefined;
+  const groupName = searchParams.get("group_name") ?? undefined;
+  const { data, isLoading, error } = usePlatformTenants({ groupId });
   const items = (data?.data ?? []) as PlatformTenant[];
 
   return (
@@ -47,10 +50,24 @@ export default function PlatformTenantsPage() {
       <PageHeader
         kicker="Clients"
         title="Établissements"
-        description="Liste de chaque établissement client, tous groupes confondus, avec son abonnement et son groupe d'appartenance."
+        description={
+          groupId
+            ? `Établissements du groupe ${groupName ?? groupId}.`
+            : "Liste de chaque établissement client, tous groupes confondus, avec son abonnement et son groupe d'appartenance."
+        }
       />
 
-      {isLoading && <PageSpinner label="Chargement des tenants…" />}
+      {groupId && (
+        <Link
+          href="/platform/tenants"
+          className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-700"
+        >
+          <X className="h-3.5 w-3.5" />
+          Retirer le filtre par groupe
+        </Link>
+      )}
+
+      {isLoading && <PageSpinner label="Chargement des établissements…" />}
       {error && (
         <EmptyState
           title="Erreur de chargement"
@@ -60,8 +77,8 @@ export default function PlatformTenantsPage() {
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
           icon={<Building2 className="h-6 w-6" />}
-          title="Aucun tenant onboardé"
-          description="Aucun établissement n'a encore été créé."
+          title="Aucun établissement pour le moment"
+          description="Un établissement est créé par le groupe qui le porte, jamais par l'éditeur — il apparaîtra ici dès sa création."
         />
       )}
       {!isLoading && !error && items.length > 0 && (

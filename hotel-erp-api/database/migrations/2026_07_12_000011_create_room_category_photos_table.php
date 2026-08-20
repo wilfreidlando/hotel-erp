@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\Schema;
  * `establishment_id = current_setting('app.current_establishment_id')`
  * rule (ADR-0002).
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('room_category_photos', function (Blueprint $table) {

@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Schema;
  * Each (key) row is namespaced by the action + target entity. The
  * key is unique and a TTL of 24h prevents unbounded growth.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('idempotency_keys', function (Blueprint $table): void {

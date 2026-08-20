@@ -41,6 +41,7 @@ class PurchaseOrderPolicy
         if (! $this->hasAnyRoleOn($user, $order->establishment_id, ['admin', 'manager', 'purchasing'])) {
             return false;
         }
+
         return in_array($order->status, ['DRAFT', 'PENDING_APPROVAL'], true);
     }
 
@@ -49,6 +50,7 @@ class PurchaseOrderPolicy
         if (! $this->hasAnyRoleOn($user, $order->establishment_id, ['admin', 'manager'])) {
             return false;
         }
+
         return in_array($order->status, ['DRAFT', 'PENDING_APPROVAL'], true);
     }
 
@@ -62,6 +64,7 @@ class PurchaseOrderPolicy
         if (! $this->hasAnyRoleOn($user, $order->establishment_id, ['admin', 'manager'])) {
             return false;
         }
+
         return ! in_array($order->status, ['CLOSED', 'CANCELLED'], true);
     }
 
@@ -85,6 +88,7 @@ class PurchaseOrderPolicy
                 return true;
             }
         }
+
         return false;
     }
 }

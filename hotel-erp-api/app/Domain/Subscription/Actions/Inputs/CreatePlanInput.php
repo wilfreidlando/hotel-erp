@@ -40,7 +40,9 @@ final readonly class CreatePlanInput
             description: $request->validated('description'),
             billing_period: (string) $request->validated('billing_period', 'monthly'),
             price: (string) $request->validated('price'),
-            currency: (string) $request->validated('currency', 'EUR'),
+            // Marché cible : XAF (D-027) — repli seulement si le
+            // formulaire n'a pas transmis de devise explicite.
+            currency: (string) $request->validated('currency', 'XAF'),
             included_notifications_per_period: (int) $request->validated('included_notifications_per_period', 0),
             included_storage_bytes: (int) $request->validated('included_storage_bytes', 0),
             included_users: (int) $request->validated('included_users', 0),

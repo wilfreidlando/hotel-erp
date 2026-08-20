@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domain\RoomCategory\Models;
 
+use App\Domain\Room\Models\Room;
 use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Immutable record of a room-to-room-category move.
@@ -30,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $new_base_rate
  * @property string|null $changed_by_user_id
  * @property string|null $reason
- * @property \Illuminate\Support\Carbon $changed_at
+ * @property Carbon $changed_at
  */
 class RoomCategoryHistory extends Model
 {
@@ -62,7 +64,7 @@ class RoomCategoryHistory extends Model
 
     public function room(): BelongsTo
     {
-        return $this->belongsTo(\App\Domain\Room\Models\Room::class);
+        return $this->belongsTo(Room::class);
     }
 
     public function previousCategory(): BelongsTo

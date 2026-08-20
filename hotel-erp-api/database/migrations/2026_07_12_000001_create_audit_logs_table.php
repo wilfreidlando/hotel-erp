@@ -19,8 +19,8 @@ use Illuminate\Support\Facades\Schema;
  * context (IP, user agent, request id), and the establishment
  * (denormalized for fast filtering in multi-tenant queries).
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('audit_logs', function (Blueprint $table) {

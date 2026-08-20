@@ -10,6 +10,17 @@
  * are already out-of-service or blocked.
  *
  * Validation via the F5-T1 Zod schema (`blockRoomSchema`).
+ *
+ * Chantier 16 — Vague 1 (M2-17) : la branche « Libérer » était
+ * présentée à tort pour les chambres en `cleaning_in_progress` (non
+ * bloquées). Le prédicat `!isRoomAssignable()` ramenait `true` pour
+ * les états `cleaning_in_progress`, `vacant_dirty`, `blocked`,
+ * `out_of_service`, `out_of_order` — tous mélangés. Faux-message
+ * corrigé par une branche dédiée pour `cleaning_in_progress` (la
+ * chambre est en transition housekeeping, pas en blocage).
+ *
+ * Le libellé du statut est affiché en français métier (registre
+ * central `ROOM_STATUS_LABEL`) — plus la valeur brute snake_case.
  */
 
 import * as React from "react";
@@ -25,6 +36,7 @@ import {
 import { useBlockRoom, useUnblockRoom } from "./use-room-mutations";
 import { blockRoomSchema } from "../schemas/room.schema";
 import { isRoomAssignable } from "@/features/room/domain/room";
+import { ROOM_STATUS_LABEL } from "@/presentation/status/status-registry";
 import { cn } from "@hotel-erp/utils";
 import type { Room, RoomStatus } from "@hotel-erp/domain-types";
 
@@ -41,7 +53,12 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
   const unblockRoom = useUnblockRoom();
   const toast = useToast();
 
-  const isAlreadyBlocked = !isRoomAssignable(room.status as RoomStatus);
+  const status = room.status as RoomStatus;
+  const isInHousekeeping = status === "cleaning_in_progress";
+  const isReallyBlocked = status === "blocked";
+  const isOutOfService =
+    status === "out_of_service" || status === "out_of_order";
+  const isAssignable = isRoomAssignable(status);
 
   const {
     register,
@@ -88,6 +105,11 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
     }
   };
 
+  // Libellé métier — le registre central est la source de vérité
+  // (cf. ADR-0043 §3 et `audit front M2` du 17 août 2026 : fini
+  // le rendu brut snake_case dans l'UI).
+  const statusLabel = ROOM_STATUS_LABEL[status] ?? status;
+
   return (
     <Modal open={open} onClose={onClose} size="lg">
       <form onSubmit={onBlock} className="space-y-4 px-6 py-4">
@@ -96,15 +118,40 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
             Chambre {room.number}
           </h2>
           <p className="text-xs text-ink-500">
-            Statut actuel : <strong>{room.status}</strong>
+            Statut actuel : <strong>{statusLabel}</strong>
           </p>
         </header>
 
-        {isAlreadyBlocked ? (
+        {/* Chantier 16 — Vague 1 (M2-17) : une chambre en
+            transition ménage (cleaning_in_progress) n'est PAS
+            bloquée, elle est juste en cours de nettoyage. La
+            gouvernante la débloquera d'elle-même (bouton
+            « Marquer comme nette »). On bloque le formulaire
+            avec un message exact, pas « chambre bloquée ». */}
+        {isInHousekeeping ? (
+          <div className="rounded-md border border-sky-200 bg-sky-50/40 p-4 space-y-2">
+            <p className="text-sm text-ink-900 font-medium">
+              Chambre en cours de nettoyage
+            </p>
+            <p className="text-xs text-ink-600">
+              Cette chambre n'est pas bloquée : une tâche de ménage
+              est en cours. La gouvernante la repassera en
+              « Libre / Propre » une fois le nettoyage terminé.
+              Vous pouvez aussi <strong>l'attribuer</strong> à une
+              réservation si nécessaire.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={onClose}>
+                Fermer
+              </Button>
+            </div>
+          </div>
+        ) : isReallyBlocked || isOutOfService ? (
           <div className="space-y-3">
             <p className="text-sm text-ink-700">
-              Cette chambre est actuellement bloquée. Souhaitez-vous la
-              libérer ?
+              Cette chambre est actuellement{" "}
+              <strong>{isReallyBlocked ? "bloquée" : "hors service"}</strong>.
+              Souhaitez-vous la libérer ?
             </p>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={onClose}>
@@ -182,7 +229,7 @@ export function RoomBlockDialog({ room, open, onClose }: Props) {
               <Button type="button" variant="outline" onClick={onClose}>
                 Annuler
               </Button>
-              <Button type="submit" variant="destructive" disabled={isSubmitting}>
+              <Button type="submit" variant="destructive" disabled={isSubmitting || !isAssignable}>
                 {isSubmitting ? "Blocage..." : "Bloquer la chambre"}
               </Button>
             </div>

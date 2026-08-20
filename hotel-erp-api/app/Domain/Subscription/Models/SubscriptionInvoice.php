@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A recurring SaaS invoice for a subscription period.
@@ -72,14 +73,23 @@ class SubscriptionInvoice extends Model
         'issued_at' => 'datetime',
         'due_at' => 'datetime',
         'paid_at' => 'datetime',
-        'subtotal' => 'decimal:2',
-        'tax' => 'decimal:2',
-        'total' => 'decimal:2',
+        // decimal:4 (au lieu de 2) — ne pas figer un nombre de
+        // décimales d'affichage dans le stockage ; XAF (0 décimale)
+        // et d'autres devises se formatent à l'écran via
+        // `formatCurrency`, jamais ici.
+        'subtotal' => 'decimal:4',
+        'tax' => 'decimal:4',
+        'total' => 'decimal:4',
         'line_items' => 'array',
     ];
 
     public function subscription(): BelongsTo
     {
         return $this->belongsTo(Subscription::class);
+    }
+
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(SubscriptionInvoiceCreditNote::class);
     }
 }

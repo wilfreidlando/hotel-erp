@@ -9,12 +9,15 @@ import type { HttpClient } from "../http-client";
 import type {
   AddPosLineInput,
   ApiResponse,
+  CashSession,
+  CloseCashSessionInput,
   CreatePosItemInput,
   CreatePosTableInput,
   KitchenTicket,
   ListPosItemsArgs,
   ListPosSalesArgs,
   ListPosTablesArgs,
+  OpenCashSessionInput,
   OpenPosSaleInput,
   PaginatedResult,
   PosItem,
@@ -188,24 +191,31 @@ public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<
     });
   }
 
-  // ---- Cash session (Z/X report) -----------------------------------
-  public async currentCashSession(establishmentId: UUID): Promise<{ data: import("@hotel-erp/domain-types").CashSession | null; meta?: unknown }> {
-    return this.http.fetchJson<{ data: import("@hotel-erp/domain-types").CashSession | null }>(
+  // ---- Cash session (Module 31 — seul point d'entrée réel, chantier 5
+  // Lot 4 / M31-É1 : `BillingClient` et `CheckInClient` en portaient
+  // chacun une copie mais sans appelant réel — supprimées) ----------
+  public async currentCashSession(establishmentId: UUID): Promise<ApiResponse<CashSession | null>> {
+    return this.http.fetchJson<ApiResponse<CashSession | null>>(
       "/establishment/pos/cash-session/current",
       {},
       { params: { establishment_id: establishmentId } },
     );
   }
 
-  public async openCashSession(input: { establishment_id: UUID; opening_float: string; notes?: string | null }): Promise<ApiResponse<unknown>> {
-    return this.http.fetchJson<ApiResponse<unknown>>("/establishment/pos/cash-session/open", {
+  public async openCashSession(
+    input: OpenCashSessionInput & { idempotency_key?: string | null },
+  ): Promise<ApiResponse<CashSession>> {
+    return this.http.fetchJson<ApiResponse<CashSession>>("/establishment/pos/cash-session/open", {
       method: "POST",
       body: JSON.stringify(input),
     });
   }
 
-  public async closeCashSession(id: UUID, input: { closing_actual: string; notes?: string | null }): Promise<ApiResponse<unknown>> {
-    return this.http.fetchJson<ApiResponse<unknown>>(`/establishment/pos/cash-session/${id}/close`, {
+  public async closeCashSession(
+    id: UUID,
+    input: CloseCashSessionInput & { idempotency_key?: string | null },
+  ): Promise<ApiResponse<CashSession>> {
+    return this.http.fetchJson<ApiResponse<CashSession>>(`/establishment/pos/cash-session/${id}/close`, {
       method: "POST",
       body: JSON.stringify(input),
     });

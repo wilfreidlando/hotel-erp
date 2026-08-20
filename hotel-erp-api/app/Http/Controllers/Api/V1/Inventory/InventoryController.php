@@ -40,6 +40,7 @@ use App\Http\Resources\Inventory\StockLevelResource;
 use App\Http\Resources\Inventory\StockMovementResource;
 use App\Http\Resources\Inventory\StockTransferResource;
 use App\Http\Resources\Inventory\StockWarehouseResource;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -51,6 +52,26 @@ use Illuminate\Http\Request;
  */
 final class InventoryController extends Controller
 {
+    /**
+     * Chantier 5, Lot 6 — les six appels `$this->authorize($ability,
+     * [StockItemPolicy::class, $arg])` de ce contrôleur ne pouvaient
+     * jamais réellement invoquer `StockItemPolicy` : ce n'est pas un
+     * modèle Eloquent enregistré (`Gate::getPolicyFor()` ne la
+     * résout jamais), et `App\Http\Controllers\Controller` n'incluait
+     * même pas `AuthorizesRequests` (`authorize()` était une méthode
+     * inexistante — `Error` fatale systématique, avant ce lot).
+     * Chaque écriture du module Inventaire a donc **toujours**
+     * échoué avant ce lot, jamais détecté faute de test HTTP.
+     * Invocation directe de la Policy, sans passer par le Gate.
+     */
+    private function authorizePolicy(string $ability, mixed $argument): void
+    {
+        $user = request()->user();
+        if ($user === null || ! app(StockItemPolicy::class)->{$ability}($user, $argument)) {
+            throw new AuthorizationException('This action is unauthorized.');
+        }
+    }
+
     // ---- Warehouses -----------------------------------------------------
 
     public function listWarehouses(Request $request): JsonResponse
@@ -66,7 +87,7 @@ final class InventoryController extends Controller
 
     public function createWarehouse(CreateStockWarehouseRequest $request, CreateStockWarehouseAction $action): JsonResponse
     {
-        $this->authorize('manageWarehouse', [StockItemPolicy::class, $request->validated('establishment_id')]);
+        $this->authorizePolicy('manageWarehouse', $request->validated('establishment_id'));
         $input = CreateStockWarehouseInput::fromArray($request->validated());
         $warehouse = $action->execute($input);
         return (new StockWarehouseResource($warehouse))->response()->setStatusCode(201);
@@ -106,7 +127,7 @@ final class InventoryController extends Controller
 
     public function createItem(CreateStockItemRequest $request, CreateStockItemAction $action): JsonResponse
     {
-        $this->authorize('create', [StockItemPolicy::class, $request->validated('establishment_id')]);
+        $this->authorizePolicy('create', $request->validated('establishment_id'));
         $input = CreateStockItemInput::fromArray($request->validated());
         $item = $action->execute($input);
         return (new StockItemResource($item))->response()->setStatusCode(201);
@@ -149,9 +170,16 @@ final class InventoryController extends Controller
 
     public function recordMovement(RecordStockMovementRequest $request, RecordStockMovementAction $action): JsonResponse
     {
-        $this->authorize('recordMovement', [StockItemPolicy::class, $request->validated('establishment_id')]);
-        $input = RecordStockMovementInput::fromArray($request->validated());
-        $input->actor_user_id = $request->user()?->getAuthIdentifier();
+        $this->authorizePolicy('recordMovement', $request->validated('establishment_id'));
+        // Chantier 5, Lot 6 — `RecordStockMovementInput` est `readonly` :
+        // l'affectation post-construction ci-dessous levait une
+        // `Error` fatale sur CHAQUE appel (« Cannot modify readonly
+        // property »), jamais détectée faute de test HTTP. L'acteur
+        // est désormais fusionné dans le tableau avant construction.
+        $input = RecordStockMovementInput::fromArray([
+            ...$request->validated(),
+            'actor_user_id' => $request->user()?->getAuthIdentifier(),
+        ]);
         $movement = $action->execute($input);
         return (new StockMovementResource($movement))->response()->setStatusCode(201);
     }
@@ -169,7 +197,7 @@ final class InventoryController extends Controller
 
     public function createTransfer(CreateStockTransferRequest $request, CreateStockTransferAction $action): JsonResponse
     {
-        $this->authorize('transfer', [StockItemPolicy::class, $request->validated('establishment_id')]);
+        $this->authorizePolicy('transfer', $request->validated('establishment_id'));
         $input = CreateStockTransferInput::fromArray($request->validated());
         $transfer = $action->execute($input, $request->user()->getAuthIdentifier());
         return (new StockTransferResource($transfer))->response()->setStatusCode(201);
@@ -195,7 +223,7 @@ final class InventoryController extends Controller
 
     public function createInventoryCount(CreateInventoryCountRequest $request, CreateInventoryCountAction $action): JsonResponse
     {
-        $this->authorize('createInventoryCount', [StockItemPolicy::class, $request->validated('establishment_id')]);
+        $this->authorizePolicy('createInventoryCount', $request->validated('establishment_id'));
         $input = CreateInventoryCountInput::fromArray($request->validated());
         $count = $action->execute($input, $request->user()->getAuthIdentifier());
         return (new StockInventoryCountResource($count))->response()->setStatusCode(201);
@@ -216,7 +244,7 @@ final class InventoryController extends Controller
     public function validateInventoryCount(string $id, ValidateInventoryCountAction $action, Request $request): JsonResponse
     {
         $existing = StockInventoryCount::findOrFail($id);
-        $this->authorize('validateInventoryCount', [StockItemPolicy::class, $existing]);
+        $this->authorizePolicy('validateInventoryCount', $existing);
         $count = $action->execute($id, $request->user()->getAuthIdentifier());
         return (new StockInventoryCountResource($count))->response();
     }

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domain\Room\Models;
 
-use App\Domain\Room\Models\Room;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Immutable audit log of room status transitions.
@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $changed_by_user_id
  * @property string|null $terminal_id
  * @property string|null $reason
- * @property \Illuminate\Support\Carbon $changed_at
+ * @property Carbon $changed_at
  */
 class RoomStatusHistory extends Model
 {
@@ -42,6 +42,7 @@ class RoomStatusHistory extends Model
         'changed_by_user_id',
         'terminal_id',
         'reason',
+        'transition_kind',
         'changed_at',
     ];
 

@@ -4,20 +4,19 @@ declare(strict_types=1);
 
 namespace App\Domain\RoomCategory\Models;
 
+use App\Domain\Media\Models\MediaAttachment;
 use App\Domain\Room\Models\Room;
-use App\Domain\Room\Models\RoomBedType;
-use App\Domain\Room\Models\ViewType;
-use App\Domain\RoomCategory\Models\RoomCategoryEquipment;
-use App\Domain\RoomCategory\Models\RoomCategoryPhoto;
 use App\Support\Ids\UuidV7;
 use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Room category: the commercial type of a room (e.g., Standard,
@@ -46,9 +45,9 @@ use Illuminate\Support\Arr;
  * @property array<int,string>|null $view_types
  * @property int $available_rooms
  * @property int $total_rooms
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
- * @property \Illuminate\Support\Carbon|null $deleted_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  */
 class RoomCategory extends Model
 {
@@ -97,12 +96,11 @@ class RoomCategory extends Model
     ];
 
     public const STATUS_ACTIVE = 'active';
+
     public const STATUS_INACTIVE = 'inactive';
 
     /**
      * Override: use UUID v7 per ADR-0003.
-     *
-     * @return string
      */
     public function newUniqueId(): string
     {
@@ -141,7 +139,7 @@ class RoomCategory extends Model
     public function attachEquipment(mixed $ids, array $extra = []): void
     {
         // Normalize input: a single ID, a Collection, or an array of IDs.
-        if ($ids instanceof \Illuminate\Support\Collection) {
+        if ($ids instanceof Collection) {
             $ids = $ids->all();
         } else {
             $ids = Arr::wrap($ids);
@@ -160,13 +158,16 @@ class RoomCategory extends Model
     }
 
     /**
-     * Photos for this category.
-     *
-     * @return HasMany<RoomCategoryPhoto>
+     * Médias polymorphiques attachés à cette catégorie.
+     * La galerie vit dans `media_attachments` (Phase 1) avec
+     * `subject_type = RoomCategory::class`, `kind = 'photo'`.
      */
-    public function photos(): HasMany
+    public function media(): MorphMany
     {
-        return $this->hasMany(RoomCategoryPhoto::class);
+        return $this->morphMany(
+            MediaAttachment::class,
+            'subject',
+        )->where('kind', 'photo');
     }
 
     public function isActive(): bool

@@ -22,7 +22,10 @@ use App\Domain\Support\BaseAction;
  *      RecordPaymentAction (one payment per folio_id).
  *   2. DIRECT / WALK_IN: each payment goes to the cash session.
  *
- * Idempotency: re-settling a closed sale throws.
+ * Idempotency (ADR-0049): re-settling with the same top-level
+ * `idempotency_key` on an already-settled sale returns it unchanged.
+ * Re-settling without a matching key throws — a real conflict, never
+ * silently absorbed.
  */
 final class SettlePosSaleAction extends BaseAction
 {
@@ -36,6 +39,17 @@ final class SettlePosSaleAction extends BaseAction
             /** @var PosSale $sale */
             $sale = PosSale::findOrFail($input->sale_id);
             if ($sale->isSettled()) {
+                // Chantier 5, Lot 4 (ADR-0049) — une remontée rejouée
+                // après coupure sur un règlement déjà appliqué par la
+                // même tentative n'est pas un second échec : la vente
+                // est dans l'état attendu. Un rejeu portant une autre
+                // clé (ou aucune) reste un vrai rejet — on ne devine
+                // jamais qu'une tentative différente visait le même
+                // règlement.
+                if ($input->idempotency_key !== null
+                    && $sale->settle_idempotency_key === $input->idempotency_key) {
+                    return $sale;
+                }
                 throw new \RuntimeException(
                     "Sale {$sale->number} is already settled.",
                 );
@@ -96,12 +110,16 @@ final class SettlePosSaleAction extends BaseAction
                         folio_id: $sale->folio_id,
                         invoice_id: null,
                         provider_reference: $p['provider_reference'] ?? null,
+                        idempotency_key: $p['idempotency_key'] ?? null,
                     ));
                 }
-                // DIRECT / WALK_IN: payments are recorded in the cash session.
-                // In a full implementation, a RecordCashPayment action would
-                // apply here. For V1, payments are persisted via the
-                // billing.payment resource above (folio=null).
+                // DIRECT / WALK_IN: no folio, no invoice — settled
+                // straight into the cash session (M31 liaison). `kind`
+                // must be STANDALONE_CASH: RecordPaymentAction rejects
+                // a payment with neither folio_id nor invoice_id
+                // otherwise (chantier 5, Lot 4 — cette branche levait
+                // systématiquement une InvalidArgumentException avant
+                // ce correctif, aucun test ne l'exerçait jusqu'ici).
                 else {
                     $this->recordPayment->execute(new CreatePaymentInput(
                         establishment_id: $sale->establishment_id,
@@ -110,7 +128,9 @@ final class SettlePosSaleAction extends BaseAction
                         currency: $sale->currency,
                         folio_id: null,
                         invoice_id: null,
+                        kind: 'STANDALONE_CASH',
                         provider_reference: $p['provider_reference'] ?? null,
+                        idempotency_key: $p['idempotency_key'] ?? null,
                     ));
                 }
             }
@@ -118,6 +138,7 @@ final class SettlePosSaleAction extends BaseAction
             $sale->update([
                 'status' => PosSale::STATUS_PAID,
                 'closed_at' => now(),
+                'settle_idempotency_key' => $input->idempotency_key,
             ]);
 
             $this->emit(new PosSaleSettled($sale, $actorUserId));

@@ -5,8 +5,8 @@ export default function Page() {
   return (
     <PlatformShell
       breadcrumbs={[
-        { label: "Clients", href: "/platform/tenants" },
-        { label: "Toutes les subscriptions" },
+        { label: "Clients", href: "/platform/dashboard" },
+        { label: "Souscriptions" },
       ]}
     >
       <PlatformAllSubscriptionsPage />

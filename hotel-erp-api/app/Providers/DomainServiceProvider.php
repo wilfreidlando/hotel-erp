@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Domain\Billing\Models\CashSession;
 use App\Domain\Billing\Models\CityLedgerAccount;
+use App\Domain\Cash\Models\CashSession;
 use App\Domain\Billing\Models\CreditNote;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\Payment;
@@ -209,6 +209,10 @@ class DomainServiceProvider extends ServiceProvider
         \App\Domain\Folio\Models\Folio::class,
         \App\Domain\Folio\Models\FolioCharge::class,
         \App\Domain\Reservation\Models\ReservationLine::class,
+        // Chantier 6 (M39) — Stockage documentaire
+        \App\Domain\Document\Models\Document::class,
+        \App\Domain\Document\Models\DocumentCategory::class,
+        \App\Domain\Media\Models\MediaAttachment::class,
     ];
 
     public function register(): void
@@ -288,6 +292,16 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(\App\Domain\Inventory\Events\StockLevelLow::class, NotifyLowStockListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockOutOfStock::class, NotifyOutOfStockListener::class);
 
+        // Chantier 17 — M2-É3 (Vague 2) : la chambre passe en
+        // `cleaning_in_progress` au démarrage d'une tâche de ménage,
+        // puis en `vacant_clean` à la complétion (via `MarkHousekeepingDoneAction`
+        // modifié pour accepter `cleaning_in_progress` comme état de
+        // départ). La transition est idempotente.
+        EventFacade::listen(
+            \App\Domain\Housekeeping\Events\HousekeepingTaskStarted::class,
+            \App\Listeners\Housekeeping\TransitionRoomToCleaningOnTaskStart::class,
+        );
+
         // Sprint C1 — M41 Notification center. The dispatchers below
         // persist a Notification row + broadcast a Reverb event for
         // the real-time badge. The Inventory / Support listeners
@@ -348,6 +362,51 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(
             \App\Domain\Establishment\Events\EstablishmentRejected::class,
             \App\Listeners\Notifications\NotifyGroupOnEstablishmentRejected::class,
+        );
+
+        // Chantier 16 — M1-14 : la mise en pause d'un établissement
+        // signale les réservations futures confirmées (les marque en
+        // `pending_reallocation` et émet un événement par réservation).
+        // ADR-0043 §3.1, D-057.
+        EventFacade::listen(
+            \App\Domain\Establishment\Events\EstablishmentPaused::class,
+            \App\Listeners\Establishment\NotifyExistingReservationsOnPause::class,
+        );
+
+        // Chantier 16 — Vague 1 (M2-17) : la chaîne de notification
+        // du domaine M2 (chambres) est rompue (6 events émis, 0
+        // listener — audit du 17 août 2026). On ferme la règle
+        // M2-17 (« un changement d'état déclenche une notification
+        // vers le service concerné ») par 5 listeners dédiés, un
+        // par event, avec résolution par rôle (écart M41-É5 fermé
+        // au passage — fini le « broadcast à tous les utilisateurs »).
+        EventFacade::listen(
+            \App\Domain\Room\Events\RoomBlocked::class,
+            \App\Listeners\Notifications\NotifyOnRoomBlocked::class,
+        );
+        EventFacade::listen(
+            \App\Domain\Room\Events\RoomUnblocked::class,
+            \App\Listeners\Notifications\NotifyOnRoomUnblocked::class,
+        );
+        EventFacade::listen(
+            \App\Domain\Room\Events\RoomStatusChanged::class,
+            \App\Listeners\Notifications\NotifyOnRoomStatusChanged::class,
+        );
+        EventFacade::listen(
+            \App\Domain\Room\Events\RoomAssignedToReservation::class,
+            \App\Listeners\Notifications\NotifyOnRoomAssigned::class,
+        );
+        EventFacade::listen(
+            \App\Domain\Room\Events\HousekeepingCompleted::class,
+            \App\Listeners\Notifications\NotifyOnHousekeepingCompleted::class,
+        );
+
+        // Chantier 16 — M1-15 : la réouverture notifie le groupe (le
+        // statut redevient actif, la file de réservations en attente
+        // de relogement est consultable côté opérateur).
+        EventFacade::listen(
+            \App\Domain\Establishment\Events\EstablishmentReactivated::class,
+            \App\Listeners\Notifications\NotifyGroupOnEstablishmentReactivated::class,
         );
 
         // HF1ter CONF-T13 — Cache invalidation when any configuration

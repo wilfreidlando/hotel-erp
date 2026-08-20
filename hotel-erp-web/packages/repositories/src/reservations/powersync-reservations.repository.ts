@@ -12,12 +12,13 @@
  * them against the backend once the network is restored.
  */
 import type {
+  CreateReservationInput,
   Reservation,
   ReservationStatus,
   UUID,
 } from "@hotel-erp/domain-types";
 import type { AbstractPowerSyncDatabase } from "@powersync/web";
-import { mintIdempotencyKey } from "@hotel-erp/utils";
+import { mintIdempotencyKey } from "@hotel-erp/offline";
 import type { Paginated, Query } from "../core/repository";
 import type { ReservationsRepository } from "./reservations.repository";
 
@@ -28,16 +29,27 @@ interface ReservationRow extends Reservation {
 
 interface PowerSyncReservationsRepositoryOptions {
   terminalId?: string;
+  /**
+   * Chantier 5, Lot 7 — une réservation créée hors-ligne n'a, par
+   * construction, aucune ligne existante d'où déduire son
+   * `establishment_id` par sous-requête (contrairement à un ticket de
+   * maintenance, rattaché dès la saisie à une chambre). Le terminal
+   * n'opère jamais que sur un seul établissement à la fois
+   * (`session.establishmentId`) — fourni explicitement ici.
+   */
+  establishmentId?: string;
 }
 
 export class PowerSyncReservationsRepository implements ReservationsRepository {
   private readonly terminalId: string;
+  private readonly establishmentId: string;
 
   constructor(
     private readonly db: AbstractPowerSyncDatabase,
     options: PowerSyncReservationsRepositoryOptions = {},
   ) {
     this.terminalId = options.terminalId ?? "unknown-terminal";
+    this.establishmentId = options.establishmentId ?? "unknown-establishment";
   }
 
   async findById(id: UUID): Promise<Reservation | null> {
@@ -84,6 +96,89 @@ export class PowerSyncReservationsRepository implements ReservationsRepository {
   }
 
   /**
+   * Chantier 5, Lot 7 (M9-É8) — création hors-ligne. Écrit la ligne
+   * locale (état optimiste) puis met en file la remontée réelle vers
+   * `POST establishment/reservations`, qui revalide la disponibilité
+   * de la catégorie à l'arrivée (ADR-0050, M9-6/M9-7) — un rejet
+   * possible n'est jamais absorbé silencieusement par la file.
+   */
+  async create(input: CreateReservationInput): Promise<Reservation> {
+    const idemKey = input.idempotency_key ?? mintIdempotencyKey();
+    const id = input.id ?? mintIdempotencyKey();
+    const now = new Date().toISOString();
+    const checkIn = new Date(input.check_in_date);
+    const checkOut = new Date(input.check_out_date);
+    const nights = Math.max(
+      1,
+      Math.round((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24)),
+    );
+
+    await this.db.execute("BEGIN", []);
+    try {
+      await this.db.execute(
+        `INSERT INTO reservations
+           (id, establishment_id, reference, source, guest_id, guest_full_name,
+            guest_email, guest_phone, guest_locale, guest_country_code, status,
+            channel, check_in_date, check_out_date, nights, adults, children,
+            infants, room_category_id, rate_plan_id, total_amount, tax_amount,
+            currency, special_requests, metadata, idempotency_key, lamport_seq,
+            created_offline, terminal_id, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, 1, 1, ?, ?)`,
+        [
+          id,
+          this.establishmentId,
+          input.reference,
+          input.source ?? "DIRECT",
+          input.guest_id ?? null,
+          input.guest_full_name,
+          input.guest_email ?? null,
+          input.guest_phone ?? null,
+          input.guest_locale ?? "fr-FR",
+          input.guest_country_code ?? null,
+          input.channel ?? null,
+          input.check_in_date,
+          input.check_out_date,
+          nights,
+          input.adults ?? 1,
+          input.children ?? 0,
+          input.infants ?? 0,
+          input.room_category_id ?? null,
+          input.rate_plan_id ?? null,
+          input.currency ?? "EUR",
+          input.special_requests ?? null,
+          JSON.stringify(input.metadata ?? {}),
+          idemKey,
+          this.terminalId,
+          now,
+        ],
+      );
+      await this.db.execute(
+        "INSERT INTO pending_mutations (id, establishment_id, terminal_id, endpoint, method, payload, idempotency_key, created_at, attempts, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+          mintIdempotencyKey(),
+          this.establishmentId,
+          this.terminalId,
+          "/establishment/reservations",
+          "POST",
+          JSON.stringify({ ...input, id, idempotency_key: idemKey, created_offline: true, terminal_id: this.terminalId }),
+          idemKey,
+          now,
+          0,
+          "pending",
+        ],
+      );
+      await this.db.execute("COMMIT", []);
+    } catch (e) {
+      await this.db.execute("ROLLBACK", []);
+      throw e;
+    }
+
+    const row = await this.findById(id);
+    if (!row) throw new Error(`Reservation ${id} not found after create`);
+    return row;
+  }
+
+  /**
    * Check-in a reservation. Writes the new status locally with
    * lamport_seq++ so the row passes the server's LWW check on sync.
    * Also queues a `pending_mutations` row so the sync engine knows
@@ -110,9 +205,9 @@ export class PowerSyncReservationsRepository implements ReservationsRepository {
         "INSERT INTO pending_mutations (id, establishment_id, terminal_id, endpoint, method, payload, idempotency_key, created_at, attempts, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
           mintIdempotencyKey(),
-          "unknown", // filled by sync engine from the row
+          this.establishmentId,
           this.terminalId,
-          `/reservations/${args.id}/check-in`,
+          `/establishment/reservations/${args.id}/check-in`,
           "POST",
           JSON.stringify({
             room_id: args.room_id,
@@ -158,9 +253,9 @@ export class PowerSyncReservationsRepository implements ReservationsRepository {
         "INSERT INTO pending_mutations (id, establishment_id, terminal_id, endpoint, method, payload, idempotency_key, created_at, attempts, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
           mintIdempotencyKey(),
-          "unknown",
+          this.establishmentId,
           this.terminalId,
-          `/reservations/${args.id}/check-out`,
+          `/establishment/reservations/${args.id}/check-out`,
           "POST",
           JSON.stringify({
             notes: args.notes,
@@ -199,9 +294,9 @@ export class PowerSyncReservationsRepository implements ReservationsRepository {
       "INSERT INTO pending_mutations (id, establishment_id, terminal_id, endpoint, method, payload, idempotency_key, created_at, attempts, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         mintIdempotencyKey(),
-        "unknown",
+        this.establishmentId,
         this.terminalId,
-        `/reservations/${args.id}/no-show`,
+        `/establishment/reservations/${args.id}/no-show`,
         "POST",
         JSON.stringify({ reason: args.reason, idempotency_key: idemKey }),
         idemKey,

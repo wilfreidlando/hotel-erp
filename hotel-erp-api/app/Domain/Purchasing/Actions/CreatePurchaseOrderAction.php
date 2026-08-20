@@ -28,7 +28,7 @@ final class CreatePurchaseOrderAction extends BaseAction
             $number = DocumentSequence::next(
                 'purchase_order',
                 $input->establishment_id,
-                'PO-' . now()->format('Ymd') . '-',
+                'PO-'.now()->format('Ymd').'-',
                 now()->format('Ymd'),
             );
 

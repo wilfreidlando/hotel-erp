@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * Purchasing — Internal purchase request.
@@ -27,15 +28,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property PurchaseRequestStatus $status
  * @property string|null $requested_by
  * @property string|null $approved_by
- * @property \Illuminate\Support\Carbon|null $approved_at
+ * @property Carbon|null $approved_at
  * @property string|null $rejected_by
- * @property \Illuminate\Support\Carbon|null $rejected_at
+ * @property Carbon|null $rejected_at
  * @property string|null $rejection_reason
  * @property string|null $converted_to_po_id
  * @property string $total_estimated
  * @property string $currency
  * @property string|null $justification
- * @property \Illuminate\Support\Carbon|null $due_date
+ * @property Carbon|null $due_date
  */
 class PurchaseRequest extends Model
 {

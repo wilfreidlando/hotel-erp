@@ -15,3 +15,4 @@ export {
   LamportClock,
   type LwwRow,
 } from "./conflict-resolution";
+export { OfflineWriteNotYetSupportedError } from "./errors";

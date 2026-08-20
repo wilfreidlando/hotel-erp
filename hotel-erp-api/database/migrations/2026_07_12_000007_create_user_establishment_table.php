@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Schema;
  * membership. A user without any active membership is effectively
  * a platform admin (whose is_platform_admin=true on users).
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('user_establishment', function (Blueprint $table) {

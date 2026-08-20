@@ -105,19 +105,22 @@ class PlatformSeeder extends Seeder
                 'description' => "Plan d'entree pour les petits etablissements (1 hotel, 1 equipe).",
                 'status' => Plan::STATUS_ACTIVE,
                 'billing_period' => Plan::PERIOD_MONTHLY,
-                'price' => 99.00,
-                'currency' => 'EUR',
+                // Devise du marché cible (D-027, Cameroun) : XAF n'a pas
+                // de sous-unité, montants en unités entières. Valeurs
+                // illustratives de démonstration, pas un tarif arrêté
+                // (aucun taux commercial n'est consigné dans docs/).
+                'price' => 65_000,
+                'currency' => 'XAF',
                 'included_notifications_per_period' => 1000,
                 'included_storage_bytes' => 5 * 1024 * 1024 * 1024,
                 'included_users' => 5,
                 'included_establishments' => 1,
                 'overage_policy' => Plan::OVERAGE_BLOCK,
-                'overage_unit_price' => 0.0200,
-                'features' => [
-                    'housekeeping' => true,
-                    'maintenance' => true,
-                    'reservations' => true,
-                ],
+                'overage_unit_price' => 5,
+                // D-048 — un plan ne segmente plus l'accès aux modules
+                // métier (tous disponibles à tout établissement) : les
+                // seules features restantes sont des niveaux de service.
+                'features' => [],
                 'trial_days' => 14,
             ],
             [
@@ -126,20 +129,15 @@ class PlatformSeeder extends Seeder
                 'description' => 'Pour les etablissements de taille moyenne (jusqua 5 hotels, 25 utilisateurs).',
                 'status' => Plan::STATUS_ACTIVE,
                 'billing_period' => Plan::PERIOD_MONTHLY,
-                'price' => 349.00,
-                'currency' => 'EUR',
+                'price' => 225_000,
+                'currency' => 'XAF',
                 'included_notifications_per_period' => 10000,
                 'included_storage_bytes' => 50 * 1024 * 1024 * 1024,
                 'included_users' => 25,
                 'included_establishments' => 5,
                 'overage_policy' => Plan::OVERAGE_CHARGE,
-                'overage_unit_price' => 0.0150,
+                'overage_unit_price' => 10,
                 'features' => [
-                    'housekeeping' => true,
-                    'maintenance' => true,
-                    'reservations' => true,
-                    'channel_manager' => true,
-                    'revenue_management' => true,
                     'sso' => true,
                 ],
                 'trial_days' => 21,
@@ -150,20 +148,15 @@ class PlatformSeeder extends Seeder
                 'description' => 'Pour les chaines hotelieres (multi-etablissements, BI avancee, SLA).',
                 'status' => Plan::STATUS_ACTIVE,
                 'billing_period' => Plan::PERIOD_YEARLY,
-                'price' => 4990.00,
-                'currency' => 'EUR',
+                'price' => 3_200_000,
+                'currency' => 'XAF',
                 'included_notifications_per_period' => 100000,
                 'included_storage_bytes' => 1024 * 1024 * 1024 * 1024,
                 'included_users' => 200,
                 'included_establishments' => 50,
                 'overage_policy' => Plan::OVERAGE_CHARGE,
-                'overage_unit_price' => 0.0080,
+                'overage_unit_price' => 5,
                 'features' => [
-                    'housekeeping' => true,
-                    'maintenance' => true,
-                    'reservations' => true,
-                    'channel_manager' => true,
-                    'revenue_management' => true,
                     'sso' => true,
                     'sla_24_7' => true,
                     'dedicated_support' => true,
@@ -215,8 +208,13 @@ class PlatformSeeder extends Seeder
             return;
         }
 
-        Subscription::firstOrCreate(
-            ['establishment_id' => $est->id],
+        // withoutGroupScope() : sans contexte de groupe courant (cas
+        // normal en seeder/CLI), le scope global BelongsToGroup ferait
+        // toujours échouer la recherche du "first" et retenter un
+        // insert à chaque exécution — violant l'unicité group_id dès
+        // le second `db:seed` (trouvé le 18 août 2026).
+        Subscription::withoutGroupScope()->firstOrCreate(
+            ['group_id' => $group->id],
             [
                 'id' => (string) Str::uuid(),
                 'plan_id' => $planPro->id,

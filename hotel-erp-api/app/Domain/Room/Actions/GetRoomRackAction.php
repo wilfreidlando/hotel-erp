@@ -70,8 +70,18 @@ final class GetRoomRackAction
 
     /**
      * Vol.1 §Module 2 — Cleaning board (état du jour pour la gouvernante).
-     * Returns rooms needing housekeeping: vacant_dirty.
-     * Ordered by floor and number for the housekeeping route.
+     * Returns rooms in a housekeeping transition : `vacant_dirty` (sale
+     * non commencée) ET `cleaning_in_progress` (ménage en cours —
+     * Chantier 17 Vague 2, M2-É3). La gouvernante a besoin de voir les
+     * deux : les premières sont son travail à venir, les secondes
+     * confirment qu'une tâche a bien été prise en compte.
+     *
+     * Les chambres occupées, bloquées, hors service et hors d'usage
+     * sont exclues — la gouvernante n'agit pas sur les chambres dont
+     * le statut n'est pas lié au ménage.
+     *
+     * Ordre : par bâtiment, par étage, par numéro — c'est le
+     * « circuit » physique de la gouvernante.
      *
      * @return Collection<int, Room>
      */
@@ -79,7 +89,10 @@ final class GetRoomRackAction
     {
         $query = Room::query()
             ->with('category')
-            ->where('status', RoomStatus::VACANT_DIRTY->value)
+            ->whereIn('status', [
+                RoomStatus::VACANT_DIRTY->value,
+                RoomStatus::CLEANING_IN_PROGRESS->value,
+            ])
             ->orderBy('building')
             ->orderBy('floor')
             ->orderBy('number');

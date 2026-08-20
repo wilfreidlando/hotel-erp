@@ -73,6 +73,10 @@ final class FolioContractTest extends TestCase
 
         $this->guest = new Guest();
         $this->guest->id = (string) \Illuminate\Support\Str::uuid();
+        // `establishment_id` manquait — la contrainte NOT NULL n'a
+        // jamais été franchie tant que ce test n'avait pas tourné
+        // contre une vraie base (trouvé le 19 août 2026, chantier 5).
+        $this->guest->establishment_id = $this->est->id;
         $this->guest->first_name = 'Test';
         $this->guest->last_name = 'Guest';
         $this->guest->save();

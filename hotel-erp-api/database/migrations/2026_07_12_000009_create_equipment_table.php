@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Schema;
  * Equipment items (housekeeping, electronics, other) that can be
  * attached to room categories via the pivot table.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('equipment', function (Blueprint $table) {

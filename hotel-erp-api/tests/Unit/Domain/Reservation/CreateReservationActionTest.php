@@ -12,6 +12,8 @@ use App\Domain\Reservation\Models\ReservationStatus;
 use App\Support\Lamport\LamportClock;
 use App\Support\Tenancy\Contracts\TenancyContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Redis\Connection as RedisConnection;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
 use PHPUnit\Framework\Attributes\Test;
@@ -34,12 +36,24 @@ final class CreateReservationActionTest extends TestCase
     {
         parent::setUp();
 
-        // Replace the Redis-backed Lamport clock with a deterministic in-memory counter.
-        $this->app->instance(LamportClock::class, Mockery::mock(LamportClock::class)
-            ->shouldReceive('next')
-            ->andReturnUsing(static fn (string $e, string $scope = 'global'): int => 42)
-            ->getMock(),
-        );
+        // Chantier 5, Lot 7 — `LamportClock` est `final` : Mockery ne
+        // peut plus produire un double injectable à sa place (même
+        // défaut que `MaintenanceTicketApiTest`/`LamportCounterTest`,
+        // jamais exécuté depuis que la classe est devenue `final`).
+        // Vraie instance, adossée à un redis/db factices déterministes.
+        $counter = 41;
+        $redis = Mockery::mock(RedisConnection::class);
+        $redis->shouldReceive('incr')->andReturnUsing(static function () use (&$counter): int {
+            return ++$counter;
+        });
+        $redis->shouldReceive('get')->andReturnNull();
+        $redis->shouldReceive('set')->andReturnNull();
+        $redis->shouldReceive('incrby')->andReturnUsing(static function (string $key, int $by) use (&$counter): int {
+            $counter += $by;
+            return $counter;
+        });
+        $db = Mockery::mock(ConnectionInterface::class);
+        $this->app->instance(LamportClock::class, new LamportClock('test-lamport', $db, $redis));
 
         $this->app->instance('tenancy.disabled', true);
     }

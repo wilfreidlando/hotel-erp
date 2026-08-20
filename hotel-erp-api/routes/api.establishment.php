@@ -34,12 +34,14 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Accounting\AccountingController;
 use App\Http\Controllers\Api\V1\Billing\BillingController;
+use App\Http\Controllers\Api\V1\Folio\FolioController;
 use App\Http\Middleware\ScopeToCurrentEstablishment;
 use App\Http\Controllers\Api\V1\Bi\BiController;
 use App\Http\Controllers\Api\V1\Complaint\ComplaintController;
 use App\Http\Controllers\Api\V1\Configuration\CurrencyController;
 use App\Http\Controllers\Api\V1\Configuration\DocumentSequenceController;
 use App\Http\Controllers\Api\V1\Configuration\DocumentTemplateController;
+use App\Http\Controllers\Api\V1\Document\DocumentsController;
 use App\Http\Controllers\Api\V1\Configuration\EmailTemplateController;
 use App\Http\Controllers\Api\V1\Configuration\PolicyController;
 use App\Http\Controllers\Api\V1\Configuration\RatePeriodController;
@@ -47,9 +49,11 @@ use App\Http\Controllers\Api\V1\Configuration\RoleThresholdController;
 use App\Http\Controllers\Api\V1\Configuration\SmsTemplateController;
 use App\Http\Controllers\Api\V1\Configuration\TaxController;
 use App\Http\Controllers\Api\V1\Configuration\WorkflowController;
+use App\Http\Controllers\Api\V1\Media\MediaAttachmentController;
 use App\Http\Controllers\Api\V1\Establishment\EstablishmentPermissionController;
 use App\Http\Controllers\Api\V1\Establishment\EstablishmentPermissionOverrideController;
 use App\Http\Controllers\Api\V1\Establishment\EstablishmentRoleController;
+use App\Http\Controllers\Api\V1\Establishment\EstablishmentSetupController;
 use App\Http\Controllers\Api\V1\Guest\GuestController;
 use App\Http\Controllers\Api\V1\Guest\GuestPreferenceAndLoyaltyController;
 use App\Http\Controllers\Api\V1\Housekeeping\HousekeepingTaskController;
@@ -73,7 +77,7 @@ use App\Http\Controllers\Api\V1\Reservation\CheckInOutController;
 use App\Http\Controllers\Api\V1\ReservationController;
 use App\Http\Controllers\Api\V1\RoomCategoryController;
 use App\Http\Controllers\Api\V1\RoomCategoryEquipmentController;
-use App\Http\Controllers\Api\V1\RoomCategoryPhotoController;
+use App\Http\Controllers\Api\V1\RoomAmenityController;
 use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\Services\MinibarController;
 use App\Http\Controllers\Api\V1\Services\RoomServiceController;
@@ -82,6 +86,31 @@ use App\Http\Controllers\Api\V1\Sync\IssuePowerSyncTokenController;
 use App\Http\Controllers\Api\V1\Sync\SyncReservationsController;
 use App\Http\Controllers\Api\V1\Sync\SyncRoomsController;
 use Illuminate\Support\Facades\Route;
+
+// =====================================================================
+// Configuration métier (M6) — taxes, politiques, modèles, etc.
+// =====================================================================
+// =====================================================================
+// Mise en exploitation (Chantier 16) — accessible aussi pour les
+// établissements en `draft` ou `paused`, sinon l'opérateur ne pourrait
+// jamais les activer. Le middleware `establishment.active` est omis
+// volontairement sur ce bloc. ADR-0043 §3.3.
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
+    ->prefix('establishment')
+    ->group(function (): void {
+        // Étape 1 fondation rôles (chantier 17, 17 août 2026) : la
+        // page setup est lisible par tout membre, mais l'activation et
+        // la mise en pause sont des actes administratifs forts. On
+        // restreint aux rôles qui, selon la matrice du seeder, portent
+        // `establishment.config.update` (director, administrator).
+        Route::get('{id}/setup', [EstablishmentSetupController::class, 'show'])
+            ->middleware('require.permission:establishment.config.read');
+        Route::post('{id}/activate', [EstablishmentSetupController::class, 'activate'])
+            ->middleware('require.permission:establishment.config.update');
+        Route::post('{id}/pause', [EstablishmentSetupController::class, 'pause'])
+            ->middleware('require.permission:establishment.config.update');
+    });
 
 // =====================================================================
 // Configuration métier (M6) — taxes, politiques, modèles, etc.
@@ -121,27 +150,113 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/room-categories')
     ->group(function (): void {
-        Route::apiResource('/', RoomCategoryController::class, ['as' => 'room-category']);
-        Route::post('change-room', [RoomCategoryController::class, 'changeRoomCategory']);
-        Route::apiResource('{categoryId}/equipment', RoomCategoryEquipmentController::class);
-        Route::post('{categoryId}/photos', [RoomCategoryPhotoController::class, 'store']);
-        Route::delete('{categoryId}/photos/{photoId}', [RoomCategoryPhotoController::class, 'destroy']);
-        Route::put('{categoryId}/photos/reorder', [RoomCategoryPhotoController::class, 'reorder']);
+        // Étape 1 fondation rôles (chantier 17, 17 août 2026) :
+        // les opérations sur les catégories de chambres sont des
+        // actes administratifs (qui modifient la grille commerciale).
+        // On les restreint à `establishment.config.update` (director +
+        // administrator selon la matrice du seeder). Sans cette
+        // garde, un réceptionniste peut renommer une catégorie.
+        Route::apiResource('/', RoomCategoryController::class, ['as' => 'room-category'])
+            ->middleware('require.permission:establishment.config.update');
+        Route::post('change-room', [RoomCategoryController::class, 'changeRoomCategory'])
+            ->middleware('require.permission:establishment.config.update');
+        Route::apiResource('{categoryId}/equipment', RoomCategoryEquipmentController::class)
+            ->middleware('require.permission:establishment.config.update');
+        // Photos : servies par le service polymorphe /establishment/media
+        // (Phase 1) avec subject_type = "App\\Domain\\RoomCategory\\Models\\RoomCategory"
+        // et kind = "photo". Plus de CRUD legacy par catégorie.
     });
+
+    // =====================================================================
+    // M39 + tous modules — Médias polymorphiques (photos, plans, avatars, …)
+    // =====================================================================
+    // Service polymorphe : un seul endpoint pour tous les modules
+    // producteurs (M2 Room, M3 RoomCategory, futur M34 Product, M16
+    // Maintenance, M1 Establishment, M4 User avatar, …). La paire
+    // (subject_type, kind) discrimine l'usage.
+    Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
+        ->prefix('establishment/media')
+        ->group(function (): void {
+            Route::get('/', [MediaAttachmentController::class, 'index'])
+                ->middleware('require.permission:establishment.media.read');
+            Route::post('/', [MediaAttachmentController::class, 'store'])
+                ->middleware('require.permission:establishment.media.write');
+            Route::get('{id}', [MediaAttachmentController::class, 'show'])
+                ->middleware('require.permission:establishment.media.read');
+            Route::patch('{id}', [MediaAttachmentController::class, 'update'])
+                ->middleware('require.permission:establishment.media.write');
+            Route::delete('{id}', [MediaAttachmentController::class, 'destroy'])
+                ->middleware('require.permission:establishment.media.delete');
+            Route::post('{id}/reorder', [MediaAttachmentController::class, 'reorder'])
+                ->middleware('require.permission:establishment.media.write');
+            Route::post('{id}/anonymise', [MediaAttachmentController::class, 'anonymise'])
+                ->middleware('require.permission:establishment.media.delete');
+            Route::get('{id}/url', [MediaAttachmentController::class, 'storageUrl'])
+                ->middleware('require.permission:establishment.media.read');
+        });
 
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/rooms')
     ->group(function (): void {
-        Route::apiResource('/', RoomController::class, ['as' => 'room']);
-        Route::post('{id}/status', [RoomController::class, 'changeStatus']);
-        Route::post('{id}/block', [RoomController::class, 'block']);
-        Route::post('{id}/unblock', [RoomController::class, 'unblock']);
-        Route::get('{id}/history', [RoomController::class, 'history']);
-        Route::post('{id}/assign', [RoomController::class, 'assign']);
-        Route::post('{id}/housekeeping/done', [RoomController::class, 'markHousekeepingDone']);
-        Route::get('rack', [RoomController::class, 'rack']);
-        Route::get('cleaning-board', [RoomController::class, 'cleaningBoard']);
-        Route::get('cartography', [RoomController::class, 'cartography']);
+        // Étape 1 fondation rôles (chantier 17, 17 août 2026) :
+        // chaque route M2 est gatée par la permission catalogue
+        // correspondante. La matrice du RoleAndPermissionCatalogSeeder
+        // détermine qui peut faire quoi — un réceptionniste peut
+        // consulter et attribuer, un maintenance_lead peut bloquer,
+        // un housekeeper peut changer le statut, etc.
+        Route::get('/', [RoomController::class, 'index'])
+            ->middleware('require.permission:establishment.room.list');
+        Route::post('/', [RoomController::class, 'store'])
+            ->middleware('require.permission:establishment.room.update');
+        Route::get('{id}', [RoomController::class, 'show'])
+            ->middleware('require.permission:establishment.room.read');
+        Route::patch('{id}', [RoomController::class, 'update'])
+            ->middleware('require.permission:establishment.room.update');
+        Route::delete('{id}', [RoomController::class, 'destroy'])
+            ->middleware('require.permission:establishment.room.update');
+        Route::post('{id}/status', [RoomController::class, 'changeStatus'])
+            ->middleware('require.permission:establishment.room.change_status');
+        Route::post('{id}/block', [RoomController::class, 'block'])
+            ->middleware('require.permission:establishment.room.block');
+        Route::post('{id}/unblock', [RoomController::class, 'unblock'])
+            ->middleware('require.permission:establishment.room.block');
+        Route::get('{id}/history', [RoomController::class, 'history'])
+            ->middleware('require.permission:establishment.room.read');
+        Route::post('{id}/assign', [RoomController::class, 'assign'])
+            ->middleware('require.permission:establishment.room.assign');
+        Route::post('{id}/housekeeping/done', [RoomController::class, 'markHousekeepingDone'])
+            ->middleware('require.permission:establishment.room.change_status');
+        Route::get('rack', [RoomController::class, 'rack'])
+            ->middleware('require.permission:establishment.room.list');
+        Route::get('cleaning-board', [RoomController::class, 'cleaningBoard'])
+            ->middleware('require.permission:establishment.room.list');
+        Route::get('cartography', [RoomController::class, 'cartography'])
+            ->middleware('require.permission:establishment.room.list');
+        // Phase 3 — équipement réel + coordonnées plan d'étage
+        Route::post('{id}/equipment', [RoomAmenityController::class, 'attachEquipment'])
+            ->middleware('require.permission:establishment.room.update');
+        Route::delete('{id}/equipment/{equipmentId}', [RoomAmenityController::class, 'detachEquipment'])
+            ->middleware('require.permission:establishment.room.update');
+        Route::patch('{id}/coordinates', [RoomAmenityController::class, 'updateCoordinates'])
+            ->middleware('require.permission:establishment.room.update');
+    });
+
+// =====================================================================
+// Stockage documentaire (M39) — voûte des documents importés
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
+    ->prefix('establishment/documents')
+    ->group(function (): void {
+        Route::get('quota', [DocumentsController::class, 'quota'])
+            ->middleware('require.permission:establishment.document.list');
+        Route::post('/', [DocumentsController::class, 'store'])
+            ->middleware('require.permission:establishment.document.create');
+        Route::get('{id}', [DocumentsController::class, 'show'])
+            ->middleware('require.permission:establishment.document.read');
+        Route::post('{id}/versions', [DocumentsController::class, 'appendVersion'])
+            ->middleware('require.permission:establishment.document.create');
+        Route::post('{id}/anonymise', [DocumentsController::class, 'anonymise'])
+            ->middleware('require.permission:establishment.document.anonymise');
     });
 
 // =====================================================================
@@ -309,9 +424,27 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
         Route::get('city-ledger', [BillingController::class, 'listCityLedger']);
         Route::post('city-ledger', [BillingController::class, 'createCityLedger']);
         Route::patch('city-ledger/{id}', [BillingController::class, 'updateCityLedger']);
-        Route::get('cash-sessions/current', [BillingController::class, 'currentCashSession']);
-        Route::post('cash-sessions', [BillingController::class, 'openCashSession']);
-        Route::post('cash-sessions/{id}/close', [BillingController::class, 'closeCashSession']);
+        // Chantier 5, Lot 4 (M31-É1) — `establishment/billing/cash-sessions/*`
+        // supprimé : deuxième point d'entrée mort pour la même
+        // opération, sans appelant réel (`BillingClient` l'exposait
+        // mais aucun écran ne l'appelait — vérifié par recherche
+        // exhaustive). Le seul chemin réellement câblé côté client
+        // (`PosClient`, `cash-session-page.tsx`) est
+        // `establishment/pos/cash-session/*`, désormais le seul.
+    });
+
+// =====================================================================
+// Folio (M30) — chantier 5, Lot 3
+// =====================================================================
+// Poster une charge, encaisser, clore : jusqu'ici uniquement embarqué
+// dans le parcours check-in/check-out. `FoliosClient` (front) ciblait
+// déjà ces URLs, sans route en face côté serveur — 404 systématique.
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
+    ->prefix('establishment/folios')
+    ->group(function (): void {
+        Route::post('{id}/charges', [FolioController::class, 'postCharge']);
+        Route::post('{id}/payments', [FolioController::class, 'recordPayment']);
+        Route::post('{id}/close', [FolioController::class, 'close']);
     });
 
 // =====================================================================

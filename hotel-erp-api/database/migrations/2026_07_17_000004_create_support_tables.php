@@ -26,7 +26,8 @@ use Illuminate\Support\Facades\Schema;
  * middleware enforce the tenant boundary; the `/platform/*`
  * routes bypass RLS for the vendor console.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('support_tickets', function (Blueprint $table): void {
@@ -93,17 +94,17 @@ return new class extends Migration {
             DB::statement('ALTER TABLE support_tickets FORCE ROW LEVEL SECURITY');
             DB::statement(
                 'CREATE POLICY support_tickets_tenant_isolation ON support_tickets '
-                . 'USING (establishment_id = current_setting(\'app.current_establishment_id\')::uuid '
-                . '      OR current_setting(\'app.bypass_rls\', true) = \'true\')'
+                .'USING (establishment_id = current_setting(\'app.current_establishment_id\')::uuid '
+                .'      OR current_setting(\'app.bypass_rls\', true) = \'true\')'
             );
             DB::statement('ALTER TABLE support_messages ENABLE ROW LEVEL SECURITY');
             DB::statement('ALTER TABLE support_messages FORCE ROW LEVEL SECURITY');
             DB::statement(
                 'CREATE POLICY support_messages_tenant_isolation ON support_messages '
-                . 'USING (EXISTS (SELECT 1 FROM support_tickets t '
-                . '        WHERE t.id = support_messages.ticket_id '
-                . '          AND (t.establishment_id = current_setting(\'app.current_establishment_id\')::uuid '
-                . '               OR current_setting(\'app.bypass_rls\', true) = \'true\')))'
+                .'USING (EXISTS (SELECT 1 FROM support_tickets t '
+                .'        WHERE t.id = support_messages.ticket_id '
+                .'          AND (t.establishment_id = current_setting(\'app.current_establishment_id\')::uuid '
+                .'               OR current_setting(\'app.bypass_rls\', true) = \'true\')))'
             );
         }
     }

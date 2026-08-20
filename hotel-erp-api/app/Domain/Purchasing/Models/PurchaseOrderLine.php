@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Purchasing\Models;
 
+use App\Domain\Inventory\Models\StockItem;
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Ids\UuidV7;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -66,7 +67,7 @@ class PurchaseOrderLine extends Model
 
     public function stockItem(): BelongsTo
     {
-        return $this->belongsTo(\App\Domain\Inventory\Models\StockItem::class, 'stock_item_id');
+        return $this->belongsTo(StockItem::class, 'stock_item_id');
     }
 
     public function quantityRemaining(): float

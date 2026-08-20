@@ -7,6 +7,7 @@ namespace App\Domain\Room\Actions;
 use App\Domain\Reservation\Models\ReservationLine;
 use App\Domain\Room\Actions\Inputs\AssignRoomInput;
 use App\Domain\Room\Events\RoomAssignedToReservation;
+use App\Domain\Room\Exceptions\RoomNotAssignableException;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use App\Domain\Support\BaseAction;
@@ -21,7 +22,7 @@ use App\Support\Lamport\LamportClock;
  *
  * The action delegates the status check to the model's
  * `assertAssignable()` method, which throws a
- * {@see \App\Domain\Room\Exceptions\RoomNotAssignableException}
+ * {@see RoomNotAssignableException}
  * when the room is in a non-assignable state.
  *
  * HOTFIX-CHECKLIST.md#c1 (Sprint B1) — beyond the original spec, this
@@ -33,7 +34,7 @@ use App\Support\Lamport\LamportClock;
  * Both happen inside the same transaction so the room + the
  * reservation stay consistent. The Lamport clock is bumped once
  * (LWW conflict resolution) and the
- * {@see \App\Domain\Room\Events\RoomAssignedToReservation} event is
+ * {@see RoomAssignedToReservation} event is
  * emitted for downstream listeners (housekeeping, BI, Reverb).
  */
 final class AssignRoomToReservationAction extends BaseAction

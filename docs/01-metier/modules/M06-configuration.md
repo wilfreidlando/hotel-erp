@@ -28,7 +28,7 @@
 | **M6-1** | Une politique est un **objet nommé, autonome et réutilisable**, pas une règle ressaisie à chaque tarif ou réservation | Specs V1 M6, confirmé |
 | **M6-2** | Une politique peut être rattachée à **plusieurs tarifs** simultanément | Specs V1 M6, confirmé |
 | **M6-3** | Sa modification se répercute sur tous les tarifs qui la référencent, **sauf choix explicite de non-rétroactivité au moment du changement** | Specs V1 M6, confirmé |
-| **M6-4** | Un tarif ne peut être publié sans qu'une **politique d'annulation** et une **politique de garantie** lui soient explicitement rattachées | Specs V1 M6, confirmé |
+| **M6-4** | Un tarif ne peut être publié sans qu'une **politique d'annulation** et une **politique de garantie** lui soient explicitement rattachées | Specs V1 M6, confirmé — outillé le 17 août 2026 par [`ADR-0044`](../../decisions/0044-rate-plans-required-policies.md). Colonnes FK `cancellation_policy_id` + `guarantee_policy_id` NOT NULL sur `rate_plans` ; `PublishRatePlanAction` lève `RatePlanMissingPoliciesException` si l'une manque |
 | **M6-5** | Une modification de configuration ne s'applique **jamais** rétroactivement aux réservations déjà confirmées, sauf décision explicite et tracée | Specs V1 M6, confirmé |
 
 **Les treize politiques attendues** (Specs V1 M6, confirmé) :

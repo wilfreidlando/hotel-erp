@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Platform;
 
-use App\Domain\Establishment\Models\Brand;
 use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Establishment\Models\Group;
+use App\Domain\Subscription\Actions\GetPlatformAnalyticsAction;
 use App\Domain\Subscription\Actions\ReactivateSubscriptionAction;
 use App\Domain\Subscription\Actions\SuspendSubscriptionAction;
 use App\Domain\Subscription\Models\Plan;
 use App\Domain\Subscription\Models\Subscription;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Platform\SuspendPlatformSubscriptionRequest;
-use App\Http\Resources\Platform\PlatformBrandResource;
 use App\Http\Resources\Platform\PlatformGroupResource;
-use App\Http\Resources\Platform\PlatformKpiResource;
 use App\Http\Resources\Platform\PlatformTenantResource;
 use App\Http\Resources\Subscription\SubscriptionResource;
 use Illuminate\Http\JsonResponse;
@@ -39,86 +37,43 @@ final class PlatformController extends Controller
     /**
      * GET /api/v1/platform/kpis
      * Returns the SaaS dashboard KPIs:
-     *   - active_tenants         : number of Establishments with an
-     *                              active or trial subscription
-     *   - mrr_eur                 : sum of monthly-priced plans + yearly / 12
-     *   - arr_eur                 : mrr_eur * 12
-     *   - trial_conversions_30d  : trials that became active in 30d
-     *   - establishments_count    : total across all tenants
-     *   - churn_rate_30d          : cancellations / active 30d window
-     *   - subs_by_plan           : count of active subs grouped by plan
+     * Chantier 15 (lot 7) — analytique filtrable par période, plus
+     * seulement une fenêtre de 30 jours figée. Logique extraite vers
+     * `GetPlatformAnalyticsAction` (règle service.md : un point
+     * d'entrée valide, délègue, restitue — ce contrôleur ne
+     * contenait auparavant qu'une cinquantaine de lignes de
+     * requêtes directes).
+     *
+     * Query params :
+     *   - period : 30d | 90d | ytd (défaut) | 1y | all
+     *   - from, to : dates ISO explicites, priment sur `period`
      */
-    public function kpis(Request $request): JsonResponse
+    public function kpis(Request $request, GetPlatformAnalyticsAction $action): JsonResponse
+    {
+        [$from, $to] = $this->resolvePeriod($request);
+
+        return response()->json(['data' => $action->execute($from, $to)]);
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function resolvePeriod(Request $request): array
     {
         $now = Carbon::now();
-        $thirtyDaysAgo = $now->copy()->subDays(30);
+        $explicitFrom = $request->query('from');
+        $explicitTo = $request->query('to');
+        if ($explicitFrom && $explicitTo) {
+            return [Carbon::parse($explicitFrom)->startOfDay(), Carbon::parse($explicitTo)->endOfDay()];
+        }
 
-        $activeStatuses = ['active', 'trialing', 'past_due'];
-
-        $activeSubs = Subscription::withoutGroupScope()
-            ->whereIn('status', $activeStatuses);
-
-        $activeCount = (clone $activeSubs)->count();
-
-        $mrrCents = (clone $activeSubs)
-            ->with('plan')
-            ->get()
-            ->sum(function (Subscription $sub) {
-                $plan = $sub->plan;
-                if ($plan === null) {
-                    return 0.0;
-                }
-                $priceCents = (float) $plan->price;
-                return $plan->billing_period === Plan::PERIOD_YEARLY
-                    ? $priceCents / 12.0
-                    : $priceCents;
-            });
-
-        $establishmentsCount = Establishment::query()
-            ->where('status', 'active')
-            ->count();
-
-        $trialConversions = Subscription::withoutGroupScope()
-            ->where('status', 'active')
-            ->whereNotNull('current_period_starts_at')
-            ->where('current_period_starts_at', '>=', $thirtyDaysAgo)
-            ->whereNotNull('trial_ends_at')
-            ->count();
-
-        $churnCancelled = Subscription::withoutGroupScope()
-            ->where('status', 'cancelled')
-            ->whereNotNull('cancelled_at')
-            ->where('cancelled_at', '>=', $thirtyDaysAgo)
-            ->count();
-
-        $churnRate = $activeCount > 0 ? round($churnCancelled / $activeCount, 4) : 0.0;
-
-        $subsByPlan = Plan::query()
-            ->withCount([
-                'subscriptions' => fn ($q) => $q->whereIn('status', $activeStatuses),
-            ])
-            ->where('status', Plan::STATUS_ACTIVE)
-            ->orderBy('price')
-            ->get()
-            ->map(fn (Plan $p) => [
-                'plan_code' => $p->code,
-                'plan_name' => $p->name,
-                'count' => (int) $p->subscriptions_count,
-            ])
-            ->all();
-
-        $kpis = [
-            'active_tenants' => $activeCount,
-            'mrr_eur' => number_format($mrrCents, 2, ',', ' '),
-            'arr_eur' => number_format($mrrCents * 12, 2, ',', ' '),
-            'trial_conversions_30d' => $trialConversions,
-            'establishments_count' => $establishmentsCount,
-            'churn_rate_30d' => $churnRate,
-            'subs_by_plan' => $subsByPlan,
-            'as_of' => $now->toIso8601String(),
-        ];
-
-        return (new PlatformKpiResource($kpis))->response();
+        return match ($request->query('period', 'ytd')) {
+            '30d' => [$now->copy()->subDays(30), $now],
+            '90d' => [$now->copy()->subDays(90), $now],
+            '1y' => [$now->copy()->subYear(), $now],
+            'all' => [Carbon::createFromDate(2020, 1, 1), $now],
+            default => [$now->copy()->startOfYear(), $now], // ytd
+        };
     }
 
     /**
@@ -199,12 +154,12 @@ final class PlatformController extends Controller
                 ->with('plan')
                 ->first();
 
-            $mrrCents = 0.0;
+            $mrr = 0.0;
             if ($activeSub && $activeSub->plan) {
-                $priceCents = (float) $activeSub->plan->price;
-                $mrrCents = $activeSub->plan->billing_period === Plan::PERIOD_YEARLY
-                    ? $priceCents / 12.0
-                    : $priceCents;
+                $price = (float) $activeSub->plan->price;
+                $mrr = $activeSub->plan->billing_period === Plan::PERIOD_YEARLY
+                    ? $price / 12.0
+                    : $price;
             }
 
             return [
@@ -215,7 +170,12 @@ final class PlatformController extends Controller
                 'country_code' => $g->country_code,
                 'status' => $g->status ?? 'active',
                 'establishments_count' => (int) $g->establishments_count,
-                'mrr_eur' => number_format($mrrCents, 2, ',', ' '),
+                // Décimales et arrondi sont une propriété de la devise
+                // (règle du dépôt) — jamais formatées en dur ici. Le
+                // nombre brut part avec sa devise ; l'affichage se fait
+                // côté écran via Intl.NumberFormat.
+                'mrr' => number_format($mrr, 4, '.', ''),
+                'mrr_currency' => $activeSub?->plan?->currency ?? 'XAF',
                 'primary_plan_code' => $activeSub?->plan?->code,
                 'primary_plan_name' => $activeSub?->plan?->name,
                 'primary_subscription_status' => $activeSub?->status,
@@ -226,26 +186,6 @@ final class PlatformController extends Controller
         });
 
         return PlatformGroupResource::collection($data)->response();
-    }
-
-    /**
-     * GET /api/v1/platform/brands
-     *
-     * SA-É6 — vue plateforme des enseignes, cross-groupe, **lecture
-     * seule**. La gestion (créer/modifier/archiver) reste exclusive
-     * au groupe (`/api/v1/group/brands`) — l'éditeur consulte, il
-     * n'exploite pas ce qui appartient au groupe.
-     */
-    public function brands(Request $request): JsonResponse
-    {
-        $query = Brand::withoutGroupScope()
-            ->with('group')
-            ->withCount('establishments')
-            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
-            ->when($request->query('group_id'), fn ($q, $g) => $q->where('group_id', $g))
-            ->orderBy('name');
-
-        return PlatformBrandResource::collection($query->cursorPaginate(50))->response();
     }
 
     /**

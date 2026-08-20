@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\Schema;
  * A user can have many concurrent sessions — "Sign out other
  * devices" revokes all rows except the current one.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('user_sessions', function (Blueprint $table) {

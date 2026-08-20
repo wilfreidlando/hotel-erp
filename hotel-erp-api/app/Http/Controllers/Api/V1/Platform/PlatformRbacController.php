@@ -14,16 +14,19 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * API plateforme — matrice des permissions et des rôles.
+ * API plateforme — matrice des permissions et des rôles (lecture).
  *
- * Le catalogue plateforme est **fermé** (D-021) : l'éditeur
- * n'expose pas de CRUD sur les rôles plateforme. Seuls la
- * consultation et l'audit sont ouverts.
+ * Le catalogue des 5 rôles système (`VendorRole`) reste fermé —
+ * mais depuis D-046/ADR-0037, l'éditeur peut composer librement des
+ * rôles **personnalisés** en plus du catalogue (voir
+ * `PlatformRoleController` pour la mutation : create/update/delete).
+ * Ce contrôleur-ci ne fait que lire — catalogue et personnalisés
+ * confondus, `roles()` ne filtre pas sur `is_custom`.
  *
  * GET /platform/permissions             : matrice plateforme
- * GET /platform/roles                   : rôles plateforme
+ * GET /platform/roles                   : rôles plateforme (catalogue + personnalisés)
  * GET /platform/roles/{id}/permissions  : permissions d'un rôle
- * GET /platform/vendor-roles            : énumération VendorRole
+ * GET /platform/vendor-roles            : énumération VendorRole (catalogue système uniquement)
  */
 final class PlatformRbacController extends Controller
 {

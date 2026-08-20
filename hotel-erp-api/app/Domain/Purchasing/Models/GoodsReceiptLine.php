@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Domain\Purchasing\Models;
 
+use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\Models\StockWarehouse;
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Ids\UuidV7;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Purchasing — One line of a goods receipt.
@@ -26,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $refused_qty
  * @property string|null $refusal_reason
  * @property string|null $lot_reference
- * @property \Illuminate\Support\Carbon|null $expiry_date
+ * @property Carbon|null $expiry_date
  */
 class GoodsReceiptLine extends Model
 {
@@ -73,11 +76,11 @@ class GoodsReceiptLine extends Model
 
     public function stockItem(): BelongsTo
     {
-        return $this->belongsTo(\App\Domain\Inventory\Models\StockItem::class, 'stock_item_id');
+        return $this->belongsTo(StockItem::class, 'stock_item_id');
     }
 
     public function warehouse(): BelongsTo
     {
-        return $this->belongsTo(\App\Domain\Inventory\Models\StockWarehouse::class, 'warehouse_id');
+        return $this->belongsTo(StockWarehouse::class, 'warehouse_id');
     }
 }

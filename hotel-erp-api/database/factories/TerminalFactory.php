@@ -31,11 +31,11 @@ class TerminalFactory extends Factory
         return [
             'establishment_id' => Establishment::factory(),
             'department_id' => null,
-            'name' => $this->labelFor($type) . ' #' . fake()->numberBetween(1, 99),
+            'name' => $this->labelFor($type).' #'.fake()->numberBetween(1, 99),
             'type' => $type,
             'device_id' => strtoupper(fake()->unique()->bothify('DEV-####-????')),
             'platform' => fake()->randomElement(['ios', 'android', 'windows', 'web']),
-            'app_version' => '1.' . fake()->numberBetween(0, 9) . '.' . fake()->numberBetween(0, 20),
+            'app_version' => '1.'.fake()->numberBetween(0, 9).'.'.fake()->numberBetween(0, 20),
             'status' => Terminal::STATUS_ACTIVE,
             'revoked_at' => null,
             'revoked_by' => null,
@@ -78,7 +78,7 @@ class TerminalFactory extends Factory
     {
         return $this->state(fn () => [
             'type' => $type,
-            'name' => $this->labelFor($type) . ' #' . fake()->numberBetween(1, 99),
+            'name' => $this->labelFor($type).' #'.fake()->numberBetween(1, 99),
             'capabilities' => $this->capabilitiesFor($type),
         ]);
     }

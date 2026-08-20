@@ -42,23 +42,32 @@ final class PermissionChecker
 
     public function can(User $user, PermissionEnum|string $permission, ?string $perimeterId = null): bool
     {
-        $permissionSlug = $permission instanceof PermissionEnum ? $permission->value : $permission;
+        $permissionEnum = $permission instanceof PermissionEnum ? $permission : PermissionEnum::tryFrom($permission);
+        $permissionSlug = $permissionEnum?->value ?? $permission;
 
-        $effective = $this->effectivePermissions($user, $perimeterId);
+        $effective = $this->effectivePermissions($user, $perimeterId, $permissionEnum?->scope());
 
         return in_array($permissionSlug, $effective, true);
     }
 
     /**
      * Permissions effectives (toutes) de l'utilisateur dans le périmètre.
+     *
+     * `$scope` distingue le périmètre plateforme (ADR-0037) : il n'a
+     * pas de `$perimeterId` — c'est un périmètre global, unique, sans
+     * groupe ni établissement. Passé explicitement plutôt que déduit
+     * de `$perimeterId === null`, pour ne jamais confondre « périmètre
+     * plateforme, légitimement sans id » et « périmètre non résolu,
+     * échec fermé » (V4).
+     *
      * @return list<string>
      */
-    public function effectivePermissions(User $user, ?string $perimeterId = null): array
+    public function effectivePermissions(User $user, ?string $perimeterId = null, ?RoleScope $scope = null): array
     {
-        $cacheKey = $this->cacheKey($user, $perimeterId);
+        $cacheKey = $this->cacheKey($user, $scope === RoleScope::PLATFORM ? 'platform' : $perimeterId);
 
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($user, $perimeterId): array {
-            return $this->computeEffectivePermissions($user, $perimeterId);
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($user, $perimeterId, $scope): array {
+            return $this->computeEffectivePermissions($user, $perimeterId, $scope);
         });
     }
 
@@ -71,6 +80,7 @@ final class PermissionChecker
         // On invalide tous les périmètres d'un coup par sécurité :
         // un override retiré peut concerner plusieurs périmètres.
         Cache::forget($this->cacheKey($user, null));
+        Cache::forget($this->cacheKey($user, 'platform'));
         if ($perimeterId !== null) {
             Cache::forget($this->cacheKey($user, $perimeterId));
         }
@@ -90,8 +100,24 @@ final class PermissionChecker
      * Algorithme de calcul effectif (sans cache).
      * @return list<string>
      */
-    private function computeEffectivePermissions(User $user, ?string $perimeterId): array
+    private function computeEffectivePermissions(User $user, ?string $perimeterId, ?RoleScope $scope): array
     {
+        // Périmètre plateforme (ADR-0037) : global, sans groupe ni
+        // établissement. `$perimeterId` n'a pas de sens ici — le seul
+        // filtre est l'appartenance au périmètre plateforme du
+        // rattachement lui-même (group_id ET establishment_id NULL,
+        // cf. UserRole::perimeterScope()).
+        if ($scope === RoleScope::PLATFORM) {
+            $userRoles = UserRole::query()
+                ->where('user_id', $user->id)
+                ->whereNull('revoked_at')
+                ->whereNull('group_id')
+                ->whereNull('establishment_id')
+                ->get(['id', 'role_id', 'group_id', 'establishment_id']);
+
+            return $this->permissionsForUserRoles($userRoles);
+        }
+
         // Périmètre non résolu → échec fermé (V4, permissions §2 —
         // non-transitivité). Avant cette correction, un $perimeterId
         // null désactivait purement et simplement le filtre de
@@ -115,6 +141,15 @@ final class PermissionChecker
             })
             ->get(['id', 'role_id', 'group_id', 'establishment_id']);
 
+        return $this->permissionsForUserRoles($userRoles);
+    }
+
+    /**
+     * @param \Illuminate\Support\Collection<int, UserRole> $userRoles
+     * @return list<string>
+     */
+    private function permissionsForUserRoles(\Illuminate\Support\Collection $userRoles): array
+    {
         if ($userRoles->isEmpty()) {
             return [];
         }

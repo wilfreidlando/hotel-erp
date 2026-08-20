@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Schema;
  * Note: photos are stored as JSON array by default; for large galleries
  * use the separate room_category_photos table with display_order.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('room_categories', function (Blueprint $table) {
@@ -42,7 +42,7 @@ return new class extends Migration {
             $table->index(['establishment_id', 'lamport_seq']);
         });
 
-        DB::statement("ALTER TABLE room_categories REPLICA IDENTITY FULL");
+        DB::statement('ALTER TABLE room_categories REPLICA IDENTITY FULL');
 
         // Canonical tenant RLS policy
         DB::statement('ALTER TABLE room_categories ENABLE ROW LEVEL SECURITY');

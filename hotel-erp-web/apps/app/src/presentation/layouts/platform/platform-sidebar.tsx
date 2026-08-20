@@ -7,9 +7,12 @@ import {
   LayoutDashboard,
   Tags,
   Building2,
+  Landmark,
+  ClipboardCheck,
   Receipt,
   CreditCard,
   LifeBuoy,
+  ShieldCheck,
   ChevronsLeft,
   ChevronsRight,
   Sparkles,
@@ -18,7 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
-import { Avatar, Badge } from "@/presentation/primitives";
+import { Avatar } from "@/presentation/primitives";
 
 interface NavItem {
   href: string;
@@ -40,29 +43,29 @@ function buildNavSections(pendingValidationCount: number): { label: string; item
       label: "Catalogue",
       items: [
         { href: "/platform/plans", label: "Plans d'abonnement", icon: Tags },
-        { href: "/platform/groups", label: "Groupes hôteliers", icon: Building2 },
-        { href: "/platform/brands", label: "Enseignes", icon: Tags },
+        { href: "/platform/groups", label: "Groupes hôteliers", icon: Landmark },
       ],
     },
     {
       label: "Clients",
       items: [
-        { href: "/platform/tenants", label: "Tenants & établissements", icon: Building2 },
+        { href: "/platform/tenants", label: "Établissements", icon: Building2 },
         {
           href: "/platform/establishments/pending-validation",
           label: "File de validation",
-          icon: Building2,
+          icon: ClipboardCheck,
           badge: pendingValidationCount > 0 ? String(pendingValidationCount) : undefined,
         },
-        { href: "/platform/all-subscriptions", label: "Toutes les souscriptions", icon: Receipt },
-        { href: "/platform/payments", label: "Paiements SaaS", icon: CreditCard },
+        { href: "/platform/all-subscriptions", label: "Souscriptions", icon: Receipt },
+        { href: "/platform/billing", label: "Facturation SaaS", icon: CreditCard },
       ],
     },
     {
       label: "Support",
       items: [
-        { href: "/platform/support", label: "Tickets clients", icon: LifeBuoy },
+        { href: "/platform/support", label: "Demandes de support", icon: LifeBuoy },
         { href: "/platform/team", label: "Équipe plateforme", icon: Users },
+        { href: "/platform/roles", label: "Rôles & permissions", icon: ShieldCheck },
         { href: "/platform/audit-logs", label: "Journal d'audit", icon: Activity },
       ],
     },

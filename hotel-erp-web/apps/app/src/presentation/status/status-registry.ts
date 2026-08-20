@@ -88,36 +88,42 @@ export const RESERVATION_STATUS_HELPER_TEXT: Record<ReservationStatus, string> =
 // ============================================================================
 
 export const ROOM_STATUS_LABEL: Record<RoomStatus, string> = {
-  VACANT_CLEAN: "Libre / Propre",
-  VACANT_DIRTY: "Libre / Sale",
-  OCCUPIED_CLEAN: "Occupée / Propre",
-  OCCUPIED_DIRTY: "Occupée / Sale",
-  VACANT_INSPECTED: "Vacant / Inspecté",
-  BLOCKED: "Bloquée",
-  OUT_OF_SERVICE: "Hors service",
-  OUT_OF_ORDER: "Hors d'usage",
+  // Chantier 17 — M2-É3 : `cleaning_in_progress` ajouté. Le libellé
+  // reste en français métier (« Ménage en cours ») — cohérent avec
+  // la convention de la page (pas de terme technique).
+  vacant_clean: "Libre / Propre",
+  vacant_dirty: "Libre / Sale",
+  cleaning_in_progress: "Ménage en cours",
+  occupied_clean: "Occupée / Propre",
+  occupied_dirty: "Occupée / Sale",
+  inspected: "Vacant / Inspecté",
+  blocked: "Bloquée",
+  out_of_service: "Hors service",
+  out_of_order: "Hors d'usage",
 };
 
 export const ROOM_STATUS_VARIANT: Record<RoomStatus, Variant> = {
-  VACANT_CLEAN: "success",
-  VACANT_DIRTY: "warning",
-  OCCUPIED_CLEAN: "info",
-  OCCUPIED_DIRTY: "warning",
-  VACANT_INSPECTED: "success",
-  BLOCKED: "danger",
-  OUT_OF_SERVICE: "muted",
-  OUT_OF_ORDER: "danger",
+  vacant_clean: "success",
+  vacant_dirty: "warning",
+  cleaning_in_progress: "info",
+  occupied_clean: "info",
+  occupied_dirty: "warning",
+  inspected: "success",
+  blocked: "danger",
+  out_of_service: "muted",
+  out_of_order: "danger",
 };
 
 export const ROOM_STATUS_SHORT: Record<RoomStatus, string> = {
-  VACANT_CLEAN: "Libre",
-  VACANT_DIRTY: "À nettoyer",
-  OCCUPIED_CLEAN: "Occupée",
-  OCCUPIED_DIRTY: "À nettoyer",
-  VACANT_INSPECTED: "Inspectée",
-  BLOCKED: "Bloquée",
-  OUT_OF_SERVICE: "HS",
-  OUT_OF_ORDER: "Hd'usage",
+  vacant_clean: "Libre",
+  vacant_dirty: "À nettoyer",
+  cleaning_in_progress: "Ménage",
+  occupied_clean: "Occupée",
+  occupied_dirty: "À relaver",
+  inspected: "Inspectée",
+  blocked: "Bloquée",
+  out_of_service: "HS",
+  out_of_order: "Hd'usage",
 };
 
 // ============================================================================

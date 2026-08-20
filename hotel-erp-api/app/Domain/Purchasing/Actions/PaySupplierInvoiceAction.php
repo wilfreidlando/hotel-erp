@@ -25,6 +25,7 @@ final class PaySupplierInvoiceAction extends BaseAction
                 'paid_by' => $actorUserId,
                 'paid_at' => now(),
             ]);
+
             return $invoice->fresh();
         });
     }

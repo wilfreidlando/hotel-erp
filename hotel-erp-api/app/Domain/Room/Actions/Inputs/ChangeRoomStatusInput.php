@@ -15,9 +15,9 @@ final readonly class ChangeRoomStatusInput
     public function __construct(
         public RoomStatus $new_status,
         public string $actor_id,
-        public string|null $terminal_id,
-        public string|null $reason,
-        public int|null $lamport_seq = null,
+        public ?string $terminal_id,
+        public ?string $reason,
+        public ?int $lamport_seq = null,
     ) {}
 
     public static function fromRequest(ChangeRoomStatusRequest $request): self

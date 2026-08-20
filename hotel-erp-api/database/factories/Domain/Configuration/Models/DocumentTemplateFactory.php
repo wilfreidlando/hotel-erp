@@ -19,7 +19,7 @@ class DocumentTemplateFactory extends Factory
     {
         return [
             'establishment_id' => Establishment::factory(),
-            'name' => fake()->randomElement(['Facture standard', 'Reçu', 'Contrat', 'Fiche police', 'Annulation']) . ' ' . fake()->numerify('#'),
+            'name' => fake()->randomElement(['Facture standard', 'Reçu', 'Contrat', 'Fiche police', 'Annulation']).' '.fake()->numerify('#'),
             'type' => fake()->randomElement(['invoice', 'receipt', 'contract', 'police_form', 'cancellation']),
             'language' => fake()->randomElement(['en', 'fr', 'es', 'pt']),
             'content' => '<h1>Document</h1><p>Dear {{guest_name}},</p><p>Amount: {{amount}} {{currency}}</p>',

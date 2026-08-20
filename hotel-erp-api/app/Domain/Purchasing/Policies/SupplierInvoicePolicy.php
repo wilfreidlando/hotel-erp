@@ -33,6 +33,7 @@ class SupplierInvoicePolicy
         if ($invoice->status !== 'PENDING_MATCH') {
             return false;
         }
+
         return $this->hasAnyRoleOn($user, $invoice->establishment_id, [
             'admin', 'manager', 'accounting',
         ]);
@@ -43,6 +44,7 @@ class SupplierInvoicePolicy
         if (! in_array($invoice->status, ['THREE_WAY_MATCHED', 'TWO_WAY_MATCHED', 'DISPUTED'], true)) {
             return false;
         }
+
         return $this->hasAnyRoleOn($user, $invoice->establishment_id, [
             'admin', 'manager', 'accounting',
         ]);
@@ -58,6 +60,7 @@ class SupplierInvoicePolicy
         if ($invoice->status !== 'APPROVED') {
             return false;
         }
+
         return $this->hasAnyRoleOn($user, $invoice->establishment_id, [
             'admin', 'manager', 'accounting',
         ]);
@@ -73,6 +76,7 @@ class SupplierInvoicePolicy
                 return true;
             }
         }
+
         return false;
     }
 }

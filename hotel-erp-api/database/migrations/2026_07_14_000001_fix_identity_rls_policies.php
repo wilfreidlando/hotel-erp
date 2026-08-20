@@ -36,8 +36,8 @@ use Illuminate\Support\Facades\DB;
  * to the original FOR SELECT state (which re-introduces the bug,
  * but is required for a clean migration rollback).
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         // ─── roles ────────────────────────────────────────────────────────

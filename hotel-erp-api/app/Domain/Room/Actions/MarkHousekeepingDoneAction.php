@@ -24,7 +24,8 @@ use Illuminate\Support\Carbon;
  *    ménage)."
  *
  * Behavior:
- *   - Validates the current status (must be vacant_dirty).
+ *   - Validates the current status (must be vacant_dirty OR
+ *     cleaning_in_progress — Chantier 17 Vague 2).
  *   - Records the actual time spent (for housekeeping KPI).
  *   - Moves the room to vacant_clean and emits
  *     {@see HousekeepingCompleted}.
@@ -54,7 +55,14 @@ final class MarkHousekeepingDoneAction extends BaseAction
                 );
             }
 
-            if (! in_array($room->status, [RoomStatus::VACANT_DIRTY], true)) {
+            // Chantier 17 — Vague 2 (M2-É3) : la chambre peut être
+            // marquée propre depuis `vacant_dirty` (signalement direct
+            // sans tâche) ou depuis `cleaning_in_progress` (tâche
+            // démarrée puis terminée — le listener de `HousekeepingTaskStarted`
+            // a fait la transition). Toute autre provenance est une
+            // incohérence qui doit être signalée, pas silencieusement
+            // écrasée.
+            if (! in_array($room->status, [RoomStatus::VACANT_DIRTY, RoomStatus::CLEANING_IN_PROGRESS], true)) {
                 throw new InvalidRoomStatusTransitionException(
                     "Room cannot be marked as cleaned from status '{$room->status->value}'."
                 );

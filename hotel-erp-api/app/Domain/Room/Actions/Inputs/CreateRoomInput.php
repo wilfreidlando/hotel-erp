@@ -12,20 +12,20 @@ use App\Http\Requests\Api\V1\Room\CreateRoomRequest;
 final readonly class CreateRoomInput
 {
     /**
-     * @param array<string>|null $photos
+     * @param  array<string>|null  $photos
      */
     public function __construct(
         public string $number,
-        public int|null $floor,
-        public string|null $building,
-        public string|null $wing,
-        public float|null $area_sqm,
+        public ?int $floor,
+        public ?string $building,
+        public ?string $wing,
+        public ?float $area_sqm,
         public int $max_occupancy,
         public string $bed_type,
-        public string|null $room_category_id,
-        public string|null $notes,
+        public ?string $room_category_id,
+        public ?string $notes,
         public bool $created_offline,
-        public string|null $terminal_id,
+        public ?string $terminal_id,
         public string $actor_id,
     ) {}
 

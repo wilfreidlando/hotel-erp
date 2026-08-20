@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Pos;
 
-use App\Domain\Billing\Models\CashSession;
+use App\Domain\Cash\Actions\CloseCashSessionAction;
+use App\Domain\Cash\Actions\Inputs\CloseCashSessionInput;
+use App\Domain\Cash\Actions\Inputs\OpenCashSessionInput;
+use App\Domain\Cash\Actions\OpenCashSessionAction;
+use App\Domain\Cash\Exceptions\CashSessionAlreadyClosedException;
+use App\Domain\Cash\Exceptions\CashSessionAlreadyOpenException;
+use App\Domain\Cash\Models\CashSession;
 use App\Domain\Pos\Actions\AddPosSaleLineAction;
 use App\Domain\Pos\Actions\ApplyPosAdjustmentAction;
 use App\Domain\Pos\Actions\CancelPosSaleAction;
@@ -357,23 +363,26 @@ final class PosController extends Controller
         ]);
     }
 
-    public function openCashSession(Request $request): JsonResponse
+    public function openCashSession(Request $request, OpenCashSessionAction $action): JsonResponse
     {
         $data = $request->validate([
             'establishment_id' => ['required', 'uuid'],
             'opening_float' => ['required', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
         ]);
-        $existing = CashSession::query()
-            ->where('establishment_id', $data['establishment_id'])
-            ->where('status', CashSession::STATUS_OPEN)
-            ->first();
-        if ($existing) {
+
+        try {
+            $session = $action->execute(
+                OpenCashSessionInput::fromArray($data),
+                $request->user()->getAuthIdentifier(),
+            );
+        } catch (CashSessionAlreadyOpenException $e) {
             return response()->json([
                 'data' => null,
                 'errors' => [[
                     'code' => 'CASH_SESSION_ALREADY_OPEN',
-                    'message' => 'A cash session is already open. Close it first.',
+                    'message' => $e->getMessage(),
                 ]],
                 'meta' => [
                     'request_id' => $request->headers->get('X-Request-Id', (string) Str::ulid()),
@@ -381,14 +390,7 @@ final class PosController extends Controller
                 ],
             ], 409);
         }
-        $session = CashSession::create([
-            'establishment_id' => $data['establishment_id'],
-            'opened_by_user_id' => $request->user()->getAuthIdentifier(),
-            'opened_at' => now(),
-            'opening_float' => $data['opening_float'],
-            'status' => CashSession::STATUS_OPEN,
-            'notes' => $data['notes'] ?? null,
-        ]);
+
         return response()->json([
             'data' => $session,
             'meta' => [
@@ -398,19 +400,25 @@ final class PosController extends Controller
         ], 201);
     }
 
-    public function closeCashSession(string $id, Request $request): JsonResponse
+    public function closeCashSession(string $id, Request $request, CloseCashSessionAction $action): JsonResponse
     {
         $data = $request->validate([
             'closing_actual' => ['required', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
         ]);
-        $session = CashSession::findOrFail($id);
-        if (! $session->isOpen()) {
+
+        try {
+            $session = $action->execute(
+                CloseCashSessionInput::fromArray([...$data, 'session_id' => $id]),
+                $request->user()->getAuthIdentifier(),
+            );
+        } catch (CashSessionAlreadyClosedException $e) {
             return response()->json([
                 'data' => null,
                 'errors' => [[
                     'code' => 'CASH_SESSION_ALREADY_CLOSED',
-                    'message' => 'Cash session is already closed.',
+                    'message' => $e->getMessage(),
                 ]],
                 'meta' => [
                     'request_id' => $request->headers->get('X-Request-Id', (string) Str::ulid()),
@@ -418,26 +426,6 @@ final class PosController extends Controller
                 ],
             ], 409);
         }
-
-        // Compute theoretical balance = opening_float + sum of cash payments
-        $cashPaid = (float) \App\Domain\Billing\Models\Payment::query()
-            ->where('establishment_id', $session->establishment_id)
-            ->where('method', 'CASH')
-            ->whereDate('created_at', $session->opened_at->toDateString())
-            ->sum('amount');
-        $theoretical = (float) $session->opening_float + $cashPaid;
-        $actual = (float) $data['closing_actual'];
-        $discrepancy = round($actual - $theoretical, 2);
-
-        $session->update([
-            'closing_actual' => $actual,
-            'closing_theoretical' => $theoretical,
-            'discrepancy' => $discrepancy,
-            'status' => CashSession::STATUS_CLOSED,
-            'closed_by_user_id' => $request->user()->getAuthIdentifier(),
-            'closed_at' => now(),
-            'notes' => $data['notes'] ?? $session->notes,
-        ]);
 
         return response()->json([
             'data' => $session,

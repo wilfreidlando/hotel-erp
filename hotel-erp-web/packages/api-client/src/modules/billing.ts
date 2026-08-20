@@ -1,5 +1,8 @@
 /**
- * Module 30 (Facturation), Module 31 (Caisse), Module 14 (Check-out folio).
+ * Module 30 (Facturation), Module 14 (Check-out folio).
+ *
+ * La caisse (Module 31) est `PosClient` uniquement depuis chantier 5,
+ * Lot 4 (M31-É1) — voir son commentaire d'en-tête.
  *
  * Mirrors `hotel-erp-api/routes/api.php` (the routes will land in
  * Phase 4 — see ADR-0014 §"Report an endpoint that doesn't exist").
@@ -11,9 +14,7 @@
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
-  CashSession,
   CityLedgerAccount,
-  CloseCashSessionInput,
   CreateCityLedgerAccountInput,
   CreateCreditNoteInput,
   CreateInvoiceInput,
@@ -24,7 +25,6 @@ import type {
   ListInvoicesArgs,
   ListPaymentsArgs,
   ListReceivablesArgs,
-  OpenCashSessionInput,
   PaginatedResult,
   Payment,
   Receivable,
@@ -147,27 +147,11 @@ export class BillingClient {
     });
   }
 
-  // ---- Cash session (Module 31) --------------------------------------
-  public async getCurrentCashSession(establishmentId: UUID): Promise<ApiResponse<CashSession | null>> {
-    return this.http.fetchJson<ApiResponse<CashSession | null>>(
-      `/establishment/billing/cash-sessions/current`,
-      {},
-      { params: { establishment_id: establishmentId } },
-    );
-  }
-  public async openCashSession(input: OpenCashSessionInput): Promise<ApiResponse<CashSession>> {
-    return this.http.fetchJson<ApiResponse<CashSession>>(`/establishment/billing/cash-sessions`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-  public async closeCashSession(id: UUID, input: CloseCashSessionInput): Promise<ApiResponse<CashSession>> {
-    return this.http.fetchJson<ApiResponse<CashSession>>(`/establishment/billing/cash-sessions/${id}/close`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-  public async getCashSession(id: UUID): Promise<ApiResponse<CashSession>> {
-    return this.http.fetchJson<ApiResponse<CashSession>>(`/establishment/billing/cash-sessions/${id}`);
-  }
+  // Chantier 5, Lot 4 (M31-É1) — les quatre méthodes de session de
+  // caisse qui vivaient ici ciblaient `establishment/billing/
+  // cash-sessions/*`, une route supprimée : deuxième point d'entrée
+  // pour la même opération, sans appelant réel (vérifié par recherche
+  // exhaustive — aucun écran n'utilisait `client.billing.*CashSession*`).
+  // Le seul chemin réel est `PosClient` → `establishment/pos/
+  // cash-session/*`, câblé depuis `cash-session-page.tsx`.
 }

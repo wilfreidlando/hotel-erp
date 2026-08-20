@@ -53,7 +53,25 @@ Sept processus **transverses au niveau**. Les processus propres à chaque module
 - la devise et les taxes précèdent toute mise en exploitation (ET-2) ;
 - les politiques précèdent la publication d'un tarif (specs V1 M6, confirmé).
 
+**Outillé par le chantier 16 (17 août 2026)** : l'ordre P1 est désormais
+visible et appliqué côté UI (dashboard « Mise en exploitation »,
+`/establishments/[id]/setup`) **et** côté backend. Les six pré-requis
+sont calculés en temps réel et l'activation est bloquée tant qu'ils
+ne sont pas tous remplis. Voir [`ADR-0043`](../decisions/0043-m1-p1-order-tooling.md)
+et [`chantier 16 — plan d'exécution`](../05-execution/plan.md#chantier-16--outillage-m1--ordre-p1-gardes-backend-et-dashboard-de-mise-en-exploitation-).
+
 **Assistance possible** : le groupe peut accorder un [mandat de mise en service](../niveau-groupe/processus.md#p3--mandat-de-mise-en-service) à un intervenant de l'éditeur pour les étapes 1 à 6. Jamais pour l'étape 8.
+
+**Détail des gardes backend** :
+
+| Étape | Règle | Action concrète | Test |
+|---|---|---|---|
+| 1 | M1-7 (structure avant chambres) | `CreateRoomAction` lève `RoomWithoutStructureException` si `floor` ou `building` null | `RoomRequiresStructureTest` |
+| 3 | M1-12 (devise + taxes) | `CreateEstablishmentAction` émet `EstablishmentIncomplete` si devise OU taxes manquent ; force `STATUS_DRAFT` pour le premier établissement | `EstablishmentRequiresCurrencyAndTaxesTest` |
+| 6 | P1-6 (annulation + garantie) | `PublishRatePlanAction` lève `RatePlanMissingPoliciesException` si l'une des deux FK manque | `RatePlanRequiresPoliciesTest` |
+
+**Détail de l'outillage UI** : la page `/establishments/[id]/setup`
+affiche une **timeline verticale numérotée** (élément signature, D-041 §3.2) des six pré-requis. Chaque étape porte son état (`complete` / `incomplete` / `blocked`), des compteurs saillants en chasse fixe et un lien direct vers l'écran de configuration. Le bouton « Activer l'établissement » est désactivé tant que les six ne sont pas cochés. La mise en pause ouvre un dialogue exigeant un motif (M1-14) et une date de réouverture optionnelle (M1-15).
 
 ---
 

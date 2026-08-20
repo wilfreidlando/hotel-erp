@@ -32,6 +32,10 @@ use Illuminate\Support\Carbon;
  */
 final class SubscribeAction extends BaseAction
 {
+    public function __construct(
+        private readonly GenerateInvoiceAction $generateInvoice,
+    ) {}
+
     public function execute(SubscribeInput $input): Subscription
     {
         return $this->transaction(function () use ($input): Subscription {
@@ -78,6 +82,18 @@ final class SubscribeAction extends BaseAction
                 isTrial: $isTrial,
                 actorId: $input->actor_id,
             ));
+
+            // M7 : « en fin de période, une facture d'abonnement SaaS
+            // est générée automatiquement ». Pour la toute première
+            // période, il n'y a rien à attendre : émise immédiatement
+            // si la souscription démarre payante d'emblée. Un essai
+            // gratuit ne génère rien — rien à facturer tant qu'il
+            // dure (SA-4) ; la première facture arrive à la
+            // conversion, via le renouvellement de période normal
+            // (RenewSubscriptionAction, cf. commande de rattrapage).
+            if (! $isTrial) {
+                $this->generateInvoice->execute($subscription);
+            }
 
             return $subscription;
         });

@@ -103,11 +103,52 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         : 24 * 60 * 60 * 1000,
       establishmentId: defaultEst,
       locale: resp.data.locale,
+      // Étape 1 fondation rôles (chantier 17, 17 août 2026) :
+      // permissions effectives non disponibles au login (LoginResponse
+      // ne les porte pas). On commence avec un tableau vide — le
+      // premier appel à `usePermission()` indiquant un bouton
+      // critique déclenchera un rechargement via `me()` côté
+      // `refreshSession()`. L'enveloppe `me()` retourne `permissions[]`
+      // et `scope` depuis `PermissionChecker::effectivePermissions()`.
+      permissions: [],
+      scope: "establishment",
     });
     setSession(s);
     await syncRoutingCookie(s.token);
+
+    // Recharge asynchrone des permissions effectives depuis /auth/me.
+    // best-effort : si l'appel échoue, l'app continue avec un
+    // tableau vide (fail-closed — `usePermission()` retourne `false`
+    // pour tout, ce qui est plus sûr que de permettre par défaut).
+    void refreshSessionPermissions(s);
+
     return s;
   }, []);
+
+  /**
+   * Recharge les permissions effectives depuis `/auth/me` et met à
+   * jour la session in-place. Best-effort : si l'appel échoue
+   * (réseau, 401), la session garde ses permissions vides (fail-closed).
+   */
+  const refreshSessionPermissions = React.useCallback(
+    async (current: Session): Promise<void> => {
+      try {
+        const client = createApiClient({ session: current });
+        const resp = await client.auth.me();
+        const data = resp.data;
+        if (!("permissions" in data)) return;
+        const next: Session = {
+          ...current,
+          permissions: data.permissions ?? [],
+          scope: data.scope ?? "establishment",
+        };
+        setSession(next);
+      } catch {
+        // best-effort — la session garde un `permissions: []`.
+      }
+    },
+    [],
+  );
 
   const signIn = React.useCallback(
     async (email: string, password: string, locale?: string): Promise<LoginResult> => {

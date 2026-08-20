@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Console\Commands\RenewDueSubscriptionsCommand;
 use App\Console\Commands\RunNightAudit;
 use App\Support\Lamport\LamportClock;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -81,6 +82,20 @@ final class AppServiceProvider extends ServiceProvider
                 ->dailyAt('02:00')
                 ->name('night-audit')
                 ->withoutOverlapping(60) // 60-min lock to prevent concurrent runs
+                ->onOneServer()
+                ->runInBackground();
+
+            // Chantier 15 (lot 6) — renouvellement des souscriptions
+            // SaaS et génération de la facture récurrente (M7). Toutes
+            // les heures plutôt qu'une fois par jour : si une
+            // exécution est manquée (déploiement, panne), le retard
+            // de facturation reste borné à une heure au lieu d'un
+            // jour — la commande elle-même rattrape tout retard plus
+            // long sans double facturation (idempotence par période).
+            $schedule->command(RenewDueSubscriptionsCommand::class)
+                ->hourly()
+                ->name('subscriptions-renew-due')
+                ->withoutOverlapping(30)
                 ->onOneServer()
                 ->runInBackground();
         });

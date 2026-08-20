@@ -21,7 +21,7 @@ class SupplierFactory extends Factory
             'establishment_id' => Establishment::factory(),
             'code' => strtoupper(fake()->bothify('SUP-####')),
             'name' => fake()->company(),
-            'legal_name' => fake()->company() . ' SAS',
+            'legal_name' => fake()->company().' SAS',
             'tax_id' => fake()->numerify('##############'),
             'contact_name' => fake()->name(),
             'email' => fake()->companyEmail(),

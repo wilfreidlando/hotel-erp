@@ -17,7 +17,7 @@
 ### Génération
 
 ```bash
-openssl rand -hex 32        # POSTGRES_SUPERUSER_PASSWORD, DB_PASSWORD, REDIS_PASSWORD
+openssl rand -hex 32        # POSTGRES_PASSWORD, DB_PASSWORD, REDIS_PASSWORD
 openssl rand -hex 16        # REVERB_APP_KEY
 openssl rand -base64 32     # APP_KEY (préfixer "base64:")
 ```
@@ -56,18 +56,33 @@ docker compose ps --format json | jq -r '.[].Ports' | grep -v null
 
 ### Network policies
 
-Les aliases sont explicites dans `docker-compose.yml`. Le reverse proxy
-externe ne doit forwarder que vers ces aliases :
-- `api-nginx:8080` (HTTP API)
-- `web:3000` (HTTP Next.js)
-- `reverb:8080` (WebSocket `/app/{key}`)
+Le reverse proxy externe est `nginx-proxy` (+ compagnon Let's Encrypt),
+déjà en exploitation sur le VPS, réseau **global** partagé par toutes les
+applications qui y tournent — jamais namespacé par environnement
+(ADR-0047 §3.4). Seuls les services qui portent `VIRTUAL_HOST` y sont
+attachés, en plus de leur réseau interne `hotel-erp-<env>-net` :
+- `api-nginx` (HTTP API, `VIRTUAL_PORT=8080`)
+- `web` (HTTP Next.js, `VIRTUAL_PORT=3000`)
+- `api-reverb` (WebSocket, `VIRTUAL_PORT=8080` — `nginx-proxy` gère
+  nativement l'en-tête `Upgrade`, aucune configuration supplémentaire)
+
+`postgres`, `redis`, `api-worker`, `api-scheduler` ne sont **jamais**
+attachés à `nginx-proxy` — surface minimale.
 
 ### TLS
 
-TLS terminé par le reverse proxy externe. Notre nginx (`cpf_local_nginx`
-en dev, ou `api-nginx` en prod) et Reverb écoutent en HTTP sur le
-réseau Docker privé. Les en-têtes `X-Forwarded-*` sont honorés par
-api-nginx.
+TLS terminé par `nginx-proxy`. Notre nginx (`hotel-erp-local-nginx` en dev
+local, ou `api-nginx` en dev/staging/prod) et Reverb écoutent en HTTP sur
+le réseau Docker privé, jamais directement exposés. `VIRTUAL_HOST` /
+`LETSENCRYPT_HOST` pilotent la découverte et l'émission automatique du
+certificat — aucun certificat géré à la main.
+
+Côté Laravel, `bootstrap/app.php` configure `trustProxies(at: '*', ...)`
+(ADR-0047) : sans ce réglage, `APP_URL`, le schème détecté (`https`) et
+l'IP client (audit, rate limiting) seraient faux derrière `nginx-proxy`.
+Faire confiance à `*` est acceptable ici précisément parce qu'aucun port
+n'est publié sur l'hôte — seul `nginx-proxy` peut atteindre ces
+conteneurs. Cet invariant est à revérifier si la topologie réseau change.
 
 ## Application
 
@@ -197,3 +212,4 @@ En cas de compromission suspectée :
 - [troubleshooting.md](./troubleshooting.md) — diagnostic
 - [../decisions/0002-multi-tenant-isolation.md](../decisions/0002-multi-tenant-isolation.md) — RLS
 - [../decisions/0007-audit-logs-append-only.md](../decisions/0007-audit-logs-append-only.md) — audit
+- [../decisions/0047-infra-multi-environnements.md](../decisions/0047-infra-multi-environnements.md) — nginx-proxy, trustProxies

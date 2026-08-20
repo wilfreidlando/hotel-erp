@@ -257,7 +257,12 @@ export interface GroupRolePermission {
 export interface CreateGroupRoleInput {
   name: string;
   description?: string | null;
-  permissions: string[];
+  priority?: number;
+  /** Slug d'un rôle catalogue dont hériter les permissions. */
+  base_on_slug?: string | null;
+  /** Composition libre à la création (D-046). */
+  add_permissions?: string[];
+  remove_permissions?: string[];
 }
 
 export interface UpdateGroupRolePermissionsInput {

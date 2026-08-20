@@ -20,8 +20,8 @@ class PermissionFactory extends Factory
         $resource = fake()->randomElement(['users', 'roles', 'invitations', 'sessions', 'audit']);
 
         return [
-            'slug' => $resource . '.' . $verb,
-            'name' => ucfirst($verb) . ' ' . ucfirst($resource),
+            'slug' => $resource.'.'.$verb,
+            'name' => ucfirst($verb).' '.ucfirst($resource),
             'group' => $resource,
             'description' => fake()->sentence(),
             'is_system' => true,

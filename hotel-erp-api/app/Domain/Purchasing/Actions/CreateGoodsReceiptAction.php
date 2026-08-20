@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace App\Domain\Purchasing\Actions;
 
 use App\Domain\Inventory\Actions\Inputs\RecordStockMovementInput;
+use App\Domain\Inventory\Actions\RecordStockMovementAction;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Purchasing\Actions\Inputs\CreateGoodsReceiptInput;
 use App\Domain\Purchasing\Enums\GoodsReceiptStatus;
 use App\Domain\Purchasing\Enums\PurchaseOrderStatus;
 use App\Domain\Purchasing\Events\GoodsReceiptValidated;
+use App\Domain\Purchasing\Exceptions\PurchaseOrderImmutableException;
 use App\Domain\Purchasing\Models\GoodsReceipt;
 use App\Domain\Purchasing\Models\GoodsReceiptLine;
 use App\Domain\Purchasing\Models\PurchaseOrder;
 use App\Domain\Purchasing\Models\PurchaseOrderLine;
-use App\Domain\Inventory\Actions\RecordStockMovementAction;
 use App\Domain\Support\BaseAction;
 use App\Support\Ids\UuidV7;
 use App\Support\Sequences\DocumentSequence;
@@ -44,7 +45,7 @@ final class CreateGoodsReceiptAction extends BaseAction
                 throw new RuntimeException('PO does not belong to this establishment.');
             }
             if (! in_array($po->status, [PurchaseOrderStatus::SENT, PurchaseOrderStatus::PARTIALLY_RECEIVED], true)) {
-                throw new \App\Domain\Purchasing\Exceptions\PurchaseOrderImmutableException(
+                throw new PurchaseOrderImmutableException(
                     $po->status->value,
                     'receive goods',
                 );
@@ -54,7 +55,7 @@ final class CreateGoodsReceiptAction extends BaseAction
             $receiptNumber = DocumentSequence::next(
                 'goods_receipt',
                 $input->establishment_id,
-                'GR-' . now()->format('Ymd') . '-',
+                'GR-'.now()->format('Ymd').'-',
                 now()->format('Ymd'),
             );
 

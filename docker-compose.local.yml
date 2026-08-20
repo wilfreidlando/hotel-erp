@@ -33,24 +33,24 @@ services:
   # ── MailHog (catch-all SMTP) ─────────────────────────────────────
   mailhog:
     image: mailhog/mailhog:latest
-    container_name: cpf_local_mailhog
+    container_name: hotel-erp-local-mailhog
     restart: unless-stopped
     ports:
-      - "127.0.0.1:1025:1025"
-      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:${LOCAL_MAILHOG_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${LOCAL_MAILHOG_UI_PORT:-8025}:8025"
     networks:
       - hotel-erp-local
 
   # ── MinIO (émulateur S3) ────────────────────────────────────────
   minio:
     image: minio/minio:latest
-    container_name: cpf_local_minio
+    container_name: hotel-erp-local-minio
     restart: unless-stopped
     env_file: .env.local
     command: ["server", "/data", "--console-address", ":9001"]
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - "127.0.0.1:${LOCAL_MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${LOCAL_MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio-data-local:/data
     healthcheck:

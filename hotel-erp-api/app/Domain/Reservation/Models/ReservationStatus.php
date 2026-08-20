@@ -11,14 +11,18 @@ namespace App\Domain\Reservation\Models;
  * constraint on `reservations.status` (see the migration); the PHP
  * enum is the source of truth for transitions.
  *
- *   DRAFT         — clerk is composing the booking, not yet sent
- *   PENDING       — sent to a channel, awaiting confirmation
- *   CONFIRMED     — confirmed by hotel / channel
- *   GUARANTEED    — guarantee (card, deposit) captured
- *   CHECKED_IN    — guest in-house
- *   CHECKED_OUT   — stay completed
- *   CANCELLED     — cancelled at any point before CHECKED_OUT
- *   NO_SHOW       — guest did not arrive; one-night penalty posted
+ *   DRAFT                 — clerk is composing the booking, not yet sent
+ *   PENDING               — sent to a channel, awaiting confirmation
+ *   CONFIRMED             — confirmed by hotel / channel
+ *   GUARANTEED            — guarantee (card, deposit) captured
+ *   CHECKED_IN            — guest in-house
+ *   CHECKED_OUT           — stay completed
+ *   CANCELLED             — cancelled at any point before CHECKED_OUT
+ *   NO_SHOW               — guest did not arrive; one-night penalty posted
+ *   PENDING_REALLOCATION  — Chantier 16 (M1-14, D-057) : l'établissement
+ *                           vient d'être mis en pause et la réservation
+ *                           doit être traitée (relogement, annulation,
+ *                           confirmation en exception) par un opérateur.
  *
  * Terminal states: CHECKED_OUT, CANCELLED.
  *
@@ -36,6 +40,7 @@ enum ReservationStatus: string
     case CHECKED_OUT = 'CHECKED_OUT';
     case CANCELLED = 'CANCELLED';
     case NO_SHOW = 'NO_SHOW';
+    case PENDING_REALLOCATION = 'PENDING_REALLOCATION';
 
     public function label(): string
     {
@@ -48,6 +53,7 @@ enum ReservationStatus: string
             self::CHECKED_OUT => 'Départ',
             self::CANCELLED => 'Annulée',
             self::NO_SHOW => 'No-show',
+            self::PENDING_REALLOCATION => 'À traiter (établissement en pause)',
         };
     }
 
@@ -62,6 +68,7 @@ enum ReservationStatus: string
             self::CHECKED_OUT => '#1F2937',    // dark gray
             self::CANCELLED => '#DC2626',      // red
             self::NO_SHOW => '#BE123C',        // rose
+            self::PENDING_REALLOCATION => '#7C3AED', // violet
         };
     }
 
@@ -86,6 +93,9 @@ enum ReservationStatus: string
      * Side branches:
      *   - Any pre-terminal state → CANCELLED (guest cancels)
      *   - CONFIRMED, GUARANTEED → NO_SHOW (guest doesn't arrive)
+     *   - PENDING_REALLOCATION → CONFIRMED / GUARANTEED / CHECKED_IN /
+     *     CANCELLED / NO_SHOW (opérateur arbitre après reprise de
+     *     l'établissement ou décision explicite, D-057)
      */
     public function canTransitionTo(self $next): bool
     {
@@ -110,12 +120,21 @@ enum ReservationStatus: string
             return in_array($this, [self::CONFIRMED, self::GUARANTEED, self::CHECKED_IN], true);
         }
 
+        // PENDING_REALLOCATION — l'opérateur arbitre. Toute transition
+        // hors terminal est licite.
+        if ($this === self::PENDING_REALLOCATION) {
+            return in_array($next, [
+                self::CONFIRMED, self::GUARANTEED, self::CHECKED_IN,
+                self::CANCELLED, self::NO_SHOW,
+            ], true);
+        }
+
         return match ($this) {
             self::DRAFT => in_array($next, [self::PENDING, self::CONFIRMED], true),
             self::PENDING => in_array($next, [self::CONFIRMED], true),
-            self::CONFIRMED => in_array($next, [self::GUARANTEED, self::CHECKED_IN], true),
-            self::GUARANTEED => in_array($next, [self::CHECKED_IN], true),
-            self::CHECKED_IN => in_array($next, [self::CHECKED_OUT], true),
+            self::CONFIRMED => in_array($next, [self::GUARANTEED, self::CHECKED_IN, self::PENDING_REALLOCATION], true),
+            self::GUARANTEED => in_array($next, [self::CHECKED_IN, self::PENDING_REALLOCATION], true),
+            self::CHECKED_IN => in_array($next, [self::CHECKED_OUT, self::PENDING_REALLOCATION], true),
             default => false,
         };
     }
@@ -123,11 +142,16 @@ enum ReservationStatus: string
     /**
      * Statuses that still occupy a physical room — used by the
      * availability endpoint to exclude free rooms from the count.
+     *
+     * PENDING_REALLOCATION continue d'occuper la chambre tant que
+     * l'opérateur n'a pas arbitré — la chambre reste « retenue » pour
+     * ne pas être proposée à un autre client par inadvertance.
      */
     public function holdsRoom(): bool
     {
         return match ($this) {
-            self::CONFIRMED, self::GUARANTEED, self::CHECKED_IN => true,
+            self::CONFIRMED, self::GUARANTEED, self::CHECKED_IN,
+            self::PENDING_REALLOCATION => true,
             default => false,
         };
     }

@@ -958,6 +958,265 @@ Le passage à trois niveaux (plateforme / groupe / établissement, ADR-0031) agg
 
 ---
 
+### D-046 — Composition libre de rôles personnalisés (ajout et retrait) aux trois périmètres — supersède D-021
+
+**Statut** : Acté — supersède [D-021](#d-021--catalogue-de-rôles-fermé-affinable-par-retrait-seulement) pour la règle de composition d'un rôle personnalisé, sur arbitrage direct du porteur produit, le 17 août 2026.
+
+**Contexte** — D-021 fixait un catalogue de rôles fermé, affinable uniquement par retrait, pour préserver un vocabulaire de rôle stable et limiter le risque d'élévation de privilège. En pratique, ce mécanisme n'existait même pas au périmètre plateforme (catalogue de 5 rôles éditeur figés, SA-23, sans aucun écran d'administration ni possibilité de personnalisation), et se limitait côté groupe/établissement au retrait de permissions. Une refonte du portail Super Admin a été l'occasion de redemander l'arbitrage : le porteur produit veut un mécanisme de gestion des rôles **global**, utilisable de façon identique aux trois niveaux (plateforme, groupe, établissement), avec une composition **libre** — ajout et retrait de permissions — et pas seulement un affinement par retrait.
+
+**Décision** — Un rôle personnalisé peut désormais être composé librement (ajout et retrait de permissions) aux **trois périmètres** — plateforme, groupe, établissement. Le principe d'isolation par périmètre ne change pas : un rôle plateforme ne peut recevoir que des permissions `platform.*`, un rôle groupe que des permissions `group.*`, un rôle établissement que des permissions `establishment.*` (invariant porté par `RoleScope`, non remis en cause). Ce qui change est la largeur de composition **à l'intérieur** d'un périmètre donné : on peut désormais créer un rôle qui « en fait plus » que les rôles catalogue existants du même périmètre, dans la limite des permissions que ce périmètre définit.
+
+Les rôles catalogue existants (5 rôles plateforme, rôles établissement standard) restent en place, marqués système (`is_system = true`), non modifiables ni supprimables — la composition libre s'applique aux rôles personnalisés créés en plus, jamais aux rôles catalogue eux-mêmes. SA-23 (un membre plateforme détient exactement un rôle) n'est pas remise en cause : ce rôle unique peut désormais être un rôle personnalisé plutôt que l'un des 5 rôles catalogue.
+
+**Conséquences**
+
+- **Positives** — Un même mécanisme (backend et écran) sert les trois portails, cohérent avec un produit pensé comme un éditeur SaaS où chaque client compose ses rôles à sa main. Couvre des besoins réels au-delà de ce que D-021 anticipait (ex. un rôle plateforme « support senior » panachant permissions support et lecture facturation, un rôle établissement combinant des permissions de deux rôles catalogue différents).
+- **Négatives / dette assumée** — Perte de la garantie « un nom de rôle signifie la même chose partout » que D-021 protégeait : deux établissements peuvent désormais avoir un rôle de même nom avec des permissions différentes. Risque de mauvaise configuration accru par rapport au retrait seul — compensé par la traçabilité obligatoire de toute création/modification de rôle (déjà en place, `ObservesAuditable`) et par l'impossibilité de toucher aux rôles système. Le catalogue cesse d'être la seule source de vocabulaire de formation/support inter-établissements — à surveiller si la variabilité devient un problème de support en pratique.
+- **Techniquement** — voir [ADR-0037](../decisions/0037-rbac-dynamique-composable.md) pour le design d'implémentation.
+
+---
+
+### D-047 — L'écran « Enseignes » est retiré du portail plateforme — supersède l'arbitrage SA-É6 du 11 août 2026
+
+**Statut** : Acté — supersède l'arbitrage SA-É6 ([niveau-super-admin/README.md §11](../01-metier/niveau-super-admin/README.md)), sur arbitrage direct du porteur produit, le 17 août 2026.
+
+**Contexte** — [D-006](#d-006--trois-niveaux-dautorité--la-marque-est-un-attribut-du-groupe) avait tranché que la Marque est un attribut de regroupement commercial porté par le Groupe, sans portail ni droits propres. Un premier arbitrage, le 11 août 2026 (SA-É6), avait néanmoins choisi de conserver côté plateforme un écran « Enseignes » en lecture seule consolidée — une vue cross-groupe pour l'éditeur. En reprenant le portail Super Admin, le porteur produit n'identifie aucun usage réel à cet écran pour l'exploitation de son rôle d'éditeur et en demande le retrait complet.
+
+**Décision** — L'écran « Enseignes » (et l'unique route `GET /api/v1/platform/brands` qui l'alimentait) est retiré du portail plateforme. La gestion de la Marque reste exclusivement au niveau groupe (`/group/brands`), inchangée. D-006 n'est pas remis en cause sur le fond : la Marque demeure un attribut de regroupement du groupe, jamais un périmètre de droits — seule sa vitrine de consultation côté éditeur disparaît.
+
+**Conséquences**
+
+- **Positives** — Un écran de moins dont l'utilité n'était pas comprise à l'usage ; simplifie le portail plateforme autour de ce qui sert réellement l'éditeur (groupes, établissements, abonnements, facturation, support, équipe).
+- **Négatives / dette assumée** — L'éditeur perd toute vue consolidée cross-groupe des enseignes existantes chez ses clients (utile en théorie pour le rôle Commercial éditeur). Si ce besoin réapparaît, il faudra une nouvelle demande explicite plutôt qu'une réintroduction de l'écran retiré ici.
+- **Techniquement** — `PlatformController::brands`, `PlatformBrandResource` et la route associée sont supprimés ; aucune autre consommation de cette route n'a été trouvée dans le code.
+
+---
+
+### D-048 — Un plan ne segmente plus par module : tous les modules sont disponibles à tout établissement — précise M7-1
+
+**Statut** : Acté — précise [M7-1](../01-metier/modules/M07-abonnements-saas.md) (Specs V1 M7, confirmé), sur arbitrage direct du porteur produit, le 17 août 2026.
+
+**Contexte** — Les specs d'origine (M7-1) prévoyaient qu'un plan définisse « les modules activés, les quotas inclus, le tarif et le cycle de facturation ». Dans le code actuel, cette segmentation par module n'est implémentée que par une colonne libre `plans.features` (JSON `array<string,bool>`, clés saisies à la main, sans lien avec la nomenclature M1-M42) — et **aucun mécanisme du domaine ne conditionne réellement une fonctionnalité au contenu de ce champ** : un établissement dont le plan « oublie » de cocher un module y a quand même accès. La sélection de modules à l'écran de création d'un plan donne donc une fausse impression de contrôle. Interrogé sur la refonte du portail Super Admin, le porteur produit tranche : ne plus exiger de sélection de modules, tous les modules restant disponibles à tout établissement quel que soit le plan souscrit.
+
+**Décision** — Un plan ne segmente plus l'accès aux modules métier (M1-M42) : tout établissement, quel que soit son plan, a accès à l'ensemble des modules du produit. Le plan continue de définir ce qui le différencie réellement : tarif, cycle de facturation, quotas (établissements, notifications, stockage) et, le cas échéant, des niveaux de service non liés à un module (SLA, support dédié). M7-1 est précisée en ce sens — elle ne dit plus « un plan définit les modules activés » mais « un plan définit le tarif, le cycle de facturation et les quotas inclus ; tous les modules sont disponibles à tout établissement ».
+
+**Conséquences**
+
+- **Positives** — L'écran de création de plan cesse d'afficher un contrôle qui n'en est pas un. Cohérent avec le périmètre actuel du produit (35 modules engagés sur 42, cf. AGENTS.md) : la segmentation commerciale se fait sur la valeur ajoutée (support, SLA, quotas), pas sur l'accès aux fonctionnalités métier de base.
+- **Négatives / dette assumée** — Perd un levier commercial théorique (vendre un « plan Starter » sans tel module). Si un besoin réel de segmentation par module apparaît plus tard, il faudra une nouvelle décision explicite et une vraie table de liaison plan↔modules appliquée par le domaine (pas un champ JSON libre) — non construite ici.
+
+---
+
+### D-056 — Le quota d'établissements se décompte à la création, libéré en cas de refus — tranche Q1 de M1
+
+**Statut** : Acté — tranche la zone ouverte Q1 de [`M01-etablissements.md`](../01-metier/modules/M01-etablissements.md#zones-ouvertes), sur arbitrage direct du porteur produit, le 17 août 2026.
+
+**Contexte** — Le décompte du quota d'établissements d'un groupe peut se faire à la **création** (la ligne est créée immédiatement, qu'elle soit validée ou non par l'éditeur) ou à la **validation** (la ligne n'est comptée qu'une fois l'accord de l'éditeur obtenu). Le code actuel (`AddHotelToGroupAction.php:86-99`) pratique le décompte à la création ; le porteur produit confirme ce choix.
+
+**Décision** — Le quota se décompte **à la création** : un établissement `pending_validation` consomme déjà le quota du groupe. **Libéré** en cas de refus motivé par l'éditeur (`RejectEstablishmentAction` libère le slot). Justification : un décompte à la validation ouvre la porte à des créations en rafale qui ne seraient jamais validées, et la libération en cas de refus reste cohérente avec le quota effectivement utilisé.
+
+**Conséquences** — `AddHotelToGroupAction` est conforme (décompte immédiat, vérification avant création). `RejectEstablishmentAction` doit explicitement libérer le slot — vérifié et conforme au code actuel. Aucune modification de code dans ce lot ; uniquement la formalisation de la règle métier.
+
+---
+
+### D-057 — La mise en pause d'un établissement marque ses réservations futures comme « à traiter » — tranche Q2 de M1 partiellement
+
+**Statut** : Acté — tranche partiellement la zone ouverte Q2 de [`M01-etablissements.md`](../01-metier/modules/M01-etablissements.md#zones-ouvertes), sur arbitrage direct du porteur produit, le 17 août 2026.
+
+**Contexte** — Lorsqu'un établissement est mis en pause (M1-14), que deviennent les réservations futures déjà confirmées ? Trois options : relogement automatique proposé, annulation avec application de la politique d'annulation, traitement manuel obligatoire. Le porteur produit tranche : **marquage en `pending_reallocation`**, sans décision automatique — l'opérateur (réceptionniste, revenue manager) arbitre. La politique d'annulation reste applicable **manuellement** par l'opérateur si la réservation est annulée.
+
+**Décision** — Lors de la mise en pause d'un établissement, toutes les réservations confirmées dont l'arrivée est dans le futur passent automatiquement à `pending_reallocation`. Chaque réservation affectée déclenche une notification à l'opérateur (`ReservationAffectedByEstablishmentPause` event). Le sort final — relogement dans un autre établissement, annulation avec politique appliquée, confirmation en exception — **reste à la main de l'opérateur**, traçable par audit.
+
+**Conséquences** — Voir [ADR-0043 §3.1](../decisions/0043-m1-p1-order-tooling.md) (listener `NotifyExistingReservationsOnPause`). Aucune annulation automatique ; aucun relogement automatique. La règle M1-14 devient : *« la mise en pause signale les réservations existantes à traiter ; leur sort est une décision opérateur tracée, jamais automatique »*.
+
+**Reste ouvert** — Le délai à partir duquel une réservation non traitée devient un incident opérationnel (et déclenche une escalade vers le directeur d'établissement ou le groupe). Non tranché.
+
+---
+
+### D-058 — Un utilisateur peut appartenir à plusieurs départements — tranche Q3 de M1
+
+**Statut** : Acté — tranche la zone ouverte Q3 de [`M01-etablissements.md`](../01-metier/modules/M01-etablissements.md#zones-ouvertes), sur arbitrage direct du porteur produit, le 17 août 2026.
+
+**Contexte** — Les specs évoquent le rattachement d'un utilisateur à un ou plusieurs départements. Comme le département organise sans accorder de permission (ET-10, M1-8), le multi-rattachement est sans conséquence sur la sécurité. La complication est uniquement sur les plannings et les statistiques de service.
+
+**Décision** — Un utilisateur peut appartenir à **plusieurs départements** au sein d'un même établissement. La table pivot `user_establishment` (ou son équivalent post-refactor RBAC) autorise plusieurs lignes par couple `(user_id, establishment_id)` avec `department_id` distinct. **Aucune conséquence sécurité** (ET-10). Les statistiques de service agrègent par union des départements.
+
+**Conséquences** — Aucune modification de code dans ce lot ; uniquement la formalisation de la règle. Le `DepartmentController` actuel et `user_establishment.department_id` doivent supporter plusieurs lignes par utilisateur — vérifié (pas de contrainte d'unicité multi-ligne). Documenter dans `M04-administration-securite.md` que cette capacité est acquise sans coût sécurité.
+
+---
+
+### D-059 — L'enrôlement d'un terminal n'exige pas d'authentification renforcée — hors périmètre M1
+
+**Statut** : Acté — reporte la résolution de l'écart M1-22 de [`M01-etablissements.md`](../01-metier/modules/M01-etablissements.md), sur arbitrage direct du porteur produit, le 17 août 2026.
+
+**Contexte** — La règle M1-22 prévoit qu'un enrôlement de terminal peut exiger une authentification renforcée (MFA step-up). L'audit M1 du 17 août 2026 a établi que cette règle n'est pas codée : `RegisterTerminalAction` est un POST authentifié standard, sans exigence additionnelle. Le porteur produit arbitre : la MFA step-up à l'enrôlement est un chantier **sécurité dédié**, hors périmètre de l'outillage P1. Elle sera traitée avec l'ensemble du chantier sécurité (intersection user ∩ terminal M1-24/ET-16, wipe local M1-23, MFA généralisée).
+
+**Décision** — M1-22 reste non codée à ce stade. À traiter dans le **chantier sécurité dédié** avec l'ensemble des écarts terminaux (M1-22, M1-23, M1-24, ET-É3, ET-É6).
+
+**Conséquences** — Aucune modification de code dans ce lot. Documenter dans `M01-etablissements.md` section « Écarts » que M1-22 est volontairement reportée au chantier sécurité.
+
+---
+
+### D-060 — L'intersection droits utilisateur ∩ droits terminal (ET-16 / M1-24) — hors périmètre M1, chantier sécurité dédié
+
+**Statut** : Acté — reporte la résolution de l'écart M1-24 de [`M01-etablissements.md`](../01-metier/modules/M01-etablissements.md), sur arbitrage direct du porteur produit, le 17 août 2026.
+
+**Contexte** — La règle ET-16 (et son reflet M1-24) prévoit que les droits effectifs d'une action sont l'**intersection** des droits de l'utilisateur et de ceux du terminal. L'audit M1 du 17 août 2026 a établi que cette règle n'est pas codée : `terminals.capabilities` existe en base (JSON), `TenancyContext::currentTerminalId()` existe, mais aucun `Gate::define` ou middleware ne croise les deux. `EstablishmentPolicy`, `TerminalPolicy`, `DepartmentPolicy` n'utilisent jamais le contexte terminal. Le porteur produit arbitre : chantier sécurité dédié.
+
+**Décision** — L'intersection `droits utilisateur ∩ capabilities terminal` (ET-16, symétrique : la permission doit être présente des deux côtés) est un **chantier sécurité dédié**. Périmètre à confirmer : (a) toutes les actions back-office, (b) uniquement les écritures hors-ligne, (c) intersection classique ET-16 sans nuance. À trancher dans le lot sécurité.
+
+**Conséquences** — Aucune modification de code dans ce lot. Documenter dans `M01-etablissements.md` section « Écarts » que M1-24 est volontairement reportée au chantier sécurité.
+
+---
+
+### D-061 — Les mentions réglementaires sont des données paramétrables, pas du code
+
+**Statut** : Acté — tranche l'écart M1-19 de [`M01-etablissements.md`](../01-metier/modules/M01-etablissements.md#identité-et-réglementation), sur arbitrage direct du porteur produit, le 17 août 2026.
+
+**Contexte** — M1-19 prévoit que le classement hôtelier détermine les mentions réglementaires sur les factures et la fiche de police. M39-15 confirme l'exigence côté documents. Le code actuel porte `establishments.star_rating` mais aucun consommateur downstream. La tentation est de coder les mentions en dur par pays — mais [P9](../00-vision/principes-directeurs.md#p9--la-personnalisation-est-de-la-donnée-jamais-du-code) l'interdit : la personnalisation est de la donnée.
+
+**Décision** — Les mentions réglementaires sont portées par une table `regulatory_mentions` indexée par `(country_code, star_rating)`, avec gestion de l'historique (`effective_from` / `effective_until`). Un seeder pose les libellés courants pour le Cameroun (3★, 4★, 5★) **à valider par un juriste camerounais avant activation en production**. Un service `RegulatoryMentionResolver` est consommé par les générateurs de documents dans un lot ultérieur.
+
+**Conséquences** — Voir [ADR-0045](../decisions/0045-regulatory-mentions-by-rating.md). Aucune mention n'est codée en dur. La conformité réglementaire Cameroun est une **dette explicite** à fermer avant mise en production : validation juridique des libellés par un juriste local.
+
+**Reste ouvert** — Couverture des pays au-delà du Cameroun. À étendre par seeding au fil du déploiement international.
+
+---
+
+### D-062 — Sous-domaine par établissement : besoin confirmé, mécanisme dynamique différé
+
+**Statut** : Acté — arbitrage direct du porteur produit, 18 août 2026, dans le cadre de la refonte infrastructure (chantier 18).
+
+**Contexte** — Le produit est multi-tenant ; un sous-domaine propre par établissement (ex. `rimbaud.hotel-erp.cm`) a été posé comme question ouverte lors de la refonte Docker/CI. Deux buts possibles : confort de connexion du personnel (pas d'accès public tiers), ou image de marque blanche face à un tiers externe. Le porteur produit tranche pour le second — un usage public futur (page de statut, lien de paiement, etc.) est envisagé, sans être construit maintenant.
+
+**Décision** — Le besoin de sous-domaine par établissement est confirmé et documenté (voir [ADR-0047 §3.6](../decisions/0047-infra-multi-environnements.md)), mais son mécanisme dynamique (colonne `establishments.subdomain`, middleware de résolution par `Host`, certificat SSL wildcard `*.<domaine>`) est **différé**. Raison : `nginx-proxy` et son compagnon Let's Encrypt standard ne savent émettre que des certificats par nom exact (défi ACME HTTP-01) — un sous-domaine dynamique par établissement exige un défi DNS-01, donc un accès API à un fournisseur DNS, **non choisi à ce jour**. Chaque environnement (dev/staging/prod) garde un domaine unique porté par `VIRTUAL_HOST` en attendant.
+
+**Conséquences** — Aucun code de résolution de tenant par sous-domaine n'est écrit dans le chantier 18. La prochaine étape, quand elle sera engagée, devra d'abord trancher le fournisseur DNS (Cloudflare, OVH, etc.) avant tout travail de wildcard SSL ou de schéma applicatif.
+
+---
+
+### D-063 — Staging partage le VPS de dev, isolé par réseau Docker et nom de projet Compose
+
+**Statut** : Acté — arbitrage direct du porteur produit, 18 août 2026, dans le cadre de la refonte infrastructure (chantier 18).
+
+**Contexte** — Quatre environnements sont demandés (local, dev, staging, prod). Deux topologies étaient possibles pour staging : un VPS dédié (isolation totale) ou la même machine que dev (coût réduit, ressources partagées). Le porteur produit choisit la seconde.
+
+**Décision** — `staging` tourne sur le même VPS que `dev`. L'isolation se fait exclusivement par un nom de projet Compose distinct (`-p hotel-erp-staging` vs `-p hotel-erp-dev`) et une valeur `DOCKER_NETWORK` distincte (`hotel-erp-staging-net` vs `hotel-erp-dev-net`) — jamais par convention informelle. Le GitLab Runner shell executor déjà installé sur ce VPS exécute les deux jobs de déploiement (`deploy-dev`, `deploy-staging`), sous le même tag `dev-vps`.
+
+**Conséquences** — `dev` et `staging` se disputent les mêmes ressources CPU/RAM de la machine — à surveiller si un test de charge staging impacte la disponibilité de dev. Un déplacement ultérieur de staging vers un VPS dédié ne demande aucun changement de code, seulement une nouvelle machine avec son propre `nginx-proxy` et Runner.
+
+---
+
+### D-064 — PowerSync et MongoDB rejoignent l'infrastructure Docker, en profil opt-in
+
+**Statut** : Acté — arbitrage direct du porteur produit, 18 août 2026, dans le cadre de la refonte infrastructure (chantier 18).
+
+**Contexte** — ADR-0017 (30 juillet 2026) posait l'architecture PowerSync (Postgres → réplication logique → bucket MongoDB → client SQLite) mais aucune trace de PowerSync n'existait dans l'infrastructure Docker : ni service, ni image, ni MongoDB, ni réplication logique activée sur Postgres (`wal_level` restait `replica` malgré un fichier de configuration jamais réellement chargé par l'image officielle — même défaut que celui déjà corrigé pour d'autres réglages Postgres dans ce chantier). Le rôle Postgres `powersync` existait mais sans `BYPASSRLS`, sans droit `SELECT`, et sans publication logique créée — trois prérequis absents. Le porteur produit demande de fermer cet écart et de le prouver, le hors-ligne étant une condition d'exploitation non négociable (AGENTS.md, ADR-0017).
+
+**Décision** — PowerSync (image `journeyapps/powersync-service`) et MongoDB (stockage des buckets, replica-set à un nœud requis pour les change streams) rejoignent `hotel-erp-api/docker-compose.yml` (dev/staging/prod) et son pendant local, en **profil Compose `sync`** — jamais démarré par `make up`/`make deploy` seuls, uniquement par `make sync-up ENV=<env>`. Authentification terminal→PowerSync par JWT HS256 à clé statique (JWKS), même secret que `IssuePowerSyncTokenController` côté Laravel (`POWERSYNC_JWT_SECRET`, dérivé en `POWERSYNC_JWT_SECRET_B64URL` pour le format JWK `k`). MongoDB tourne sans authentification, comme la démo de référence officielle — jamais exposé hors du réseau Docker interne, seul le conteneur PowerSync s'y connecte.
+
+**Ce qui n'est PAS fait par cette décision** — `docs/architecture/powersync-sync-rules.yml` (les 7 buckets avec filtrage par rôle/permission) est écrit dans un format que le service PowerSync ne sait pas interpréter — la vraie syntaxe est un sous-ensemble SQL restreint (`bucket_definitions` → `parameters` + `data`), sans JOIN ni sous-requête. Une preuve minimale réelle (`docker/powersync/sync-rules.yaml`, une seule table `rooms`, isolation stricte par `establishment_id`) démontre que le mécanisme fonctionne. La traduction complète des 7 buckets est un chantier séparé — une erreur de traduction sur ce fichier est une fuite de données entre établissements, donc à vérifier explicitement contre `tests/Feature/MultiTenant/PowerSyncIsolationTest.php` avant toute activation en production. Voir [ADR-0048](../decisions/0048-powersync-infrastructure.md).
+
+**Conséquences** — Le hors-ligne reste par ailleurs bloqué par un écart documenté et bien plus large : le circuit de remontée est vide (O-É0, [D-038](#d-038--aucune-écriture-locale-sans-circuit-de-remontée-prouvé), chantier 5, non engagé). Rendre PowerSync déployable ne rouvre pas ce chantier ni n'autorise une écriture locale supplémentaire (règle O14) — c'est une condition nécessaire, pas suffisante.
+
+---
+
+### D-065 — Horloge de Lamport unifiée sur Redis, avec repli Postgres
+
+**Statut** : Acté — arbitrage direct du porteur produit, 18 août 2026, dans le cadre du chantier 5 (circuit de remontée hors-ligne).
+
+**Contexte** — Deux implémentations de l'horloge de Lamport (ADR-0004) coexistaient sans jamais avoir été unifiées : `app/Support/Lamport/LamportClock.php` (Redis `INCR` par établissement, avec repli Postgres pour le démarrage à froid — utilisée par les réservations) et `app/Domain/Inventory/Services/LamportCounter.php` (verrouillage Postgres pur, `lockForUpdate`, utilisée par l'inventaire). Les deux se documentent comme délibérément non-collisionnantes, mais l'invariant de Lamport est censé être unique à l'échelle du système (ADR-0004) — le chantier 5 doit câbler trois nouveaux domaines classe C (Folio, POS, Caisse) sur une horloge, et créer une troisième implémentation aurait été la pire option.
+
+**Décision** — Toute nouvelle intégration Lamport (Folio, POS, Caisse) s'appuie sur `LamportClock` (Redis + repli Postgres), le patron le plus complet, déjà éprouvé sur les réservations. L'inventaire migre depuis `LamportCounter` vers ce même service — `app/Domain/Inventory/Services/LamportCounter.php` est retiré une fois la migration faite et ses appelants basculés.
+
+**Conséquences** — Un seul service Lamport dans tout le dépôt à l'issue du chantier 5. Le coût est la migration de l'inventaire (Lot 6) ; le bénéfice est la disparition définitive du risque de troisième implémentation.
+
+---
+
+### D-066 — Room Service (M20) hors périmètre du chantier 5
+
+**Statut** : Acté — arbitrage direct du porteur produit, 18 août 2026, dans le cadre du chantier 5.
+
+**Contexte** — Le chantier 5 a pour objectif de « rétablir la transmission des écritures locales vers le serveur ». Room Service (M20) est le seul des sept domaines identifiés sans aucune capacité hors-ligne existante : pas de `PowerSync*Repository`, seule une lecture HTTP (`HttpServicesRepository`, en lecture seule). L'y inclure reviendrait à construire une capacité qui n'a jamais existé, pas à réparer une remontée cassée — un chantier de nature différente.
+
+**Décision** — M20 est retiré du périmètre du chantier 5. Il reste documenté comme écart ouvert (M20-É6) et fera l'objet d'un chantier dédié, à ouvrir séparément, une fois le circuit de remontée générique (Lot 2) éprouvé sur des domaines existants.
+
+**Conséquences** — Le chantier 5 reste concentré sur la réparation des six domaines qui écrivent déjà. Room Service continue de fonctionner en ligne uniquement jusqu'à l'ouverture de son propre chantier.
+
+---
+
+### D-067 — Chambres et Réservations restent en écriture locale ouverte pendant le Lot 2
+
+**Statut** : Acté — arbitrage direct du porteur produit, 18 août 2026, dans le cadre du chantier 5.
+
+**Contexte** — La règle bloquante du chantier 5 (`docs/05-execution/plan.md`) exige que les six domaines qui écrivent déjà localement soient « raccordés ou fermés » tant que le circuit de remontée n'est pas rétabli. POS et Inventaire perdent leurs écritures instantanément et silencieusement (aucune mise en file) — leur fermeture immédiate (Lot 1) ne coûte rien qui ne soit déjà perdu. Chambres et Réservations, à l'inverse, alimentent déjà une file (`pending_mutations`), même si elle n'est pas encore drainée : rien n'y est perdu instantanément, seulement retardé.
+
+**Décision** — Chambres et Réservations ne sont **pas** fermées au Lot 1. Elles restent ouvertes en écriture locale jusqu'à ce que le Lot 2 (infrastructure de remontée générique) les corrige et les raccorde. Les fermer aurait bloqué le check-in en pleine coupure réseau — contraire à P6 (« un hôtel ne ferme jamais ») — pour un gain marginal, puisque rien n'y est perdu dans l'intervalle.
+
+**Conséquences** — Le Lot 1 se limite à POS et Inventaire (fermeture dure) et à la suppression des mécanismes concurrents morts (`hooks.ts`). Chambres et Réservations restent sous surveillance : si le Lot 2 prenait un retard significatif, ce choix serait à reconsidérer — la file s'accumule sans drainage jusque-là.
+
+---
+
+### D-068 — Les documents stockés par M39 sont gardés indéfiniment, sans purge automatique
+
+**Statut** : Acté — arbitrage direct du porteur produit, 19 août 2026, dans le cadre du chantier 6 (Gestion documentaire / M39).
+
+**Contexte** — M39, en tant que voûte documentaire, devait initialement appliquer des durées de conservation par catégorie (M39-5 dans la fiche), avec alerte à l'approche de l'échéance et purge automatique après validation. La règle AGENTS.md « aucun taux ni obligation fiscale n'est consigné dans cette documentation : ils doivent être établis par un fiscaliste et un juriste camerounais avant mise en production » interdit d'inventer une durée chiffrée. Le porteur produit tranche en décidant que, par défaut, **les documents sont gardés indéfiniment** — règle simple, sans calendrier à inventer.
+
+**Décision** — Aucune durée chiffrée par défaut dans les catégories documentaires livrées par le Chantier 6. La colonne `retention_days` existe dans `document_categories` mais n'est jamais utilisée par un moteur automatique : elle est purement informative, à valeur de documentation interne pour le DPO. Aucune suppression automatique n'est jamais déclenchée par M39. Le seul mode de retrait d'identification est l'**anonymisation** sur demande RGPD ([M4-25](../01-metier/modules/M04-administration-securite.md#protection-des-données-personnelles), [D-009](../../00-vision/journal-decisions.md#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance)). Le contenu est remplacé par `[REDACTÉ]`, la traçabilité préservée ([P8](../00-vision/principes-directeurs.md#p8--rien-ne-dispara)).
+
+**Conséquences** —
+- Pas de moteur de rétention dans M39 — ni cron, ni table `document_retention_alerts`, ni alerte d'échéance. Le Lot 5 du Chantier 6, initialement prévu pour cela, est supprimé.
+- Le compteur de quota (M7, [D-048](../../00-vision/journal-decisions.md#d-048--un-plan-ne-segmente-plus-par-module--tous-les-modules-sont-disponibles-à-tout-établissement)) devient un **garde-fou critique**, pas un confort : aucune purge ne libère de l'espace. À ouvrir en parallèle du Chantier 6, ou au minimum acter l'événement `DocumentStored` consommé par M7.
+- Le quota est **informatif**, jamais bloquant — la création d'un document ne peut jamais être refusée pour cause de dépassement (cf. [ADR-0052](../decisions/0052-retention-indefinie-anonymisation-rgpd.md)).
+- Si une obligation légale impose un jour une durée finie (litige en cours sur la conservation des pièces d'identité, par exemple), une catégorie peut la porter à titre indicatif — mais c'est une décision D-NNN séparée, jamais le moteur automatique qui en décide.
+
+---
+
+### D-069 — Transmission du registre de police par dépôt physique, formats PDF + Excel, sur la base des arrivées effectives
+
+**Statut** : Acté — arbitrage direct du porteur produit, 19 août 2026, dans le cadre du chantier 6 (Gestion documentaire / M39).
+
+**Contexte** — M14 (check-in) produit les données individuelles d'identité (M14-1, M14-2). La fiche de police et le registre qui en agrège plusieurs ont longtemps été traités comme un document M39 à part entière. Le porteur produit corrige : **la fiche de police n'est pas un document**, c'est une **vue exportable** des données M14 + M24 + ID scannée ; le **registre** est un **agrégat sur une période** qu'on peut sélectionner et exporter, jamais un artefact stocké. La transmission aux autorités camerounaises (gendarmerie, commissariat) est un acte **physique** — un dépôt au commissariat, pas un flux électronique.
+
+**Décision** — Le registre de police est :
+- une **opération d'export** de M14 (assemblée des séjours où le check-in a été effectué sur une période donnée), pas un dépôt M39 ;
+- exportable au choix en **PDF** ou **Excel** par l'utilisateur autorisé ;
+- basé sur les **arrivées effectives** (check-in complété), **pas sur les réservations** : un client qui a réservé et ne s'est pas présenté (no-show) ne figure pas dans le registre — une réservation n'est pas une présence ;
+- transmis aux autorités par **dépôt physique** au commissariat ou à la gendarmerie, à la cadence que l'établissement choisit (mensuelle, hebdomadaire, à la demande).
+
+M39 n'a aucun rôle dans cette chaîne : ni exporter, ni transmettre. M39 stocke la **pièce d'identité scannée** (le seul vrai document importé au check-in), pas la fiche ni le registre.
+
+**Conséquences** —
+- M14 porte un écran « Registre de police » qui permet de sélectionner un intervalle de dates, d'exporter en PDF ou Excel, et d'imprimer pour dépôt physique. Cet écran relève d'un lot ultérieur du chantier M14, pas du Chantier 6.
+- Le format PDF passe par la primitive `RenderDocumentTemplateAction` que M39 expose comme moteur partagé (cf. [ADR-0051](../decisions/0051-stockage-chiffrement-repos.md)) — ré-utilisée par M14 pour la fiche individuelle et par M30 pour la facture.
+- Le format Excel nécessite une bibliothèque adaptée (`openspout/openspout` ou équivalent) — décision d'installation dans `composer.json` au moment de l'engagement M14, pas du Chantier 6.
+- Aucune transmission électronique (M5) n'est ouverte par cette décision. Si une dématérialisation est un jour exigée, ce sera un chantier distinct (M5 + M14), pas une extension de M39.
+
+---
+
+### D-070 — Les règles de transition de statut des chambres (M2) sont une constante du domaine, pas une configuration par tenant
+
+**Statut** : Acté — arbitrage direct du porteur produit, 19 août 2026, dans le cadre de l'avancement M2 (M2-É4).
+
+**Contexte** — La fiche M2 liste Q2 (« Faut-il des règles de transition entre statuts ? ») et propose « autoriser toutes les transitions, mais tracer et signaler les transitions inhabituelles ». La classification habituel/inhabituel est une **constante du domaine hôtelier** — la même pour tout établissement. Elle n'est ni une politique par tenant (qui justifierait une table), ni une donnée à configurer. Elle est **un fait métier** : passer d'occupée à vacant-clean sans passer par vacant-dirty est inhabituel quel que soit l'établissement.
+
+Le porteur produit tranche explicitement contre la première proposition de table paramétrable : **« pas de statuts en dur dans le code »** concerne les **valeurs** des statuts (qui restent des enums PHP) ; la **classification** des transitions est une constante du domaine, pas une donnée configurable.
+
+**Décision** — Les transitions de statut des chambres sont classées en `Habitual` / `Unusual` par une matrice typée dans `App\Domain\Room\Models\RoomStatusTransition` :
+- `Habitual` : suit le cycle de vie normal (ménage ordonné, check-in/check-out par les états attendus, blocage commercial).
+- `Unusual` : saut d'étape, contournement ou cas exceptionnel. **Autorisée** — un client qui part sans prévenir, une chambre débloquée hors-ligne par le technicien, un surclassement express. Tracée pour l'analyse BI post-mortem via une colonne `transition_kind` dans `room_status_history` et un log `warning`.
+
+Pas de tier « forbidden » : on n'empêche jamais une transition. Le terrain gagne à ne pas être bloqué.
+
+**Conséquences** —
+- Migration `2026_08_20_000001_add_transition_kind_to_room_status_history.php` ajoute la colonne `transition_kind` (16 chars, nullable). Index `(establishment_id, transition_kind)` pour les requêtes BI.
+- `ChangeRoomStatusAction` et `BlockRoomAction` classifient la transition via `RoomStatusTransition::classify()` et, si `Unusual`, loggent en `warning` AVANT l'INSERT dans `room_status_history`. La classification est synchrone — pas de file, pas d'attente.
+- M2-É4 fermé. M2-É5 (distinction hors service / hors d'usage) reçoit une sémantique explicite via `Room::isTemporarilyUnavailable()` / `isPermanentlyUnavailable()`. M2-É6 (motif + date obligatoires) est vérifiable via `BlockReason::requiresReturnDate()` — déjà implémenté.
+- M3-É1 (chambre sans catégorie) reçoit une sémantique explicite via `Room::isSellable()` / `isWithoutCategory()` / `assertSellable()`. L'exception `RoomNotSellableException` distingue le motif (statut vs catégorie) dans son message.
+
+---
+
 ## Décisions en attente d'arbitrage
 
 Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-009 seront posées lors des lots correspondants.

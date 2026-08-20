@@ -1,9 +1,10 @@
 # Rôles et permissions — modèle sur les trois niveaux
 
-> **Statut** : lot 3 — soumis à validation
-> **Dernière mise à jour** : 8 août 2026
+> **Statut** : lot 3 — fondation rôles/permissions posée (chantier 17, 17 août 2026)
+> **Dernière mise à jour** : 17 août 2026
 > **Fonde** : [P4](../00-vision/principes-directeurs.md#p4--un-droit-à-un-niveau-nen-accorde-jamais-un-autre), [P5](../00-vision/principes-directeurs.md#p5--trois-portails-trois-périmètres-cloisonnés), [P8](../00-vision/principes-directeurs.md#p8--rien-ne-disparaît)
 > **Prérequis de lecture** : [multi-tenant.md](multi-tenant.md)
+> **Implémentation** : [ADR-0032](decisions/0032-granular-rbac-three-perimeters.md), [ADR-0037](decisions/0037-rbac-dynamique-composable.md), [D-046](../00-vision/journal-decisions.md#d-046--composition-libre-de-rôles-personnalisés-ajout-et-retrait-aux-trois-périmètres--supersède-d-021)
 
 ---
 
@@ -84,7 +85,9 @@ Le catalogue est **global et stable** : les rôles portent partout le même nom 
 | **Commercial éditeur** | Groupes clients, pipeline, indicateurs business (MRR, ARR), création d'environnements de démonstration | Non |
 | **Ingénierie plateforme** | Journal d'audit technique, indicateurs de fonctionnement, activation de fonctionnalités. Aucun accès à la facturation | Oui — diagnostic technique uniquement |
 
-**Règle A4bis** — Le rôle plateforme est **exclusif** : un membre de l'équipe éditeur en détient exactement un. Il n'y a pas de cumul de rôles au périmètre plateforme, contrairement aux périmètres groupe et établissement.
+**Règle A4bis** — Le rôle plateforme est **exclusif** : un membre de l'équipe éditeur en détient exactement un. Il n'y a pas de cumul de rôles au périmètre plateforme, contrairement aux périmètres groupe et établissement. Ce rôle unique peut être l'un des cinq rôles catalogue ci-dessus, ou un rôle personnalisé composé pour la plateforme (voir composition libre, ci-dessous).
+
+**Composition libre aux trois périmètres — [D-046](../00-vision/journal-decisions.md#d-046--composition-libre-de-rôles-personnalisés-ajout-et-retrait-aux-trois-périmètres--supersède-d-021), [ADR-0037](../decisions/0037-rbac-dynamique-composable.md).** Les cinq rôles plateforme ci-dessus, comme les rôles catalogue groupe et établissement plus bas, restent le vocabulaire par défaut, stable et partagé. En plus de ce catalogue, chaque périmètre peut composer un rôle personnalisé en ajoutant **et** en retirant librement des permissions de son propre périmètre (jamais d'un autre) — ceci remplace la règle « retrait seul » qui prévalait jusqu'ici (D-021, réponse historique à la Q2 ci-dessous). Les rôles catalogue eux-mêmes restent non modifiables.
 
 ### Périmètre groupe
 
@@ -305,11 +308,9 @@ Constatés le 8 août 2026, en lecture seule.
 
 La règle G4 le limite au seul directeur d'établissement, ce qui préserve l'autonomie de l'établissement. **Alternative** : lui permettre de désigner aussi l'administrateur d'établissement, ce qui facilite le déploiement d'un nouvel hôtel mais donne au siège une prise directe sur la configuration locale. *Ma recommandation : s'en tenir à G4, et traiter l'amorçage d'un nouvel établissement comme une habilitation temporaire explicite.*
 
-### Q2 — Rôles composables sur mesure, ou catalogue fermé ?
+### Q2 — Rôles composables sur mesure, ou catalogue fermé ? — Tranché, [D-046](../00-vision/journal-decisions.md#d-046--composition-libre-de-rôles-personnalisés-ajout-et-retrait-aux-trois-périmètres--supersède-d-021)
 
-Le catalogue fermé garantit qu'un « réceptionniste » signifie la même chose partout — précieux pour le support, la formation et la comparaison inter-établissements. Un besoin de rôles sur mesure existera néanmoins chez les grands groupes.
-
-*Ma recommandation :* catalogue fermé pour les rôles, **plus** la possibilité d'**affiner par retrait** (retirer une permission à un rôle dans un établissement donné), jamais par ajout. On ne peut pas créer un réceptionniste qui en fait plus que le rôle standard ; on peut en créer un qui en fait moins. Cela couvre l'essentiel des besoins réels sans faire exploser la variabilité.
+Le catalogue fermé garantissait qu'un « réceptionniste » signifie la même chose partout — précieux pour le support, la formation et la comparaison inter-établissements. La recommandation initiale de ce document (catalogue fermé, affinage par retrait seul, D-021) a été soumise au porteur produit lors de la refonte du portail Super Admin (17 août 2026), qui a tranché différemment : composition **libre** (ajout et retrait) aux trois périmètres, voir §4 ci-dessus et [ADR-0037](../decisions/0037-rbac-dynamique-composable.md). Le risque de variabilité que cette question anticipait est une dette assumée, compensée par la traçabilité systématique de toute composition de rôle.
 
 ### Q3 — Que voit un « lecteur consolidé » ?
 
@@ -321,9 +322,68 @@ La règle G3 interdit l'auto-attribution. Que se passe-t-il si un groupe n'a qu'
 
 ---
 
+## 7. Fondation UI — composant unique, pas de duplication
+
+ADR-0037 §3.5 prescrit qu'un écran « Rôles & permissions » est construit **une fois** côté frontend et **monté séparément** sur les trois portails. Le composant ne porte pas le scope en signature (règle U15 — un composant partagé ne connaît jamais le niveau qui l'utilise).
+
+### Pattern d'injection
+
+Le composant `<RoleComposer>` (cf. `apps/app/src/features/rbac/presentation/RoleComposer.tsx`) consomme des **props injectés** : `roles`, `permissions`, `assigned`, `isLoading`, `error`, `onCreateRole`, `onTogglePermission`, `onDeleteRole`. Aucun `scope` n'apparaît dans la signature.
+
+Le **portail** qui le monte injecte les hooks du bon scope :
+
+```tsx
+// apps/app/app/(platform)/roles/page.tsx
+const ds = usePlatformRoles();
+return <RoleComposer {...ds} />;
+
+// apps/app/app/group/roles/page.tsx
+const ds = useGroupRoles();
+return <RoleComposer {...ds} />;
+
+// apps/app/app/(backoffice)/identity/roles/page.tsx
+const ds = useEstablishmentRoles();
+return <RoleComposer {...ds} />;
+```
+
+Aucun composant ne porte `scope` dans son API publique. Le **montage** (la page) choisit les hooks et les passe via prop — c'est l'inversion de dépendance qui satisfait U15.
+
+### Hook unifié côté front : `usePermission(slug)`
+
+Pour les boutons atomiques (un seul acte, masqué ou visible), on utilise `usePermission(slug)` (`apps/app/src/application/rbac/usePermission.ts`) et le composant `<Permission slug="…">…</Permission>` (gate de rendu, `apps/app/src/application/rbac/Permission.tsx`). Les permissions effectives sont hydratées par `GET /auth/me` (cf. backend `AuthController::me()` enrichi) et stockées dans `Session.permissions[]` (`packages/auth/src/session.ts`).
+
+**Règle : fail-closed**. Une session sans permissions hydratées (par exemple pendant le login) retourne `false` — un bouton ne s'affiche jamais par défaut. Pour un bouton qui doit afficher son état « désactivé » (vs absent), utiliser `useHasPermission()` qui retourne `true`/`false` sans neutre.
+
+### Côté backend
+
+Cf. `PermissionChecker::effectivePermissions()` (cache 60 s, fail-closed sur périmètre non résolu). Le mapping rôle ↔ permissions est posé par `RoleAndPermissionCatalogSeeder` (idempotent, replace le catalogue à chaque migration). Le moteur supporte les custom roles (D-046) via `Role::is_custom()` et la composition libre (ajout/retrait).
+
+---
+
+## 8. État de la fondation (chantier 17, 17 août 2026)
+
+| Couche | État | Couverture |
+|---|---|---|
+| Enums (3 scopes) | ✅ posée | `VendorRole` (5) + `GroupRole` (5) + `EstablishmentRole` (21) + `Permission` (130) |
+| Seeder rôle↔permission | ✅ posé | `RoleAndPermissionCatalogSeeder` (idempotent, remplace le catalogue) |
+| Moteur `PermissionChecker` | ✅ posé | fail-closed, support override, cache 60 s |
+| Middleware `RequirePermission` | ✅ branché | routes plateforme + groupe + établissement (`require.permission:establishment.*`) |
+| Listener override | ✅ posé | `EstablishmentPermissionOverrideController` (audit ligne 215 catalogue) |
+| `GET /auth/me` permissions effectives | ✅ ajouté | `Session.permissions` + `Session.scope` hydratés au login |
+| `usePermission` + `<Permission>` | ✅ posés | `apps/app/src/application/rbac/` |
+| `<RoleComposer>` polymorphe | ✅ posé | `apps/app/src/features/rbac/presentation/RoleComposer.tsx` |
+| Pages `/platform/roles`, `/group/roles`, `/identity/roles` | ⚠️ partiels | `/platform/roles` existe (à migrer vers RoleComposer) ; `/group/roles` et `/identity/roles` séparés à monter |
+| `RoomPolicy`, `RoomCategoryPolicy`, `UserPolicy` | ✅ alignées sur enum | cas M2.1, M2.2, M4.1 fermés |
+| `ConfigurationPolicy`, `DepartmentPolicy`, `TerminalPolicy`, `IntegrationPolicy`, `StockItemPolicy`, `PurchaseOrderPolicy`, `SupplierInvoicePolicy` | ⚠️ à aligner | prochaines itérations |
+| `MaintenanceTicketPolicy`, `HousekeepingPolicy`, `VendorRolePolicy` | ❌ absent | modèles existants, `Policy` à créer |
+
+---
+
 ## Documents liés
 
 - [Modèle multi-tenant](multi-tenant.md)
 - [Principes directeurs](../00-vision/principes-directeurs.md)
 - [Journal des décisions](../00-vision/journal-decisions.md)
 - [Glossaire](../04-glossaire.md)
+- [ADR-0032 — RBAC granulaire aux trois périmètres](decisions/0032-granular-rbac-three-perimeters.md)
+- [ADR-0037 — Rôles dynamiques composables](decisions/0037-rbac-dynamique-composable.md)

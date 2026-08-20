@@ -20,34 +20,33 @@ declare(strict_types=1);
  * via the `Architecture` testsuite in phpunit.xml) and are wired into CI.
  */
 
-use Illuminate\Support\Carbon;
-
 /**
  * Read every PHP file under `app/` and return path => raw content.
  * Skips `bootstrap/cache/` (auto-generated).
  */
 function phpAppFiles(): array
 {
-    $appPath = realpath(__DIR__ . '/../../app');
+    $appPath = realpath(__DIR__.'/../../app');
     if ($appPath === false) {
         return [];
     }
 
     $files = [];
-    foreach (new \RecursiveIteratorIterator(
-        new \RecursiveDirectoryIterator($appPath, \FilesystemIterator::SKIP_DOTS),
-        \RecursiveIteratorIterator::LEAVES_ONLY,
+    foreach (new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($appPath, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::LEAVES_ONLY,
     ) as $file) {
-        /** @var \SplFileInfo $file */
+        /** @var SplFileInfo $file */
         if ($file->getExtension() !== 'php') {
             continue;
         }
         $path = $file->getPathname();
-        if (str_contains($path, DIRECTORY_SEPARATOR . 'cache' . DIRECTORY_SEPARATOR)) {
+        if (str_contains($path, DIRECTORY_SEPARATOR.'cache'.DIRECTORY_SEPARATOR)) {
             continue;
         }
         $files[$path] = file_get_contents($path);
     }
+
     return $files;
 }
 
@@ -68,6 +67,7 @@ function findCodeMatches(string $content, string $regex): array
             $matches[] = trim($code);
         }
     }
+
     return $matches;
 }
 
@@ -80,15 +80,16 @@ function phpFilesIn(string $dir): array
         return [];
     }
     $files = [];
-    foreach (new \RecursiveIteratorIterator(
-        new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
-        \RecursiveIteratorIterator::LEAVES_ONLY,
+    foreach (new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::LEAVES_ONLY,
     ) as $file) {
-        /** @var \SplFileInfo $file */
+        /** @var SplFileInfo $file */
         if ($file->getExtension() === 'php') {
             $files[] = $file->getPathname();
         }
     }
+
     return $files;
 }
 
@@ -107,7 +108,7 @@ it('every app PHP file declares strict_types', function (): void {
     }
     expect(
         $offenders,
-        "These files are missing `declare(strict_types=1);`:\n  - " . implode("\n  - ", $offenders),
+        "These files are missing `declare(strict_types=1);`:\n  - ".implode("\n  - ", $offenders),
     )->toEqual([]);
 });
 
@@ -118,12 +119,15 @@ it('controllers never call the DB facade directly', function (): void {
     $allowlist = [
         'AuditLogController.php' => true,
         'SyncReservationsController.php' => true,
-        'SyncRoomsController.php' => true,
+        // SyncRoomsController.php retiré de la liste (chantier 5,
+        // Lot 2, ADR-0050 §2.4) — n'enveloppe plus le lot dans une
+        // transaction unique, chaque Action se transactionne déjà
+        // elle-même ; plus aucun appel direct à `DB::`.
         // ReservationController::audit is a read-only audit log query.
         '/audit\b/' => null, // marker for regex on file content below
     ];
 
-    $controllerDir = realpath(__DIR__ . '/../../app/Controllers') ?: realpath(__DIR__ . '/../../app/Http/Controllers');
+    $controllerDir = realpath(__DIR__.'/../../app/Controllers') ?: realpath(__DIR__.'/../../app/Http/Controllers');
     if ($controllerDir === false) {
         $this->markTestSkipped('No controllers directory.');
     }
@@ -150,7 +154,7 @@ it('controllers never call the DB facade directly', function (): void {
         $message = "Controllers calling DB facade directly:\n";
         foreach ($offenders as $path => $hits) {
             $rel = str_replace(dirname(__DIR__, 2), '', $path);
-            $message .= "  - {$rel}:\n      " . implode("\n      ", array_slice($hits, 0, 3)) . "\n";
+            $message .= "  - {$rel}:\n      ".implode("\n      ", array_slice($hits, 0, 3))."\n";
         }
         $this->fail($message);
     }
@@ -158,7 +162,7 @@ it('controllers never call the DB facade directly', function (): void {
 });
 
 it('controllers never use Request::all()', function (): void {
-    $controllerDir = realpath(__DIR__ . '/../../app/Http/Controllers');
+    $controllerDir = realpath(__DIR__.'/../../app/Http/Controllers');
     if ($controllerDir === false) {
         $this->markTestSkipped('No controllers directory.');
     }
@@ -183,7 +187,7 @@ it('controllers never use Request::all()', function (): void {
 });
 
 it('controllers never use Model::all()', function (): void {
-    $controllerDir = realpath(__DIR__ . '/../../app/Http/Controllers');
+    $controllerDir = realpath(__DIR__.'/../../app/Http/Controllers');
     if ($controllerDir === false) {
         $this->markTestSkipped('No controllers directory.');
     }
@@ -193,18 +197,18 @@ it('controllers never use Model::all()', function (): void {
         $content = file_get_contents($path);
         $hits = findCodeMatches($content, '/::all\(\)/');
         if ($hits !== []) {
-            $offenders[] = str_replace(dirname(__DIR__, 2), '', $path) . ' → ' . implode(', ', $hits);
+            $offenders[] = str_replace(dirname(__DIR__, 2), '', $path).' → '.implode(', ', $hits);
         }
     }
     expect(
         $offenders,
-        "Controllers using Model::all() — use a paginated repository:\n  - " . implode("\n  - ", $offenders),
+        "Controllers using Model::all() — use a paginated repository:\n  - ".implode("\n  - ", $offenders),
     )->toEqual([]);
 });
 
 it('actions extending BaseAction are final', function (): void {
     $offenders = [];
-    foreach (phpFilesIn(realpath(__DIR__ . '/../../app/Domain')) as $path) {
+    foreach (phpFilesIn(realpath(__DIR__.'/../../app/Domain')) as $path) {
         if (! preg_match('#/Domain/[^/]+/Actions/[^/]+Action\.php$#', $path)) {
             continue;
         }
@@ -218,13 +222,13 @@ it('actions extending BaseAction are final', function (): void {
     }
     expect(
         $offenders,
-        "These Actions extend BaseAction but are not declared `final`:\n  - " . implode("\n  - ", $offenders),
+        "These Actions extend BaseAction but are not declared `final`:\n  - ".implode("\n  - ", $offenders),
     )->toEqual([]);
 });
 
 it('events extending DomainEvent are final', function (): void {
     $offenders = [];
-    foreach (phpFilesIn(realpath(__DIR__ . '/../../app/Domain')) as $path) {
+    foreach (phpFilesIn(realpath(__DIR__.'/../../app/Domain')) as $path) {
         if (! preg_match('#/Domain/[^/]+/Events/[^/]+\.php$#', $path)) {
             continue;
         }
@@ -238,12 +242,12 @@ it('events extending DomainEvent are final', function (): void {
     }
     expect(
         $offenders,
-        "These events extend DomainEvent but are not declared `final`:\n  - " . implode("\n  - ", $offenders),
+        "These events extend DomainEvent but are not declared `final`:\n  - ".implode("\n  - ", $offenders),
     )->toEqual([]);
 });
 
 it('FormRequests are declared final', function (): void {
-    $requestsDir = realpath(__DIR__ . '/../../app/Http/Requests');
+    $requestsDir = realpath(__DIR__.'/../../app/Http/Requests');
     if ($requestsDir === false) {
         $this->markTestSkipped('No requests directory.');
     }
@@ -251,7 +255,7 @@ it('FormRequests are declared final', function (): void {
     $offenders = [];
     foreach (phpFilesIn($requestsDir) as $path) {
         // Skip base classes & traits.
-        if (str_contains($path, DIRECTORY_SEPARATOR . 'Concerns' . DIRECTORY_SEPARATOR)) {
+        if (str_contains($path, DIRECTORY_SEPARATOR.'Concerns'.DIRECTORY_SEPARATOR)) {
             continue;
         }
         if (basename($path) === 'FormRequest.php') {
@@ -267,7 +271,7 @@ it('FormRequests are declared final', function (): void {
     }
     expect(
         $offenders,
-        "These FormRequests are not declared `final`:\n  - " . implode("\n  - ", $offenders),
+        "These FormRequests are not declared `final`:\n  - ".implode("\n  - ", $offenders),
     )->toEqual([]);
 });
 
@@ -283,7 +287,7 @@ it('production code never contains debug functions', function (): void {
         $message = "Production code contains debug functions:\n";
         foreach ($offenders as $path => $hits) {
             $rel = str_replace(dirname(__DIR__, 2), '', $path);
-            $message .= "  - {$rel}:\n      " . implode("\n      ", array_slice($hits, 0, 3)) . "\n";
+            $message .= "  - {$rel}:\n      ".implode("\n      ", array_slice($hits, 0, 3))."\n";
         }
         $this->fail($message);
     }
@@ -314,7 +318,7 @@ it('Domain models have HasUuids configured for UUID v7 PKs (ADR-0003)', function
     // hard fail (some models might genuinely need auto-increment), but
     // we list violations so the reviewer can spot check.
     $offenders = [];
-    foreach (phpFilesIn(realpath(__DIR__ . '/../../app/Domain')) as $path) {
+    foreach (phpFilesIn(realpath(__DIR__.'/../../app/Domain')) as $path) {
         if (! preg_match('#/Models/[^/]+\.php$#', $path)) {
             continue;
         }
@@ -328,7 +332,7 @@ it('Domain models have HasUuids configured for UUID v7 PKs (ADR-0003)', function
     if ($offenders !== []) {
         // Just informational — these models probably do opt out of UUIDs.
         // The test passes (no ->toEqual([]) failure); we only dump.
-        fwrite(STDERR, "Models without HasUuids trait (review manually):\n  - " . implode("\n  - ", $offenders) . "\n");
+        fwrite(STDERR, "Models without HasUuids trait (review manually):\n  - ".implode("\n  - ", $offenders)."\n");
     }
     expect(true)->toBeTrue();
 });

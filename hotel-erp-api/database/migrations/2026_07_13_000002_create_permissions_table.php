@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\Schema;
  * a permission to a role is also global (see `role_permissions`).
  * Per-establishment enforcement happens at the policy layer.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('permissions', function (Blueprint $table) {

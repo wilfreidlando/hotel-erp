@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\Schema;
  * at the moment a line is added — so historical invoices and sales
  * stay stable when rates change later.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('pos_items', function (Blueprint $table): void {

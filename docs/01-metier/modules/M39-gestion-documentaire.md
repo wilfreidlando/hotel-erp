@@ -1,174 +1,201 @@
-# M39 — Gestion documentaire
+# M39 — Stockage documentaire
 
-> **Statut** : lot 8 — soumis à validation
-> **Module socle** — **entièrement absent du code actuel**, alors que M14, M30 et M13 ne peuvent pas être finalisés sans lui
+> **Statut** : Chantier 6 engagé le 19 août 2026 — Lots 0, 1, 2, 3 livrés
+> **Module socle** — entièrement absent du code avant ce chantier
+> **Prérequis** : [M4](M04-administration-securite.md), [M6](M06-configuration.md), [M14](M14-check-in-check-out.md), [hors-ligne](../../02-architecture/offline-powersync.md)
 
 ---
 
-## Objectif
+## 1. Objet
 
-> Conserver, classer et retrouver tout document produit ou reçu par un établissement, **avec la garantie qu'un document réglementaire existe, est intègre et est conservé le temps exigé**.
+> Conserver les **documents importés par les utilisateurs** d'un établissement (pièce d'identité scannée, photo d'incident, contrat signé, facture fournisseur reçue, document RH scanné, justificatif de certification) **avec intégrité, traçabilité d'accès et capacité d'anonymisation à la demande**.
+>
+> **M39 ne stocke pas les documents générés par le système.** La facture M30, la fiche de police M14, un bon de commande M33 sont des **rendus** de données déjà présentes en base — ils sont produits à la volée par `RenderDocumentTemplateAction` (M39 Lot 2) et un Blade view, jamais persistés dans M39. Stocker un PDF de facture reviendrait à dupliquer la donnée `invoices` sur S3 — une seconde source de vérité qui peut dériver.
+>
+> **M39 ↔ génération** : M39 expose la primitive `RenderDocumentTemplateAction` (PDF via Browsershot) consommée par M14 (fiche de police), M30 (facture pour download), M13 (contrat signé), etc. La primitive utilise les `DocumentTemplate` M6 dans la langue applicable.
+>
+> **La fiche de police n'est pas un document M39.** C'est une vue exportable des données M14 + M24 + ID scannée. Le registre de police (agrégat sur une période) est une opération d'export de M14, jamais un dépôt M39 — voir [D-069](../../00-vision/journal-decisions.md#d-069--transmission-du-registre-de-police-par-dépôt-physique-formats-pdf--excel-sur-la-base-des-arrivées-effectives).
 
-## Niveaux concernés
+## 2. Niveaux concernés
 
-| Niveau | Ce que le module y fait |
+| Niveau | Rôle |
 |---|---|
-| **Établissement** | Tout : dépôt, classement, consultation, archivage, purge à échéance |
-| **Groupe** | Contrats-cadres et modèles publiés uniquement. **Aucun document d'exploitation** |
-| **Super Admin** | Suivi de la consommation du quota de stockage. **Aucun accès au contenu** |
+| **Établissement** | Tout : dépose, consultation, anonymisation, suivi du quota local |
+| **Groupe** | Aucun contenu d'exploitation ([L2](..//01-metier/niveau-groupe/README.md)) — uniquement la **publication** de modèles de documents via M6 |
+| **Super Admin** | Suivi de la consommation du quota de stockage par établissement (M7) — **aucun accès au contenu** |
 
----
-
-## Règles métier
+## 3. Règles métier
 
 ### Classement et rattachement
 
 | # | Règle | Source |
 |---|---|---|
-| **M39-1** | Tout document est rattaché à **une entité** de la plateforme : un client hébergé, un séjour, une facture, un employé, un fournisseur, un contrat, un établissement | Specs V1 M39 + V2, confirmé |
-| **M39-2** | Tout document appartient à **un établissement** et à lui seul | Tranché — [P1](../../00-vision/principes-directeurs.md#p1--létablissement-est-le-tenant) |
-| **M39-3** | Un document porte une **catégorie** déterminant sa durée de conservation et ses droits d'accès | Specs V1 M39, confirmé |
-| **M39-4** | Le classement est proposé automatiquement selon la catégorie et l'entité concernée | Specs V2 M39, confirmé |
+| **M39-1** | Tout document est rattaché à **une entité** de la plateforme via un enum fermé : `guest`, `stay`, `invoice`, `employee`, `vendor`, `contract`, `establishment` | Specs V1 M39, confirmé — fermé pour éviter les fuites cross-tables |
+| **M39-2** | Tout document appartient à un établissement et à lui seul — RLS + `BelongsToTenant` ([ADR-0033](../../decisions/0033-tenant-global-scopes.md)) | [P1](../../00-vision/principes-directeurs.md#p1--létablissement-est-le-tenant) |
+| **M39-3** | Tout document porte une **catégorie** déterminant sa durée de conservation (informative, voir §5), ses droits d'accès, son mode de chiffrement | Specs V1 M39, confirmé |
+| **M39-4** | Le classement est proposé automatiquement selon la catégorie et l'entité concernée, modifiable par rôle autorisé | Specs V2 M39, confirmé |
 
 ### Conservation et cycle de vie
 
 | # | Règle | Source |
 |---|---|---|
-| **M39-5** | Chaque catégorie porte une **durée légale de conservation**, paramétrée en M6 par pays d'exploitation | Specs V1 M39 + V3 §12.3, confirmé |
-| **M39-6** | À l'approche de l'échéance, une **alerte** est générée. Le document n'est jamais supprimé sans décision | Specs V1 M39 + V2, confirmé |
-| **M39-7** | Un document n'est **jamais supprimé physiquement** avant sa date d'échéance de conservation | Tranché — [P8](../../00-vision/principes-directeurs.md#p8--rien-ne-disparaît) |
-| **M39-8** | Les documents d'identité des clients suivent les **mêmes règles** de protection et de durée que les autres données personnelles | Specs V1 M39, confirmé |
-| **M39-9** | Une demande de droit à l'oubli entraîne la suppression ou l'anonymisation des documents identifiants, **sauf obligation légale de conservation** — litige, facture, pièce comptable | Tranché — déduit de M4-25 et M4-26 |
+| **M39-5** | **Aucune suppression automatique.** Documents conservés indéfiniment par défaut. Une catégorie peut porter une durée indicative (`retention_days`), purement informative — aucun code ne la lit | [D-068](../../00-vision/journal-decisions.md#d-068--les-documents-stockés-par-m39-sont-gardés-indéfiniment-sans-purge-automatique) — supersède M39-5 specs V1 |
+| **M39-6** | Une demande RGPD (M4-25) déclenche l'**anonymisation** des documents identifiants. Contenu remplacé par `[REDACTÉ]`, traçabilité préservée ([P8](../../00-vision/principes-directeurs.md#p8--rien-ne-disparaît)) | Déduit de M4-25, M4-26, [ADR-0052](../../decisions/0052-retention-indefinie-anonymisation-rgpd.md) |
+| **M39-7** | Un document n'est **jamais supprimé physiquement** sans décision tracée. Aucune exception — pas de purge automatique, pas de TTL | [P8](../../00-vision/principes-directeurs.md#p8--rien-ne-disparaît) |
+| **M39-8** | Les documents d'identité suivent les **mêmes règles** que les autres données personnelles sensibles : chiffrement, journalisation, anonymisation sur demande RGPD | Specs V1 M39, confirmé |
+| **M39-9** | Une demande de droit à l'oubli peut être refusée pour une catégorie **non anonymisable** (factures comptables, litige en cours) — l'anonymisation vérifie l'absence d'obligation légale de conservation ([M4-26](M04-administration-securite.md)) | Tranché — M4-26 |
 
 ### Intégrité et valeur probante
 
 | # | Règle | Source |
 |---|---|---|
-| **M39-10** | Un document déposé n'est **jamais modifié**. Une correction produit une nouvelle version, l'ancienne étant conservée | Tranché — [P8](../../00-vision/principes-directeurs.md#p8--rien-ne-disparaît) |
-| **M39-11** | Tout dépôt, consultation et suppression est **journalisé** — auteur, date, document | Déduit de M4-20, à valider |
-| **M39-12** | Les documents contenant des données personnelles sensibles — pièces d'identité, coordonnées bancaires — sont **chiffrés** | Specs V3 §12.2, confirmé |
-| **M39-13** | Un document réglementaire généré (fiche de police, facture) est **immuable une fois émis** | Tranché — déduit de [ET-5](../niveau-etablissement/README.md#5-interdits-explicites) et M6-10 |
+| **M39-10** | Un document déposé n'est **jamais modifié**. Une correction produit une nouvelle version, l'ancienne est conservée. `document_versions` est append-only au niveau PostgreSQL ([REVOKE UPDATE, DELETE](../../decisions/0054-immutabilite-et-revocation.md)) | [P8](../../00-vision/principes-directeurs.md#p8--rien-ne-disparaît), [ADR-0054](../../decisions/0054-immutabilite-et-revocation.md) |
+| **M39-11** | Toute dépose, consultation et action est journalisée — auteur, terminal d'origine, horodatage, motif (le cas échéant) | [M4-20](M04-administration-securite.md), confirmé |
+| **M39-12** | Les documents contenant des PII sensibles sont chiffrés au repos : SSE-S3 côté bucket + cast `encrypted` Laravel sur les colonnes PII ([ADR-0051 §3.3](../../decisions/0051-stockage-chiffrement-repos.md), [ADR-0055](../../decisions/0055-chiffrement-pii-pattern.md)) | Specs V3 §12.2, confirmé |
+| **M39-13** | Un document déposé n'est **jamais modifié physiquement** sur S3 — toute correction crée une nouvelle version. La version précédente reste accessible par son ID | [P8](../../00-vision/principes-directeurs.md#p8--rien-ne-disparaît) |
 
-### Génération et signature
+### Génération et primitive partagée
 
 | # | Règle | Source |
 |---|---|---|
-| **M39-14** | La génération d'un document réglementaire s'appuie sur un **modèle** détenu par M6, dans la langue applicable | Specs V1 M6, confirmé |
-| **M39-15** | Un document généré porte les **mentions réglementaires** correspondant au classement et au pays de l'établissement | Specs V1 M1, confirmé |
-| **M39-16** | La signature électronique est une capacité fournie par M5, jamais implémentée ici | Specs V1 M39 + M5, confirmé |
+| **M39-14** | M39 expose une primitive `RenderDocumentTemplateAction` (PDF via Browsershot + fallback texte) consommée par M14, M30 et tout module producteur. La primitive utilise un `DocumentTemplate` (M6) dans la langue applicable | Specs V1 M6, confirmé — partage obligatoire, pas de duplication |
+| **M39-15** | Un document généré porte les mentions réglementaires du pays de l'établissement et le classement (D-061 : données paramétrables M6, jamais en dur) | Specs V1 M1, [D-061](../../00-vision/journal-decisions.md#d-061--les-mentions-réglementaires-sont-des-données-paramétrables-pas-du-code) |
+| **M39-16** | La signature électronique est une capacité fournie par M5, jamais implémentée ici — `signature_block` est un champ stub sur `document_versions` | Specs V1 M39 + M5, confirmé |
 
 ### Hors-ligne
 
 | # | Règle | Source |
 |---|---|---|
-| **M39-17** | La **capture** d'un document au cours d'une opération hors-ligne — photographie d'une pièce d'identité au check-in — est possible. Le document est conservé localement et déposé à la reconnexion | Tranché — [O12](../../02-architecture/offline-powersync.md#72-les-documents-capturés-hors-ligne) |
-| **M39-18** | Un document capturé hors-ligne relève de la **file d'attente** : jamais purgé, jamais perdu, chiffré localement | Tranché — [O1](../../02-architecture/offline-powersync.md#2-les-deux-flux-à-ne-jamais-confondre), O12 |
-| **M39-19** | La révocation d'un terminal **détruit** les documents capturés non encore déposés, avec le reste de ses données locales | Tranché — [ET-18](../niveau-etablissement/README.md#terminaux) |
+| **M39-17** | La **capture** d'un document (pièce d'identité au check-in) est possible hors-ligne. Document conservé localement, chiffré AES-GCM, déposé à la reconnexion via la file `pending_mutations` | [O12](../../02-architecture/offline-powersync.md#72-les-documents-capturés-hors-ligne) — design dans [ADR-0053](../../decisions/0053-capture-document-hors-ligne.md), implémentation au Lot 6 |
+| **M39-18** | Un document capturé hors-ligne relève de la **file d'attente** — jamais purgé, jamais perdu, chiffré localement. Alerte à 48 h sans dépôt (aligné O4) | [O1](../../02-architecture/offline-powersync.md#2-les-deux-flux-à-ne-jamais-confondre), O12, [ADR-0053 §3.5](../../decisions/0053-capture-document-hors-ligne.md) |
+| **M39-19** | La révocation d'un terminal **détruit** ses documents capturés non déposés, avec le reste de ses données locales | [ET-18](../niveau-etablissement/README.md#terminaux), [ADR-0053 §3.7](../../decisions/0053-capture-document-hors-ligne.md) |
 
----
+## 4. Catégories livrées au Chantier 6
 
-## Documents attendus par module
+**Strict minimum** : une seule catégorie livrée pour le Chantier 6, parce qu'une seule est consommatrice au périmètre actuel (M14).
 
-Ce tableau justifie le caractère socle du module : sans lui, cinq modules ne peuvent pas être finalisés.
+| Catégorie | Module producteur | Chiffrement | Anonymisable RGPD | Particularité |
+|---|---|---|---|---|
+| `identity_document` | M14 (au check-in) | Oui (PII, [ADR-0055](../../decisions/0055-chiffrement-pii-pattern.md)) | Oui (par défaut) | Capture hors-ligne au Lot 6 |
 
-| Document | Module producteur | Contrainte particulière |
+**La catégorie `invoice` est retirée du périmètre M39** : la facture M30 est un *rendu* d'une donnée structurée (table `invoices`), pas un document importé. Le PDF est produit à la volée par `RenderDocumentTemplateAction` + Blade view `pdf.invoice` pour le download. Stocker le PDF de facture dans M39 créerait une seconde source de vérité qui peut dériver.
+
+**Catégories différées** (naissent avec leur module consommateur quand il s'engage) :
+
+| Catégorie différée | Module consommateur | Statut |
 |---|---|---|
-| **Fiche de police** | M14 Check-in | **Obligatoire et réglementée.** Générée au check-in, y compris hors-ligne |
-| **Pièce d'identité du client** | M14 Check-in | Capturée hors-ligne. Chiffrée. Durée de conservation encadrée |
-| **Facture, avoir, proforma** | M30 Facturation | Immuable une fois émise. Numérotation sans trou |
-| **Contrat commercial signé** | M13 Sales CRM | Signature électronique. Valeur probante |
-| **Bon de commande, facture fournisseur** | M33 Achats | Pièce du contrôle des trois voies |
-| **Pièce comptable** | M32 Comptabilité | Durée de conservation légale longue |
-| **Contrat de travail, document RH** | M35 RH | Confidentialité renforcée |
-| **Justificatif de certification** | M37 RSE | Doit être valide et à jour |
-| **Photo d'incident ou de dégât** | M16, M28, M36 | Capturée sur le terrain, souvent hors-ligne |
+| `contract` | M13 (Sales CRM) | Différé — M13 hors périmètre actuel |
+| `purchase_order` / `supplier_invoice` | M33 (Achats) | Différé |
+| `accounting_document` | M32 (Comptabilité) | Différé |
+| `hr_document` | M35 (RH — périmètre réduit) | Différé |
+| `rse_certificate` | M37 (RSE — hors périmètre) | Hors périmètre |
+| `incident_photo` | M16 / M28 / M36 | Différé |
 
----
+Chaque catégorie différée naîtra avec son module : à l'engagement de M33, par exemple, `StoreDocumentAction(category: supplier_invoice, owner_type: vendor, owner_id: $supplierId)` est appelé depuis le flux d'achat. Le schéma `owner_type` enum fermé est déjà prêt (M39-1) et le code de chaque module utilise la même primitive.
 
-## Données manipulées
+**Aucune durée chiffrée par défaut n'est posée** — `document_categories.retention_days` reste à `NULL` par défaut, marqué « à valider » dans la documentation interne. D-068 acte l'indéfini comme règle. Si une obligation légale future impose une durée finie, c'est une décision D-NNN séparée.
+
+## 5. Données manipulées
 
 | Entité | Rôle |
 |---|---|
-| **Document** | Fichier classé : catégorie, entité rattachée, date de dépôt, échéance de conservation, empreinte d'intégrité |
-| **Catégorie documentaire** | Type déterminant la durée de conservation et les droits d'accès |
-| **Version** | État antérieur conservé d'un document corrigé |
-| **Trace d'accès** | Qui a déposé, consulté ou supprimé, et quand |
-| **Alerte d'échéance** | Document arrivant au terme de sa durée de conservation |
-| **Capture en attente** | Document produit hors-ligne, non encore déposé |
+| **Document** | Méta-enregistrement : catégorie, entité rattachée, statut, version courante, `is_anonymised`, `anonymised_at`, `anonymisation_reason` |
+| **DocumentVersion** | Contenu append-only ([ADR-0054](../../decisions/0054-immutabilite-et-revocation.md)) : clé S3, checksum SHA-256, MIME, taille, chiffrement, `is_anonymised`, `pii_payload_encrypted` (optionnel) |
+| **DocumentCategory** | Catalogue par établissement : code, libellé FR/EN, `retention_days` (informatif), droits d'accès, `is_anonymisable`, `requires_signature` |
+| **DocumentAccessLog** | Journal append-only : qui, quand, quoi (vue / download / anonymisation / signature), pourquoi |
 
----
+**Tables supprimées du périmètre Chantier 6** par rapport au plan initial : `document_retention_alerts` (D-068 — pas de moteur de rétention).
 
-## Liaisons
+## 6. Liaisons
 
 | Sens | Module | Ce qui circule |
 |---|---|---|
-| M39 ← M14 | Check-in/out | Fiche de police, pièce d'identité |
-| M39 ← M30 | Facturation | Factures, avoirs, proformas |
-| M39 ← M13 | Sales CRM | Devis, contrats signés |
-| M39 ← M33 | Achats | Bons de commande, factures fournisseurs |
-| M39 ← M32 | Comptabilité | Pièces comptables |
-| M39 ← M35 | RH | Contrats, documents du personnel |
-| M39 ← M16, M28, M36 | Terrain | Photographies d'incidents et de dégâts |
-| M39 ← M6 | Configuration | Modèles de génération, durées de conservation |
-| M39 → M5 | Intégrations | Signature électronique |
-| M39 → M4 | Sécurité | Droits d'accès, traitement des demandes RGPD |
-| M39 → M7 | Abonnements | Consommation du quota de stockage |
-| M39 → M41 | Notifications | Alertes d'échéance de conservation |
+| M14 → M39 | Check-in | `StoreDocumentAction(category: identity_document)` — pièce scannée, chiffrée (cf. M39-1) |
+| M14 ↔ M39 | Check-in | `RenderDocumentTemplateAction` (primitive partagée) — M14 génère la fiche individuelle de police à la volée, **sans persistance M39** (cf. §1) |
+| M30 ↔ M39 | Facturation | `RenderDocumentTemplateAction` (primitive partagée) — M30 génère le PDF de facture à la volée pour download, **sans persistance M39** (la donnée vit dans `invoices`) |
+| M13 → M39 | Sales CRM | `StoreDocumentAction(category: contract, owner_type: contract)` — contrat signé scanné par le commercial, **quand M13 s'engage** |
+| M33 → M39 | Achats | `StoreDocumentAction(category: purchase_order \| supplier_invoice, owner_type: vendor)` — bon de commande reçu, facture fournisseur scannée, **quand M33 s'engage** |
+| M32 → M39 | Comptabilité | `StoreDocumentAction(category: accounting_document)` — pièce comptable scannée, **quand M32 s'engage** |
+| M35 → M39 | RH | `StoreDocumentAction(category: hr_document, owner_type: employee)` — contrat de travail, bulletin scanné, **quand M35 s'engage** |
+| M16/M28/M36 → M39 | Terrain | `StoreDocumentAction(category: incident_photo, owner_type: stay)` — photo d'incident / dégât / objet trouvé, **quand ces modules s'engagent** |
+| M39 → M4 | Sécurité | `AnonymiseDocumentAction` déclenché par demande RGPD ; journal d'accès sensible |
+| M39 → M7 | Abonnements | Événement `DocumentStored` → compteur de quota (**informatif, jamais bloquant**, [ADR-0051 §3.7](../../decisions/0051-stockage-chiffrement-repos.md)) |
+| M39 → M41 | Notifications | Information au DPO après anonymisation (chantier 11, hors Lot 6) |
+| M39 ↔ M6 | Configuration | Modèles de documents (gabarits), catégories paramétrables |
 
----
+**Règle d'or** : tout module producteur qui doit **importer** un document (M14 ID, M33 bon de commande reçu, M16 photo incident, etc.) appelle `StoreDocumentAction` avec le bon `category_code` et le bon `owner_type`. Tout module qui doit **générer** un PDF à partir de données structurées (M14 fiche police, M30 facture download, M13 contrat) appelle `RenderDocumentTemplateAction` — sans persistance M39.
 
-## Comportement hors-ligne
+## 7. Comportement hors-ligne
 
-**Capture hors-ligne, gestion en ligne.**
+| Fonction | Mode |
+|---|---|
+| Capturer une pièce d'identité au check-in | **Hors-ligne** (chiffré AES-GCM local, file `pending_mutations`) — Lot 6, post-Chantier 5 |
+| Déposer, consulter, classer, anonymiser | **En ligne** |
+| Quota de stockage | **Calcul en ligne, consultable en ligne**, non bloquant |
 
-| Fonction | Mode | Pourquoi |
-|---|---|---|
-| Capturer un document au cours d'une opération terrain | **Hors-ligne** | Un check-in pendant une coupure exige la pièce d'identité et la fiche de police |
-| Générer un document réglementaire depuis un modèle local | **Hors-ligne** | Une facture émise hors-ligne doit être remise au client |
-| Déposer, classer, consulter le fonds documentaire | **En ligne** | Usage de back-office, sans urgence |
-| Purger à échéance | **En ligne** | Opération irréversible |
-
-**Le point critique** : un document capturé hors-ligne est une donnée personnelle sensible stockée sur une tablette. Il relève de la file d'attente — donc jamais purgé — **et** doit être chiffré localement et détruit à la révocation du terminal. Ces trois exigences se combinent, elles ne se remplacent pas.
-
----
-
-## Rôles et permissions
+## 8. Rôles et permissions
 
 | Action | Qui |
 |---|---|
-| Déposer un document | Selon la catégorie : réception, comptabilité, RH, technique |
+| Déposer un document | Selon la catégorie : réception (ID), comptabilité (factures), RH (RH), technique (incidents) |
 | Consulter un document | Selon la catégorie et le rattachement — un document RH n'est pas visible de la réception |
-| Consulter une pièce d'identité client | Rôle habilité uniquement — **action sensible journalisée** |
-| Supprimer avant échéance | **Personne** |
-| Traiter une purge à échéance | Rôle de conformité désigné |
+| Consulter une pièce d'identité client | Rôle habilité uniquement — **action sensible journalisée** (M39-11) |
+| Anonymiser (demande RGPD) | **DPO / Responsable conformité** — motif obligatoire, action sensible journalisée |
+| Supprimer un document (rare, distinct de l'anonymisation) | **Personne** par défaut ; action manuelle réservée à un super-rôle, tracée, jamais automatique |
 | Consulter le quota de stockage | Responsable de groupe, éditeur |
 
----
+**Permissions catalogue** ([ADR-0055](../../decisions/0055-chiffrement-pii-pattern.md), `Permission.php`) :
 
-## Écarts avec le code actuel
+| Slug | `isSensitive` | Rôle typique |
+|---|---|---|
+| `establishment.document.read` | non | Selon catégorie |
+| `establishment.document.list` | non | Selon catégorie |
+| `establishment.document.create` | non | Selon catégorie |
+| `establishment.document.archive` | non | Conformité |
+| `establishment.document.download` | non | Selon catégorie |
+| `establishment.document.view-sensitive` | **oui** | Rôle habilité (ID, IBAN) |
+| `establishment.document.anonymise` | **oui** | DPO / Responsable conformité |
 
-> **Le module n'existe pas.** Aucun domaine, aucune table de documents. Seuls existent les *modèles* de documents et les *séquences de numérotation*, qui relèvent de M6.
+## 9. Stockage et chiffrement (résumé)
+
+| Aspect | Choix | Référence |
+|---|---|---|
+| Disque | `s3_documents` (S3 / MinIO local) — **aucun fallback local, même en dev** | [ADR-0051 §3.1](../../decisions/0051-stockage-chiffrement-repos.md) |
+| Chemin | `documents/{establishment_id}/{document_id}/{version_id}/{filename}` | ADR-0051 §3.2 |
+| Chiffrement au repos | SSE-S3 + cast `encrypted` Laravel sur colonnes PII | ADR-0051 §3.3, [ADR-0055](../../decisions/0055-chiffrement-pii-pattern.md) |
+| Download | URL S3 **stable**, fournie par l'API après contrôle RBAC + RLS — **pas d'URL signée, pas d'expiration** | ADR-0051 §3.4 |
+| Intégrité | SHA-256 vérifié à la lecture, `REVOKE UPDATE, DELETE` sur `document_versions` | ADR-0051 §3.5, [ADR-0054](../../decisions/0054-immutabilite-et-revocation.md) |
+
+## 10. Écarts avec le code actuel
+
+> **M39 est entièrement absent du code** — aucun modèle, aucune table, aucune route, aucun composant.
 
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
-| **M39-É1** | **Aucun stockage documentaire.** Ni dépôt, ni classement, ni consultation, ni rattachement à une entité | **Élevée** | Tranché — M39-1 |
-| **M39-É2** | **La fiche de police n'a nulle part où exister.** Or elle est réglementairement obligatoire à chaque check-in | **Élevée** | Tranché — M39-13 |
-| **M39-É3** | Aucune génération de facture en document opposable. Le module de génération de documents n'est pas installé | **Élevée** | Tranché — M39-14 |
-| **M39-É4** | Aucune notion de **durée de conservation** ni d'alerte d'échéance | **Élevée** | Tranché — M39-5, M39-6 |
-| **M39-É5** | Aucune capture de document hors-ligne | **Moyenne** | Tranché — M39-17 |
-| **M39-É6** | Aucune consommation du quota de stockage, alors que le plan en porte un | **Moyenne** | Tranché — M39 → M7 |
-| **M39-É7** | Aucune trace des consultations de documents sensibles | **Moyenne** | Tranché — M39-11 |
+| **M39-É1** | Aucun stockage documentaire — ni dépose, ni classement, ni consultation | **Élevée** | Tranché — Lot 1 |
+| **M39-É2** | La fiche de police n'a pas de format (M14/M6, **pas M39** — D-069) | **Élevée** | Tranché — dépendance M14 |
+| **M39-É3** | Aucune génération de facture archivée (M30 + M39) | **Élevée** | Tranché — Lot 4 |
+| **M39-É4** | Aucune notion de durée de conservation (D-068 : indéfinie par défaut) | Élevée | Tranché — [D-068](../../00-vision/journal-decisions.md#d-068--les-documents-stockés-par-m39-sont-gardés-indéfiniment-sans-purge-automatique) |
+| **M39-É5** | Aucune capture de document hors-ligne | Moyenne | Tranché — Lot 6, post-Chantier 5 |
+| **M39-É6** | Aucune consommation du quota de stockage (événement émis, compteur = chantier 7) | Moyenne | Tranché — Lot 1 (événement seul), compteur M7 hors Lot 6 |
+| **M39-É7** | Aucune trace des consultations de documents sensibles | Moyenne | Tranché — Lot 1, M39-11 |
 
-**Conséquence à retenir** : trois modules parmi les plus critiques — M14 check-in, M30 facturation, M13 contractualisation — **ne peuvent pas être finalisés** tant que M39 n'existe pas. C'est ce qui en fait un module socle et non un module de confort.
+## 11. Zones ouvertes
 
----
+**Q1 — Catégories et durées** ([D-068](../../00-vision/journal-decisions.md#d-068--les-documents-stockés-par-m39-sont-gardés-indéfiniment-sans-purge-automatique)). Aucune durée chiffrée n'est posée par défaut. **À vérifier auprès d'un juriste camerounais** avant d'introduire la moindre durée indicative sur une catégorie.
 
-## Zones ouvertes
+**Q2 — Cadence du registre de police** ([D-069](../../00-vision/journal-decisions.md#d-069--transmission-du-registre-de-police-par-dépôt-physique-formats-pdf--excel-sur-la-base-des-arrivées-effectives)). Transmission par dépôt physique, format PDF + Excel, sur les arrivées effectives. La cadence (mensuelle, hebdomadaire, à la demande) est au choix de l'établissement — décision M14, pas M39.
 
-**Q1 — Quelles catégories documentaires, et quelles durées ?** M39-5 renvoie au paramétrage M6 et aux durées légales du pays. La liste des catégories et leurs durées par défaut au Cameroun doivent être **vérifiées auprès d'un juriste local** ([D-027](../../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun)).
+**Q3 — Valeur probante.** Empreinte d'intégrité (SHA-256) et journal d'accès sont en place dès le Lot 1. Archivage qualifié (horodatage tiers, scellement) — à n'introduire que si une obligation légale l'impose (juriste camerounais).
 
-**Q2 — La fiche de police est-elle transmise à une autorité ?** Les specs prévoient sa génération et sa conservation. Si une transmission est exigée, elle relève de M5 et change la nature du module. **À vérifier localement.**
+**Q4 — Durée de séjour d'un document capturé hors-ligne** ([ADR-0053 §3.5](../../decisions/0053-capture-document-hors-ligne.md)). M39-18 dit « jusqu'à dépôt ». Recommandation : alerte à l'établissement dès 48 h sans dépôt, sans purge (aligné O4).
 
-**Q3 — Quelle valeur probante attend-on d'un document ?** Simple conservation, empreinte d'intégrité, horodatage qualifié, archivage à valeur probante ? Le niveau d'exigence détermine la complexité. *Ma recommandation : empreinte d'intégrité et journal d'accès dès le départ ; l'archivage qualifié seulement si une obligation légale l'impose.*
+**Q5 — Quota de stockage** ([ADR-0051 §3.7](../../decisions/0051-stockage-chiffrement-repos.md)). Informatif, jamais bloquant. Toute la chaîne (événement, compteur, dashboard) doit être en place pour que l'établissement puisse anticiper — chantier 7 (M7) dépend.
 
-**Q4 — Combien de temps un document capturé hors-ligne peut-il rester sur un terminal ?** M39-18 dit « jusqu'à dépôt ». Une pièce d'identité non déposée depuis une semaine sur une tablette est un risque. *Ma recommandation : alerte à l'établissement dès 48 h sans dépôt, sans jamais supprimer la capture.*
+## 12. Documents liés
+
+- [ADR-0051](../../decisions/0051-stockage-chiffrement-repos.md) · [ADR-0052](../../decisions/0052-retention-indefinie-anonymisation-rgpd.md) · [ADR-0053](../../decisions/0053-capture-document-hors-ligne.md) · [ADR-0054](../../decisions/0054-immutabilite-et-revocation.md) · [ADR-0055](../../decisions/0055-chiffrement-pii-pattern.md)
+- [D-068](../../00-vision/journal-decisions.md#d-068--les-documents-stockés-par-m39-sont-gardés-indéfiniment-sans-purge-automatique) · [D-069](../../00-vision/journal-decisions.md#d-069--transmission-du-registre-de-police-par-dépôt-physique-formats-pdf--excel-sur-la-base-des-arrivées-effectives)
+- [Plan d'exécution § Chantier 6](../../05-execution/plan.md#chantier-6--gestion-documentaire-m39-)
+- [M6 Configuration](M06-configuration.md) · [M14 Check-in](M14-check-in-check-out.md) · [M30 Facturation](M30-facturation.md) · [M4 Sécurité](M04-administration-securite.md)
+- [Liaisons-modules §7 X14](../../01-metier/liaisons-modules.md#7-les-liaisons-manquantes-dans-le-code)

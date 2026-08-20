@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Schema;
  * credit notes (avoirs), payments (multi-method), city-ledger accounts,
  * cash sessions, and receivables tracking.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('city_ledger_accounts', function (Blueprint $table): void {

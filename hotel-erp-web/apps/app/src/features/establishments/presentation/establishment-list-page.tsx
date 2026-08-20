@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -9,6 +10,7 @@ import {
   Sparkles,
   Hotel as HotelIcon,
   ArrowRight,
+  Settings,
 } from "lucide-react";
 import {
   PageHeader,
@@ -33,25 +35,16 @@ import {
 } from "../hooks";
 import { useCurrentSubscription } from "@/features/subscription/hooks";
 import { AddHotelSheet } from "./add-hotel-sheet";
+import {
+  ESTABLISHMENT_STATUS_LABELS as STATUS_LABEL,
+  ESTABLISHMENT_STATUS_VARIANTS as STATUS_VARIANTS,
+} from "../status-variants";
 import type {
   Establishment,
   EstablishmentCategory,
   EstablishmentStatus,
 } from "@hotel-erp/domain-types";
-
-const STATUS_LABEL: Record<EstablishmentStatus, string> = {
-  draft: "Brouillon",
-  active: "Actif",
-  paused: "En pause",
-  archived: "Archivé",
-};
-
-const STATUS_VARIANT = {
-  draft: "muted",
-  active: "success",
-  paused: "warning",
-  archived: "neutral",
-} as const;
+import type { StatusVariant } from "@/presentation/primitives";
 
 const STATUSES: EstablishmentStatus[] = [
   "draft",
@@ -281,12 +274,26 @@ export function EstablishmentListPage() {
                     {e.category ? STATUS_LABEL_MAP[e.category] : "—"}
                   </td>
                   <td className="px-6 py-4">
-                    <Badge variant={STATUS_VARIANT[e.status]}>
+                    <Badge variant={STATUS_VARIANTS[e.status] as StatusVariant}>
                       {STATUS_LABEL[e.status]}
                     </Badge>
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center justify-end gap-2">
+                      {(e.status === "draft" || e.status === "paused") ? (
+                        <Link
+                          href={`/establishments/${e.id}/setup`}
+                          aria-label={`Préparer l'ouverture de ${e.name}`}
+                        >
+                          <Button
+                            variant="gold"
+                            size="sm"
+                            leftIcon={<Settings className="h-3.5 w-3.5" />}
+                          >
+                            Mettre en exploitation
+                          </Button>
+                        </Link>
+                      ) : null}
                       <Button
                         variant="ghost"
                         size="sm"

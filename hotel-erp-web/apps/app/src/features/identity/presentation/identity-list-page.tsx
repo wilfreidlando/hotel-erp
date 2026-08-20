@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   Plus,
   Trash2,
   KeyRound,
@@ -501,69 +503,35 @@ function SessionsTab() {
 // ---- Roles tab (catalogue) --------------------------------------------
 
 function RolesTab() {
-  const { data, isLoading, error } = useRoleList();
-  const items = data?.data ?? [];
+  // Étape 1 fondation rôles (chantier 17, 17 août 2026) : la
+  // gestion des rôles et de leurs permissions a été sortie vers
+  // une page mono-route `/identity/roles` qui consomme
+  // `<RoleComposer>` (composant partagé, sans scope). L'onglet
+  // « Rôles » de l'index « Personnel » sert désormais de porte
+  // d'entrée — un seul clic pour atteindre la matrice.
+  const { data: roleAssignments } = useRoleList();
+  const roleCount = roleAssignments?.data?.length ?? 0;
 
   return (
     <Card>
-      <CardContent className="p-6">
-        <p className="text-sm text-ink-500">
-          Catalogue des rôles disponibles dans l'établissement. Les rôles
-          système sont seedés et non éditables. L'attribution par
-          utilisateur passe par le bouton « Rôles » sur chaque ligne.
+      <CardContent className="p-6 space-y-4">
+        <p className="text-sm text-ink-700">
+          Composez les rôles de votre établissement. Les rôles système
+          sont seedés et non éditables ; les rôles personnalisés sont
+          composables librement (ajout / retrait de permissions).
         </p>
-        {isLoading && <PageSpinner />}
-        {error && (
-          <EmptyState title="Erreur" description={error.message} />
-        )}
-        {!isLoading && items.length === 0 && (
-          <EmptyState
-            title="Aucun rôle"
-            description="Le catalogue de rôles n'est pas seedé."
-          />
-        )}
-        {!isLoading && items.length > 0 && (
-          <table className="mt-6 w-full">
-            <thead>
-              <tr className="border-b border-ink-100">
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-ink-500">
-                  Rôle
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-ink-500">
-                  Description
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-ink-500">
-                  Priorité
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-ink-500">
-                  Permissions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-100">
-              {items.map((r) => (
-                <tr key={r.id}>
-                  <td className="px-6 py-4">
-                    <p className="font-medium text-ink-900">{r.name}</p>
-                    <p className="font-mono text-[10px] uppercase text-ink-400">
-                      {r.slug}
-                      {r.is_system && <Badge variant="muted">Système</Badge>}
-                    </p>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-ink-700">
-                    {r.description ?? "—"}
-                  </td>
-                  <td className="px-6 py-4 text-right font-mono text-sm tabular-nums text-ink-900">
-                    {r.priority}
-                  </td>
-                  <td className="px-6 py-4 text-right text-sm text-ink-700 tabular-nums">
-                    {r.permissions.length}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <p className="text-xs text-ink-500">
+          {roleCount} rôle{roleCount > 1 ? "s" : ""} disponibles. L'attribution
+          à un utilisateur reste un acte à part — bouton « Rôles »
+          sur la ligne de l'utilisateur.
+        </p>
+        <Link
+          href="/identity/roles"
+          className="inline-flex items-center gap-1.5 rounded-md border border-ink-200 bg-canvas px-3 py-1.5 text-label font-medium text-ink-900 hover:bg-canvas-subtle transition-colors"
+        >
+          Ouvrir la matrice rôles & permissions
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </CardContent>
     </Card>
   );

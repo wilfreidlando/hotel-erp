@@ -1,105 +1,103 @@
 # =============================================================================
-# GitLab CI/CD — Hotel ERP
+# GitLab CI/CD — Hotel ERP (ADR-0047)
 # =============================================================================
-# Modèle identique au projet de référence : 2 stages (deploy-dev,
-# deploy-prod). Backup DB obligatoire avant tout déploiement prod.
+# 3 stages réels : dev (auto sur develop), staging (déclenchement manuel —
+# promotion contrôlée), prod (auto sur main). Chaque job appelle UNIQUEMENT
+# les cibles du Makefile — jamais de commande `docker compose` réécrite à la
+# main ici. C'est délibéré : la séquence de déploiement n'a plus qu'un seul
+# endroit où elle est écrite (le Makefile), ce qui a fermé le bug historique
+# où ce fichier ciblait des noms de service (`cpf_api`, `cpf_nginx`...) qui
+# n'existaient dans aucun compose réel.
+#
+# dev et staging tournent sur le MÊME VPS (D-063) — même tag de runner
+# `dev-vps`, isolés par nom de projet Compose et réseau Docker (ENV=dev vs
+# ENV=staging, chacun avec son `hotel-erp-api/.env` et sa valeur
+# DOCKER_NETWORK propre dans `/opt/hotel-erp-dev` et `/opt/hotel-erp-staging`
+# respectivement — deux checkouts distincts, pas un seul partagé).
 # =============================================================================
 
 stages:
   - deploy-dev
+  - deploy-staging
   - deploy-prod
 
 # ─────────────────────────────────────────────────────────────────────────────
-# DEPLOY DEV — toutes les branches sauf main
+# DEPLOY DEV — automatique sur toutes les branches sauf main
 # ─────────────────────────────────────────────────────────────────────────────
 deploy-dev:
   stage: deploy-dev
+  tags: [dev-vps]
   rules:
     - if: '$CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH != null'
       when: always
     - when: manual
   environment:
     name: development
-    url: https://dev-hotel-erp.example.com
-  before_script:
-    - cd /opt/hotel-erp
+    url: https://dev.hotel-erp.example
   script:
+    - cd /opt/hotel-erp-dev
     - echo "[DEV] Déploiement branche '$CI_COMMIT_BRANCH' — $CI_COMMIT_SHORT_SHA"
     - git fetch origin
     - git checkout -B "$CI_COMMIT_BRANCH" "origin/$CI_COMMIT_BRANCH"
-
-    # 1. Rebuild image dev
-    - docker compose -f docker-compose.dev.yml build --pull cpf_dev_api
-
-    # 2. Déploiement rolling (api → workers → web → webserver)
-    - docker compose -f docker-compose.dev.yml up -d --no-deps --wait cpf_dev_api
-    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_worker
-    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_scheduler
-    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_reverb
-    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_web
-    - docker compose -f docker-compose.dev.yml up -d --no-deps cpf_dev_nginx
-
-    # 3. Healthcheck
-    - sleep 15
-    - curl --fail --max-time 20 http://127.0.0.1:8080/up
-        || (docker compose -f docker-compose.dev.yml logs --tail=100 cpf_dev_api && exit 1)
-
-    # 4. Nettoyage
+    - make network-init ENV=dev
+    - make deploy ENV=dev   # `deploy` dépend de `db-backup` (Makefile) — pas d'appel séparé
+    - make migrate ENV=dev
+    - make healthcheck ENV=dev
+        || (make diagnose ENV=dev && exit 1)
     - docker image prune -f
-
     - echo "[DEV] ✅ Déployé $CI_COMMIT_SHORT_SHA"
 
 # ─────────────────────────────────────────────────────────────────────────────
+# DEPLOY STAGING — déclenchement manuel (promotion contrôlée, pas automatique)
+# Même VPS que dev (D-063) — checkout et .env distincts, réseau isolé.
+# ─────────────────────────────────────────────────────────────────────────────
+deploy-staging:
+  stage: deploy-staging
+  tags: [dev-vps]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      when: manual
+    - when: manual
+  environment:
+    name: staging
+    url: https://staging.hotel-erp.example
+  script:
+    - cd /opt/hotel-erp-staging
+    - echo "[STAGING] Déploiement '$CI_COMMIT_REF_NAME' — $CI_COMMIT_SHORT_SHA"
+    - git fetch origin
+    - git checkout -B "$CI_COMMIT_REF_NAME" "origin/$CI_COMMIT_REF_NAME"
+    - make network-init ENV=staging
+    - make deploy ENV=staging   # `deploy` dépend de `db-backup` (Makefile) — pas d'appel séparé
+    - make migrate ENV=staging
+    - make healthcheck ENV=staging
+        || (make diagnose ENV=staging && exit 1)
+    - docker image prune -f
+    - echo "[STAGING] ✅ Déployé $CI_COMMIT_SHORT_SHA"
+
+# ─────────────────────────────────────────────────────────────────────────────
 # DEPLOY PROD — uniquement sur merge/push vers main
-# Backup DB obligatoire avant tout déploiement
+# Backup DB obligatoire avant tout déploiement (déjà porté par `make deploy`,
+# qui dépend de `db-backup` — voir Makefile).
 # ─────────────────────────────────────────────────────────────────────────────
 deploy-prod:
   stage: deploy-prod
+  tags: [prod-vps]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
       when: always
     - when: manual
   environment:
     name: production
-    url: https://api.example.com
-  before_script:
-    - cd /opt/hotel-erp
+    url: https://hotel-erp.example
   script:
+    - cd /opt/hotel-erp-prod
     - echo "[PROD] Déploiement $CI_COMMIT_SHORT_SHA — $(date '+%Y-%m-%d %H:%M:%S')"
-
-    # 1. Backup DB prod (bloquant — si échec on arrête tout)
-    - echo "[PROD] Backup base de données..."
-    - mkdir -p ./backups/cpf-prod
-    - docker compose exec -T cpf_postgres sh -c
-        'pg_dump -U"$POSTGRES_SUPERUSER" "$POSTGRES_DB" --no-owner --clean --if-exists'
-        | gzip > ./backups/cpf-prod/backup_$(date +%Y%m%d_%H%M%S).sql.gz
-        || (echo "[PROD] ❌ Backup échoué — déploiement annulé" && exit 1)
-    - find ./backups/cpf-prod -name "backup_*.sql.gz" -mtime +7 -delete
-    - echo "[PROD] Backups conservés:" && ls -lh ./backups/cpf-prod/
-
-    # 2. Récupérer le code main
-    - echo "[PROD] Pull du code..."
     - git fetch origin main
     - git reset --hard origin/main
-
-    # 3. Rebuild image prod
-    - echo "[PROD] Build image..."
-    - docker compose build --pull cpf_api
-
-    # 4. Déploiement rolling
-    - docker compose up -d --no-deps --wait cpf_api
-    - docker compose up -d --no-deps cpf_worker
-    - docker compose up -d --no-deps cpf_scheduler
-    - docker compose up -d --no-deps cpf_reverb
-    - docker compose up -d --no-deps cpf_web
-    - docker compose up -d --no-deps cpf_nginx
-
-    # 5. Healthcheck final
-    - sleep 15
-    - docker compose exec -T cpf_api php-fpm -t
-        || (docker compose logs --tail=100 cpf_api && exit 1)
-
-    # 6. Nettoyage
+    - make network-init ENV=prod
+    - make deploy ENV=prod   # `deploy` dépend de `db-backup` (Makefile) — bloquant si le backup échoue
+    - make migrate ENV=prod
+    - make healthcheck ENV=prod
+        || (make diagnose ENV=prod && exit 1)
     - docker image prune -f
-
     - echo "[PROD] ✅ Déployé $CI_COMMIT_SHORT_SHA"

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Wrench, Plus, Search, X } from "lucide-react";
+import { Wrench, Plus, Search, X, AlertCircle } from "lucide-react";
 import {
   PageHeader,
   Button,
@@ -279,15 +279,52 @@ function TicketRow({
       className="cursor-pointer transition-colors hover:bg-canvas-subtle/60"
     >
       <td className="px-6 py-4">
-        <p className="font-display text-xl text-ink-900 leading-tight">
-          {ticket.title}
-        </p>
-        <p className="mt-0.5 line-clamp-1 text-xs text-ink-500">
-          {ticket.description}
-        </p>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-xl text-ink-900 leading-tight">
+              {ticket.title}
+            </p>
+            <p className="mt-0.5 line-clamp-1 text-xs text-ink-500">
+              {ticket.description}
+            </p>
+          </div>
+          {/* Chantier 16 — Vague 2 (M2-14 / M16-3) : badge «
+              Critique » rouge — visible immédiatement dans la
+              liste pour qu'un opérateur puisse distinguer un
+              ticket bloquant d'un ticket de confort. Sans cette
+              indication, une chambre peut rester bloquée
+              silencieusement alors que le ticket est « juste
+              ouvert ». */}
+          {ticket.is_critical ? (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-ruby-200 bg-ruby-50 px-2 py-0.5 text-xs font-medium text-ruby-700"
+              title="Ce ticket bloque la chambre à la vente (sécurité, hygiène, dégât des eaux non confiné, panne électrique majeure)."
+            >
+              <AlertCircle className="h-3 w-3" />
+              Critique
+            </span>
+          ) : null}
+        </div>
       </td>
-      <td className="px-6 py-4 font-mono text-xs text-ink-700">
-        {ticket.room_id.slice(0, 8)}…
+      <td className="px-6 py-4 text-sm text-ink-700">
+        {/* Chantier 16 — Vague 2 (audit UI 17 août 2026) :
+            affichage du numéro de chambre (valeur métier) au lieu
+            de l'UUID technique. L'UUID reste accessible via
+            `ticket.room_id` pour les actions navigateur mais n'est
+            pas rendu. Un bouton « Voir » est à la disposition de
+            l'opérateur pour ouvrir la fiche chambre au besoin. */}
+        {ticket.room_number ? (
+          <span className="font-medium">
+            Chambre {ticket.room_number}
+            {ticket.room_floor !== null && ticket.room_floor !== undefined ? (
+              <span className="ml-1 text-xs text-ink-500">
+                · étage {ticket.room_floor}
+              </span>
+            ) : null}
+          </span>
+        ) : (
+          <span className="text-xs text-ink-500">—</span>
+        )}
       </td>
       <td className="px-6 py-4">
         <Badge variant={STATUS_TONE[ticket.status]}>

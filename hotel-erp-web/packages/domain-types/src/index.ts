@@ -56,3 +56,5 @@ export * from "./purchasing";
 export * from "./survey";
 export * from "./workflow-execution";
 // Legacy _compatibility shim — removed; types migrated to their canonical modules.
+export * from "./documents";
+export * from "./media";

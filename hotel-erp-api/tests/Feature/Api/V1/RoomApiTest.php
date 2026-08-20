@@ -9,6 +9,9 @@ use App\Domain\Identity\Models\User;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use App\Domain\Room\Models\RoomStatusHistory;
+use App\Domain\Subscription\Models\Plan;
+use App\Domain\Subscription\Models\Subscription;
+use Database\Seeders\RoleAndPermissionCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -23,8 +26,41 @@ final class RoomApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->establishment = Establishment::factory()->create();
+        // Les routes `establishment/rooms/*` sont gatées par
+        // `require.permission:establishment.*` depuis le chantier 17
+        // (17 août 2026) — sans catalogue seedé et sans membre
+        // habilité, chaque requête HTTP échouait avant même d'atteindre
+        // le contrôleur (jamais exécuté contre une vraie base avant
+        // cette session, chantier 5, 19 août 2026).
+        $this->seed(RoleAndPermissionCatalogSeeder::class);
+        $this->establishment = Establishment::factory()->withMember()->create();
         $this->user = $this->establishment->members()->first()->user;
+
+        // `EnsureEstablishmentActive` (SA-É1/SA-10, pré-existant) bloque
+        // toute route établissement sans abonnement actif du groupe.
+        $plan = Plan::create([
+            'code' => 'test-plan-' . substr((string) $this->establishment->id, 0, 8),
+            'name' => 'Plan de test',
+            'status' => Plan::STATUS_ACTIVE,
+            'billing_period' => Plan::PERIOD_MONTHLY,
+            'price' => 65_000,
+            'currency' => 'XAF',
+            'included_notifications_per_period' => 0,
+            'included_storage_bytes' => 0,
+            'included_users' => 10,
+            'included_establishments' => 10,
+            'overage_policy' => Plan::OVERAGE_BLOCK,
+            'overage_unit_price' => 0,
+            'features' => [],
+            'trial_days' => 0,
+        ]);
+        Subscription::withoutGroupScope()->create([
+            'plan_id' => $plan->id,
+            'group_id' => $this->establishment->group_id,
+            'status' => Subscription::STATUS_ACTIVE,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
     }
 
     // ─── CRUD ─────────────────────────────────────────────────────────────────
@@ -302,7 +338,7 @@ final class RoomApiTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('data.synced', 1)
-            ->assertJsonPath('data.rooms.data.0.number', '501');
+            ->assertJsonPath('data.entities.data.0.number', '501');
 
         $this->assertDatabaseHas('rooms', [
             'number' => '501',
@@ -369,7 +405,12 @@ final class RoomApiTest extends TestCase
         $response = $this->actingAs($this->user)
             ->postJson('/api/v1/establishment/sync/rooms', $payload);
 
-        $response->assertOk();
+        // Chantier 5, Lot 2 (ADR-0050 §2.3) : le rejet est signalé,
+        // jamais silencieux — visible dans `rejected[]`, absent de
+        // `entities[]`.
+        $response->assertOk()
+            ->assertJsonPath('data.entities', [])
+            ->assertJsonPath('data.rejected.0.reason_code', 'LWW_STALE');
 
         // Room status must NOT change — LWW rejected
         $room->refresh();

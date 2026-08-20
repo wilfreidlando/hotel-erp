@@ -9,7 +9,6 @@ use App\Domain\Billing\Actions\Inputs\CreatePaymentInput;
 use App\Domain\Billing\Actions\RecordPaymentAction;
 use App\Domain\Billing\Actions\SplitFolioByServiceAction;
 use App\Domain\Billing\Events\InvoiceIssued;
-use App\Domain\Billing\Models\CashSession;
 use App\Domain\Billing\Models\CityLedgerAccount;
 use App\Domain\Billing\Models\CreditNote;
 use App\Domain\Billing\Models\Invoice;
@@ -20,7 +19,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Billing\CreateCityLedgerRequest;
 use App\Http\Requests\Api\V1\Billing\RecordPaymentRequest;
 use App\Http\Requests\Api\V1\Billing\UpdateCityLedgerRequest;
-use App\Http\Resources\CashSessionResource;
 use App\Http\Resources\CityLedgerAccountResource;
 use App\Http\Resources\CreditNoteResource;
 use App\Http\Resources\FolioResource;
@@ -119,7 +117,7 @@ final class BillingController extends Controller
         return (new FolioResource($folio))->response();
     }
 
-    public function issueInvoice(string $id): JsonResponse
+    public function issueInvoice(Request $request, string $id): JsonResponse
     {
         $invoice = Invoice::findOrFail($id);
         if ($invoice->status !== Invoice::STATUS_DRAFT) {
@@ -259,42 +257,4 @@ final class BillingController extends Controller
         return (new CityLedgerAccountResource($row->fresh()))->response();
     }
 
-    // ---- Cash session (Module 31) -----------------------------------------
-
-    public function currentCashSession(Request $request): JsonResponse
-    {
-        $session = CashSession::query()
-            ->where('establishment_id', $request->query('establishment_id'))
-            ->where('status', CashSession::STATUS_OPEN)
-            ->latest('opened_at')
-            ->first();
-        return (new CashSessionResource($session))->response();
-    }
-
-    public function openCashSession(Request $request): JsonResponse
-    {
-        $session = CashSession::create([
-            'establishment_id' => $request->input('establishment_id'),
-            'opened_by_user_id' => $request->user()->getAuthIdentifier(),
-            'opened_at' => now(),
-            'opening_float' => $request->input('opening_float'),
-            'status' => CashSession::STATUS_OPEN,
-        ]);
-        return (new CashSessionResource($session))->response()->setStatusCode(201);
-    }
-
-    public function closeCashSession(string $id, Request $request): JsonResponse
-    {
-        $session = CashSession::findOrFail($id);
-        $session->update([
-            'status' => CashSession::STATUS_CLOSED,
-            'closing_actual' => $request->input('closing_actual'),
-            'closing_theoretical' => $session->opening_float, // simplified — real impl aggregates payments
-            'discrepancy' => ((float) $request->input('closing_actual')) - ((float) $session->opening_float),
-            'closed_by_user_id' => $request->user()->getAuthIdentifier(),
-            'closed_at' => now(),
-            'notes' => $request->input('notes'),
-        ]);
-        return (new CashSessionResource($session->fresh()))->response();
-    }
 }

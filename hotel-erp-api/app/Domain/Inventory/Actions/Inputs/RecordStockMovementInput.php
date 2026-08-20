@@ -26,6 +26,14 @@ final readonly class RecordStockMovementInput
         public int $lamport_seq = 0,
         public ?string $lot_reference = null,
         public ?\DateTimeInterface $expiry_date = null,
+        /**
+         * Id généré côté client (UUIDv7) pour un mouvement enregistré
+         * hors-ligne — la ligne locale optimiste et la ligne serveur
+         * doivent partager le même id (chantier 5, Lot 6, ADR-0050
+         * §2.7). `stock_operation_id` reste la clé de dédoublonnage ;
+         * `id` ne sert qu'à l'affichage local immédiat.
+         */
+        public ?string $id = null,
     ) {}
 
     public static function fromArray(array $data): self
@@ -48,6 +56,7 @@ final readonly class RecordStockMovementInput
             lamport_seq: (int) ($data['lamport_seq'] ?? 0),
             lot_reference: $data['lot_reference'] ?? null,
             expiry_date: isset($data['expiry_date']) ? new \DateTimeImmutable($data['expiry_date']) : null,
+            id: $data['id'] ?? null,
         );
     }
 }

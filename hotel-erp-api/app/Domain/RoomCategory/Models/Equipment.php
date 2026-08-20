@@ -7,6 +7,7 @@ namespace App\Domain\RoomCategory\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Equipment item that can be associated with a room category.
@@ -15,8 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string $name
  * @property string $category
  * @property string|null $icon
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class Equipment extends Model
 {
@@ -31,7 +32,9 @@ class Equipment extends Model
     ];
 
     public const CATEGORY_HOUSEKEEPING = 'housekeeping';
+
     public const CATEGORY_ELECTRONICS = 'electronics';
+
     public const CATEGORY_OTHER = 'other';
 
     /**

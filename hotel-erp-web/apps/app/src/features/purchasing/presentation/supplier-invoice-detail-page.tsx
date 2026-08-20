@@ -15,13 +15,19 @@ import {
   SUPPLIER_INVOICE_STATUS_LABELS, supplierInvoiceStatusVariant,
 } from "@/presentation/formatters";
 import { useApproveSupplierInvoice, usePaySupplierInvoice, useRunThreeWayMatch } from "@/features/purchasing/hooks";
-import { CheckCircle2, CreditCard, Play, AlertCircle } from "lucide-react";
+import { CheckCircle2, CreditCard, Play, AlertCircle, Upload } from "lucide-react";
+import { useHasPermission } from "@/application/rbac/usePermission";
+import { SupplierInvoiceUpload } from "@/features/documents/presentation";
+import { useState } from "react";
 import type { SupplierInvoice, UUID } from "@hotel-erp/domain-types";
 
 export function SupplierInvoiceDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id as UUID;
   const { session } = useSessionContext();
+  const establishmentId = session?.establishmentId ?? null;
+  const canUpload = useHasPermission("establishment.document.create");
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const invoice = useQuery<SupplierInvoice>({
     queryKey: ["supplier-invoice", id],
@@ -174,6 +180,16 @@ export function SupplierInvoiceDetailPage() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-3">
+            {canUpload && establishmentId && (
+              <button
+                type="button"
+                onClick={() => setUploadOpen(true)}
+                className="inline-flex items-center rounded-md border border-ink-300 bg-canvas px-4 py-2 text-sm font-medium text-ink-900 hover:bg-ink-50"
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Joindre le PDF scanné
+              </button>
+            )}
             {inv.status === "PENDING_MATCH" && (
               <button
                 type="button"
@@ -207,6 +223,23 @@ export function SupplierInvoiceDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      {uploadOpen && establishmentId && (
+        <SupplierInvoiceUpload
+          open={uploadOpen}
+          onClose={() => setUploadOpen(false)}
+          establishmentId={establishmentId}
+          supplierId={inv.supplier_id}
+          invoiceId={inv.id}
+          invoiceNumber={inv.invoice_number}
+          onUploaded={() => {
+            // L'invoice est maintenant liée à son document via
+            // supplier_invoices.document_id (mis à jour côté serveur).
+            // L'UI recharge la facture pour afficher le lien.
+            invoice.refetch();
+          }}
+        />
+      )}
     </main>
   );
 }

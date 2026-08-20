@@ -1,10 +1,18 @@
 /**
  * PowerSync (offline-first) implementation of `InventoryRepository`.
  *
- * The PowerSync table `stock_items` mirrors the server, with offline
- * writes queued for sync. The PowerSync backend applies LWW via the
- * per-establishment Lamport clock and re-validates stock balances on
- * replay (negative quantities are rejected).
+ * Chantier 5, Lot 6 (D-065, M34-É3) — `recordMovement` écrit
+ * désormais réellement en local puis met en file (`pending_mutations`),
+ * vers `establishment/inventory/movements`, l'endpoint en ligne déjà
+ * correctement préfixé (contrairement à Maintenance/Caisse, aucun
+ * correctif de route n'était nécessaire ici). Les autres verbes
+ * (transferts, validation d'inventaire) restent en ligne uniquement,
+ * comme le pose la fiche M34 §Comportement hors-ligne — pas une
+ * régression, une frontière déjà posée.
+ *
+ * `findCount`/`listCounts`/`watchCounts` ciblaient `inventory_counts`,
+ * une table qui n'a jamais existé côté serveur (la vraie table est
+ * `stock_inventory_counts`) — corrigé au passage.
  */
 import type { AbstractPowerSyncDatabase } from "@powersync/web";
 import { mintIdempotencyKey } from "@hotel-erp/offline";
@@ -27,8 +35,19 @@ interface StockItemRow extends StockItem {
   synced_at: string | null;
 }
 
+interface PowerSyncInventoryRepositoryOptions {
+  terminalId?: string;
+}
+
 export class PowerSyncInventoryRepository implements InventoryRepository {
-  constructor(private readonly db: AbstractPowerSyncDatabase) {}
+  private readonly terminalId: string;
+
+  constructor(
+    private readonly db: AbstractPowerSyncDatabase,
+    options: PowerSyncInventoryRepositoryOptions = {},
+  ) {
+    this.terminalId = options.terminalId ?? "unknown-terminal";
+  }
 
   async findItem(id: UUID): Promise<StockItem | null> {
     const row = await this.db.getOptional<StockItemRow>(
@@ -87,27 +106,77 @@ export class PowerSyncInventoryRepository implements InventoryRepository {
   }
 
   async recordMovement(input: RecordStockMovementInput): Promise<StockMovement> {
-    const id = mintIdempotencyKey();
+    const idempotencyKey = input.stock_operation_id ?? mintIdempotencyKey();
+    const movementId = input.id ?? mintIdempotencyKey();
     const now = new Date().toISOString();
-    await this.db.execute(
-      "INSERT INTO stock_movements (id, stock_item_id, warehouse_id, movement_type, quantity, unit_cost, occurred_at, reason, recorded_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [
-        id,
-        input.stock_item_id,
-        input.warehouse_id ?? null,
-        input.type,
-        String(input.quantity),
-        input.unit_cost ?? null,
-        now,
-        input.reason ?? null,
-        null,
-      ],
-    );
-    const row = await this.db.get(
+    const quantity = Number(input.quantity);
+    const unitCost = Number(input.unit_cost ?? "0");
+
+    await this.db.execute("BEGIN", []);
+    try {
+      // Écriture locale optimiste du fait — le solde
+      // (`stock_levels`) n'est PAS recalculé ici : M34-6 le réserve
+      // au serveur, jamais à l'écriture locale. Une consultation
+      // locale du solde reste donc potentiellement périmée jusqu'à
+      // la remontée, conformément à la fiche M34 §Comportement hors-ligne.
+      await this.db.execute(
+        `INSERT INTO stock_movements
+           (id, establishment_id, stock_item_id, warehouse_id, type,
+            quantity, unit_cost, total_cost, source_type, source_id,
+            reason, stock_operation_id, terminal_id, occurred_at,
+            created_offline, lamport_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)`,
+        [
+          movementId,
+          input.establishment_id,
+          input.stock_item_id,
+          input.warehouse_id,
+          input.type,
+          quantity,
+          unitCost,
+          Math.round(quantity * unitCost * 100) / 100,
+          input.source_type ?? null,
+          input.source_id ?? null,
+          input.reason ?? null,
+          idempotencyKey,
+          this.terminalId,
+          now,
+        ],
+      );
+      await this.db.execute(
+        `INSERT INTO pending_mutations
+           (id, establishment_id, terminal_id, endpoint, method, payload, idempotency_key, created_at, attempts, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          mintIdempotencyKey(),
+          input.establishment_id,
+          this.terminalId,
+          "/establishment/inventory/movements",
+          "POST",
+          JSON.stringify({
+            ...input,
+            id: movementId,
+            stock_operation_id: idempotencyKey,
+            terminal_id: this.terminalId,
+            created_offline: true,
+          }),
+          idempotencyKey,
+          now,
+          0,
+          "pending",
+        ],
+      );
+      await this.db.execute("COMMIT", []);
+    } catch (e) {
+      await this.db.execute("ROLLBACK", []);
+      throw e;
+    }
+
+    const row = await this.db.getOptional<StockMovement>(
       "SELECT * FROM stock_movements WHERE id = ?",
-      [id],
+      [movementId],
     );
-    return row as unknown as StockMovement;
+    return row!;
   }
 
   async findTransfer(id: UUID): Promise<StockTransfer | null> {
@@ -145,7 +214,7 @@ export class PowerSyncInventoryRepository implements InventoryRepository {
 
   async findCount(id: UUID): Promise<InventoryCount | null> {
     const row = await this.db.getOptional<InventoryCount>(
-      "SELECT * FROM inventory_counts WHERE id = ?",
+      "SELECT * FROM stock_inventory_counts WHERE id = ?",
       [id],
     );
     return row ?? null;
@@ -153,10 +222,10 @@ export class PowerSyncInventoryRepository implements InventoryRepository {
 
   async listCounts(query?: Query<InventoryCount>): Promise<Paginated<InventoryCount>> {
     const f = query?.filter as Partial<InventoryCount> | undefined;
-    let sql = "SELECT * FROM inventory_counts ORDER BY started_at DESC LIMIT 100";
+    let sql = "SELECT * FROM stock_inventory_counts ORDER BY started_at DESC LIMIT 100";
     const params: unknown[] = [];
     if (f?.establishment_id) {
-      sql = "SELECT * FROM inventory_counts WHERE establishment_id = ? ORDER BY started_at DESC LIMIT 100";
+      sql = "SELECT * FROM stock_inventory_counts WHERE establishment_id = ? ORDER BY started_at DESC LIMIT 100";
       params.push(f.establishment_id);
     }
     const rows = await this.db.getAll<InventoryCount>(sql, params);
@@ -165,10 +234,10 @@ export class PowerSyncInventoryRepository implements InventoryRepository {
 
   async *watchCounts(query?: Query<InventoryCount>): AsyncIterable<InventoryCount[]> {
     const f = query?.filter as Partial<InventoryCount> | undefined;
-    let sql = "SELECT * FROM inventory_counts ORDER BY started_at DESC";
+    let sql = "SELECT * FROM stock_inventory_counts ORDER BY started_at DESC";
     const params: unknown[] = [];
     if (f?.establishment_id) {
-      sql = "SELECT * FROM inventory_counts WHERE establishment_id = ? ORDER BY started_at DESC";
+      sql = "SELECT * FROM stock_inventory_counts WHERE establishment_id = ? ORDER BY started_at DESC";
       params.push(f.establishment_id);
     }
     for await (const rows of this.db.watch(sql, params)) {

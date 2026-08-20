@@ -16,7 +16,8 @@ final class CustomRoleDeleted extends DomainEvent
     public function __construct(
         public readonly string $role_id,
         public readonly string $role_slug,
-        public readonly string $owner_establishment_id,
+        /** NULL pour un rôle plateforme — périmètre global, sans owner. */
+        public readonly ?string $owner_id,
         public readonly string $actor_id,
     ) {}
 }

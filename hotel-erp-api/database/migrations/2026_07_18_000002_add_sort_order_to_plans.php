@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Schema;
  * visible plans (Starter → Professional → Enterprise) and by
  * the PlatformSeeder to set their display priority.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('plans', function (Blueprint $table): void {

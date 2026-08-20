@@ -6,13 +6,16 @@ namespace App\Domain\Identity\Actions;
 
 use App\Domain\Identity\Actions\Inputs\InviteVendorStaffInput;
 use App\Domain\Identity\Actions\Inputs\UpdateVendorStaffInput;
+use App\Domain\Identity\Enums\RoleScope;
 use App\Domain\Identity\Enums\VendorRole;
 use App\Domain\Identity\Events\UserCreated;
 use App\Domain\Identity\Events\VendorStaffInvited;
 use App\Domain\Identity\Events\VendorStaffRoleChanged;
 use App\Domain\Identity\Events\VendorStaffRevoked;
 use App\Domain\Identity\Exceptions\VendorStaffOperationException;
+use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
+use App\Domain\Identity\Models\UserRole;
 use App\Domain\Support\BaseAction;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -78,6 +81,8 @@ final class VendorStaffAction extends BaseAction
                 ));
             }
 
+            $this->syncPlatformUserRole($user, $input->vendor_role, $input->actor_id);
+
             $this->emit(new VendorStaffInvited(
                 user: $user,
                 role: $input->vendor_role,
@@ -123,6 +128,8 @@ final class VendorStaffAction extends BaseAction
             }
             $user->update($payload);
 
+            $this->syncPlatformUserRole($user->refresh(), $input->vendor_role, $input->actor_id);
+
             $this->emit(new VendorStaffRoleChanged(
                 user: $user->refresh(),
                 previousRole: $previousRole instanceof VendorRole ? $previousRole : null,
@@ -163,11 +170,62 @@ final class VendorStaffAction extends BaseAction
                 'vendor_role' => null,
             ]);
 
+            $this->syncPlatformUserRole($user->refresh(), null, $actorId);
+
             $this->emit(new VendorStaffRevoked(
                 user: $user->refresh(),
                 previousRole: $previousRole instanceof VendorRole ? $previousRole : null,
                 actorId: $actorId,
             ));
         });
+    }
+
+    /**
+     * Garde `user_roles` synchronisé avec `users.vendor_role`
+     * (ADR-0037) — c'est désormais `user_roles` que
+     * `PermissionChecker` interroge pour le périmètre plateforme
+     * (`require.permission:platform.*`), plus `vendor_role` seul.
+     *
+     * Révoque l'éventuel rattachement plateforme actif précédent,
+     * puis en crée un nouveau pointant vers le rôle catalogue
+     * correspondant si `$vendorRole` n'est pas NULL.
+     */
+    private function syncPlatformUserRole(User $user, ?VendorRole $vendorRole, string $actorId): void
+    {
+        UserRole::query()
+            ->where('user_id', $user->id)
+            ->whereNull('group_id')
+            ->whereNull('establishment_id')
+            ->whereNull('revoked_at')
+            ->update([
+                'revoked_at' => Carbon::now(),
+                'revoked_by' => $actorId,
+                'revoked_reason' => 'Rôle plateforme réassigné.',
+            ]);
+
+        if ($vendorRole === null) {
+            return;
+        }
+
+        $role = Role::query()
+            ->where('slug', $vendorRole->value)
+            ->where('scope', RoleScope::PLATFORM->value)
+            ->where('is_custom', false)
+            ->first();
+        if ($role === null) {
+            // Catalogue non encore seedé (ex. tests unitaires isolés) —
+            // rien à rattacher, cohérent avec l'absence de permission
+            // effective plutôt qu'une erreur bloquante.
+            return;
+        }
+
+        UserRole::create([
+            'user_id' => $user->id,
+            'role_id' => $role->id,
+            'group_id' => null,
+            'establishment_id' => null,
+            'granted_by' => $actorId,
+            'granted_at' => Carbon::now(),
+        ]);
     }
 }

@@ -28,6 +28,12 @@ interface DashboardStats {
   total: number;
   vacant_clean: number;
   vacant_dirty: number;
+  // Chantier 16 — Vague 1 (M2-17) : compte les chambres en
+  // transition ménage. Sans cette clé, les chambres en
+  // `cleaning_in_progress` sont silencieusement écartées du calcul
+  // — le dashboard sous-estime l'occupation réelle, et l'opérateur
+  // ne sait pas qu'une chambre sera bientôt vendable.
+  cleaning_in_progress: number;
   occupied_clean: number;
   occupied_dirty: number;
   inspected: number;
@@ -41,6 +47,7 @@ function computeStats(rooms: { status: string }[]): DashboardStats {
     total: rooms.length,
     vacant_clean: 0,
     vacant_dirty: 0,
+    cleaning_in_progress: 0,
     occupied_clean: 0,
     occupied_dirty: 0,
     inspected: 0,

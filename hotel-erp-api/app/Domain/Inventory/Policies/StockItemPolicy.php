@@ -42,8 +42,14 @@ class StockItemPolicy
 
     public function recordMovement(User $user, string $establishmentId): bool
     {
+        // Chantier 5, Lot 6 — `admin`/`manager`/`stock_manager`/
+        // `receiver` n'existent dans aucun catalogue `EstablishmentRole` :
+        // cette porte rejetait tout utilisateur, quel que soit son
+        // rôle réel, empilée avec le même défaut sur
+        // `RecordStockMovementRequest`. Corrigé vers les rôles réels
+        // les plus proches de l'intention d'origine.
         return $this->hasAnyRoleOn($user, $establishmentId, [
-            'admin', 'manager', 'stock_manager', 'receiver',
+            'administrator', 'director', 'stores_manager',
         ]);
     }
 

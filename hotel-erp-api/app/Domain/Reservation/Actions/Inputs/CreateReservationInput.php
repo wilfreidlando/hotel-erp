@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions\Inputs;
 
+use App\Domain\Reservation\Models\ReservationStatus;
 use App\Http\Requests\Api\V1\Reservation\CreateReservationRequest;
 use Carbon\CarbonImmutable;
 
@@ -44,6 +45,19 @@ final readonly class CreateReservationInput
         public ?string $terminal_id,
         public ?string $idempotency_key,
         public int $lamport_seq,
+        /**
+         * Id généré côté client (UUIDv7) pour une réservation créée
+         * hors-ligne — la ligne locale optimiste et la ligne serveur
+         * doivent partager le même id (chantier 5, Lot 7, ADR-0050
+         * §2.7). `null` pour une création en ligne classique.
+         */
+        public ?string $id = null,
+        /**
+         * État initial — `DRAFT` par défaut (parcours en ligne). Une
+         * remontée hors-ligne peut avoir déjà atteint un état plus
+         * avancé (ex. `CONFIRMED`) avant la première synchronisation.
+         */
+        public ?ReservationStatus $status = null,
     ) {}
 
     public static function fromRequest(CreateReservationRequest $request): self
@@ -73,6 +87,7 @@ final readonly class CreateReservationInput
             terminal_id: $request->validated('terminal_id'),
             idempotency_key: $request->validated('idempotency_key'),
             lamport_seq: (int) $request->validated('lamport_seq', 0),
+            id: $request->validated('id'),
         );
     }
 }

@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Room\Models;
 
 use App\Domain\Room\Exceptions\RoomNotAssignableException;
-use App\Domain\Room\Models\SmokingPolicy;
-use App\Domain\Room\Models\ViewType;
+use App\Domain\Room\Exceptions\RoomNotSellableException;
 use App\Domain\RoomCategory\Models\RoomCategory;
-use App\Domain\Room\Models\RoomStatusHistory;
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Ids\UuidV7;
 use App\Support\Tenancy\BelongsToTenant;
@@ -18,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * A physical room / accommodation unit within an establishment.
@@ -38,15 +37,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $bed_type
  * @property string $status
  * @property string|null $blocked_reason
- * @property \Illuminate\Support\Carbon|null $blocked_until
+ * @property Carbon|null $blocked_until
  * @property string|null $notes
  * @property bool $created_offline
  * @property string|null $terminal_id
- * @property \Illuminate\Support\Carbon|null $synced_at
+ * @property Carbon|null $synced_at
  * @property int $lamport_seq
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
- * @property \Illuminate\Support\Carbon|null $deleted_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  * @property bool $is_pmr_accessible
  * @property bool $is_hearing_impaired_friendly
  * @property bool $is_visual_impaired_friendly
@@ -58,12 +57,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $floor_plan_x
  * @property int|null $floor_plan_y
  * @property string $floor_plan_rotation
- * @property \Illuminate\Support\Carbon|null $last_housekeeping_at
+ * @property Carbon|null $last_housekeeping_at
  * @property int $housekeeping_minutes_required
  * @property bool $vip_only
  * @property int $open_maintenance_tickets
  * @property string $lifetime_revenue
- * @property \Illuminate\Support\Carbon|null $expected_return_at
+ * @property Carbon|null $expected_return_at
  */
 class Room extends Model
 {
@@ -141,6 +140,7 @@ class Room extends Model
 
     // Default status for new rooms
     public const DEFAULT_STATUS = RoomStatus::VACANT_CLEAN;
+
     public const DEFAULT_BED_TYPE = RoomBedType::DOUBLE;
 
     /**
@@ -157,6 +157,31 @@ class Room extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(RoomCategory::class, 'room_category_id');
+    }
+
+    /**
+     * Phase 1 — Médias polymorphiques attachés à cette chambre.
+     * La galerie vit dans `media_attachments` (polymorphe) avec
+     * `subject_type = Room::class`. Filtrer par `kind` :
+     *  - `kind = "photo"` : galerie de présentation
+     *  - `kind = "plan"`  : plan d'étage cliquable (M2-19)
+     *  - `kind = "evidence"` : photos d'incident/maintenance (M16)
+     */
+    public function media(): \Illuminate\Database\Eloquent\Relations\MorphMany
+    {
+        return $this->morphMany(
+            \App\Domain\Media\Models\MediaAttachment::class,
+            'subject',
+        );
+    }
+
+    /**
+     * Phase 3 — Équipement réel de la chambre (distinct de
+     * `RoomCategory.equipment` qui est l'équipement type).
+     */
+    public function roomEquipment(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(\App\Domain\RoomEquipment\Models\RoomEquipment::class, 'room_id');
     }
 
     /**
@@ -204,6 +229,65 @@ class Room extends Model
     }
 
     /**
+     * M3-É1 — Une chambre **sans catégorie** est invendable sans
+     * signalement explicite. La règle métier M3-3 (une chambre
+     * appartient à une seule catégorie à un instant donné) est
+     * relâchée par le code (le FK est nullable) pour permettre la
+     * création de la chambre avant la catégorie — mais la vente
+     * doit être refusée tant que la catégorie n'est pas posée.
+     *
+     * Sémantique : `isSellable = isAssignable AND hasCategory`.
+     */
+    public function isSellable(): bool
+    {
+        return $this->status->isAssignable() && $this->room_category_id !== null;
+    }
+
+    /**
+     * M3-É1 — helper. La chambre n'a pas de catégorie assignée.
+     * Cas typique : chambre fraîchement créée en attendant que la
+     * catégorie M3 soit configurée.
+     */
+    public function isWithoutCategory(): bool
+    {
+        return $this->room_category_id === null;
+    }
+
+    /**
+     * M2-É5 — Indisponibilité **temporaire** : la chambre reste
+     * comptée dans le parc vendable mais n'est pas attribuable
+     * maintenant. Pannes courtes, maintenance légère, blocage
+     * commercial, etc. Cas typique : `OUT_OF_SERVICE`.
+     *
+     * Distinction sémantique avec `isPermanentlyUnavailable()`
+     * (cf. ADR-0046 §3.3 — distinction documentée en M2-9) :
+     * une chambre temporairement indisponible **espère** revenir ;
+     * une chambre définitivement indisponible ne l'espère plus.
+     * Impact BI : la première reste dans le calcul du taux
+     * d'occupation et du RevPAR (parfois au dénominateur avec un
+     * flag, parfois hors selon la convention de l'établissement) ;
+     * la seconde en sort.
+     */
+    public function isTemporarilyUnavailable(): bool
+    {
+        return $this->status === RoomStatus::OUT_OF_SERVICE
+            || $this->status === RoomStatus::BLOCKED;
+    }
+
+    /**
+     * M2-É5 — Indisponibilité **permanente** : la chambre est
+     * retirée de l'inventaire vendable et ne sera plus jamais
+     * attribuée. Cas typique : `OUT_OF_ORDER` (travaux de
+     * longue durée, désaffectation). Le `expected_return_at`
+     * n'est pas attendu — la chambre n'est pas « en attente de
+     * retour », elle est sortie de l'inventaire.
+     */
+    public function isPermanentlyUnavailable(): bool
+    {
+        return $this->status === RoomStatus::OUT_OF_ORDER;
+    }
+
+    /**
      * Vol.1 §Module 2 Règle de gestion:
      *   "Une chambre en statut 'Sale' ou 'En maintenance' ne peut
      *    pas être attribuée à une nouvelle réservation."
@@ -215,6 +299,7 @@ class Room extends Model
         if (! $this->status->isAssignable()) {
             throw new RoomNotAssignableException($this, $this->status);
         }
+
         return $this;
     }
 
@@ -225,6 +310,26 @@ class Room extends Model
     public function isAssignable(): bool
     {
         return $this->status->isAssignable();
+    }
+
+    /**
+     * M3-É1 — variante stricte de `assertAssignable` : la chambre
+     * doit être à la fois attribuable **et** avoir une catégorie
+     * M3 assignée. À utiliser dans le moteur de réservation
+     * (M9) et la distribution (M10) — toute chambre sans
+     * catégorie est exclue du stock vendable, sans exception.
+     */
+    public function assertSellable(): self
+    {
+        if (! $this->isSellable()) {
+            throw new RoomNotSellableException(
+                $this,
+                $this->status,
+                $this->isWithoutCategory(),
+            );
+        }
+
+        return $this;
     }
 
     /**
@@ -256,7 +361,7 @@ class Room extends Model
      * Apply LWW merge: return true if incoming data is newer.
      * Uses lamport_seq as the tie-breaker; server timestamp as secondary.
      *
-     * @param array{lamport_seq: int, updated_at: string} $incoming
+     * @param  array{lamport_seq: int, updated_at: string}  $incoming
      */
     public function isNewerThan(array $incoming): bool
     {
@@ -271,4 +376,3 @@ class Room extends Model
         return false;
     }
 }
-

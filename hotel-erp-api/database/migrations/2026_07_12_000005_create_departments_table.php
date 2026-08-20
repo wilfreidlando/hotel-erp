@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Schema;
  * to scope user permissions and to filter which terminals see which
  * operational data.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('departments', function (Blueprint $table) {
@@ -33,7 +33,7 @@ return new class extends Migration {
             $table->index(['establishment_id', 'is_operational']);
         });
 
-        DB::statement("ALTER TABLE departments REPLICA IDENTITY FULL");
+        DB::statement('ALTER TABLE departments REPLICA IDENTITY FULL');
 
         DB::statement('ALTER TABLE departments ENABLE ROW LEVEL SECURITY');
         DB::statement('ALTER TABLE departments FORCE ROW LEVEL SECURITY');

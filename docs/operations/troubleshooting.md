@@ -23,7 +23,7 @@ socket `/run/php-fpm.sock` quand les fichiers sont cross-filesystem).
 
 **Solution** (déjà appliquée dans `docker-compose.local.yml`) :
 ```yaml
-cpf_local_api:
+hotel-erp-local-api:
   command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
 ```
 
@@ -91,17 +91,17 @@ interfaces changent.
 ### nginx retourne 502 Bad Gateway
 
 ```bash
-docker logs cpf_local_api
+docker logs hotel-erp-local-api
 # Cherche "Connection refused" ou "upstream timeout"
 ```
 
-Le conteneur `cpf_local_api` n'est pas healthy ou n'écoute pas sur :8000.
+Le conteneur `hotel-erp-local-api` n'est pas healthy ou n'écoute pas sur :8000.
 Avec `php artisan serve`, l'app démarre en ~1-2s. Vérifier que le
 healthcheck ne se déclenche pas trop tôt (`start_period: 30s`).
 
 ### nginx retourne 404 sur tout (API et web)
 
-**Cause** : `cpf_local_nginx` est désactivé (`restart: "no"`,
+**Cause** : `hotel-erp-local-nginx` est désactivé (`restart: "no"`,
 `profiles: ["no-nginx"]`). L'API sert directement sur :8000 via
 `php artisan serve`. Le web Next.js sert sur :3000.
 
@@ -149,10 +149,12 @@ la connexion échoue.
 **Cause** : `app_user` n'a pas les permissions nécessaires, OU les RLS
 policies ne sont pas appliquées correctement.
 
-**Diagnostic** :
+**Diagnostic** (local — en dev/staging/prod, remplacer par `docker compose
+-f docker-compose.deploy.yml --env-file hotel-erp-api/.env -p
+hotel-erp-<env> exec postgres ...`) :
 ```bash
-docker compose exec cpf_postgres psql -U postgres -d hotel_erp -c "\du app_user"
-docker compose exec cpf_postgres psql -U postgres -d hotel_erp -c "\d tablename"
+docker compose -f docker-compose.local.yml exec hotel-erp-local-postgres psql -U postgres -d hotel_erp -c "\du app_user"
+docker compose -f docker-compose.local.yml exec hotel-erp-local-postgres psql -U postgres -d hotel_erp -c "\d tablename"
 ```
 
 ### Le slot de réplication PowerSync n'est pas créé
@@ -204,7 +206,7 @@ et `hotel-erp-images` respectivement.
 
 **Diagnostic** :
 ```bash
-docker compose exec cpf_local_minio mc anonymous get local/hotel-erp-documents
+docker compose exec hotel-erp-local-minio mc anonymous get local/hotel-erp-documents
 ```
 
 ### "NoSuchBucket" sur upload
@@ -227,24 +229,24 @@ docker compose up -d
 docker compose -f docker-compose.local.yml logs -f
 
 # Un service spécifique
-docker compose -f docker-compose.local.yml logs -f cpf_local_api
+docker compose -f docker-compose.local.yml logs -f hotel-erp-local-api
 
 # Avec timestamp
-docker compose -f docker-compose.local.yml logs -f --tail=100 -t cpf_local_api
+docker compose -f docker-compose.local.yml logs -f --tail=100 -t hotel-erp-local-api
 ```
 
 ### Comment entrer dans un conteneur
 
 ```bash
-docker compose -f docker-compose.local.yml exec cpf_local_api sh
+docker compose -f docker-compose.local.yml exec hotel-erp-local-api sh
 # ou
-docker compose -f docker-compose.local.yml exec cpf_local_api bash
+docker compose -f docker-compose.local.yml exec hotel-erp-local-api bash
 ```
 
 ### Comment inspecter Laravel depuis l'intérieur
 
 ```bash
-docker compose exec cpf_local_api php artisan tinker
+docker compose exec hotel-erp-local-api php artisan tinker
 # Puis :
 \DB::table('users')->count();
 \Cache::get('key');
@@ -285,11 +287,11 @@ docker image rm -f hotel-erp/api:local hotel-erp/web:local
 docker system prune -f
 
 # 5. Relancer
-docker compose -f docker-compose.local.yml up -d --wait
+docker compose -f docker-compose.local.yml --env-file .env.local up -d --wait
 
 # 6. Migrations + seeders
-docker compose -f docker-compose.local.yml exec cpf_local_api php artisan migrate --force
-docker compose -f docker-compose.local.yml exec cpf_local_api php artisan db:seed --force
+docker compose -f docker-compose.local.yml exec hotel-erp-local-api php artisan migrate --force
+docker compose -f docker-compose.local.yml exec hotel-erp-local-api php artisan db:seed --force
 ```
 
 ## Voir aussi

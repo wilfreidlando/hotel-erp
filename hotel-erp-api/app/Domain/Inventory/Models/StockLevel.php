@@ -40,7 +40,7 @@ class StockLevel extends Model
     protected $table = 'stock_levels';
 
     protected $fillable = [
-        'establishment_id', 'stock_item_id', 'warehouse_id',
+        'id', 'establishment_id', 'stock_item_id', 'warehouse_id',
         'quantity_on_hand', 'quantity_reserved', 'average_cost',
         'last_movement_at', 'last_counted_at',
     ];

@@ -1,28 +1,39 @@
 # =============================================================================
-# Hotel ERP API — Standalone stack (production-ready)
+# Hotel ERP API — Standalone stack (dev / staging / prod)
 # =============================================================================
 # Ce compose est AUTONOME : il peut être déployé sur un serveur API dédié
 # sans avoir besoin du projet web. Le frontend (hotel-erp-web) consomme
-# l'API via une URL externe — il n'est PAS dans ce compose.
+# l'API via une URL externe — il n'est PAS dans ce compose. Il peut aussi
+# être combiné au projet web via `docker-compose.deploy.yml` (racine, voir
+# ADR-0047) pour un déploiement conjoint sur un même hôte (dev, staging).
+#
+# Aucun `container_name:` : les environnements se distinguent par le nom
+# de PROJET Compose (`-p hotel-erp-<env>`), jamais par un nom de service ou
+# de conteneur codé en dur — ce qui permet à dev et staging de cohabiter
+# sur le même VPS (D-063) sans collision.
 #
 # Architecture :
 #   - postgres     : source de vérité (RLS + logical replication)
 #   - redis        : cache + queues + Lamport clock
-#   - api-fpm      : PHP-FPM (HTTP Laravel)
-#   - api-nginx    : reverse proxy FastCGI vers api-fpm
-#   - api-reverb   : WebSocket broadcaster (Laravel Reverb)
+#   - api-fpm      : PHP-FPM (HTTP Laravel) — réseau interne uniquement
+#   - api-nginx    : reverse proxy FastCGI vers api-fpm — exposé via nginx-proxy
+#   - api-reverb   : WebSocket broadcaster (Laravel Reverb) — exposé via nginx-proxy
 #   - api-scheduler: cron-like (schedule:run toutes les minutes)
 #   - api-worker   : queue worker (optionnel — peut être scale-out)
 #
-# Usage :
-#   cp .env.prod.example .env && edit .env
-#   docker compose up -d --wait
-#   docker compose ps              # vérifier "healthy"
-#   ./scripts/ops/migrate.sh       # migrer la DB
-#   ./scripts/ops/post-deploy.sh   # cache Laravel
+# Usage (voir docs/operations/docker.md) :
+#   cp .env.<env>.example .env && edit .env
+#   docker compose -p hotel-erp-<env> --env-file .env up -d --wait
+#   docker compose -p hotel-erp-<env> ps           # vérifier "healthy"
+#   make migrate ENV=<env>
 #
-# Reverse proxy externe (nginx-proxy, Traefik, Caddy, etc.) doit pointer
-# vers les aliases ci-dessous. Aucun port n'est publié sur le host.
+# Reverse proxy : `nginx-proxy` (+ compagnon Let's Encrypt), déjà en
+# exploitation sur le VPS, réseau externe partagé entre TOUTES les
+# applications qui y tournent (jamais namespacé par environnement,
+# contrairement à `${DOCKER_NETWORK}` ci-dessous). Seuls api-nginx et
+# api-reverb y sont attachés (via VIRTUAL_HOST/LETSENCRYPT_HOST portés par
+# `.env`) — postgres/redis/worker/scheduler restent strictement internes.
+# Aucun port n'est publié sur le host.
 # =============================================================================
 
 services:
@@ -34,7 +45,6 @@ services:
       dockerfile: hotel-erp-api/Dockerfile
       target: app
     image: hotel-erp/api:latest
-    container_name: hotel-erp-api-fpm
     restart: unless-stopped
     env_file: .env
     expose: ["9000"]
@@ -63,13 +73,17 @@ services:
       hotel-erp-net:
         aliases: [api, laravel, backend, hotel-erp-api]
 
-  # ── Nginx (FastCGI → api-fpm) ────────────────────────────────────
+  # ── Nginx (FastCGI → api-fpm) — exposé au reverse proxy externe ───
   api-nginx:
     image: nginx:alpine
-    container_name: hotel-erp-api-nginx
     restart: unless-stopped
     volumes:
-      - ./docker/nginx/prod:/etc/nginx/conf.d:ro
+      # docker/nginx/api/ (renommé depuis prod/ le 18 août 2026) — cette
+      # config est PARTAGÉE par dev/staging/prod (ADR-0047, un seul
+      # topologie pour les trois). docker/nginx/dev/ a été supprimé :
+      # rien ne le montait, le nginx du dev local est désactivé
+      # (php artisan serve sert directement — voir docker-compose.local.yml).
+      - ./docker/nginx/api:/etc/nginx/conf.d:ro
       - .:/var/www:ro
       - api-storage:/var/www/storage/app
     depends_on:
@@ -86,14 +100,22 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+    # VIRTUAL_HOST/LETSENCRYPT_HOST : consommés par le reverse proxy
+    # `nginx-proxy` externe (déjà en exploitation sur le VPS) — découverte
+    # et TLS automatiques, aucun certificat géré à la main (ADR-0047 §3.4).
+    environment:
+      VIRTUAL_HOST: "${API_VIRTUAL_HOST}"
+      VIRTUAL_PORT: "8080"
+      LETSENCRYPT_HOST: "${API_VIRTUAL_HOST}"
+      LETSENCRYPT_EMAIL: "${LETSENCRYPT_EMAIL}"
     networks:
       hotel-erp-net:
         aliases: [api-nginx]
+      nginx-proxy:
 
   # ── Queue Worker ─────────────────────────────────────────────────
   api-worker:
     image: hotel-erp/api:latest
-    container_name: hotel-erp-api-worker
     restart: unless-stopped
     env_file: .env
     command:
@@ -123,7 +145,6 @@ services:
   # ── Scheduler ────────────────────────────────────────────────────
   api-scheduler:
     image: hotel-erp/api:latest
-    container_name: hotel-erp-api-scheduler
     restart: unless-stopped
     env_file: .env
     command: ["sh", "-c", "while true; do php artisan schedule:run --no-interaction; sleep 60; done"]
@@ -142,10 +163,9 @@ services:
       hotel-erp-net:
         aliases: [api-scheduler]
 
-  # ── Reverb WebSocket ─────────────────────────────────────────────
+  # ── Reverb WebSocket — exposé au reverse proxy externe ────────────
   api-reverb:
     image: hotel-erp/api:latest
-    container_name: hotel-erp-api-reverb
     restart: unless-stopped
     env_file: .env
     command:
@@ -171,16 +191,82 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+    # nginx-proxy gère nativement le WebSocket (en-tête Upgrade) — pas de
+    # configuration supplémentaire côté proxy nécessaire.
+    environment:
+      VIRTUAL_HOST: "${REVERB_VIRTUAL_HOST}"
+      VIRTUAL_PORT: "8080"
+      LETSENCRYPT_HOST: "${REVERB_VIRTUAL_HOST}"
+      LETSENCRYPT_EMAIL: "${LETSENCRYPT_EMAIL}"
     networks:
       hotel-erp-net:
         aliases: [reverb, ws, api-reverb]
+      nginx-proxy:
 
   # ── PostgreSQL 16 ───────────────────────────────────────────────
   postgres:
     image: postgres:16-alpine
-    container_name: hotel-erp-postgres
     restart: unless-stopped
     env_file: .env
+    # `docker/postgres/conf/postgresql.conf` monté ci-dessous n'est PAS
+    # chargé automatiquement par l'image officielle (elle ne source pas
+    # conf.d/*.conf comme le paquet Debian le ferait) — bug trouvé le
+    # 18 août 2026 : wal_level restait "replica" malgré le fichier,
+    # empêchant PowerSync (réplication logique) de fonctionner. Les mêmes
+    # valeurs sont donc réappliquées explicitement via `-c`, en gardant le
+    # fichier comme référence lisible pour ne pas perdre la synchronisation
+    # entre les deux si l'un est modifié sans l'autre.
+    command:
+      - "-c"
+      - "listen_addresses=*"
+      - "-c"
+      - "max_connections=200"
+      - "-c"
+      - "superuser_reserved_connections=5"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "effective_cache_size=768MB"
+      - "-c"
+      - "work_mem=16MB"
+      - "-c"
+      - "maintenance_work_mem=128MB"
+      - "-c"
+      - "wal_level=logical"
+      - "-c"
+      - "max_wal_senders=10"
+      - "-c"
+      - "max_replication_slots=10"
+      - "-c"
+      - "wal_keep_size=1GB"
+      - "-c"
+      - "autovacuum=on"
+      - "-c"
+      - "autovacuum_naptime=30s"
+      - "-c"
+      - "autovacuum_vacuum_scale_factor=0.05"
+      - "-c"
+      - "autovacuum_analyze_scale_factor=0.025"
+      - "-c"
+      - "row_security=on"
+      - "-c"
+      - "log_min_duration_statement=500ms"
+      - "-c"
+      - "log_line_prefix=%t [%p]: db=%d,user=%u,app=%a "
+      - "-c"
+      - "log_lock_waits=on"
+      - "-c"
+      - "log_temp_files=10MB"
+      - "-c"
+      - "lc_messages=en_US.utf8"
+      - "-c"
+      - "lc_monetary=en_US.utf8"
+      - "-c"
+      - "lc_numeric=en_US.utf8"
+      - "-c"
+      - "lc_time=en_US.utf8"
+      - "-c"
+      - "timezone=UTC"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./docker/postgres/conf:/etc/postgresql/conf.d:ro
@@ -203,7 +289,6 @@ services:
   # ── Redis 7 ──────────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
-    container_name: hotel-erp-redis
     restart: unless-stopped
     command:
       - "redis-server"
@@ -230,13 +315,102 @@ services:
       hotel-erp-net:
         aliases: [redis, cache, hotel-erp-redis]
 
+  # ── PowerSync — synchronisation hors-ligne (profil "sync", opt-in) ──
+  # ADR-0017 / ADR-0048. Câblé mais non démarré par défaut : `make up`
+  # ne le lance jamais seul, `make sync-up ENV=<env>` explicitement.
+  # Postgres doit tourner avec wal_level=logical (déjà posé sur le
+  # service `postgres` ci-dessus) et le rôle `powersync` + la
+  # publication `powersync` doivent exister (docker/postgres/init/
+  # 01-create-roles.sql).
+  mongo:
+    image: mongo:7.0
+    command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
+    restart: unless-stopped
+    profiles: ["sync"]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      hotel-erp-net:
+        aliases: [mongo]
+
+  # Initialise le replica set (requis par PowerSync — MongoDB en mode
+  # standalone ne supporte pas les change streams). Tourne une fois,
+  # se termine, redémarre sans effet si le replica set existe déjà.
+  mongo-rs-init:
+    image: mongo:7.0
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: on-failure
+    profiles: ["sync"]
+    entrypoint:
+      - bash
+      - -c
+      - 'mongosh --host mongo:27017 --eval ''try{rs.status().ok && quit(0)} catch {} rs.initiate({_id: "rs0", version: 1, members: [{ _id: 0, host: "mongo:27017" }]})'''
+    networks:
+      - hotel-erp-net
+
+  powersync:
+    image: journeyapps/powersync-service:latest
+    command: ["start", "-r", "unified"]
+    restart: unless-stopped
+    profiles: ["sync"]
+    env_file: .env
+    volumes:
+      - ./docker/powersync:/config:ro
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+      NODE_OPTIONS: --max-old-space-size=1000
+      # Exposé publiquement via nginx-proxy (ADR-0047 §3.4) — un
+      # terminal doit atteindre PowerSync depuis l'extérieur du VPS.
+      VIRTUAL_HOST: "${POWERSYNC_VIRTUAL_HOST}"
+      VIRTUAL_PORT: "${PS_PORT}"
+      LETSENCRYPT_HOST: "${POWERSYNC_VIRTUAL_HOST}"
+      LETSENCRYPT_EMAIL: "${LETSENCRYPT_EMAIL}"
+    depends_on:
+      mongo-rs-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:' + process.env.PS_PORT + '/probes/liveness').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      hotel-erp-net:
+        aliases: [powersync]
+      nginx-proxy:
+
 volumes:
   api-storage:
+  mongo-data:
   api-bootstrap-cache:
   postgres-data:
   redis-data:
 
 networks:
+  # Réseau interne au projet — nom DISTINCT par environnement (D-063),
+  # ex. hotel-erp-dev-net / hotel-erp-staging-net / hotel-erp-prod-net.
+  # Provisionné une fois par : docker network create "${DOCKER_NETWORK}"
   hotel-erp-net:
-    name: ${DOCKER_NETWORK:-hotel-erp-net}
+    name: ${DOCKER_NETWORK:?DOCKER_NETWORK doit être défini dans .env, distinct par environnement}
+    external: true
+  # Réseau du reverse proxy externe `nginx-proxy` — GLOBAL au VPS, partagé
+  # par toutes les applications qui y tournent. Jamais namespacé par
+  # environnement, contrairement à hotel-erp-net ci-dessus (ADR-0047 §3.4).
+  nginx-proxy:
+    name: ${NGINX_PROXY_NETWORK:-nginx-proxy}
     external: true

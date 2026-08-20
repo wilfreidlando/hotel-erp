@@ -13,51 +13,82 @@ use App\Domain\Support\BaseAction;
 use Illuminate\Validation\ValidationException;
 
 /**
- * ADR-0032 — Retire des permissions d'un rôle (D-021 §3).
+ * ADR-0032 + ADR-0037 — Compose librement les permissions d'un rôle
+ * personnalisé (D-046 : ajout ET retrait, aux trois périmètres).
  *
- * N'EST JAMAIS utilisé pour ajouter des permissions — le client ne
- * peut qu'affiner par retrait (règle A6, D-021).
- *
- * Valide que :
- *   - Le rôle existe et est dans le périmètre du caller.
- *   - Toutes les permissions existent et sont dans le scope du rôle.
+ * Garde-fous :
+ *   - Seul un rôle **personnalisé** (`is_custom = true`) du
+ *     périmètre et du propriétaire (groupe/établissement/plateforme)
+ *     de l'appelant peut être modifié. Un rôle catalogue
+ *     (`is_custom = false`) n'est **jamais** trouvé par cette
+ *     action — corrige un défaut antérieur où la requête matchait
+ *     aussi le rôle catalogue partagé (owner NULL), permettant à un
+ *     établissement de muter silencieusement la définition globale
+ *     d'un rôle vue par tous les autres établissements.
+ *   - Toute permission ajoutée ou retirée doit appartenir au
+ *     périmètre exact du rôle — jamais une permission d'un autre
+ *     périmètre (cloisonnement structurel, ADR-0037 §4).
  */
 final class UpdateRolePermissionsAction extends BaseAction
 {
     public function execute(UpdateRolePermissionsInput $input): Role
     {
         return $this->transaction(function () use ($input): Role {
-            $role = $this->findRole($input->role_id, $input->owner_establishment_id);
+            $role = $this->findRole($input->scope, $input->role_id, $input->owner_id);
             if ($role === null) {
                 throw ValidationException::withMessages([
-                    'id' => 'Rôle introuvable dans ce périmètre.',
+                    'id' => 'Rôle introuvable dans ce périmètre, ou rôle catalogue (non modifiable directement).',
                 ]);
             }
 
-            if ($input->remove === []) {
+            if ($input->add === [] && $input->remove === []) {
                 throw ValidationException::withMessages([
-                    'remove' => 'Aucun retrait à effectuer.',
+                    'add' => 'Aucune modification à effectuer.',
                 ]);
             }
 
-            $permissionIds = Permission::query()
-                ->whereIn('slug', $input->remove)
-                ->where('scope', RoleScope::ESTABLISHMENT->value)
-                ->pluck('id')
-                ->all();
+            $added = [];
+            if ($input->add !== []) {
+                $addIds = Permission::query()
+                    ->whereIn('slug', $input->add)
+                    ->where('scope', $input->scope->value)
+                    ->pluck('id')
+                    ->all();
 
-            if (count($permissionIds) !== count($input->remove)) {
-                throw ValidationException::withMessages([
-                    'remove' => 'Une ou plusieurs permissions sont inconnues ou hors scope.',
-                ]);
+                if (count($addIds) !== count($input->add)) {
+                    throw ValidationException::withMessages([
+                        'add' => 'Une ou plusieurs permissions sont inconnues ou hors du périmètre de ce rôle.',
+                    ]);
+                }
+
+                $role->permissions()->syncWithoutDetaching(
+                    array_fill_keys($addIds, ['granted_at' => now()]),
+                );
+                $added = $input->add;
             }
 
-            $role->permissions()->detach($permissionIds);
+            $removed = [];
+            if ($input->remove !== []) {
+                $removeIds = Permission::query()
+                    ->whereIn('slug', $input->remove)
+                    ->where('scope', $input->scope->value)
+                    ->pluck('id')
+                    ->all();
+
+                if (count($removeIds) !== count($input->remove)) {
+                    throw ValidationException::withMessages([
+                        'remove' => 'Une ou plusieurs permissions sont inconnues ou hors du périmètre de ce rôle.',
+                    ]);
+                }
+
+                $role->permissions()->detach($removeIds);
+                $removed = $input->remove;
+            }
 
             $this->emit(new RolePermissionsUpdated(
                 role: $role->fresh(),
-                added: [],
-                removed: $input->remove,
+                added: $added,
+                removed: $removed,
                 actor_id: $input->actor_id,
             ));
 
@@ -66,19 +97,22 @@ final class UpdateRolePermissionsAction extends BaseAction
     }
 
     /**
-     * Le rôle doit être soit catalogue établissement (is_custom = false),
-     * soit custom de l'établissement courant.
+     * Un rôle **personnalisé uniquement** (`is_custom = true`), du
+     * périmètre et du propriétaire de l'appelant. Les rôles
+     * catalogue ne sont jamais trouvés ici — ils ne se modifient
+     * pas directement (créer une copie personnalisée à la place).
      */
-    private function findRole(string $roleId, string $establishmentId): ?Role
+    private function findRole(RoleScope $scope, string $roleId, ?string $ownerId): ?Role
     {
-        return Role::query()
+        $query = Role::query()
             ->where('id', $roleId)
-            ->where('scope', RoleScope::ESTABLISHMENT->value)
-            ->where(function ($q) use ($establishmentId) {
-                $q->where(function ($q2) {
-                    $q2->where('is_custom', false)->whereNull('owner_establishment_id');
-                })->orWhere('owner_establishment_id', $establishmentId);
-            })
-            ->first();
+            ->where('scope', $scope->value)
+            ->where('is_custom', true);
+
+        return match ($scope) {
+            RoleScope::GROUP => $query->where('owner_group_id', $ownerId)->first(),
+            RoleScope::ESTABLISHMENT => $query->where('owner_establishment_id', $ownerId)->first(),
+            RoleScope::PLATFORM => $query->whereNull('owner_group_id')->whereNull('owner_establishment_id')->first(),
+        };
     }
 }

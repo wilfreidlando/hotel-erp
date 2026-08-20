@@ -13,8 +13,8 @@ use App\Domain\Inventory\Exceptions\InsufficientStockException;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockLevel;
 use App\Domain\Inventory\Models\StockMovement;
-use App\Domain\Inventory\Services\LamportCounter;
 use App\Domain\Support\BaseAction;
+use App\Support\Lamport\LamportClock;
 use App\Support\Ids\UuidV7;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -35,8 +35,16 @@ use RuntimeException;
  */
 final class RecordStockMovementAction extends BaseAction
 {
+    /**
+     * Chantier 5, Lot 6 (D-065) — migré de `LamportCounter`
+     * (`app/Domain/Inventory/Services/LamportCounter.php`, retirée)
+     * vers le service unifié `LamportClock` (Redis + repli Postgres,
+     * déjà utilisé par Chambres/Réservations/Maintenance). Le scope
+     * `'inventory_stock_movements'` est conservé pour ne jamais
+     * collisionner avec la séquence des réservations.
+     */
     public function __construct(
-        private readonly LamportCounter $lamport,
+        private readonly LamportClock $lamport,
     ) {}
 
     public function execute(RecordStockMovementInput $input): StockMovement
@@ -104,7 +112,7 @@ final class RecordStockMovementAction extends BaseAction
             //    caller cannot supply a seq.
             $lamportSeq = $input->lamport_seq > 0
                 ? $input->lamport_seq
-                : $this->lamport->next($input->establishment_id);
+                : $this->lamport->next($input->establishment_id, 'inventory_stock_movements');
 
             // 5. Persist movement. If two concurrent transactions
             //    race past the SELECT check above, one will get a
@@ -113,7 +121,7 @@ final class RecordStockMovementAction extends BaseAction
             $movement = null;
             try {
                 $movement = StockMovement::create([
-                    'id' => UuidV7::generate(),
+                    'id' => $input->id ?? UuidV7::generate(),
                     'establishment_id' => $input->establishment_id,
                     'stock_item_id' => $input->stock_item_id,
                     'warehouse_id' => $input->warehouse_id,

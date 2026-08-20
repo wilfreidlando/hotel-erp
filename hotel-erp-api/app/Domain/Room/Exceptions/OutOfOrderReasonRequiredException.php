@@ -14,6 +14,4 @@ use RuntimeException;
  *   "Le passage au statut 'Hors service' nécessite un motif
  *    obligatoire et une date de retour prévisionnelle."
  */
-final class OutOfOrderReasonRequiredException extends RuntimeException
-{
-}
+final class OutOfOrderReasonRequiredException extends RuntimeException {}

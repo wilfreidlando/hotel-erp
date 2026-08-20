@@ -20,8 +20,8 @@ class StockWarehouseFactory extends Factory
     {
         return [
             'establishment_id' => Establishment::factory(),
-            'code' => 'WH-' . strtoupper(fake()->lexify('????')),
-            'name' => fake()->company() . ' Storage',
+            'code' => 'WH-'.strtoupper(fake()->lexify('????')),
+            'name' => fake()->company().' Storage',
             'kind' => fake()->randomElement(WarehouseKind::cases())->value,
             'address' => fake()->streetAddress(),
             'is_active' => true,

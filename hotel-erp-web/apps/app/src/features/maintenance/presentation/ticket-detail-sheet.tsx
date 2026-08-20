@@ -155,6 +155,13 @@ export function TicketDetailSheet({
     >
       <div className="flex flex-col gap-6 px-6 pb-10 pt-6">
         <section className="flex flex-wrap items-center gap-2">
+          {/* Chantier 16 — Vague 2 (M2-14 / M16-3) : badge
+              « Critique » en première position quand le ticket
+              bloque la chambre. Information essentielle pour le
+              réceptionniste qui hésite à attribuer la chambre. */}
+          {ticket.is_critical ? (
+            <Badge variant="danger">Critique — bloque la chambre</Badge>
+          ) : null}
           <Badge variant={STATUS_TONE[ticket.status]}>
             {TICKET_STATUS_LABELS[ticket.status]}
           </Badge>

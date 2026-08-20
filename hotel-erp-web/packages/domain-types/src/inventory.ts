@@ -183,6 +183,13 @@ export interface RecordStockMovementInput {
   stock_operation_id?: UUID;
   lot_reference?: string | null;
   expiry_date?: string | null;
+  /**
+   * Id généré côté client (UUIDv7) pour un mouvement enregistré
+   * hors-ligne — sert seulement à l'affichage local immédiat ;
+   * `stock_operation_id` reste la clé de dédoublonnage (chantier 5,
+   * Lot 6, ADR-0050 §2.7).
+   */
+  id?: UUID;
 }
 
 // ---- Transfers ---------------------------------------------------------

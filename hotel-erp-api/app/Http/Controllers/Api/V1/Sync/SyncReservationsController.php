@@ -7,21 +7,37 @@ namespace App\Http\Controllers\Api\V1\Sync;
 use App\Domain\Reservation\Actions\Inputs\SyncReservationInput;
 use App\Domain\Reservation\Actions\UpsertReservationAction;
 use App\Domain\Reservation\Exceptions\ReservationConflictException;
+use App\Domain\Reservation\Exceptions\ReservationUnavailableException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Reservation\ReservationResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * PowerSync offline sync endpoint for reservations.
  *
- * Idempotent upsert (per-row UUID + lamport_seq). Stale rows are
- * skipped silently (LWW); a {@see ReservationConflictException} on
- * the server side is converted into a per-row entry in the response
- * so the client knows which writes were rejected.
+ * Idempotent upsert (per-row UUID + lamport_seq). Le cas le plus
+ * difficile du chantier 5 (fiche M9 §Comportement hors-ligne) : une
+ * réservation créée hors-ligne consomme une ressource partagée — la
+ * catégorie a pu être entièrement vendue par un autre canal pendant
+ * la coupure. `UpsertReservationAction` revalide donc la disponibilité
+ * avant d'accepter toute création ou tout déplacement de séjour
+ * (M9-6/M9-7/M9-É8), en plus du conflit LWW déjà géré sur la ligne
+ * elle-même.
  *
- * POST /api/v1/sync/reservations
+ * Chantier 5, Lot 7 (ADR-0050 §2.3/§2.4) :
+ *   - Chaque ligne du lot apparaît exactement une fois, soit dans
+ *     `entities` (acceptée), soit dans `rejected` (avec `reason_code`
+ *     stable) — jamais absente des deux. Corrige la forme de réponse
+ *     `{synced, conflicts, reservations, conflict_details}`
+ *     d'origine, incompatible avec le contrat générique déjà posé
+ *     pour Chambres (Lot 2).
+ *   - Plus de transaction unique enveloppant tout le lot : chaque
+ *     Action se transactionne déjà elle-même
+ *     (`BaseAction::transaction()`) — une ligne poison ne doit
+ *     jamais faire échouer des lignes sans rapport entre elles.
+ *
+ * POST /api/v1/establishment/sync/reservations
  * Body: { reservations: [...], terminal_id: "..." }
  */
 final class SyncReservationsController extends Controller
@@ -64,30 +80,35 @@ final class SyncReservationsController extends Controller
         ]);
 
         $terminalId = $validated['terminal_id'] ?? null;
-        $synced = [];
-        $conflicts = [];
+        $entities = [];
+        $rejected = [];
 
-        DB::transaction(function () use ($validated, $terminalId, &$synced, &$conflicts): void {
-            foreach ($validated['reservations'] as $row) {
-                $input = SyncReservationInput::fromPayload($row, $terminalId);
-                try {
-                    $synced[] = $this->upsertAction->execute($input);
-                } catch (ReservationConflictException $e) {
-                    $conflicts[] = [
-                        'id' => $row['id'] ?? null,
-                        'incoming_lamport_seq' => $e->incomingLamportSeq,
-                        'server_lamport_seq' => $e->reservation->lamport_seq,
-                    ];
-                }
+        foreach ($validated['reservations'] as $row) {
+            $input = SyncReservationInput::fromPayload($row, $terminalId);
+            try {
+                $entities[] = $this->upsertAction->execute($input);
+            } catch (ReservationConflictException $e) {
+                $rejected[] = [
+                    'id' => $row['id'] ?? null,
+                    'reason_code' => 'LAMPORT_CONFLICT',
+                    'message' => 'Cette réservation a été modifiée depuis un autre poste ; votre saisie locale est plus ancienne.',
+                    'server_lamport_seq' => $e->reservation->lamport_seq,
+                ];
+            } catch (ReservationUnavailableException $e) {
+                $rejected[] = [
+                    'id' => $row['id'] ?? null,
+                    'reason_code' => 'BUSINESS_REJECTION',
+                    'message' => 'Plus aucune chambre disponible dans cette catégorie pour ce séjour.',
+                    'alternative' => null,
+                ];
             }
-        });
+        }
 
         return response()->json([
             'data' => [
-                'synced' => count($synced),
-                'conflicts' => count($conflicts),
-                'reservations' => ReservationResource::collection(collect($synced)),
-                'conflict_details' => $conflicts,
+                'synced' => count($entities),
+                'entities' => ReservationResource::collection(collect($entities)),
+                'rejected' => $rejected,
             ],
         ]);
     }

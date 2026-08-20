@@ -19,7 +19,7 @@ use App\Domain\Support\BaseAction;
 final class AttachEquipmentAction extends BaseAction
 {
     /**
-     * @param int[] $equipmentIds
+     * @param  int[]  $equipmentIds
      */
     public function execute(RoomCategory $category, array $equipmentIds): RoomCategory
     {

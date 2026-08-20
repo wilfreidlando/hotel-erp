@@ -84,6 +84,19 @@ return Application::configure(basePath: dirname(__DIR__))
     // l'unique source de vérité du routage événementiel.
     ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware): void {
+        // ADR-0047 — derrière le reverse proxy externe `nginx-proxy`,
+        // sans quoi le schème détecté, l'URL générée et l'IP client
+        // (audit, rate limiting) seraient faux. Sûr avec `*` ici car
+        // aucun port n'est publié sur l'hôte : seul `nginx-proxy` peut
+        // atteindre ce conteneur (cf. docs/operations/security.md).
+        $middleware->trustProxies(
+            at: '*',
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
         // CORS for the front-end at localhost:3000 (and 3001 when
         // Next.js falls back to the next free port). The api group
         // is prepended so HandleCors runs on every API request,
@@ -248,10 +261,22 @@ return Application::configure(basePath: dirname(__DIR__))
                 // Reservation
                 \App\Domain\Reservation\Exceptions\GuaranteeRequiredException::class => ErrorCode::GUARANTEE_REQUIRED,
                 \App\Domain\Reservation\Exceptions\InvalidReservationTransitionException::class => ErrorCode::INVALID_TRANSITION,
+                // Chantier 5, Lot 7 — `RESERVATION_UNAVAILABLE` (409)
+                // existe dans `ErrorCode` depuis l'introduction de
+                // `ReservationUnavailableException`, mais n'avait
+                // jamais été raccordée ici : la revalidation de
+                // disponibilité (M9-6/M9-7) et le rejet de transfert
+                // vers une chambre indisponible (`TransferRoomAction`)
+                // retombaient tous deux dans le 500 générique.
+                \App\Domain\Reservation\Exceptions\ReservationUnavailableException::class => ErrorCode::RESERVATION_UNAVAILABLE,
                 // POS
                 \App\Domain\Pos\Exceptions\InvalidLineTransitionException::class => ErrorCode::POS_LINE_INVALID_TRANSITION,
                 // Establishment (SA-É2 — validation/refus hors état pending_validation)
                 \App\Domain\Establishment\Exceptions\InvalidEstablishmentValidationStateException::class => ErrorCode::INVALID_TRANSITION,
+                // Chantier 16 — M1-7 (structure avant chambres)
+                \App\Domain\Room\Exceptions\RoomWithoutStructureException::class => ErrorCode::ROOM_WITHOUT_STRUCTURE,
+                // Chantier 16 — P1-6 (annulation + garantie obligatoires pour publier)
+                \App\Domain\Rate\Exceptions\RatePlanMissingPoliciesException::class => ErrorCode::RATE_PLAN_MISSING_POLICIES,
             ];
             foreach ($domainErrorMap as $exceptionClass => $errorCode) {
                 if ($e instanceof $exceptionClass) {

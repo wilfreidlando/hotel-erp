@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\Schema;
  * keep `is_platform_admin = false`. The pair is the source of truth
  * for vendor access control.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table): void {

@@ -4,7 +4,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Wrench } from "lucide-react";
+import { Wrench, AlertTriangle } from "lucide-react";
 import {
   Button,
   Input,
@@ -57,6 +57,7 @@ export function OpenTicketDialog({
   const { data: roomsResp } = useRoomList({ per_page: 100 });
   const rooms = roomsResp?.data ?? [];
   const open_ = useOpenMaintenanceTicket();
+  const toast = useToast();
 
   const {
     register,
@@ -72,6 +73,7 @@ export function OpenTicketDialog({
       title: "",
       description: "",
       priority: "NORMAL",
+      is_critical: false,
       category: "OTHER",
     },
     mode: "onChange",
@@ -82,18 +84,40 @@ export function OpenTicketDialog({
     if (defaultRoomId) setValue("room_id", defaultRoomId);
   }, [defaultRoomId, setValue]);
 
-  const onSubmit = handleSubmit(async (values) => {
-    if (!values.room_id) {
-      return;
+  // Chantier 16 — Vague 2 (M2-14) — edge case : si l'utilisateur ferme
+  // le dialogue via Échap, backdrop ou Annuler, l'état du
+  // formulaire doit être réinitialisé. Sans ce useEffect, ouvrir
+  // à nouveau le dialogue pré-cocherait la criticité — risque
+  // opérationnel : un opérateur ouvre par erreur avec une case
+  // critique pré-cochée.
+  React.useEffect(() => {
+    if (!open) {
+      reset();
     }
+  }, [open, reset]);
+
+  const onSubmit = handleSubmit(async (values) => {
+    // Chantier 16 — Vague 2 (M2-14) : le toast est `warning`
+    // (et non `success`) si le ticket ouvert est critique, pour
+    // confirmer à l'opérateur que la chambre va être bloquée. C'est
+    // un acte opérationnel fort qui mérite un signal visuel différencié.
     await open_.mutateAsync({
       room_id: values.room_id,
       title: values.title,
       description: values.description,
       priority: values.priority,
+      is_critical: values.is_critical,
+      expected_return_date: values.is_critical ? values.expected_return_date : null,
       category: values.category,
       assigned_to_user_id: null,
     });
+    if (values.is_critical) {
+      toast.warning(
+        `Ticket critique ouvert. La chambre est bloquée à la vente.`,
+      );
+    } else {
+      toast.success(`Ticket ouvert : ${values.title}`);
+    }
     reset();
     onClose();
   });
@@ -226,6 +250,76 @@ export function OpenTicketDialog({
               </Select>
             </label>
           </div>
+
+          {/* Chantier 16 — Vague 2 (M16-3 / M2-14) : case à cocher
+              « criticité » — bloque la chambre à la vente jusqu'à
+              résolution. À cocher pour les pannes sécurité / hygiène
+              (fuite, panne électrique majeure, dégât des eaux,
+              risque client). La priorité (URGENT, etc.) reste
+              distincte — une panne URGENT non-critique (ex. bruit)
+              ne bloque pas la chambre. */}
+            <label className="flex items-start gap-3 rounded-md border border-amber-300 bg-amber-50/40 p-3 cursor-pointer hover:bg-amber-50 transition-colors">
+              <input
+                type="checkbox"
+                {...register("is_critical")}
+                className="mt-0.5 h-4 w-4 rounded border-ink-300 text-ruby-600 focus:ring-ruby-500 focus:ring-offset-amber-50"
+                data-testid="is-critical-checkbox"
+                disabled={isSubmitting}
+              />
+            <div className="flex-1 min-w-0">
+              <div className="text-label font-medium text-ink-900">
+                Panne critique — bloque la chambre à la vente
+              </div>
+              <p className="text-mention text-ink-600 mt-0.5">
+                Cochez pour les situations où la chambre ne doit plus
+                être attribuée : sécurité, hygiène, dégât des eaux
+                non confiné, panne électrique majeure. La chambre
+                reste bloquée tant que le ticket n'est pas clos.
+              </p>
+            </div>
+          </label>
+
+          {/* Chantier 16 — Vague 2 (M2-14) : encart dynamique qui
+              n'apparaît QUE quand la case est cochée. C'est un
+              engagement ferme — l'opérateur doit voir « cette
+              action bloquera la chambre » au moment où il coche,
+              pas avant. Encart rouge pour signaler le coût
+              opérationnel (sans abuser du rouge — c'est le seul
+              endroit pertinent). */}
+          {watch("is_critical") ? (
+            <div
+              className="flex flex-col gap-3 rounded-md border border-ruby-200 bg-ruby-50 p-3"
+              role="alert"
+            >
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-ruby-600" />
+                <div className="text-sm text-ruby-800">
+                  Cette action bloquera la chambre à la vente jusqu'à
+                  clôture du ticket. Le réceptionniste ne pourra plus
+                  l'attribuer à une réservation.
+                </div>
+              </div>
+              <label className="block">
+                <span className="text-xs uppercase tracking-wider text-ruby-700">
+                  Date de retour prévisionnelle
+                </span>
+                <Input
+                  type="date"
+                  {...register("expected_return_date")}
+                  min={new Date().toISOString().slice(0, 10)}
+                  className={cn(
+                    "mt-1 w-full",
+                    errors.expected_return_date && "border-ruby-300",
+                  )}
+                />
+                {errors.expected_return_date && (
+                  <p className="mt-1 text-xs text-ruby-600">
+                    {errors.expected_return_date.message}
+                  </p>
+                )}
+              </label>
+            </div>
+          ) : null}
         </div>
 
         <footer className="flex items-center justify-end gap-2 border-t border-ink-100 pt-4">

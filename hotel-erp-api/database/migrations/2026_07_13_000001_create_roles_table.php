@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\Schema;
  * `user_roles`). This keeps the catalogue stable across tenants
  * while still enforcing per-establishment membership.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('roles', function (Blueprint $table) {

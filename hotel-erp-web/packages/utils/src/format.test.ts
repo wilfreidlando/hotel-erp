@@ -7,7 +7,6 @@ import {
   sleep,
   toIsoDate,
   truncate,
-  uuidv7,
 } from "./format";
 
 describe("formatDate", () => {
@@ -121,14 +120,3 @@ describe("sleep", () => {
   });
 });
 
-describe("uuidv7", () => {
-  it("returns a valid UUID-shaped string", () => {
-    const id = uuidv7();
-    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-  });
-
-  it("generates unique values across calls", () => {
-    const ids = new Set(Array.from({ length: 100 }, () => uuidv7()));
-    expect(ids.size).toBe(100);
-  });
-});

@@ -7,7 +7,6 @@ import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
 import { queryKeys } from "@hotel-erp/query";
 import type {
-  CashSession,
   CityLedgerAccount,
   CreateCreditNoteInput,
   CreateInvoiceInput,
@@ -17,8 +16,6 @@ import type {
   ListInvoicesArgs,
   ListPaymentsArgs,
   ListReceivablesArgs,
-  OpenCashSessionInput,
-  CloseCashSessionInput,
   PaginatedResult,
   Payment,
   Receivable,
@@ -260,57 +257,9 @@ export function useCityLedgerList(args?: ListCityLedgerArgs) {
   });
 }
 
-// =====================================================================
-// Cash session
-// =====================================================================
-
-export function useCurrentCashSession(establishmentId: UUID | undefined) {
-  const { session } = useSessionContext();
-  return useQuery<CashSession | null>({
-    queryKey: ["cash", "current", establishmentId],
-    queryFn: async () => {
-      if (!establishmentId) return null;
-      const client = createApiClient({ session });
-      const res = await client.billing.getCurrentCashSession(establishmentId);
-      return res.data;
-    },
-    enabled: !!session && !!establishmentId,
-    refetchInterval: 30_000,
-  });
-}
-
-export function useOpenCashSession() {
-  const { session } = useSessionContext();
-  const qc = useQueryClient();
-  const toast = useToast();
-  return useMutation<CashSession, ApiError, OpenCashSessionInput>({
-    mutationFn: async (input) => {
-      const client = createApiClient({ session });
-      const res = await client.billing.openCashSession(input);
-      return res.data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["cash", "current"] });
-      toast.success("Caisse ouverte.");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-}
-
-export function useCloseCashSession() {
-  const { session } = useSessionContext();
-  const qc = useQueryClient();
-  const toast = useToast();
-  return useMutation<CashSession, ApiError, { id: UUID; input: CloseCashSessionInput }>({
-    mutationFn: async ({ id, input }) => {
-      const client = createApiClient({ session });
-      const res = await client.billing.closeCashSession(id, input);
-      return res.data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["cash", "current"] });
-      toast.success("Caisse clôturée.");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-}
+// Chantier 5, Lot 4 (M31-É1) — `useCurrentCashSession` /
+// `useOpenCashSession` / `useCloseCashSession` vivaient ici, ciblant
+// `client.billing.*CashSession*` (route supprimée, aucun écran ne les
+// appelait — vérifié par recherche exhaustive). L'écran réel de caisse
+// (`cash-session-page.tsx`) utilise `client.pos.*CashSession*`
+// directement, sans passer par ce fichier.

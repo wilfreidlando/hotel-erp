@@ -16,6 +16,4 @@ use RuntimeException;
  * exception lets the API return 409 Conflict and the offline client
  * discard its stale write.
  */
-final class RoomStatusStaleConflictException extends RuntimeException
-{
-}
+final class RoomStatusStaleConflictException extends RuntimeException {}

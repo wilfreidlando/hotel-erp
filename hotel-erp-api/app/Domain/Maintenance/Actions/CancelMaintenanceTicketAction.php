@@ -40,6 +40,12 @@ final class CancelMaintenanceTicketAction extends BaseAction
         return $this->transaction(function () use ($ticket, $actorId, $reason): MaintenanceTicket {
             $current = $ticket->statusEnum();
 
+            // Chantier 5, Lot 5 — rejeu idempotent (voir
+            // StartMaintenanceTicketAction pour le raisonnement complet).
+            if ($current === MaintenanceTicketStatus::CANCELLED) {
+                return $ticket;
+            }
+
             if (! $current->canTransitionTo(MaintenanceTicketStatus::CANCELLED)) {
                 throw new InvalidMaintenanceTicketTransitionException(
                     "Cannot cancel ticket in status '{$current->value}'."
@@ -74,6 +80,10 @@ final class CancelMaintenanceTicketAction extends BaseAction
                         target_status: RoomStatus::VACANT_CLEAN,
                         terminal_id: null,
                         reason: 'Ticket #' . substr($ticket->id, 0, 8) . ' annulé.',
+                        // Voir CloseMaintenanceTicketAction — sans
+                        // valeur, le déblocage est rejeté comme
+                        // conflit LWW périmé à chaque appel.
+                        lamport_seq: $room->lamport_seq + 1,
                     ));
                 }
             }

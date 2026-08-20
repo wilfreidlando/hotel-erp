@@ -36,9 +36,9 @@ final class CreateCategoryAction extends BaseAction
         if ($establishmentId === null || $establishmentId === '') {
             throw new \RuntimeException(
                 'CreateCategoryAction requires an active TenancyContext with a non-empty '
-                . 'establishment_id. In production this is set by the ScopeToCurrentEstablishment '
-                . 'middleware; in tests, the test setUp must bind it (e.g. via '
-                . 'app(TenancyContext::class)->set($estId, null, $userId)).'
+                .'establishment_id. In production this is set by the ScopeToCurrentEstablishment '
+                .'middleware; in tests, the test setUp must bind it (e.g. via '
+                .'app(TenancyContext::class)->set($estId, null, $userId)).'
             );
         }
 

@@ -40,7 +40,7 @@ final class ConvertPurchaseRequestToPoAction extends BaseAction
             $number = DocumentSequence::next(
                 'purchase_order',
                 $request->establishment_id,
-                'PO-' . now()->format('Ymd') . '-',
+                'PO-'.now()->format('Ymd').'-',
                 now()->format('Ymd'),
             );
 

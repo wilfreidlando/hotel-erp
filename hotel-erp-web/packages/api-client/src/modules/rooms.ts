@@ -30,17 +30,20 @@ export interface ListRoomsArgs {
 
 export interface GetRackArgs {
   establishment_id: UUID;
-  date?: string;
+  building?: string;
   floor?: number;
+  date?: string;
 }
 
 export interface GetCleaningBoardArgs {
   establishment_id: UUID;
+  building?: string;
   date?: string;
 }
 
 export interface GetCartographyArgs {
   establishment_id: UUID;
+  building?: string;
   floor?: number;
 }
 
@@ -82,6 +85,13 @@ export interface CreateRoomInput {
 }
 
 export interface UpdateRoomInput extends Partial<CreateRoomInput> {}
+
+/** Input pour le surclassement (M3-9, M3-11) — changement de catégorie d'une chambre. */
+export interface ChangeRoomCategoryArgs {
+  room_id: UUID;
+  new_category_id: UUID;
+  reason?: string | null;
+}
 
 export class RoomsClient {
   public constructor(private readonly http: HttpClient) {}
@@ -165,18 +175,36 @@ export class RoomsClient {
     );
   }
 
-  /** GET /rooms-rack — board view (room × date grid). */
+  /** GET /establishment/rooms/rack — board view (room × date grid). */
   public async rack(args: GetRackArgs): Promise<unknown> {
-    return this.http.fetchJson<unknown>("/rooms-rack", {}, { params: args as unknown as Record<string, unknown> });
+    return this.http.fetchJson<unknown>("/establishment/rooms/rack", {}, { params: args as unknown as Record<string, unknown> });
   }
 
-  /** GET /rooms-cleaning-board — housekeeping board. */
+  /** GET /establishment/rooms/cleaning-board — housekeeping board. */
   public async cleaningBoard(args: GetCleaningBoardArgs): Promise<unknown> {
-    return this.http.fetchJson<unknown>("/rooms-cleaning-board", {}, { params: args as unknown as Record<string, unknown> });
+    return this.http.fetchJson<unknown>("/establishment/rooms/cleaning-board", {}, { params: args as unknown as Record<string, unknown> });
   }
 
-  /** GET /rooms-cartography — floor plan coordinates. */
+  /** GET /establishment/rooms/cartography — floor plan coordinates. */
   public async cartography(args: GetCartographyArgs): Promise<unknown> {
-    return this.http.fetchJson<unknown>("/rooms-cartography", {}, { params: args as unknown as Record<string, unknown> });
+    return this.http.fetchJson<unknown>("/establishment/rooms/cartography", {}, { params: args as unknown as Record<string, unknown> });
+  }
+
+  /**
+   * POST /establishment/room-categories/change-room — surclassement.
+   *
+   * Change la catégorie d'une chambre (Vol.1 §Module 3 — upgrade /
+   * downgrade). Conserve l'historique des tarifs appliqués (M3-6) et
+   * respecte la règle M3-11 : le prix convenu de la réservation
+   * existante n'est PAS modifié par cette action.
+   */
+  public async changeRoomCategory(args: ChangeRoomCategoryArgs): Promise<ApiResponse<Room>> {
+    return this.http.fetchJson<ApiResponse<Room>>(
+      "/establishment/room-categories/change-room",
+      {
+        method: "POST",
+        body: JSON.stringify(args),
+      },
+    );
   }
 }

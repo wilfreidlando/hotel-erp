@@ -4,7 +4,9 @@ export {
   buildSession,
   DEFAULT_SESSION_TTL_MS,
   SESSION_REFRESH_MARGIN_MS,
+  hasPermission,
   type Session,
+  type SessionScope,
 } from "./session";
 
 export {

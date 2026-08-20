@@ -1,20 +1,30 @@
 /**
  * Module 16 — Maintenance tickets.
  *
- * Endpoint mapping (see `hotel-erp-api/routes/api.php`):
- *   GET    /maintenance-tickets                  list
- *   POST   /maintenance-tickets                  open
- *   GET    /maintenance-tickets/{id}             show
- *   POST   /maintenance-tickets/{id}/start       OPEN → IN_PROGRESS
- *   POST   /maintenance-tickets/{id}/resolve     IN_PROGRESS → RESOLVED
- *   POST   /maintenance-tickets/{id}/cancel      * → CANCELLED
- *   POST   /maintenance-tickets/{id}/close       RESOLVED → CLOSED
+ * Endpoint mapping (see `hotel-erp-api/routes/api.establishment.php`):
+ *   GET    establishment/maintenance-tickets                  list
+ *   POST   establishment/maintenance-tickets                  open
+ *   GET    establishment/maintenance-tickets/{id}             show
+ *   POST   establishment/maintenance-tickets/{id}/start       OPEN → IN_PROGRESS
+ *   POST   establishment/maintenance-tickets/{id}/resolve     IN_PROGRESS → RESOLVED
+ *   POST   establishment/maintenance-tickets/{id}/cancel      * → CANCELLED
+ *   POST   establishment/maintenance-tickets/{id}/close       RESOLVED → CLOSED
  *
  * State machine: see {@see \App\Domain\Maintenance\Models\MaintenanceTicketStatus::canTransitionTo()}.
  *
- * `syncTickets` is left as `throw BackendEndpointNotImplementedError`
- * — PowerSync replay for Maintenance is deferred to Phase 1+ (see
- * `docs/modules/integration-matrix.md` Sprint 1+).
+ * Chantier 5, Lot 5 — ce client ciblait `/maintenance-tickets/*`
+ * (sans le préfixe `establishment/`), la route historique
+ * `routes/api.php` documente elle-même comme legacy et sans le
+ * middleware `ScopeToCurrentEstablishment` (`TenantScope` refuse
+ * alors toute lecture/écriture — échec systématique, jamais une
+ * fuite de données, mais un module entièrement inopérant en ligne
+ * comme hors-ligne). Migré vers la route canonique, comme les autres
+ * domaines établissement (POS, Folio, Billing).
+ *
+ * `syncTickets` (bulk, jamais exposée côté serveur) est retirée :
+ * ADR-0050 §2.2 — Maintenance est un domaine « par ligne », chaque
+ * mutation réutilise directement les endpoints ci-dessus via
+ * `pending_mutations`, pas un endpoint `/sync/*` dédié.
  */
 
 import type { HttpClient } from "../http-client";
@@ -37,15 +47,6 @@ export interface ListMaintenanceTicketsArgs {
   per_page?: number;
 }
 
-class BackendEndpointNotImplementedError extends Error {
-  public constructor(message: string) {
-    super(message);
-    this.name = "BackendEndpointNotImplementedError";
-  }
-}
-
-export { BackendEndpointNotImplementedError };
-
 export class MaintenanceClient {
   public constructor(private readonly http: HttpClient) {}
 
@@ -53,7 +54,7 @@ export class MaintenanceClient {
     args?: ListMaintenanceTicketsArgs,
   ): Promise<PaginatedResult<MaintenanceTicket>> {
     return this.http.fetchJson<PaginatedResult<MaintenanceTicket>>(
-      `/maintenance-tickets`,
+      `/establishment/maintenance-tickets`,
       {},
       { params: (args ?? {}) as Record<string, unknown> },
     );
@@ -61,14 +62,14 @@ export class MaintenanceClient {
 
   public async getTicket(id: string): Promise<ApiResponse<MaintenanceTicket>> {
     return this.http.fetchJson<ApiResponse<MaintenanceTicket>>(
-      `/maintenance-tickets/${id}`,
+      `/establishment/maintenance-tickets/${id}`,
     );
   }
 
   public async openTicket(
     input: OpenMaintenanceTicketInput,
   ): Promise<ApiResponse<MaintenanceTicket>> {
-    return this.http.fetchJson<ApiResponse<MaintenanceTicket>>(`/maintenance-tickets`, {
+    return this.http.fetchJson<ApiResponse<MaintenanceTicket>>(`/establishment/maintenance-tickets`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -76,7 +77,7 @@ export class MaintenanceClient {
 
   public async startTicket(id: string): Promise<ApiResponse<MaintenanceTicket>> {
     return this.http.fetchJson<ApiResponse<MaintenanceTicket>>(
-      `/maintenance-tickets/${id}/start`,
+      `/establishment/maintenance-tickets/${id}/start`,
       { method: "POST" },
     );
   }
@@ -86,7 +87,7 @@ export class MaintenanceClient {
     input: { resolution_note?: string | null } = {},
   ): Promise<ApiResponse<MaintenanceTicket>> {
     return this.http.fetchJson<ApiResponse<MaintenanceTicket>>(
-      `/maintenance-tickets/${id}/resolve`,
+      `/establishment/maintenance-tickets/${id}/resolve`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -96,7 +97,7 @@ export class MaintenanceClient {
     input: { reason?: string | null } = {},
   ): Promise<ApiResponse<MaintenanceTicket>> {
     return this.http.fetchJson<ApiResponse<MaintenanceTicket>>(
-      `/maintenance-tickets/${id}/cancel`,
+      `/establishment/maintenance-tickets/${id}/cancel`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -106,24 +107,11 @@ export class MaintenanceClient {
     input: CloseMaintenanceTicketInput = {},
   ): Promise<ApiResponse<MaintenanceTicket>> {
     return this.http.fetchJson<ApiResponse<MaintenanceTicket>>(
-      `/maintenance-tickets/${id}/close`,
+      `/establishment/maintenance-tickets/${id}/close`,
       {
         method: "POST",
         body: JSON.stringify(input),
       },
-    );
-  }
-
-  /**
-   * Bulk upsert for PowerSync offline replay.
-   * ❌ BACKEND NOT EXPOSED — sync replay deferred to Module 16 Phase 1+.
-   */
-  public async syncTickets(_payload: {
-    tickets: unknown[];
-    terminal_id?: string | null;
-  }): Promise<unknown> {
-    throw new BackendEndpointNotImplementedError(
-      "POST /sync/maintenance-tickets not exposed yet (PowerSync replay deferred).",
     );
   }
 }

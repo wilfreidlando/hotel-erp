@@ -262,7 +262,7 @@ Cinq modules concentrent l'essentiel des dépendances. Une modification chez eux
 | **X7** | **M25 → M14, M15, M19** : aucune restitution automatique des préférences | La connaissance client est recueillie et **jamais utilisée** | Élevée |
 | **X8** | **M35 → M15** : aucun effectif disponible | Le plan de nettoyage ignore qui travaille | Élevée |
 | **X9** | **M15 → M2** : l'état « en cours de nettoyage » n'existe pas côté chambre | La réception ne distingue pas une chambre non commencée d'une chambre en cours | Élevée |
-| **X10** | **M16 → M2** : aucun blocage automatique sur panne critique | Une chambre dangereuse peut rester vendable | Élevée |
+| **X10** | ~~**M16 → M2** : aucun blocage automatique sur panne critique~~ | ~~Une chambre dangereuse peut rester vendable~~ | **Élevée** | ✅ **Fermé 17 août 2026 — chantier 16 Vague 2 (M16-3 / M2-14)** : `MaintenanceTicket::is_critical` (booléen) posé. `OpenMaintenanceTicketAction` ne bloque la chambre QUE si `is_critical = true`. `CloseMaintenanceTicketAction` débloque uniquement si la chambre est `BLOCKED` ET non occupée. Une ampoule grillée (URGENT non-critique) ne bloque plus la chambre, une fuite sécurité/hygiène (LOW mais critique) bloque correctement. Voir [M16-maintenance.md](modules/M16-maintenance.md#écarts-avec-le-code-actuel) pour le détail. |
 | **X11** | **M12 → M30** : la table des partenaires n'existe pas | Le compte débiteur est **structurellement orphelin** | Élevée |
 | **X12** | **M41 → rôles** : le destinataire est une personne nommée | Un changement d'organisation casse les notifications | Élevée |
 | **X13** | **Établissements → M40** : aucune consolidation groupe | **Le portail Groupe n'a rien à afficher** | Bloquante |

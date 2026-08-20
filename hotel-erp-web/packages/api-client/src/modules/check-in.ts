@@ -8,13 +8,19 @@
  *
  *     - check-in  → POST /reservations/{id}/check-in
  *     - check-out → POST /reservations/{id}/check-out
- *     - cash session → /pos/cash-session/* and /billing/cash-sessions/*
- *                     (the two endpoints exposed in routes/api.php)
  *
  *   The `Shift` / `MainCourante` / `Handover` API surface is parked
  *   (DCD Module 14 lists it as future work, no backend endpoints yet).
  *   Their methods are kept as `@deprecated` placeholders so consumers
  *   see a clear runtime error instead of a silent 404.
+ *
+ *   Chantier 5, Lot 4 (M31-É1) — les trois méthodes de session de
+ *   caisse qui vivaient ici (ciblant la bonne route,
+ *   `establishment/pos/cash-session/*`, mais sans aucun appelant réel)
+ *   sont supprimées : un troisième point d'entrée mort pour la même
+ *   opération que `PosClient` expose déjà et que l'écran réel appelle.
+ *   Les garder aurait invité un futur écran à s'y raccorder par erreur
+ *   et à réintroduire la duplication que ce lot referme.
  */
 
 import type { HttpClient } from "../http-client";
@@ -63,32 +69,6 @@ export interface CheckOutResponse {
   status: string;
 }
 
-export interface CashSessionDto {
-  id: UUID;
-  establishment_id: UUID;
-  opened_by_user_id: UUID;
-  opened_at: string;
-  opening_float: string;
-  closing_theoretical?: string | null;
-  closing_actual?: string | null;
-  discrepancy?: string | null;
-  status: "open" | "closed";
-  closed_by_user_id?: UUID | null;
-  closed_at?: string | null;
-  notes?: string | null;
-}
-
-export interface OpenCashSessionInput {
-  establishment_id: UUID;
-  opening_float: string;
-  notes?: string;
-}
-
-export interface CloseCashSessionInput {
-  closing_actual: string;
-  notes?: string;
-}
-
 export class CheckInClient {
   public constructor(private readonly http: HttpClient) {}
 
@@ -122,29 +102,6 @@ export class CheckInClient {
         }),
       },
     );
-  }
-
-  // ---- Cash session (real endpoints) -------------------------------------
-
-  public async getCurrentCashSession(): Promise<ApiResponse<CashSessionDto | null>> {
-    return this.http.fetchJson<ApiResponse<CashSessionDto | null>>(`/establishment/pos/cash-session/current`);
-  }
-
-  public async openCashSession(input: OpenCashSessionInput): Promise<ApiResponse<CashSessionDto>> {
-    return this.http.fetchJson<ApiResponse<CashSessionDto>>(`/establishment/pos/cash-session/open`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  }
-
-  public async closeCashSession(
-    id: UUID,
-    input: CloseCashSessionInput,
-  ): Promise<ApiResponse<CashSessionDto>> {
-    return this.http.fetchJson<ApiResponse<CashSessionDto>>(`/establishment/pos/cash-session/${id}/close`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
   }
 
   // ---- Deprecated placeholders (no backend yet) ---------------------------

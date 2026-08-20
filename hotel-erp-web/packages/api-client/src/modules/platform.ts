@@ -12,15 +12,23 @@
 import { ApiError, HttpClient } from "../http-client";
 import type {
   ApiResponse,
+  CreatePlatformRoleInput,
   CreateSaasPlanInput,
   ListPlatformGroupsArgs,
   ListPlatformSubscriptionsArgs,
   ListPlatformTenantsArgs,
+  ListSubscriptionInvoicesArgs,
   PaginatedResult,
+  PlatformAnalyticsPeriod,
   PlatformKpis,
+  PlatformRole,
   PlatformTenant,
+  RbacPermission,
   SaasPlan,
   SaasSubscription,
+  SubscriptionInvoice,
+  SubscriptionInvoiceCreditNote,
+  UpdatePlatformRolePermissionsInput,
   UUID,
 } from "@hotel-erp/domain-types";
 
@@ -78,8 +86,14 @@ export class PlatformClient {
 
   // ---- Platform console (cross-tenant) ----------------------------
 
-  public async getKpis(): Promise<ApiResponse<PlatformKpis>> {
-    return this.http.fetchJson<ApiResponse<PlatformKpis>>("/platform/kpis");
+  public async getKpis(
+    args?: { period?: PlatformAnalyticsPeriod; from?: string; to?: string },
+  ): Promise<ApiResponse<PlatformKpis>> {
+    return this.http.fetchJson<ApiResponse<PlatformKpis>>(
+      "/platform/kpis",
+      {},
+      { params: (args ?? {}) as Record<string, unknown> },
+    );
   }
 
   public async listTenants(
@@ -165,6 +179,96 @@ export class PlatformClient {
     return this.http.fetchJson<ApiResponse<PlatformTenant>>(
       `/platform/establishments/${args.id}/reject`,
       { method: "POST", body: JSON.stringify({ reason: args.reason }) },
+    );
+  }
+
+  // ---- RBAC — rôles et permissions plateforme (D-046, ADR-0037) ----
+
+  public async listPermissions(): Promise<
+    ApiResponse<{ permissions: RbacPermission[]; grouped: Record<string, RbacPermission[]>; total: number }>
+  > {
+    return this.http.fetchJson("/platform/permissions");
+  }
+
+  public async listRoles(): Promise<ApiResponse<PlatformRole[]>> {
+    return this.http.fetchJson<ApiResponse<PlatformRole[]>>("/platform/roles");
+  }
+
+  public async getRolePermissions(
+    id: UUID,
+  ): Promise<ApiResponse<{ role: PlatformRole; permissions: RbacPermission[] }>> {
+    return this.http.fetchJson(`/platform/roles/${id}/permissions`);
+  }
+
+  public async createRole(input: CreatePlatformRoleInput): Promise<ApiResponse<PlatformRole>> {
+    return this.http.fetchJson<ApiResponse<PlatformRole>>("/platform/roles", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  public async updateRolePermissions(
+    id: UUID,
+    input: UpdatePlatformRolePermissionsInput,
+  ): Promise<ApiResponse<PlatformRole>> {
+    return this.http.fetchJson<ApiResponse<PlatformRole>>(
+      `/platform/roles/${id}/permissions`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  public async deleteRole(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/platform/roles/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Facturation SaaS — cycle complet (chantier 15 lot 6) ----
+
+  public async listInvoices(
+    args?: ListSubscriptionInvoicesArgs,
+  ): Promise<PaginatedResult<SubscriptionInvoice>> {
+    return this.http.fetchJson<PaginatedResult<SubscriptionInvoice>>(
+      "/platform/billing/invoices",
+      {},
+      { params: (args ?? {}) as Record<string, unknown> },
+    );
+  }
+
+  public async getInvoice(id: UUID): Promise<ApiResponse<SubscriptionInvoice>> {
+    return this.http.fetchJson<ApiResponse<SubscriptionInvoice>>(`/platform/billing/invoices/${id}`);
+  }
+
+  public async downloadInvoicePdf(id: UUID): Promise<Blob> {
+    return this.http.fetchBlob(`/platform/billing/invoices/${id}/pdf`);
+  }
+
+  public async changeInvoiceStatus(
+    id: UUID,
+    status: SubscriptionInvoice["status"],
+  ): Promise<ApiResponse<SubscriptionInvoice>> {
+    return this.http.fetchJson<ApiResponse<SubscriptionInvoice>>(
+      `/platform/billing/invoices/${id}/status`,
+      { method: "PATCH", body: JSON.stringify({ status }) },
+    );
+  }
+
+  public async issueInvoiceCreditNote(
+    id: UUID,
+    reason: string,
+  ): Promise<ApiResponse<SubscriptionInvoiceCreditNote>> {
+    return this.http.fetchJson<ApiResponse<SubscriptionInvoiceCreditNote>>(
+      `/platform/billing/invoices/${id}/credit-note`,
+      { method: "POST", body: JSON.stringify({ reason }) },
+    );
+  }
+
+  public async generateInvoiceForSubscription(
+    subscriptionId: UUID,
+  ): Promise<ApiResponse<SubscriptionInvoice>> {
+    return this.http.fetchJson<ApiResponse<SubscriptionInvoice>>(
+      `/platform/billing/subscriptions/${subscriptionId}/generate-invoice`,
+      { method: "POST" },
     );
   }
 }

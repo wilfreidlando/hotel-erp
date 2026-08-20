@@ -29,6 +29,8 @@ use App\Http\Controllers\Api\V1\Platform\PlatformController;
 use App\Http\Controllers\Api\V1\Platform\PlatformEstablishmentValidationController;
 use App\Http\Controllers\Api\V1\Platform\PlatformGroupController;
 use App\Http\Controllers\Api\V1\Platform\PlatformRbacController;
+use App\Http\Controllers\Api\V1\Platform\PlatformRoleController;
+use App\Http\Controllers\Api\V1\Platform\PlatformSubscriptionInvoiceController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSupportController;
 use App\Http\Controllers\Api\V1\Platform\PlatformTeamController;
 use App\Http\Controllers\Api\V1\Subscription\PlanController;
@@ -69,15 +71,11 @@ Route::middleware(['auth:sanctum', 'platform.admin'])
     });
 
 // =====================================================================
-// Enseignes — vue plateforme (SA-É6), cross-groupe, lecture seule.
-// La gestion (créer/modifier/archiver) reste exclusive à
-// /api/v1/group/brands — jamais dupliquée ici.
+// Note (D-047) : l'ancien écran « Enseignes » côté plateforme (lecture
+// seule consolidée, SA-É6) a été retiré — aucun usage réel identifié
+// pour l'éditeur. La gestion de la Marque reste exclusive à
+// /api/v1/group/brands, inchangée.
 // =====================================================================
-Route::middleware(['auth:sanctum', 'platform.admin'])
-    ->prefix('platform/brands')
-    ->group(function (): void {
-        Route::get('/', [PlatformController::class, 'brands']);
-    });
 
 // =====================================================================
 // Plans & souscriptions — catalogue plateforme
@@ -110,27 +108,47 @@ Route::middleware(['auth:sanctum', 'platform.admin'])
     });
 
 // =====================================================================
-// Équipe éditeur — catalogue fermé (5 rôles exclusifs, A4bis)
+// Équipe éditeur — assignation d'un rôle (catalogue ou personnalisé,
+// D-046). Chaque action gardée par sa permission granulaire plutôt
+// que par un nom de rôle en dur (ADR-0037 §3.3) — seul le rôle
+// Super administrateur porte ces quatre permissions aujourd'hui
+// (seedées ainsi), donc le comportement observable est inchangé ;
+// il devient simplement gouverné par la composition réelle du rôle.
 // =====================================================================
-Route::middleware(['auth:sanctum', 'vendor:super_admin'])
+Route::middleware(['auth:sanctum', 'platform.admin'])
     ->prefix('platform/team')
     ->group(function (): void {
-        Route::get('/', [PlatformTeamController::class, 'index']);
-        Route::post('/', [PlatformTeamController::class, 'store']);
-        Route::match(['put', 'patch'], '{id}', [PlatformTeamController::class, 'update']);
-        Route::delete('{id}', [PlatformTeamController::class, 'destroy']);
+        Route::get('/', [PlatformTeamController::class, 'index'])
+            ->middleware('require.permission:platform.team.list');
+        Route::post('/', [PlatformTeamController::class, 'store'])
+            ->middleware('require.permission:platform.team.invite');
+        Route::match(['put', 'patch'], '{id}', [PlatformTeamController::class, 'update'])
+            ->middleware('require.permission:platform.team.update_role');
+        Route::delete('{id}', [PlatformTeamController::class, 'destroy'])
+            ->middleware('require.permission:platform.team.revoke');
     });
 
 // =====================================================================
-// Console support — accès cross-tenant encadré
+// Console support — accès cross-tenant encadré. Migré de
+// `vendor:super_admin,support,engineering` (identique sur les 4
+// actions) vers une permission par action (ADR-0037 §3.3) : la
+// gestion du statut d'un ticket redevient réservée à qui porte
+// `platform.support.ticket.change_status` — Support plateforme et
+// Super administrateur, pas Ingénierie plateforme (diagnostic
+// technique uniquement, cf. permissions.md §4) — corrige un écart
+// entre le rôle documenté et la porte d'accès effective.
 // =====================================================================
-Route::middleware(['auth:sanctum', 'vendor:super_admin,support,engineering'])
+Route::middleware(['auth:sanctum', 'platform.admin'])
     ->prefix('platform/support')
     ->group(function (): void {
-        Route::get('tickets', [PlatformSupportController::class, 'index']);
-        Route::get('tickets/{id}', [PlatformSupportController::class, 'show']);
-        Route::post('tickets/{id}/messages', [PlatformSupportController::class, 'reply']);
-        Route::patch('tickets/{id}/status', [PlatformSupportController::class, 'changeStatus']);
+        Route::get('tickets', [PlatformSupportController::class, 'index'])
+            ->middleware('require.permission:platform.support.ticket.read');
+        Route::get('tickets/{id}', [PlatformSupportController::class, 'show'])
+            ->middleware('require.permission:platform.support.ticket.read');
+        Route::post('tickets/{id}/messages', [PlatformSupportController::class, 'reply'])
+            ->middleware('require.permission:platform.support.ticket.reply');
+        Route::patch('tickets/{id}/status', [PlatformSupportController::class, 'changeStatus'])
+            ->middleware('require.permission:platform.support.ticket.change_status');
     });
 
 // =====================================================================
@@ -166,11 +184,33 @@ Route::middleware(['auth:sanctum', 'platform.admin'])
         Route::get('pending-validation', [PlatformEstablishmentValidationController::class, 'index']);
     });
 
-Route::middleware(['auth:sanctum', 'vendor:super_admin'])
+Route::middleware(['auth:sanctum', 'platform.admin'])
     ->prefix('platform/establishments')
     ->group(function (): void {
-        Route::post('{id}/validate', [PlatformEstablishmentValidationController::class, 'validateEstablishment']);
-        Route::post('{id}/reject', [PlatformEstablishmentValidationController::class, 'reject']);
+        // Migré de `vendor:super_admin` vers la permission granulaire
+        // (ADR-0037 §3.3) — seul le Super administrateur la porte
+        // aujourd'hui (seedée ainsi), comportement inchangé.
+        Route::post('{id}/validate', [PlatformEstablishmentValidationController::class, 'validateEstablishment'])
+            ->middleware('require.permission:platform.group.create_validation');
+        Route::post('{id}/reject', [PlatformEstablishmentValidationController::class, 'reject'])
+            ->middleware('require.permission:platform.group.create_validation');
+    });
+
+// =====================================================================
+// Facturation SaaS — cycle complet (D-046, chantier 15 lot 6).
+// La permission (platform.subscription.invoice.{read,manage}) est
+// vérifiée dans le contrôleur (assertCan), même pattern que
+// PlatformRoleController.
+// =====================================================================
+Route::middleware(['auth:sanctum', 'platform.admin'])
+    ->prefix('platform/billing')
+    ->group(function (): void {
+        Route::get('invoices', [PlatformSubscriptionInvoiceController::class, 'index']);
+        Route::get('invoices/{id}', [PlatformSubscriptionInvoiceController::class, 'show']);
+        Route::get('invoices/{id}/pdf', [PlatformSubscriptionInvoiceController::class, 'downloadPdf']);
+        Route::patch('invoices/{id}/status', [PlatformSubscriptionInvoiceController::class, 'changeStatus']);
+        Route::post('invoices/{id}/credit-note', [PlatformSubscriptionInvoiceController::class, 'issueCreditNote']);
+        Route::post('subscriptions/{id}/generate-invoice', [PlatformSubscriptionInvoiceController::class, 'generateForSubscription']);
     });
 
 // =====================================================================
@@ -181,16 +221,25 @@ Route::middleware(['auth:sanctum', 'vendor:super_admin'])
 // =====================================================================
 
 // =====================================================================
-// RBAC — matrice des permissions et des rôles plateforme (ADR-0032)
-// Le catalogue plateforme est fermé (D-021) — l'éditeur ne peut
-// pas créer de rôles plateforme. Seul l'audit et la consultation
-// sont ouverts.
+// RBAC — matrice des permissions, catalogue des rôles plateforme,
+// et composition libre de rôles personnalisés (D-046, ADR-0037).
+// Les 5 rôles catalogue (VendorRole) restent système, non
+// modifiables ; un rôle personnalisé se crée, se compose (ajout ET
+// retrait de permissions platform.*) et se supprime au même titre
+// qu'au périmètre groupe/établissement.
 // =====================================================================
 Route::middleware(['auth:sanctum', 'platform.admin'])
     ->prefix('platform')
     ->group(function (): void {
         Route::get('permissions', [PlatformRbacController::class, 'permissions']);
         Route::get('roles', [PlatformRbacController::class, 'roles']);
+        // La permission (platform.role.create/update/delete) est
+        // vérifiée dans le contrôleur (assertCan), même pattern que
+        // EstablishmentRoleController/GroupRoleController — pas de
+        // double vérification par middleware de route.
+        Route::post('roles', [PlatformRoleController::class, 'store']);
         Route::get('roles/{id}/permissions', [PlatformRbacController::class, 'showRolePermissions']);
+        Route::patch('roles/{id}/permissions', [PlatformRoleController::class, 'updatePermissions']);
+        Route::delete('roles/{id}', [PlatformRoleController::class, 'destroy']);
         Route::get('vendor-roles', [PlatformRbacController::class, 'vendorRoles']);
     });

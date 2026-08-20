@@ -9,12 +9,13 @@ use App\Domain\Room\Events\RoomBlocked;
 use App\Domain\Room\Events\RoomStatusChanged;
 use App\Domain\Room\Exceptions\OutOfOrderReasonRequiredException;
 use App\Domain\Room\Exceptions\RoomStatusStaleConflictException;
-use App\Domain\Room\Models\BlockReason;
 use App\Domain\Room\Models\Room;
-use App\Domain\Room\Models\RoomStatus;
 use App\Domain\Room\Models\RoomStatusHistory;
+use App\Domain\Room\Models\RoomStatusTransition;
+use App\Domain\Room\Models\RoomStatusTransitionKind;
 use App\Domain\Support\BaseAction;
 use App\Support\Lamport\LamportClock;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Blocks a room with a specific reason and optional until-date.
@@ -52,7 +53,8 @@ final class BlockRoomAction extends BaseAction
                 );
             }
 
-            $previousStatus = $room->status->value;
+            $previousStatusEnum = $room->status;
+            $previousStatus = $previousStatusEnum->value;
             $blockedStatus = $input->blocked_status;
             $lamportSeq = $this->lamportClock->next($room->establishment_id, 'rooms');
 
@@ -67,6 +69,27 @@ final class BlockRoomAction extends BaseAction
                 'synced_at' => now(),
             ]);
 
+            // M2-É4 — classifier la transition (block, unblock, out_of_*).
+            // Chantier 5, Lot 5 — `classify()` attend l'enum `RoomStatus`,
+            // pas sa forme chaîne (`$previousStatus` en portait une
+            // depuis sa capture ligne au-dessus) : plantait sur CHAQUE
+            // appel de `BlockRoomAction` (TypeError). Bug trouvé en
+            // vérifiant le blocage de chambre par un ticket de
+            // maintenance critique — travail concurrent au chantier 5,
+            // corrigé au plus court sans toucher à l'intention du
+            // classement (M2-É4).
+            $transitionKind = RoomStatusTransition::classify($previousStatusEnum, $blockedStatus);
+            if ($transitionKind === RoomStatusTransitionKind::UNUSUAL) {
+                Log::warning('room.status.unusual_block_transition', [
+                    'room_id' => $room->id,
+                    'establishment_id' => $room->establishment_id,
+                    'from' => $previousStatus,
+                    'to' => $blockedStatus->value,
+                    'reason' => $input->block_reason->value,
+                    'actor_id' => $input->actor_id,
+                ]);
+            }
+
             RoomStatusHistory::create([
                 'room_id' => $room->id,
                 'establishment_id' => $room->establishment_id,
@@ -74,7 +97,8 @@ final class BlockRoomAction extends BaseAction
                 'new_status' => $blockedStatus->value,
                 'changed_by_user_id' => $input->actor_id,
                 'terminal_id' => $input->terminal_id,
-                'reason' => $input->block_reason->value . ($input->reason_note ? ': ' . $input->reason_note : ''),
+                'reason' => $input->block_reason->value.($input->reason_note ? ': '.$input->reason_note : ''),
+                'transition_kind' => $transitionKind->value,
                 'changed_at' => now(),
             ]);
 
@@ -83,7 +107,7 @@ final class BlockRoomAction extends BaseAction
             $this->emit(new RoomBlocked(
                 room: $room,
                 actorId: $input->actor_id,
-                reason: $input->block_reason->value . ($input->reason_note ? ': ' . $input->reason_note : ''),
+                reason: $input->block_reason->value.($input->reason_note ? ': '.$input->reason_note : ''),
                 blockedUntil: $input->blocked_until,
             ));
 
@@ -93,7 +117,7 @@ final class BlockRoomAction extends BaseAction
                 newStatus: $blockedStatus->value,
                 actorId: $input->actor_id,
                 terminalId: $input->terminal_id,
-                reason: $input->block_reason->value . ($input->reason_note ? ': ' . $input->reason_note : ''),
+                reason: $input->block_reason->value.($input->reason_note ? ': '.$input->reason_note : ''),
             ));
 
             return $room;

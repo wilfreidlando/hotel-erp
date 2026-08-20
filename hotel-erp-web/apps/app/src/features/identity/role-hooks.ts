@@ -12,6 +12,8 @@ import { useToast } from "@/presentation/primitives";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   AssignRoleInput,
+  EstablishmentRole,
+  EstablishmentRolePermission,
   PaginatedResult,
   Role,
   UUID,
@@ -26,6 +28,12 @@ import type {
  *
  * The active establishment_id is required by `AssignRoleRequest` and
  * must come from the user's session (server-resolved).
+ *
+ * Étape 1 fondation rôles (chantier 17, 17 août 2026) : les hooks
+ * RBAC « établissement » (via `EstablishmentsClient`) rejoignent les
+ * hooks RBAC « utilisateur » (`users.listRoles`, etc.). Ils sont
+ * exploités par `<RoleComposer>` (apps/app/src/features/rbac/) au
+ * niveau établissement.
  */
 
 export function useRoleList() {
@@ -38,6 +46,131 @@ export function useRoleList() {
     },
     enabled: !!session,
   });
+}
+
+/**
+ * Hook scopé **établissement** (étape 1 fondation rôles). Injecté
+ * dans `<RoleComposer>` par la page `/(backoffice)/identity/roles`.
+ * Couvre :
+ *  - GET /establishment/permissions — catalogue des permissions
+ *  - GET /establishment/roles — catalogue + customs
+ *  - POST /establishment/roles — création d'un rôle custom
+ *  - PATCH /establishment/roles/{id}/permissions — composition libre
+ *  - DELETE /establishment/roles/{id} — suppression d'un rôle custom
+ *
+ * Le composant `<RoleComposer>` reçoit ces données via props :
+ * `<RoleComposer roles={rbac.roles} permissions={rbac.permissions} ... />`
+ * — pas de `scope` dans la signature du composant (règle U15).
+ */
+export function useEstablishmentRoles() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+
+  const permissions = useQuery({
+    queryKey: queryKeys.rbac.establishment.permissions(),
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      const resp = await client.establishments.listPermissions();
+      return resp.data;
+    },
+    enabled: !!session,
+  });
+
+  const roles = useQuery({
+    queryKey: queryKeys.rbac.establishment.roles(),
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      const resp = await client.establishments.listRoles();
+      return resp.data;
+    },
+    enabled: !!session,
+  });
+
+  // Charge l'assignation pour chaque rôle (matrix rôle × permission).
+  // Petit volume (max 21 rôles catalogue + customs), on peut charger
+  // en parallèle sans paralyser l'UX.
+  const assignments = useQuery({
+    queryKey: queryKeys.rbac.establishment.assignments(),
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      const list = await client.establishments.listRoles();
+      const entries = await Promise.all(
+        (list.data ?? []).map(async (role) => {
+          const resp = await client.establishments.getRolePermissions(role.id);
+          return {
+            role_id: role.id,
+            permission_ids: (resp.data?.permissions ?? []).map((p) => p.id),
+          };
+        }),
+      );
+      return entries;
+    },
+    enabled: !!session && !!roles.data,
+  });
+
+  const createRole = useMutation({
+    mutationFn: async (input: {
+      slug: string;
+      name: string;
+      description?: string | null;
+    }) => {
+      const client = createApiClient({ session });
+      const resp = await client.establishments.createRole(input);
+      return resp.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.rbac.establishment.roles() });
+      toast.success("Rôle créé.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const togglePermission = useMutation({
+    mutationFn: async (input: {
+      roleId: string;
+      permissionId: string;
+      currentlyAssigned: boolean;
+    }) => {
+      const client = createApiClient({ session });
+      const resp = await client.establishments.updateRolePermissions(input.roleId, {
+        add: input.currentlyAssigned ? [] : [input.permissionId],
+        remove: input.currentlyAssigned ? [input.permissionId] : [],
+      });
+      return resp.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.rbac.establishment.assignments() });
+      toast.success("Composition mise à jour.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const deleteRole = useMutation({
+    mutationFn: async (roleId: string) => {
+      const client = createApiClient({ session });
+      await client.establishments.deleteRole(roleId);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.rbac.establishment.roles() });
+      toast.success("Rôle supprimé.");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  return {
+    roles: (roles.data as EstablishmentRole[] | undefined) ?? [],
+    permissions:
+      (permissions.data as { permissions: EstablishmentRolePermission[] } | undefined)
+        ?.permissions ?? [],
+    assigned: (assignments.data as { role_id: string; permission_ids: string[] }[] | undefined) ?? [],
+    isLoading:
+      permissions.isLoading || roles.isLoading || assignments.isLoading,
+    error: permissions.error ?? roles.error ?? assignments.error,
+    createRole: createRole.mutateAsync,
+    togglePermission: togglePermission.mutateAsync,
+    deleteRole: (input: { roleId: string }) => deleteRole.mutateAsync(input.roleId),
+  };
 }
 
 export function useAssignRole() {

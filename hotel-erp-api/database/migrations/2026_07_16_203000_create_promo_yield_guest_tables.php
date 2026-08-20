@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Schema;
  * Module 24 — CRM/CDP: Guests + Preferences + Blacklist + Profile + Segment.
  * RatePlan contract alignment with the frontend.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // ===== Module 8 — Promo codes =====

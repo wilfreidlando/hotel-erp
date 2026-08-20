@@ -6,6 +6,7 @@ namespace App\Domain\Establishment\Actions;
 
 use App\Domain\Establishment\Actions\Inputs\CreateEstablishmentInput;
 use App\Domain\Establishment\Events\EstablishmentCreated;
+use App\Domain\Establishment\Events\EstablishmentIncomplete;
 use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Support\BaseAction;
 
@@ -67,6 +68,23 @@ final class CreateEstablishmentAction extends BaseAction
                     : Establishment::STATUS_ACTIVE;
             }
 
+            // Chantier 16 — M1-12 : si l'établissement naît incomplet
+            // (devise et/ou taxes manquent), on le signale explicitement
+            // par un événement `EstablishmentIncomplete` — le tableau
+            // de bord UI s'y abonne pour orienter l'opérateur.
+            //
+            // Un établissement peut aussi naître `pending_validation`
+            // (ce qui suppose des prérequis) mais sans devise ni taxes
+            // — on signale dans les deux cas. La résolution du statut
+            // se fait ensuite via `ActivateEstablishmentAction`.
+            $missing = [];
+            if (empty($input->currency)) {
+                $missing[] = 'currency';
+            }
+            if (empty($input->tax_id)) {
+                $missing[] = 'tax_id';
+            }
+
             $establishment = Establishment::create([
                 'group_id' => $input->group_id,
                 'brand_id' => $input->brand_id,
@@ -90,6 +108,13 @@ final class CreateEstablishmentAction extends BaseAction
                 establishment: $establishment,
                 actorId: $input->actor_id,
             ));
+
+            if ($missing !== []) {
+                $this->emit(new EstablishmentIncomplete(
+                    establishment: $establishment,
+                    missingRequirements: $missing,
+                ));
+            }
 
             return $establishment;
         });

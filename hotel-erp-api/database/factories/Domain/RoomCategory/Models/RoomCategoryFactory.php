@@ -21,7 +21,7 @@ class RoomCategoryFactory extends Factory
 
         return [
             'establishment_id' => Establishment::factory(),
-            'name' => fake()->randomElement($names) . ' ' . fake()->numberBetween(100, 999),
+            'name' => fake()->randomElement($names).' '.fake()->numberBetween(100, 999),
             'description' => fake()->optional()->paragraph(2),
             'commercial_description' => fake()->optional()->paragraph(3),
             'standard_capacity' => fake()->numberBetween(1, 6),

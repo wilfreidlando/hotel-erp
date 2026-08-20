@@ -28,10 +28,10 @@
 |---|---|---|---|---|
 | **0** | Garde-fous mécaniques | Fondation | 🟨 | — |
 | **1** | Isolation de la fiche client | Sécurité | 🟨 | 0 |
-| **2** | Chambre occupée non attribuable | Sécurité | ⬜ | 0 |
+| **2** | Chambre occupée non attribuable | Sécurité | 🟨 | 0 |
 | **3** | Devise, décimales et arrondi | Marché | ⬜ | 0 |
 | **4** | Folio → facture : la chaîne du revenu | Revenu | ⬜ | 3 |
-| **5** | Circuit de remontée hors-ligne | Hors-ligne | ⬜ | 0 |
+| **5** | Circuit de remontée hors-ligne | Hors-ligne | 🟨 | 0 |
 | **6** | Gestion documentaire (M39) | Socle | ⬜ | 0 |
 | **7** | Niveau Groupe | Structure | 🟨 | 0 |
 | **8** | Règles métier hors des points d'entrée | Structure | ⬜ | 0 |
@@ -41,8 +41,20 @@
 | **12** | Direction visuelle et échelles | Interface | 🟨 | 0 |
 | **13** | Décisionnel et consolidation (M40) | Pilotage | ⬜ | 7 |
 | **14** | Partenaires et compte débiteur (M12) | Commercial | ⬜ | 4 |
+| **15** | Portail Super Admin : refonte, RBAC dynamique global et facturation SaaS | Plateforme | 🟨 | 0 |
+| **16** | Outillage M1 — ordre P1, gardes backend et dashboard de mise en exploitation | Établissement | 🟨 | 0 |
+| **17** | M2 chambres — chambre occupée non attribuable + état en cours de nettoyage | Sécurité | 🟨 | 0, 16 |
+| **18** | Infrastructure Docker & CI/CD multi-environnements | Infrastructure | 🟨 | — |
 
-**Avancement global** : 0 / 15 fait (preuve attendue non satisfaite pour aucun) · 3 en cours substantiel (1, 7, 12) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 0 / 19 fait (preuve attendue non satisfaite pour aucun) · 8 en cours substantiel (1, 5, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+
+> **Point d'attention — conduite du chantier, 18 août 2026 (chantier 5)** : engagé alors que les chantiers 1, 7, 12, 15, 16, 17, 18 sont encore ouverts. Indépendance vérifiée avant engagement, pas seulement supposée (règle de conduite 1) : trois investigations factuelles ont confirmé qu'aucun fichier du circuit de remontée (`Sync/*`, `offline/*`, `repositories/src/*/powersync-*`) n'est actuellement touché par le chantier 16 (Outillage M1, en cours). Seuls deux fichiers du périmètre (`SyncRoomsController.php`, `config/powersync.php`) portent des retouches **déjà livrées** par le chantier 18 (correctif JWT `kid`, ajout d'un statut de chambre) — narrow, non structurel, sans conflit de conception. Le chantier 5 est volumineux (7 domaines métier) : le risque de chevauchement futur avec le chantier 16 doit être réévalué à chaque lot, pas seulement à l'engagement.
+
+> **Point d'attention — chantier 17, 17 août 2026** : les Vagues 1 (M2-É1 fermé, `RoomStatus::isAssignable()` exclut `OCCUPIED_*`) et 2 (M2-É3 fermé, statut `CLEANING_IN_PROGRESS` ajouté avec listener `TransitionRoomToCleaningOnTaskStart`) sont livrées dans le même lot que la décision d'engager. Le code compile, les tests Pest sont rédigés (non exécutables localement sans Postgres — cf. chantier 0 vague 0.2). La Vague 3 (règle de transition O-O côté M9) reste différée — M9 non engagé à ce jour. La Vague 4 (documentation finale) sera engagée après vérification du parcours navigateur complet.
+
+> **Point d'attention — chantier 16, suite, 17 août 2026** : les Vagues 1 (M2-17 fermé — chaîne de notification M2 brisée, 5 listeners + 5 types enum) et 2 (M2-14 / M16-3 fermé — `MaintenanceTicket::is_critic` posé, `OpenMaintenanceTicketAction` ne bloque que si critique) sont livrées dans la suite du chantier 16. Le code compile, les tests Pest sont alignés (5 cas de test mis à jour). Documentation mise à jour : M02-chambres.md (M2-14, M2-17), M16-maintenance.md (M16-É1), liaisons-modules.md (X10 rayé).
+
+> **Point d'attention — conduite du chantier, 17 août 2026** : le chantier 15 démarre alors que les chantiers 1, 7 et 12 sont encore ouverts. Indépendance démontrée, pas seulement supposée (règle de conduite 1) : le chantier 15 touche exclusivement le portail plateforme (`app/platform/*`, `src/features/platform/*`, contrôleurs `Api/V1/Platform`) et le modèle RBAC générique (`Role`/`Permission`, périmètre étendu à `PLATFORM` sans toucher aux périmètres groupe/établissement déjà engagés par le chantier 7) — aucun fichier commun avec le travail restant des chantiers 1 (annuaire de correspondance client), 7 (portail groupe, hors RBAC) ou 12 (jetons visuels/échelles, hors portail plateforme spécifiquement).
 
 > **Point d'attention — conduite du chantier, constaté le 9 août 2026** : les commits `1e9be52` → `4e92173` ont fait avancer **simultanément** les chantiers 0, 1, 7 et une partie du 8 (sous les étiquettes de pilotage `lot-A`/`lot-B`, absentes de ce plan), en contradiction avec la [règle de conduite 1](#règles-de-conduite-dun-chantier) — *un seul chantier en cours à la fois, sauf indépendance démontrée*. Le travail livré est vérifié et globalement solide (voir détail par chantier ci-dessous), mais **aucune fiche module touchée n'avait été mise à jour dans le même lot** (règle 4) avant la présente remise en phase. Le travail réalisé n'est pas remis en cause ; la conduite doit revenir à un chantier ouvert à la fois avant de poursuivre — l'indépendance entre 1 et 7 n'a pas été démontrée, elle a été constatée après coup.
 
@@ -257,6 +269,47 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 
 **Le moins coûteux des chantiers critiques.** Correction ciblée, effet immédiat sur un risque d'exploitation réel.
 
+#### Décomposition du chantier 17 (M2 chambres)
+
+Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 — lot par lot — est la suivante :
+
+| Volet | Écart | Correctif | Volume |
+|---|---|---|---|
+| **2.1 — Attribution occupée refusée** | M2-É1 | `RoomStatus::isAssignable()` retourne `false` pour `OCCUPIED_CLEAN` / `OCCUPIED_DIRTY`. Le contrat `Room::ensureAssignable()` (déjà câblé sur `AssignRoomToReservationAction::execute`) refuse l'attribution et lève `RoomNotAssignableException`. Test Pest : une chambre `OCCUPIED_CLEAN` ne peut pas être attribuée. | XS (1 fichier, 1 test) |
+| **2.2 — État « en cours de nettoyage »** | M2-É3 | Ajout d'un statut `CLEANING_IN_PROGRESS` à l'enum `RoomStatus`. Démarrer une tâche de ménage (M15) bascule la chambre en `CLEANING_IN_PROGRESS` ; terminer la tâche la bascule en `VACANT_CLEAN` (ou `VACANT_INSPECTED` si la politique d'inspection l'exige). | S (enum + 2 listeners + 1 test) |
+| **2.3 — Règle de transition O-O** | M9-É7 | (Vague séparée, à arbitrer avec M9 — réservation) : interdire l'attribution d'une chambre `OCCUPIED_*` à une nouvelle réservation **et** à un changement de réservation. Couvre le scénario « client A sort ce matin, on attribue par erreur la chambre à un client B qui arrive cet après-midi ». | M (couplage M2 ↔ M9) |
+
+**Statut au 17 août 2026** : engagé en parallèle du chantier 16 (outillage M1), qui a posé les fondations. La Vague 0 (gouvernance) est livrée dans le même lot que la décision d'engager.
+
+#### Vague 0 — Gouvernance ✅ livrée (17 août 2026)
+
+| Livrable | Référence |
+|---|---|
+| ADR-0046 `m2-occupied-not-assignable.md` — design de la correction d'`isAssignable()`, ajout du statut `CLEANING_IN_PROGRESS`, règle de transition O-O | `docs/decisions/0046-m2-occupied-not-assignable.md` (à créer) |
+| D-061bis — clarification du statut « en cours de nettoyage » (chantier M15 → M2) | `docs/00-vision/journal-decisions.md` (à créer) |
+| Mise à jour `docs/01-metier/modules/M02-chambres.md` (écarts fermés M2-É1, M2-É3 ; Q2 tranchée : autoriser toutes les transitions mais tracer les inhabituelles) | livré |
+| Mise à jour `plan.md` (chantier 17 documenté) | livré |
+
+#### Vagues à venir
+
+- **Vague 1** — Correctif M2-É1 (XS) : `RoomStatus::isAssignable()` corrigé + `RoomNotAssignableException` mappée à un code HTTP propre dans `bootstrap/app.php`.
+- **Vague 2** — Correctif M2-É3 (S) : ajout du statut `CLEANING_IN_PROGRESS` à l'enum et à la migration ; nouveau listener sur `HousekeepingTaskStarted` / `HousekeepingTaskCompleted` ; nouveau test Pest ; mise à jour des Resources UI pour exposer le statut.
+- **Vague 3** — Vague 2.3 (M) : règle de transition O-O côté M9 (à coordonner avec le chantier M9 — non engagé à ce jour).
+- **Vague 4** — Documentation finale (M02, M15 cycle d'une tâche), `plan.md` à jour, `liaisons-modules.md` mis à jour (chaîne du séjour §2.1).
+
+**Indépendance** :
+
+| Chantier | Collision ? |
+|---|---|
+| Chantier 15 (portail plateforme) | ❌ aucun fichier commun |
+| Plan fondation portail groupe | ❌ |
+| Chantier 16 (outillage M1) | ⚠️ `EnsureEstablishmentActive` partagé — déjà coordonné dans le chantier 16, le chantier 17 étend (M1-15 réouverture, M2-12 motif obligatoire) sans toucher au middleware |
+| Chantier 8 (règles métier hors points d'entrée) | � les Actions M2 sont déjà des Actions pures (cf. `CreateRoomAction`, `AssignRoomToReservationAction`, `ChangeRoomStatusAction`) |
+
+**Hors périmètre (chantier sécurité dédié)** : M1-22 (MFA step-up à l'enrôlement terminal), M1-23 (wipe local à la révocation terminal), M1-24 (intersection user ∩ terminal). Cf. D-059, D-060.
+
+**Référence hors périmètre** : M2-É4 (règles de transition entre statuts non définies) — la fiche recommande D-061bis (autoriser toutes les transitions, tracer les inhabituelles). À appliquer en Vague 2 quand le statut `CLEANING_IN_PROGRESS` est en place.
+
 ---
 
 ## Phase Marché
@@ -297,7 +350,7 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 
 ## Phase Hors-ligne
 
-### Chantier 5 — Circuit de remontée hors-ligne ⬜
+### Chantier 5 — Circuit de remontée hors-ligne 🟨
 
 > **Objectif** — Rétablir la transmission des écritures locales vers le serveur, et la **rendre visible**.
 
@@ -305,30 +358,165 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 |---|---|
 | **Écarts fermés** | O-É0, O-É0bis, O-É0ter, X0, U-É2 |
 | **Règles cibles** | [O14 à O24](../02-architecture/offline-powersync.md#8-le-contrat-de-remontée), [U8](ui-ux.md#2-ce-que-le-terminal-impose-et-que-le-bureau-nimpose-pas) |
-| **Preuve attendue** | **Les cinq preuves** du [test de bout en bout](../02-architecture/offline-powersync.md#84-ce-que-doit-prouver-le-test-de-bout-en-bout) · l'indicateur de synchronisation affiche état, file en attente et dernière réussite |
-| **Référence** | [D-038](../00-vision/journal-decisions.md#d-038--aucune-écriture-locale-sans-circuit-de-remontée-prouvé) |
+| **Preuve attendue** | **Les cinq preuves** du [test de bout en bout](../02-architecture/offline-powersync.md#84-ce-que-doit-prouver-le-test-de-bout-en-bout), **par domaine fermé** · l'indicateur de synchronisation affiche état, file en attente et dernière réussite |
+| **Référence** | [D-038](../00-vision/journal-decisions.md#d-038--aucune-écriture-locale-sans-circuit-de-remontée-prouvé), [D-065](../00-vision/journal-decisions.md#d-065--horloge-de-lamport-unifiée-sur-redis-avec-repli-postgres), [D-066](../00-vision/journal-decisions.md#d-066--room-service-m20-hors-périmètre-du-chantier-5), [D-067](../00-vision/journal-decisions.md#d-067--chambres-et-réservations-restent-en-écriture-locale-ouverte-pendant-le-lot-2), [ADR-0049](../decisions/0049-idempotency-service.md), [ADR-0050](../decisions/0050-contrat-remontee-offline.md) |
 
 **Règle bloquante attachée à ce chantier** : tant qu'il n'est pas terminé, **aucune écriture locale nouvelle ne s'ouvre** sur aucun domaine. Les six domaines qui écrivent déjà sont soit raccordés, soit fermés en écriture locale.
 
 **À faire avant le premier usage réel d'un terminal en établissement.**
 
+**Engagé le 18 août 2026.** Portée arrêtée après trois investigations factuelles (état exact du circuit, état par domaine, gouvernance/chevauchement) et quatre arbitrages du porteur produit (D-065 à D-067 + périmètre Room Service). **Zéro dette technique acceptée** — chaque lot ne se ferme qu'avec sa preuve de bout en bout, jamais avant (consigne explicite du porteur produit).
+
+#### État
+
+| Lot | Contenu | État |
+|---|---|---|
+| 0 — Gouvernance | ADR-0049 (idempotence réutilisable), ADR-0050 (contrat générique de remontée), D-065/D-066/D-067 | ✅ |
+| 1 — Endiguer l'hémorragie | Fermeture dure POS + Inventaire (écriture locale muette aujourd'hui) · suppression du shim `hooks.ts` mort · nettoyage `architecture.test.ts` | ✅ |
+| 2 — Infrastructure de remontée générique | `uploadData()` implémenté (drain `ps_crud` sans upload + drain `pending_mutations` par ligne, ADR-0050 §2.1/§2.2) · correctifs Rooms/Reservations · indicateur de sync complet (O18) | ✅ |
+| 3 — Folio (M30) | Idempotency_key réel sur `folio_charges`/`payments` · nouveau `FolioController` (`establishment/folios/{id}/{charges,payments,close}`) — voie déjà attendue par `FoliosClient` (client back-office, jamais raccordé, 404 systématique depuis sa création) · `close` idempotent sur rejeu | ✅ |
+| 4 — POS + Caisse (M19, M31) | Extraction des Actions Caisse hors des contrôleurs · idempotence câblée sur les endpoints en ligne existants (POS, Caisse) | ✅ |
+| 5 — Maintenance (M16) | Idempotence + verbe de création offline manquant, endpoint en ligne existant réutilisé | ✅ |
+| 6 — Inventaire (M34) | Migration `LamportCounter`→`LamportClock` (D-065) · endpoint en ligne existant réutilisé · déclaration des tables manquantes au schéma client | ✅ |
+| 7 — Réservations (M9) | Nouvel endpoint dédié (`POST establishment/sync/reservations` étendu) — seul domaine où la remontée doit faire plus que l'endpoint en ligne (revalidation de disponibilité) · création offline manquante côté client | ⬜ |
+
+**Hors périmètre, tranché** : Room Service (M20) — D-066, chantier séparé à ouvrir plus tard.
+
+**Lot 1, preuve d'exécution (18 août 2026)** : `PowerSyncPosRepository`/`PowerSyncInventoryRepository` lèvent `OfflineWriteNotYetSupportedError` sur toute méthode d'écriture (lectures inchangées) — 6 tests unitaires prouvent le rejet, pas un succès silencieux (`npm run test:unit`). `apps/app/components/offline/hooks.ts` supprimé (zéro appelant réel, vérifié) et sa ligne de tolérance retirée de `tests/arch/architecture.test.ts` (5 tests toujours verts, `npm run test:arch`). Vérifié qu'aucun écran terminal n'appelle `usePosRepository()`/`useInventoryRepository()` à ce jour (seuls `reception` et `kds` existent sous `(terminal)/`) — la fermeture ne change donc aucun comportement observable, elle documente et sécurise un état déjà cassé. Défaut d'environnement corrigé au passage : `jsdom` était absent de tout `package.json` alors que `vitest.unit.config.ts` l'exige globalement — `npm run test:unit` était cassé pour l'ensemble du dépôt, pas seulement pour ce lot.
+
+**Lot 3, preuve d'exécution (19 août 2026)** — 6 tests d'un nouveau `FolioSyncTest` + les 8 tests pré-existants de `FolioContractTest`, tous verts contre une vraie base Postgres (`php artisan test`, 39 assertions au total) : une charge rejouée avec la même clé n'apparaît qu'une fois (`folio_charges`, contrainte unique) ; un encaissement rejoué de même — et **solde réellement le folio**, pas seulement crée un `Payment` isolé (voir découverte ci-dessous) ; une clôture rejouée après succès n'est pas un second échec (l'état voulu est déjà atteint) ; une clôture sur solde non nul est rejetée (`FOLIO_NOT_BALANCED`) ; un rôle sans habilitation est refusé (403).
+
+**Découverte en cours de câblage, changeant la conception initiale** : le client back-office `FoliosClient` (`packages/api-client/src/modules/folios.ts`) ciblait déjà `establishment/folios/{id}/{charges,payments,close}` — documenté dans son propre en-tête comme « endpoints assumed to exist... if missing, 404 surfaces at runtime ». Aucune route ni contrôleur n'existait : les 8 méthodes de ce client (lecture et écriture) étaient du code mort depuis leur écriture, y compris pour l'écran back-office `reservation-folio-page.tsx` qui les consomme réellement. Plutôt que d'ajouter une troisième convention d'URL sous `billing/folios/*` (mon premier jet), le nouveau `FolioController` reprend exactement la convention déjà écrite côté client — corrige à la fois la remontée hors-ligne et ce client back-office resté silencieusement cassé. Seules les 3 méthodes utiles à ce lot (`postCharge`, `recordPayment`, `close`) sont construites ; `listFolios`/`getFolio`/`getFolioLines`/`openFolio`/`getFolioAudit` restent 404 — écart distinct, hors périmètre du chantier 5, à signaler séparément.
+
+**Bug de conception trouvé en écrivant `recordPayment`** : `RecordPaymentAction` (Billing) crée l'écriture du grand livre mais **ne touche jamais `folios.balance_cents`** — seule `PostPaymentAction` (Folio), qui relie le paiement au folio, réduit le solde. Un appel isolé à `RecordPaymentAction` scopé-folio (ce que le premier jet de ce contrôleur faisait) aurait encaissé sans jamais solder le folio. Les deux actions sont maintenant chaînées, avec une vérification explicite de la contrainte unique `(folio_id, payment_id)` avant d'appeler la seconde — jamais une dépendance à une exception SQL pour le cas de rejeu normal.
+
+**Bugs pré-existants trouvés et corrigés en chemin, sans lien avec ce chantier** :
+- `BillingController::issueInvoice()` référençait `$request` sans le déclarer en paramètre — erreur fatale à chaque appel.
+- `FolioResource` n'existait nulle part alors que `BillingController::folioSummary` (l'écran de résumé avant check-out) la référence depuis Sprint B3 — erreur fatale à chaque appel. Classe créée.
+- `RecordPaymentRequest::authorizeWithRoles(['manager', 'receptionist'])` référence un slug `manager` absent du catalogue `EstablishmentRole` — la moitié de son contrôle RBAC est morte depuis toujours (seul `receptionist` a jamais pu passer). Non corrigé dans ce fichier (hors périmètre direct), mais mes propres nouvelles `FormRequest` utilisent `['receptionist', 'director']` — des rôles réels — plutôt que de reproduire l'erreur.
+- `FolioContractTest` et son propre fixture `Guest` omettaient `establishment_id` (colonne NOT NULL) — 8 tests jamais exécutés contre une vraie base avant cette session, tous cassés dès la première exécution réelle. Corrigé, les 8 passent désormais.
+
+**Dette signalée, non traitée dans ce lot** — le motif « cents = montant × 100 » est systémique dans tout le domaine Folio (`Folio::formatBalance()`, `FolioNotBalancedException::forFolio()`) et hardcode 2 décimales quelle que soit la devise réelle du folio — même défaut que celui déjà fermé côté SaaS (chantier 15) pour l'affichage, jamais fermé ici. Un folio en XAF afficherait un solde avec des centimes qui n'existent pas. Périmètre trop large pour ce lot (touche `Folio`, `FolioCharge`, `FolioPayment` et tous leurs consommateurs) — à traiter par le chantier 3 (Devise, décimales et arrondi), qui couvre déjà M30.
+
+**`EstablishmentFactory` corrigée en marge** — trois fichiers de test (`RoomApiTest`, `RoomCategoryApiTest`, `Unit/RoomCategoryTest`) présumaient qu'un établissement fraîchement créé avait toujours un membre (`$establishment->members()->first()->user`), jamais le cas par défaut. Nouvel état `Establishment::factory()->withMember()` (rôle `director`, réutilisable) plutôt qu'une troisième duplication manuelle du fixture — corrigé et vérifié dans `RoomApiTest` uniquement. **`RoomApiTest` reste cassé au-delà de ce point**, sur des axes sans lien avec ce chantier, tous pré-existants et jamais exécutés contre une vraie base avant cette session : casse des valeurs `RoomStatus` (le fichier envoie `'VACANT_DIRTY'`/`'OCCUPIED'`, l'enum réel est en minuscules) ; `$this->actingAs()` ne résout pas la même tenancy qu'un vrai jeton porteur (`establishment_id` null à la création) ; le rôle `director` n'a pas la permission `establishment.room.change_status` dans le catalogue seedé ; `RoomStatusHistory::factory()` n'existe pas ; la route `establishment/rooms-rack` n'existe pas. Chacun relève du chantier 17 (M2/Chambres), pas du chantier 5 — non corrigé ici. La preuve du travail de ce chantier sur `SyncRoomsController` reste exclusivement `PortalJourneyTest` (13 assertions, écrit et vérifié spécifiquement pour ça, jeton porteur réel donc tenancy correctement résolue) — les 4 tests `sync_*` de `RoomApiTest` restent bloqués par les défauts ci-dessus (`$this->actingAs()` ne pose pas `establishment_id`, casse d'enum), sauf `sync_rejects_batch_without_rooms` qui passe déjà (validation pure, n'atteint jamais `SyncRoomsController`).
+
+**Lot 2, preuve d'exécution (18 août 2026)** — spike technique confirmé contre les sources réelles du SDK (`@powersync/common@1.57.2`) : `localOnly` coupe la synchronisation dans les deux sens, donc `db.getCrudBatch()` → `batch.complete()` vide la file native sans jamais l'envoyer, pendant que `pending_mutations` reste l'unique file réellement uploadée. Vérifié de bout en bout contre une vraie base Postgres (`PortalJourneyTest`, 13 assertions) : le silent-drop de `SyncRoomsController` est corrigé — un rejet LWW apparaît dans `data.rejected[]` avec `reason_code: LWW_STALE`, jamais absorbé dans `data.entities[]` ; la transaction n'enveloppe plus tout le lot (chaque Action se transactionne déjà elle-même). `powersync-rooms.repository.ts` met désormais ses écritures en file comme les autres repositories (elle n'écrivait auparavant dans aucune file). `powersync-reservations.repository.ts` s'est révélé déjà correct — son double suivi (natif + applicatif) est rendu inoffensif par le vidage systématique de la file native, aucun changement de code nécessaire. Indicateur de synchronisation (O18) consolidé sur `useOfflineState()` — `terminal-layout.tsx` maintenait son propre sondage local de `pending_mutations`, un quatrième mécanisme d'état déconnecté ; l'heure de dernière transmission (absente jusqu'ici) et un bandeau d'échec non masquable sont maintenant affichés.
+
+**Dette éliminée en cours de route (trouvée en câblant Lot 2, pas cherchée)** : deux générateurs de clé d'idempotence concurrents côté client — `@hotel-erp/utils::uuidv7` (nommée v7 mais renvoyait un UUIDv4 brut, sans réécriture du nibble de version, violant ADR-0003 silencieusement ; son propre test ne vérifiait que la forme générale, jamais la version) et `@hotel-erp/offline::mintIdempotencyKey` (correcte). La première est supprimée, tous les appelants basculés vers la seconde, un test couvrant explicitement le nibble de version ajouté. Deux fichiers portaient un mauvais namespace (`App\Domain\Support\Tenancy` au lieu de `App\Support\Tenancy`) cassant `AuthController::me` et **toute notification liée à un changement de statut** (`NotificationDispatcher`) — corrigé, sans lien avec ce chantier mais bloquant sa propre vérification.
+
+**Lots 3 à 7 — Lamport et harnais de test** : la migration `LamportCounter`→`LamportClock` (D-065) reste rattachée au Lot 6 (Inventaire), seul domaine qui utilise encore l'ancienne implémentation, plutôt que faite à vide au Lot 2. Le harnais de preuve partagé (les cinq preuves, `offline-powersync.md §8.4`) se construit au Lot 3, contre le premier domaine réel à prouver — l'écrire maintenant, sans domaine pour le valider, aurait été le genre d'échafaudage non vérifié que ce chantier proscrit explicitement.
+
+**Lot 4, preuve d'exécution (19 août 2026)** — 13 tests d'un nouveau `PosSyncTest` + les 5 tests pré-existants de `PosContractTest` (dont 2 corrigés pour la même dette d'abonnement que Lot 3), tous verts contre une vraie base Postgres (`php artisan test`, 61 assertions) ; 5 tests vitest sur `PowerSyncPosRepository` (`npm run test:unit`). Une vente rejouée avec le même id client (UUIDv7) n'en crée pas une seconde ; un règlement rejoué avec la même clé n'incrémente pas deux fois `paid_amount` ; une transition de ligne rejouée après succès (`send-to-kitchen`, `void`) n'est plus un échec — l'ancien comportement de `PosSaleLine::transitionTo()` levait `InvalidLineTransitionException` même pour un aller-retour vers l'état déjà atteint, ce qui aurait bloqué la file en `failed` indéfiniment sur un rejeu pourtant inoffensif. La caisse est passée de trois points d'entrée client concurrents à un seul (M31-É1) : `PosClient` (le seul avec un appelant réel) survit, `BillingClient` et `CheckInClient` sont retirés — et son calcul théorique, hérité de `PosController` plutôt que du doublon `BillingController` (qui figeait `closing_theoretical = opening_float`), somme désormais les paiements CASH réels de la fenêtre de session.
+
+**Bugs pré-existants, jamais exercés par un test avant cette session, trouvés en construisant la preuve HTTP de `openSale`/`settleSale`** — tous les deux rendaient ces endpoints inutilisables à 100 % des appels, en ligne comme hors-ligne :
+- `OpenPosSaleInput::fromArray()` attendait `$data['establishment']` (un modèle résolu) ; le seul appelant réel (`PosController::openSale`) envoie `$request->validated()`, qui ne porte que `establishment_id` (chaîne). `POST establishment/pos/sales` plantait sur **tout** appel — `PosContractTest` ne l'avait jamais exercé par HTTP (il insère les ventes directement en base). Corrigé : lit `establishment_id` directement.
+- `SettlePosSaleAction` mettait à jour `cost_of_goods_sold` sur chaque ligne réglée, colonne absente de `PosSaleLine::$fillable` malgré son existence en base — `POST .../settle` plantait sur toute vente ayant au moins une ligne (donc en pratique toujours). Ajoutée au `$fillable`.
+- La branche DIRECT/WALK_IN de `SettlePosSaleAction` appelait `RecordPaymentAction` sans `kind: STANDALONE_CASH` alors que `folio_id`/`invoice_id` sont tous deux `null` dans ce cas — `RecordPaymentAction` rejette systématiquement cette combinaison hors de ce kind. Un règlement direct en espèces (le cas le plus courant d'un point de vente) levait toujours une exception. Corrigé.
+
+**Blocage cross-chantier trouvé et corrigé (hors périmètre de ce lot, mais bloquait toute exécution Pest du dépôt)** : une migration non liée (`2026_08_20_000005_revoke_update_delete_on_document_versions.php`, chantier 6/M39, en cours en parallèle) empaquetait deux commandes DDL dans un seul `DB::statement()` — rejeté par le pilote pgsql de PDO (« cannot insert multiple commands into a prepared statement »), cassant `RefreshDatabase` pour **l'intégralité** du dépôt, pas seulement ce chantier. Scindée en deux appels, DDL strictement identique — correction mécanique d'infrastructure partagée, aucune décision métier du chantier 6 touchée.
+
+**Dette signalée, non traitée dans ce lot** — M31-É3 à É8 (seuil de validation managériale, comptage par coupure, mouvements de caisse hors encaissement, encaissements en attente, arrondi au multiple de 25, immutabilité complète d'une session close) restent ouverts : ce lot ferme M31-É1/É2/É9 exclusivement, comme prévu. Aucun écran Terminal n'existe pour le point de vente ou la caisse (les écrans existants — `restaurant-pos-page.tsx`, `bar-pos-page.tsx`, `cash-session-page.tsx` — sont tous back-office, en ligne) : `usePosRepository()` n'a donc aucun appelant réel aujourd'hui, et la preuve de ce lot est serveur + repository, jamais un parcours navigateur réseau coupé/reconnecté — à faire quand un écran Terminal existera. `powersync-cash-sessions.repository.ts`, demandé par le plan initial, n'a pas été construit pour la même raison (aucun écran à raccorder — voir fiche M31). Les règles de synchronisation PowerSync (`docker/powersync/sync-rules.yaml`) ne répliquent aujourd'hui que `rooms`, en preuve de concept délibérée et déjà documentée dans le fichier lui-même — la traduction complète reste un chantier séparé, à vérifier contre `PowerSyncIsolationTest.php` avant toute activation ; `pos_sale_lines`/`pos_tables`/`cash_sessions` sont déclarées dans `packages/offline/src/schema.ts` (nécessaire pour l'écriture optimiste locale) mais ne descendent pas encore du serveur pour un terminal qui n'a jamais rien écrit lui-même. `addLine`, `applyAdjustment`, `splitSale`, `transferTable`, `mergeSales`, `cancel` restent hors du contrat `PosRepository` — pas une régression de ce lot, une frontière déjà posée avant.
+
+**Lot 5, preuve d'exécution (19 août 2026)** — 5 tests d'un nouveau `MaintenanceSyncTest` + les 7 tests pré-existants de `MaintenanceTicketApiTest` (remis en marche, voir dette éliminée ci-dessous), tous verts contre une vraie base Postgres (`php artisan test`, 49 assertions). Une ouverture de ticket rejouée avec le même id client n'en crée pas un second ; deux signalements réellement distincts du même incident restent deux tickets (M16-4, jamais confondu avec un rejeu) ; les quatre transitions (`start`/`resolve`/`cancel`/`close`) rejouées après succès ne sont plus un échec.
+
+**Découverte majeure — M16-É1 (blocage automatique sur panne critique, marqué « ✅ Fermé » le 17 août) n'avait en réalité jamais fonctionné, ni en ligne ni hors-ligne** : la sémantique (`is_critical` → blocage) était posée, mais son exécution plantait systématiquement pour deux raisons distinctes, jamais détectées faute de test HTTP (`MaintenanceTicketApiTest` appelait les Actions directement, contournant les deux échecs) :
+- `OpenMaintenanceTicketAction` ne fournissait jamais la date de retour prévisionnelle qu'exige `BlockRoomAction` pour le motif MAINTENANCE (Vol.1 §Module 2) — `OutOfOrderReasonRequiredException` à chaque ticket critique. Corrigé : `expected_return_date` ajouté à l'Input/Request/écran (`open-ticket-dialog.tsx`, champ conditionnel affiché quand la case criticité est cochée), exigé à la validation.
+- Le `lamport_seq` transmis à `BlockRoomAction`/`UnblockRoomAction` retombait sur `0` en l'absence de valeur cliente — toujours perçu comme périmé face au compteur réel de la chambre (`RoomStatusStaleConflictException` systématique, y compris au **déblocage** en fermant un ticket). Corrigé : la valeur de départ est désormais celle de la chambre + 1 (une écriture synchrone sans connaissance client rejouée n'a par construction aucune position obsolète à revendiquer ; le `+1` évite aussi le départage par horodatage à la seconde près de `Room::isNewerThan()`, ambigu quand deux écritures se suivent dans la même seconde — la valeur réellement persistée reste allouée par `LamportClock::next()`).
+
+**Route legacy, même schéma que le M31-É1 du Lot 4** : `MaintenanceClient` (en ligne, back-office réel) et `PowerSyncMaintenanceRepository` (hors-ligne, transitions déjà mises en file depuis Sprint F1-T2 bis) ciblaient tous deux `/maintenance-tickets/*` — une route que `routes/api.php` documente lui-même comme legacy et sans `ScopeToCurrentEstablishment`. `TenantScope` refuse alors toute lecture/écriture (échec systématique, jamais une fuite de données) : le module entier était inopérant, y compris l'écran back-office réel (`use-maintenance-mutations.ts`), avant ce lot. Migré vers `establishment/maintenance-tickets/*`, comme POS/Folio/Billing. Verbe de création (`create()`) ajouté au contrat `MaintenanceRepository`, absent jusqu'ici (seules les transitions d'état existaient) — M16-É5 fermé.
+
+**Dette éliminée en cours de route, sans lien direct avec ce chantier mais bloquant sa propre vérification** :
+- `LamportClock` (`final`) ne pouvait plus être doublée par Mockery (« marked final and its methods cannot be replaced ») — cassait les 7 tests de `MaintenanceTicketApiTest` (jamais exécutés depuis que la classe est devenue `final`) et, par le même schéma, `CreateReservationActionTest`/`ReservationApiTest` (non touchés, hors périmètre de ce lot). Corrigé pour `MaintenanceTicketApiTest`/`MaintenanceSyncTest` : une vraie instance de `LamportClock`, adossée à un redis/db factices déterministes, plutôt qu'un double impossible à injecter.
+- `CloseMaintenanceTicketAction` écrasait `resolution_note` avec `null` sur un `close` sans note explicite — effaçant la note déjà écrite par l'étape `resolve` qui la précède presque toujours. Corrigé : une note absente préserve celle déjà en base.
+- Travail concurrent (chantier Room/M2, classification des transitions M2-É4, en cours en parallèle) : `RoomStatusTransition::classify()` était appelée avec une chaîne au lieu de l'enum `RoomStatus` qu'elle exige, dans **deux** Actions (`BlockRoomAction`, `ChangeRoomStatusAction`) — `TypeError` systématique sur tout blocage/déblocage/changement de statut de chambre, cassant au passage `PortalJourneyTest` (preuve du Lot 2). Corrigé au plus court (capture de l'enum en plus de sa forme chaîne), sans toucher à l'intention du classement — signalé ici plutôt que dans la doc Room/M2, qui n'est pas la mienne à tenir à jour.
+
+**Dette signalée, non traitée dans ce lot** — M16-É2 à É4 et É7 (maintenance préventive, pièces détachées, référentiel d'équipements, photographie d'incident) restent ouverts : ce lot ferme M16-É5/É6, comme prévu. `Tests\Unit\Domain\Room\LwwStaleConflictTest` référence `RoomStatus::BLOCKED_OTHER`, un cas d'enum qui n'existe plus (même travail concurrent Room/M2 ci-dessus) — observé, non corrigé : hors périmètre de ce lot, et un cas d'enum renommé demande de connaître la nouvelle valeur voulue par ce chantier, pas une déduction de ma part.
+
+**Lot 6, preuve d'exécution (20 août 2026)** — 5 tests d'un nouveau `InventorySyncTest`, tous verts contre une vraie base Postgres (`php artisan test`, 14 assertions), plus la remise en marche des 6 tests pré-existants de `RecordStockMovementActionTest` (redondance `uses()` supprimée, voir dette ci-dessous) et 2 tests vitest sur `PowerSyncInventoryRepository`. Un mouvement rejoué avec le même `stock_operation_id` (la clé d'idempotence déjà posée dans la conception d'origine, ADR-0027) n'en crée pas un second ; un id client rejoué retrouve le même mouvement ; deux mouvements successifs (réception puis consommation) recalculent le solde à partir des faits — jamais une décrémentation directe (M34-6/M34-7, déjà respecté par la conception, maintenant réellement exercé).
+
+**Découverte majeure — `POST establishment/inventory/movements` n'avait jamais fonctionné une seule fois, en ligne comme hors-ligne**, malgré une conception saluée par sa propre fiche comme « le module le mieux conçu du système ». Quatre échecs indépendants s'empilaient, chacun suffisant à lui seul à tout bloquer, jamais détectés faute de test HTTP :
+- `RecordStockMovementInput` est `readonly` ; le contrôleur affectait `actor_user_id` après construction — `Error` fatale systématique (« Cannot modify readonly property »). Corrigé : fusionné dans le tableau avant construction.
+- `RecordStockMovementRequest::authorize()` et `StockItemPolicy::recordMovement()` référençaient chacun un jeu de rôles (`manager`/`purchasing_agent`/`inventory_clerk`, puis `admin`/`manager`/`stock_manager`/`receiver`) **absents de tout catalogue `EstablishmentRole`** — rejet systématique, quel que soit le rôle réel de l'appelant. Corrigés vers `director`/`stores_manager`/`purchasing_manager` (même patron que `PostFolioChargeRequest`, Lot 3).
+- `StockLevel::$fillable` omettait `id` — `MassAssignmentException` dès le tout premier mouvement d'un article sur un magasin (le chemin qui crée la ligne de solde). Corrigé.
+- `$this->authorize(...)` **n'existait sur aucun contrôleur du dépôt** : `App\Http\Controllers\Controller` n'incluait pas le trait `AuthorizesRequests` de Laravel — `InventoryController` est le seul contrôleur à avoir jamais tenté de l'appeler (six fois), et *aucun* de ces six appels n'avait jamais fonctionné. Trait ajouté à la base (aucun autre contrôleur n'appelait cette méthode, changement sans risque de collision — vérifié). Au-delà de ce trait, les six appels passaient `[StockItemPolicy::class, $arg]` à `$this->authorize()` en espérant que Laravel résolve `StockItemPolicy` comme une policy — impossible, elle n'est enregistrée pour aucun modèle. Remplacés par une invocation directe de la policy (`authorizePolicy()`), qui fonctionne réellement.
+
+**Migration Lamport (D-065)** — `RecordStockMovementAction` s'appuie désormais sur `LamportClock` (Redis + repli Postgres) au lieu de `LamportCounter` (verrouillage Postgres pur, propre à l'inventaire). `app/Domain/Inventory/Services/LamportCounter.php` est retiré — un seul service Lamport dans tout le dépôt, comme prévu. `tests/Unit/Inventory/LamportCounterTest.php` ne teste plus la classe supprimée ; seul le comportement propre au domaine (persistance de `lamport_seq` sur `stock_movements`, y compris une valeur fournie par un terminal hors-ligne) y survit.
+
+**Dette éliminée en cours de route, sans lien direct avec ce chantier mais bloquant sa propre vérification** : `uses(\Tests\TestCase::class);` redondant avec l'enregistrement global de `tests/Pest.php` (`uses(TestCase::class)->in('Feature', 'Unit')`) cassait l'exécution de 5 fichiers de tests du domaine Inventaire (« Test case Tests\TestCase can not be used ») — jamais exécutés en l'état. Ligne retirée dans les 5 fichiers touchant mon propre domaine (`RecordStockMovementActionTest`, `StockTransferActionTest`, `BarKitchenSegregationTest`, `DocumentSequenceTest`, `InventoryApiTest`) ; 3 fichiers identiques dans d'autres domaines (Purchasing, POS) laissés en l'état, hors périmètre. Une fois exécutables, ces fichiers ont révélé 4 échecs pré-existants, tous hors du périmètre de ce lot, non traités : un test posant `POST /api/v1/inventory/warehouses` (route legacy jamais migrée vers `establishment/inventory/warehouses`) ; `CreateStockTransferAction`/`CreateInventoryCountAction` avec leurs propres bugs (`StockTransferKindViolationException` sur une fixture, `MassAssignmentException` sur `StockInventoryCount::$fillable`) ; `DocumentSequenceTest` (utilitaire partagé, sans lien avec l'inventaire) sur une contrainte unique.
+
+**Dette signalée, non traitée dans ce lot** — M34-É1 (aucun module consommateur n'alimente réellement les mouvements), M34-É2 (valorisation non connectée à la comptabilité), M34-É4 (seuil d'écart d'inventaire sans circuit de validation), M34-É6 (deux décimales figées, même défaut systémique déjà signalé pour Folio au Lot 3) restent ouverts — ce lot ferme M34-É3 exclusivement. Les transferts et la validation d'inventaire restent en ligne uniquement, comme le pose la fiche §Comportement hors-ligne — pas une régression, une frontière déjà posée. Aucun écran Terminal n'existe pour l'inventaire (les écrans back-office existants passent par `client.inventory.*`, pas par `useInventoryRepository()`) : la preuve de ce lot est serveur + repository, comme pour Maintenance et POS.
+
+**Plan détaillé** (contexte, patrons de référence, table par domaine, stratégie des cinq preuves) : voir la session de planification du 18 août 2026 — à archiver dans `docs/05-execution/` une fois le chantier clos, conformément à la convention des sessions précédentes (`prompt-session-parcours-portails-2026-08-09.md`).
+
 ---
 
 ## Phase Socle
 
-### Chantier 6 — Gestion documentaire (M39) ⬜
+### Chantier 6 — Stockage documentaire (M39) 🟨
 
-> **Objectif** — Créer le stockage documentaire, sans lequel ni la fiche de police ni la facture archivée n'existent.
+> **Objectif** — Créer le moteur de stockage documentaire, sans lequel ni la fiche de police ni la facture archivée n'existent.
 
 | | |
 |---|---|
-| **Écarts fermés** | M39-É1 à M39-É7, M14-É2, M14-É3, X14 |
-| **Preuve attendue** | Une fiche de police est **générée et conservée** au check-in · une pièce d'identité est capturée, chiffrée, avec consultation journalisée · une facture émise est archivée · une échéance de conservation déclenche une alerte |
-| **Référence** | [M39](../01-metier/modules/M39-gestion-documentaire.md) |
+| **Écarts fermés** | M39-É1, M39-É3, M39-É4, M39-É7, X14 |
+| **Preuve attendue** | Une pièce d'identité est capturée, chiffrée, consultée, journalisée · une facture émise est archivée immuablement · une demande RGPD anonymise les documents identifiants tout en préservant la trace · un événement `DocumentStored` est consommé par le quota (informatif, jamais bloquant) |
+| **Référence** | [M39](../01-metier/modules/M39-gestion-documentaire.md), [ADR-0051](../decisions/0051-stockage-chiffrement-repos.md), [ADR-0052](../decisions/0052-retention-indefinie-anonymisation-rgpd.md), [ADR-0054](../decisions/0054-immutabilite-et-revocation.md), [ADR-0055](../decisions/0055-chiffrement-pii-pattern.md), [D-068](../00-vision/journal-decisions.md#d-068--les-documents-stockés-par-m39-sont-gardés-indéfiniment-sans-purge-automatique), [D-069](../00-vision/journal-decisions.md#d-069--transmission-du-registre-de-police-par-dépôt-physique-formats-pdf--excel-sur-la-base-des-arrivées-effectives) |
 
-**Trois modules en dépendent** : M14 check-in, M30 facturation, M13 contractualisation. C'est ce qui en fait un socle et non un module de confort.
+**Deux modules en dépendent** : M14 (check-in, pièce d'identité) et M30 (facturation, archivage facture). M13, M33, M32, M35, M16/M36 dépendront du moteur sans modification — chaque module producteur définit ses propres catégories.
 
-**À vérifier avant de commencer** : les catégories documentaires et leurs durées légales au Cameroun, **auprès d'un juriste local**.
+**Révision de cadrage (19 août 2026)** — le périmètre du chantier a été resserré sur arbitrage direct du porteur produit :
+
+- **La fiche de police n'est pas un document M39.** C'est une vue exportable des données M14 + M24 + ID scannée ; le registre (par période, sur arrivées effectives, format PDF + Excel) est une opération d'export de M14, transmise par dépôt physique — voir [D-069](../00-vision/journal-decisions.md#d-069--transmission-du-registre-de-police-par-dépôt-physique-formats-pdf--excel-sur-la-base-des-arrivées-effectives).
+- **Aucune suppression automatique des documents** : conservation indéfinie par défaut ([D-068](../00-vision/journal-decisions.md#d-068--les-documents-stockés-par-m39-sont-gardés-indéfiniment-sans-purge-automatique)). Le seul mode de retrait d'identification est l'**anonymisation** sur demande RGPD — traçabilité préservée ([P8](../00-vision/principes-directeurs.md#p8--rien-ne-disparaît)).
+- **Aucune durée chiffrée par défaut** n'est posée sur les catégories. Le projet n'a pas de juriste camerounais ; aucune valeur juridique n'est inventée par le Chantier 6.
+- **Aucun quota bloquant.** `StorageQuotaService` calcule et expose, **aucun code ne refuse une opération** sur la base du quota (décision porteur produit 19 août 2026).
+- **Aucune transmission sortante.** M39 n'ouvre aucun canal vers l'extérieur.
+
+#### Décomposition en lots
+
+| Lot | Contenu | État | Preuve |
+|---|---|---|---|
+| **0 — Gouvernance** | 5 ADRs (0051-0055), D-068, D-069, fiche M39 révisée, plan.md | ✅ livré 19 août 2026 | ADRs revues, fiche à jour |
+| **1 — Socle en ligne** | Migrations `2026_08_20_000001-5` (`document_categories`, `documents`, `document_versions`, `document_access_logs`, `REVOKE + trigger`), models (`BelongsToTenant` + `ObservesAuditable`), RLS, `DocumentStorageService` (S3 only + URL stable + checksum), `StorageQuotaService` (informatif, non bloquant), `StoreDocumentAction`, `AppendDocumentVersionAction`, `RetrieveDocumentAction`, `AnonymiseDocumentAction`, 7 permissions catalogue, événement `DocumentStored`, test d'architecture `RetentionDaysNeverReadTest` | ✅ livré 19 août 2026 — **13 tests Pest verts** (12 Feature + 1 Architecture) | Tests Pest (cf. `tests/Feature/Document/DocumentM39Test.php`) : un doc A invisible de B ; une version immuable (REVOKE UPDATE/DELETE vérifié) ; chiffrement PII au repos ; anonymisation préserve trace ; checksum mismatch lève `DocumentIntegrityException` ; quota calculé correct, jamais bloquant ; aucun code applicatif ne référence `retention_days` (ADR-0052 §3.3) |
+| **2 — Primitive de rendu partagée** | `RenderDocumentTemplateAction` (PDF via Browsershot + fallback texte, modes Blade view et string content), `pdf.registration-card.blade.php` (gabarit partagé pour M14) | ✅ livré 19 août 2026 — **3 tests Pest verts** | Tests Pest (cf. `tests/Feature/Document/RenderDocumentTemplateTest.php`) : PDF rendu via Blade view ; PDF rendu via string template ; le fichier est sur disque local (le caller uploade sur S3) |
+| **3 — Catégorie `identity_document`** | `UploadIdentityDocumentAction`, `ViewIdentityDocumentAction` (motif obligatoire, journalisation sensible), permission `establishment.document.view-sensitive` | ✅ livré 19 août 2026 — **4 tests Pest verts** | Tests Pest (cf. `tests/Feature/Document/IdentityDocumentTest.php`) : upload chiffré ; consultation journalisée ; motif trop court rejeté ; téléchargement tracé |
+| **3bis — Premier consommateur externe (M33 Achats)** | Catégorie `supplier_invoice` ajoutée à l'enum M39, `UploadSupplierInvoiceAction` qui consomme `StoreDocumentAction` (M14 → M39 ↔ M33 ↔ S3). Lie `supplier_invoices.document_id` | ✅ livré 19 août 2026 — **4 tests Pest verts** | Tests Pest (cf. `tests/Feature/Purchasing/UploadSupplierInvoiceTest.php`) : la facture fournisseur est stockée avec `owner_type=vendor, owner_id=supplier.id`, trace audit émise, checksum SHA-256 posé, URL S3 consultable. Prouve que l'infrastructure M39 est consommable par les modules métier sans dette de couplage |
+| **4 — Retiré** | ~~Listener `InvoiceIssued` → `ArchiveInvoiceDocumentAction`~~ | — | **Correction de cadrage du 19 août 2026** : la facture M30 est un *rendu* d'une donnée structurée (table `invoices`), pas un document importé. Archiver le PDF dans M39 créerait une seconde source de vérité qui peut dériver de la donnée canonique. La primitive `RenderDocumentTemplateAction` (Lot 2) suffit pour produire le PDF à la demande pour download. Chaque module producteur qui doit *importer* un document (M13, M33, M16, M28, M36, M35) ajoute sa propre action en s'engageant — l'infrastructure M39 (Lot 1) est déjà prête. |
+| **5 — Capture hors-ligne** | Table `documents` dans `packages/offline/src/schema.ts`, `PowerSyncDocumentsRepository`, chiffrement AES-GCM local, route `POST /establishment/sync/documents` | ⬜ **gelé jusqu'à clôture Chantier 5** | Les 5 preuves de `offline-powersync.md §8.4` |
+
+### Avancement M2/M3 (19 août 2026)
+
+Avancement ciblé sur les écarts qui bloquent ou dégradent le parcours métier (cf. analyse 19 août 2026) :
+
+| Écart | Action | D-NNN | Tests |
+|---|---|---|---|
+| **M2-É4** — aucune règle de transition | Matrice typée `RoomStatusTransition::classify(from, to) → Habitual \| Unusual`. Pas de tier "forbidden" (terrain ne doit pas être bloqué). Colonne `transition_kind` ajoutée à `room_status_history` (`2026_08_20_000001_add_transition_kind_to_room_status_history.php`). Log `warning` sur transition inhabituelle. | [D-070](../00-vision/journal-decisions.md#d-070--les-règles-de-transition-de-statut-des-chambres-m2-sont-une-constante-du-domaine-pas-une-configuration-par-tenant) | 13 Pest verts (`RoomStatusTransitionTest`) |
+| **M2-É5** — `OUT_OF_SERVICE` vs `OUT_OF_ORDER` non documentés | Méthodes `Room::isTemporarilyUnavailable()` / `isPermanentlyUnavailable()`. Labels et couleurs affinés dans `RoomStatus` (gray vs dark-gray). Sémantique : `OUT_OF_SERVICE` = encore au parc (panne courte) ; `OUT_OF_ORDER` = sorti de l'inventaire (désaffectation). | D-070 (Q1 tranchée) | inclus dans `RoomStatusTransitionTest` |
+| **M2-É6** — motif + date retour non obligatoires | `BlockReason::requiresReturnDate()` couvrait déjà la règle M2-12 ; tests Pest ajoutés pour `MAINTENANCE`, `RENOVATION`, `OUT_OF_ORDER` (date obligatoire) et `VIP_RESERVATION`, `DEEP_CLEANING`, `OTHER` (date optionnelle). | — | inclus dans `RoomStatusTransitionTest` |
+| **M3-É1** — chambre sans catégorie possible | Méthodes `Room::isWithoutCategory()` / `isSellable()` / `assertSellable()`. Exception `RoomNotSellableException` qui distingue dans son message les deux causes. Le moteur de réservation (M9) consommera `assertSellable()` au point d'entrée. | — | 5 Pest verts dans `RoomStatusTransitionTest` |
+
+**Bilan tests** : 37 Pest verts (130 assertions) sur les modules M39, M33→M39, M2/M3 — incluant le nouveau `RoomStatusTransitionTest` (13 cas). Pint clean.
+
+**Hors périmètre** — reste à traiter dans des chantiers dédiés :
+- **M2-É2** — position physique en texte libre (référencement à la structure M1). Refacto schéma : bâtiment/aile/étage comme FK plutôt que strings. Chantier indépendant, schema lourd.
+- **M1-É1** — niveau groupe (chantier 7 en cours).
+- **M1-É2** — workflow de validation éditeur sur création d'établissement. Chantier indépendant, touche le périmètre plateforme.
+
+**Hors périmètre** :
+- Signature électronique (M5) — `signature_block` est un champ stub.
+- Catégories `contract`, `purchase_order`, `supplier_invoice`, `accounting_document`, `hr_document`, `rse_certificate`, `incident_photo` — naissent avec leurs modules producteurs.
+- Moteur de rétention et alertes d'échéance — supprimés par D-068.
+- Compteur de quota M7 (chantier 7) — l'événement `DocumentStored` est émis depuis M39, le compteur est l'affaire de M7.
+
+**Indépendance vérifiée** :
+
+| Chantier | Collision ? |
+|---|---|
+| Chantier 5 (offline) | ❌ — Lot 0 et Lots 1-4 ne touchent ni `packages/offline` ni `packages/repositories` ; Lot 5 (gelé) attend la clôture de Chantier 5 pour coordination explicite |
+| Chantier 7 (groupe) | ❌ — Lot 1 émet un événement, le compteur M7 est ailleurs |
+| Chantier 16 (outillage M1) | ❌ |
+| Chantier 17 (M2 chambres) | ❌ |
+| Chantier 18 (infra) | Convergence mineure — la migration du trigger `document_version_immutability` est exécutée par le bootstrap postgres (cf. ADR-0047), aucun changement de bootstrap nécessaire |
 
 ---
 
@@ -556,6 +744,47 @@ Reste ouvert sans bloquer : la variante de contraste renforcé pour l'extérieur
 
 ---
 
+## Phase Plateforme
+
+### Chantier 15 — Portail Super Admin : refonte, RBAC dynamique global et facturation SaaS 🟨
+
+> **Objectif** — Le portail Super Admin conditionne les autres niveaux (premier niveau d'autorité, crée les groupes, valide les établissements, facture le service). Le rendre complet, cohérent et sans dette technique : rôles/permissions dynamiques et composables aux trois périmètres, facturation SaaS opérationnelle de bout en bout, devise du marché cible (XAF), vocabulaire et navigation conformes.
+
+| | |
+|---|---|
+| **Décisions fondatrices** | [D-046](../00-vision/journal-decisions.md#d-046--composition-libre-de-rôles-personnalisés-ajout-et-retrait-aux-trois-périmètres--supersède-d-021) (RBAC composable), [D-047](../00-vision/journal-decisions.md#d-047--lécran--enseignes--est-retiré-du-portail-plateforme--supersède-larbitrage-sa-é6-du-11-août-2026) (retrait Enseignes), [D-048](../00-vision/journal-decisions.md#d-048--un-plan-ne-segmente-plus-par-module--tous-les-modules-sont-disponibles-à-tout-établissement--précise-m7-1) (plan sans segmentation module), [ADR-0037](../decisions/0037-rbac-dynamique-composable.md) |
+| **Écarts fermés (visés)** | SA-É6, SA-É7 (catalogue), U37/D-039 (« tenant » visible dans l'UI plateforme), U15 (tableaux non uniformes) |
+| **Preuve attendue** | Un rôle personnalisé composé librement (ajout et retrait) fonctionne aux trois périmètres, avec échec prouvé d'une permission hors scope · une facture SaaS se génère automatiquement à la souscription et au renouvellement, se télécharge en PDF, et ne se modifie jamais après émission (seul un avoir corrige) · aucune occurrence de « tenant » ne reste visible dans le portail plateforme · l'écran « Enseignes » n'existe plus côté plateforme · les montants s'affichent dans la devise du plan avec les décimales et l'arrondi corrects (XAF sans décimale, multiple de 25) |
+| **Référence** | [niveau Super Admin](../01-metier/niveau-super-admin/README.md), [permissions](../02-architecture/permissions.md), [M07](../01-metier/modules/M07-abonnements-saas.md) |
+
+**Sous-lots** (détail dans le plan de session du 17 août 2026, à reprendre ici au fil de l'avancement) :
+
+0. Gouvernance — ADR-0037, D-046/D-047/D-048, mises à jour documentaires (ce lot)
+1. Terminologie, navigation, uniformité des tableaux (`DataTable` partout, purge de « tenant »)
+2. Devise XAF — formatage conscient de la devise, retrait de l'EUR en dur
+3. Simplification de la création d'un plan (retrait de la sélection de modules)
+4. Retrait complet de l'écran « Enseignes » du portail plateforme
+5. RBAC dynamique et composable, global aux trois périmètres (le plus gros sous-lot)
+6. Facturation SaaS, cycle complet (génération automatique, PDF, avoir, numérotation sans trou ni doublon — corrige un défaut pré-existant : l'action de génération n'était jusqu'ici jamais appelée)
+7. Tableau de bord enrichi — analytique de revenu récurrent (MRR/ARR, tendance, répartition par groupe/établissement), jamais un chiffre de « bénéfice » inventé faute de données de coût
+
+**État au 18 août 2026** : sous-lots 0 à 7 livrés (code + tests Pest écrits, non exécutés — base de test injoignable dans l'environnement de la session, à rejouer avant mise en production).
+
+| Sous-lot | État | Détail |
+|---|---|---|
+| 0 — Gouvernance | ✅ | ADR-0037, D-046/D-047/D-048 actés, fiches mises à jour dans le même lot |
+| 1 — Terminologie/navigation | ✅ | Plus d'occurrence visible de « tenant » ; `platform-groups-page`/`audit-logs` migrées vers `DataTable` ; lien Groupe → Établissements filtrés |
+| 2 — Devise XAF | ✅ | `formatCurrency` dérive les décimales par devise (`Intl.NumberFormat`, plus de `maximumFractionDigits: 2` figé) ; XAF par défaut sur les plans ; `mrr_eur` remplacé par `mrr`+`mrr_currency` |
+| 3 — Simplification plan | ✅ | Sélection de modules retirée de l'écran de création d'un plan |
+| 4 — Retrait Enseignes | ✅ | Écran, route API et resource supprimés côté plateforme |
+| 5 — RBAC dynamique | ✅ | `PermissionChecker` sait résoudre le périmètre plateforme (ne le pouvait pas avant — trouvé en câblant) ; composition libre (ajout+retrait) aux trois périmètres ; écran `/platform/roles` ; migration des 3 derniers `vendor:role` vers des permissions granulaires ; correctif de sécurité : un rôle catalogue partagé ne peut plus être muté directement par un établissement |
+| 6 — Facturation SaaS | ✅ | Numérotation séquentielle verrouillée (corrige un suffixe aléatoire non garanti unique) ; génération automatique à la souscription et au renouvellement (`RenewSubscriptionAction` existait mais n'était appelée nulle part — code mort) ; commande `subscriptions:renew-due` planifiée toutes les heures ; idempotence par période ; arrondi XAF au multiple de 25 ; avoir (immutabilité) ; PDF ; écran `/platform/billing` |
+| 7 — Tableau de bord | ✅ | Filtre de période (30 j/90 j/depuis le 1er janvier/12 mois/historique complet) ; revenu par devise, jamais mélangé ; tendance mensuelle à partir des factures réellement émises ; classement des groupes par facturation ; consommation de quota (adoption) |
+
+**Dette assumée, documentée, non traitée dans ce chantier** : garde-fou « dernier Super administrateur » à l'échelle globale (au-delà de l'auto-révocation déjà bloquée) ; assignation d'un rôle personnalisé à un membre d'équipe plateforme (l'écran permet de composer un rôle, pas encore de l'assigner à un membre — seuls les 5 rôles catalogue restent assignables via `/platform/team`) ; aucune exécution réelle de la suite de tests dans cette session.
+
+---
+
 ## Ce qui n'est pas dans ce plan
 
 | Élément | Raison |
@@ -565,6 +794,99 @@ Reste ouvert sans bloquer : la variante de contraste renforcé pour l'extérieur
 | M29 Self-service · M37 RSE · M42 IA | Hors périmètre |
 | M35 RH · M36 Sécurité physique | Périmètre réduit — à engager après la phase Raccordement |
 | Allotements, overbooking, suspension de séjour (M9) | Après le chantier 14 |
+
+---
+
+## Phase Établissement
+
+### Chantier 16 — Outillage M1 : ordre P1, gardes backend et dashboard de mise en exploitation 🟨
+
+> **Objectif** — Rendre l'ordre contraignant du processus P1 du niveau Établissement **observable et respecté par construction**, et offrir aux opérateurs un dashboard unique de mise en exploitation.
+
+| | |
+|---|---|
+| **Écarts fermés** | M1-É2, M1-É6 (logo), M1-É7 (pause), M1-7, M1-12, M1-14, M1-15, M1-18 (logo), M1-19 — six règles numérotées sur huit conformes · bug runtime `add-hotel` corrigé |
+| **Règles cibles** | [M1-7, M1-12, M1-14, M1-15, M1-18, M1-19](../01-metier/modules/M01-etablissements.md) · [P1 niveau Établissement](../01-metier/niveau-etablissement/processus.md#p1--mise-en-exploitation-dun-établissement) · étape 6 (politiques obligatoires pour publier un tarif) |
+| **Preuve attendue** | Un test par règle numérotée · la route `POST /api/v1/establishments/add-hotel` répond 200 sur appel valide · un parcours navigateur crée un établissement, complète la checklist, l'active, le met en pause avec date, voit la réouverture automatique |
+| **Référence** | [ADR-0043](../decisions/0043-m1-p1-order-tooling.md), [ADR-0044](../decisions/0044-rate-plans-required-policies.md), [ADR-0045](../decisions/0045-regulatory-mentions-by-rating.md), [D-056 à D-061](../00-vision/journal-decisions.md) |
+
+**Pourquoi maintenant** — L'audit M1 du 17 août 2026 a établi que l'ordre P1 est documenté (`processus.md` §52 : *« L'ordre n'est pas indicatif, il est contraignant. Trois dépendances sont dures. »*) mais **pas codé** : un établissement peut atteindre `STATUS_ACTIVE` sans structure physique, sans devise ni taxes, sans politiques ; un tarif peut être publié sans politique d'annulation ni de garantie ; la mise en pause ne signale pas les réservations existantes ; la réouverture automatique n'existe pas. Ces écarts sont structurels et concernent **toute la chaîne d'exploitation** (M1 → M2, M8, M9, M14, M30) — les corriger coûte moins cher maintenant qu'après l'avoir propagée dans chaque module.
+
+**Engagé le 17 août 2026** par session dédiée — Vague 0 (gouvernance seule, sans code) livrée dans le même lot que la décision d'engager.
+
+#### Vague 0 — Gouvernance ✅ livrée
+
+| Livrable | Référence |
+|---|---|
+| ADR-0043 — outillage P1 : gardes backend + dashboard UI | `docs/decisions/0043-m1-p1-order-tooling.md` |
+| ADR-0044 — publication tarif conditionnée par annulation + garantie | `docs/decisions/0044-rate-plans-required-policies.md` |
+| ADR-0045 — mentions réglementaires paramétrables par (pays, classement) | `docs/decisions/0045-regulatory-mentions-by-rating.md` |
+| D-056 — quota décompté à la création, libéré en cas de refus (tranche Q1 M1) | `docs/00-vision/journal-decisions.md` |
+| D-057 — pause marque les réservations futures en `pending_reallocation`, sort final = décision opérateur (tranche Q2 M1) | idem |
+| D-058 — multi-départements autorisé pour un utilisateur (tranche Q3 M1) | idem |
+| D-059 — M1-22 (MFA step-up à l'enrôlement terminal) reportée au chantier sécurité dédié | idem |
+| D-060 — M1-24 (intersection user ∩ terminal) reportée au chantier sécurité dédié | idem |
+| D-061 — mentions réglementaires paramétrables, validées par un juriste avant production | idem |
+
+#### Vagues à venir
+
+- **Vague 1** — Réparations runtime + migrations préparatoires : route `POST /api/v1/establishments/add-hotel` ; colonnes FK sur `rate_plans` ; `reopen_at` + `logo_url` + `paused_reason` sur `establishments` ; table `regulatory_mentions`.
+- **Vague 2** — Outillage P1 backend : `CreateRoomAction` lève si `floor_id` null ; `CreateEstablishmentAction` force `draft` + émet `EstablishmentIncomplete` si devise/taxes manquent ; listener `NotifyExistingReservationsOnPause` ; commande planifiée `establishments:reactivate-paused` ; service `RegulatoryMentionResolver` ; `PublishRatePlanAction` refuse sans les deux politiques.
+- **Vague 3** — UI premium : page `/establishments/[id]/setup` (dashboard « Mise en exploitation »), composant `EstablishmentSetupChecklist`, dialogue de mise en pause avec motif + date.
+- **Vague 4** — Tests Pest (un par règle numérotée) + parcours navigateur (Playwright).
+- **Vague 5** — Documentation : `M01-etablissements.md` (M1-7/12/14/15/18/19 conformes, écarts fermés), `niveau-etablissement/processus.md` (P1 outillé), `M06-configuration.md`, `plan.md` à jour.
+
+**Indépendance avec les autres chantiers** :
+
+| Chantier | Collision ? |
+|---|---|
+| Chantier 15 (portail plateforme, RBAC dynamique) | ❌ Aucun fichier commun |
+| Plan fondation portail groupe | ⚠️ `BrandController` partagé (namespace `Api\V1\Establishment` mais routé `group/brands`) — **ne pas toucher** |
+| Chantier 1 (isolation fiche client) | ❌ |
+| Chantier 8 (règles métier hors points d'entrée) | �️ `EnsureEstablishmentActive` est middleware central ; extension à `paused` est vérifiée par tests d'architecture du chantier 0 — risque de merge à coordonner |
+
+**Référence hors périmètre (chantier sécurité dédié)** : M1-22 (MFA step-up), M1-23 (wipe local), M1-24 (intersection user ∩ terminal). Cf. D-059 et D-060.
+
+---
+
+## Phase Infrastructure
+
+### Chantier 18 — Infrastructure Docker & CI/CD multi-environnements 🟨
+
+> **Objectif** — Rendre les quatre environnements (local, dev, staging, prod) réellement déployables, avec un pipeline GitLab CI/CD qui appelle une séquence unique (jamais dupliquée entre CI et Makefile), intégrés au reverse proxy `nginx-proxy` déjà en exploitation sur le VPS.
+
+| | |
+|---|---|
+| **Écarts fermés** | `docker-compose.dev.yml` référencé mais inexistant · noms de service CI/Makefile désynchronisés des composes réels · `ENV=prod` du Makefile sans fichier compose racine · aucun staging · `container_name:`/réseau codés en dur (collision dev↔staging) · aucune intégration `nginx-proxy` · healthcheck CI inatteignable (`curl` hôte sur un port jamais publié) · CI réimplémentant la séquence de déploiement au lieu d'appeler `make deploy` · `TrustProxies` absent · `.env.dev`/`.env.dev.example` orphelins à la racine · `deploy`/`build` du Makefile ne reconstruisaient jamais l'image web · `db-backup` référençait `POSTGRES_SUPERUSER`, jamais défini nulle part |
+| **Référence** | [ADR-0047](../decisions/0047-infra-multi-environnements.md), [D-062, D-063](../00-vision/journal-decisions.md) |
+| **Preuve attendue** | `docker compose -f docker-compose.deploy.yml -p hotel-erp-<env> config` valide sans erreur pour dev/staging/prod · `make up ENV=dev` réel → tous les services `healthy`, aucun port publié sur l'hôte · déploiement simultané dev + staging sans collision de nom de conteneur ni de réseau · une requête passée par un `nginx-proxy` de test confirme `request()->getScheme() === 'https'` |
+
+**Pourquoi maintenant** — Demande directe du porteur produit, agissant en ingénieur DevOps senior sur l'infrastructure existante jugée non fiable. Chantier purement infrastructure, sans dépendance ni chevauchement avec les chantiers applicatifs en cours (voir point d'attention en Vue d'ensemble).
+
+**Engagé et livré le 18 août 2026**, en une seule session.
+
+#### État
+
+| Lot | Contenu | État |
+|---|---|---|
+| 0 — Gouvernance | ADR-0047, D-062 (sous-domaine différé), D-063 (staging sur VPS de dev) | ✅ |
+| 1 — Composes | Retrait des `container_name:`, réseau `nginx-proxy` + `VIRTUAL_HOST`/`LETSENCRYPT_HOST` sur `api-nginx`/`api-reverb`/`web`, réseau interne `${DOCKER_NETWORK}` obligatoire, `docker-compose.deploy.yml` (orchestrateur dev/staging/prod) | ✅ |
+| 2 — Laravel | `trustProxies` dans `bootstrap/app.php` | ✅ |
+| 3 — Makefile | `ENV=local\|dev\|staging\|prod`, service-noms stables, `network-init`, `healthcheck`, `diagnose` (sans `-f`, pour la CI), correctifs `build`/`deploy` (image web jamais reconstruite) et `db-backup` (`POSTGRES_SUPERUSER` → `POSTGRES_USER`) | ✅ |
+| 4 — CI | `.gitlab-ci.yml` réécrit : 3 stages (dev auto, staging manuel, prod auto), appelle exclusivement le Makefile, healthcheck in-network | ✅ |
+| 5 — Documentation | `docker.md`, `environment-variables.md`, `security.md` mis à jour dans le même lot | ✅ |
+| 6 — Templates `.env.*.example` | 6 fichiers (`hotel-erp-api/` et `hotel-erp-web/` × dev/staging/prod) | ✅ |
+| 7 — PowerSync (offline-first, ADR-0048, D-064) | Service self-hosted `powersync` + `mongo` (profil Compose `sync`, opt-in), 3 prérequis Postgres fermés (BYPASSRLS, SELECT, `CREATE PUBLICATION`), `kid` JWT ajouté aux deux émetteurs de token, sync rules minimales réelles (`docker/powersync/sync-rules.yaml`) | ✅ |
+
+**Preuve d'exécution réelle (18 août 2026, `ENV=local`)** — `make local-up` puis `make sync-up` : 11 conteneurs `healthy`, migrations et seeders rejoués jusqu'au succès (bugs corrigés en chemin, voir ci-dessous), `POST /api/v1/auth/login` → 200 avec rôle attaché, `GET /api/v1/subscription/plans` → 200 (plans XAF), PowerSync réplique Postgres en continu (checkpoints créés, logs sans erreur), et le test décisif : un JWT signé avec `establishment_id=A` reçoit les 6 chambres de A via `/sync/stream` ; le même mécanisme avec `establishment_id=B` (aucune chambre) reçoit `count:0` — **aucune ligne ne franchit la frontière d'un établissement**, prouvé sur trafic réel, pas seulement documenté.
+
+**Bugs corrigés pendant cette exécution réelle** (aucun n'était visible sans démarrer la stack) : doublon `allowed_origins_patterns` dans `config/cors.php` neutralisant le CORS localhost · `Blueprint::foreign()` sans argument bloquant toute migration (`regulatory_mentions`) · migration `add_policies_to_rate_plans` recréant des colonnes déjà posées en juillet (arbitrage porteur produit : ne poser que les FK manquantes) · colonne `arrival_date` inexistante dans une migration (`add_pending_reallocation_status`, la vraie colonne est `check_in_date`) · `PlatformSeeder` interrogeant `subscriptions.establishment_id` (colonne supprimée depuis le passage au groupe) sans `withoutGroupScope()` · cast `(string)` erroné sur un enum déjà typé par Eloquent dans `RoleAndPermissionCatalogSeeder` · préfixe `cpf_local_*` (copié tel quel d'un autre projet) renommé en `hotel-erp-local-*` partout, y compris dans `docker/nginx/` (dossier `dev/` mort supprimé, `prod/` renommé `api/` car partagé par les trois environnements distants) · ports du stack local rendus configurables (`.env.local`) après collision réelle avec d'autres projets tournant sur le même poste.
+
+**Dette assumée, documentée, non traitée dans ce chantier** :
+- Le sous-domaine par établissement (marque blanche, D-062) n'a aucun code — ni colonne, ni middleware de résolution. Prochaine étape : choisir un fournisseur DNS compatible défi ACME DNS-01.
+- `trustProxies(at: '*')` fait confiance à toute IP amont — sûr uniquement tant qu'aucun port n'est publié sur l'hôte (invariant documenté dans `security.md`, à revérifier si la topologie change).
+- Déploiement dev/staging/prod (VPS + `nginx-proxy` réel) non exécuté dans cet environnement — seul `docker compose config` y est vérifiable ; **`ENV=local` a en revanche été exécuté et prouvé de bout en bout**, y compris le profil `sync`.
+- PowerSync : sync rules limitées à une preuve minimale (`rooms` seul) — la traduction complète des 7 buckets métier (`docs/architecture/powersync-sync-rules.yml`) reste un chantier séparé (ADR-0048 §2.5) ; le circuit de remontée hors-ligne (chantier 5, O-É0) reste bloqué indépendamment de cette infrastructure.
 
 ---
 

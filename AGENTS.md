@@ -36,6 +36,22 @@ Le code de ce dépôt a été produit sans gouvernance claire, par plusieurs int
 
 ---
 
+## Stack et organisation du dépôt
+
+| Composant | Emplacement | Stack |
+|---|---|---|
+| **API** | [`hotel-erp-api/`](./hotel-erp-api/) | Laravel 12 · PHP 8.3 · PostgreSQL 16 · Redis 7 · Laravel Reverb · Pest 3 · PHPStan · Pint |
+| **Web** | [`hotel-erp-web/`](./hotel-erp-web/) | Next.js 16 · Node 20 · TypeScript · vitest · **monorepo npm** `apps/*` + `packages/*` |
+| **Spécifications d'origine** | [`specs/`](./specs/) | **Lecture seule** — un hook bloque toute écriture et demande confirmation |
+
+**Le web est un monorepo** : l'app Next.js est dans `apps/app/` ; le code partagé vit dans `packages/{api-client, auth, config, domain-types, offline, powersync-schema, query, repositories, state, utils}`. `npm` workspaces, pas pnpm/yarn (un `pnpm-lock.yaml` historique traîne — utiliser `package-lock.json`).
+
+**Conventions de nommage conteneurs Docker** (ADR-0047, 18 août 2026) : `hotel-erp-local-*` en dev local uniquement (`hotel-erp-local-api`, `hotel-erp-local-postgres`, etc. — `container_name:` fixe, sûr car un poste développeur n'héberge jamais deux environnements en parallèle). En dev/staging/prod, aucun nom codé en dur : les services portent des noms stables (`api-fpm`, `postgres`, `web`...) et c'est le nom de **projet** Compose (`-p hotel-erp-<env>`) qui les distingue. L'ancien préfixe `cpf_*` (« ComPte Facturation », copié tel quel d'un autre projet sans être adapté) a été retiré partout.
+
+**`CLAUDE.md`** contient les règles de session (avant d'écrire du code, avant de déclarer terminé, garde-fous automatiques). Il s'applique quand l'agent est Claude — `AGENTS.md` est sa contrepartie agent-agnostique. Les deux se lisent.
+
+---
+
 ## Les interdits qui reviennent le plus
 
 Ces quatre raccourcis paraissent raisonnables et détruisent le modèle. Les reconnaître immédiatement :
@@ -101,22 +117,6 @@ Plusieurs modules bien construits — **Stocks**, **Achats**, **Housekeeping**, 
 
 ---
 
-## Organisation du dépôt
-
-```
-hotel-erp/
-├── docs/              ⭐ LA RÉFÉRENCE — commencer par docs/README.md
-├── specs/             Les 3 cahiers des charges d'origine (markdown + .docx figés)
-│                      Intention de départ, PAS la vérité actuelle
-├── hotel-erp-api/     Service applicatif
-├── hotel-erp-web/     Interfaces
-└── AGENTS.md          Ce fichier
-```
-
-**Dépôt git unique** contenant les deux composants.
-
----
-
 ## Règles de travail
 
 | # | Règle |
@@ -146,10 +146,38 @@ hotel-erp/
 
 ## Commandes utiles
 
-| Quoi | Où |
-|---|---|
-| Environnement local complet | `docker-compose.local.yml` à la racine |
-| Cibles de build et de test | `Makefile` à la racine |
-| Variables d'environnement | [`docs/operations/environment-variables.md`](./docs/operations/environment-variables.md) |
-| Dépannage | [`docs/operations/troubleshooting.md`](./docs/operations/troubleshooting.md) |
-| Sauvegarde et restauration | [`docs/operations/backup-restore.md`](./docs/operations/backup-restore.md) |
+Toutes les cibles `make` attendent `ENV=local|dev|staging|prod` (défaut : `prod`) — voir section *Stack* pour la convention de nommage des conteneurs.
+
+```bash
+# Cycle de vie (un seul compose à invoquer pour dev local)
+make local-up           # démarre toute la stack (api + web + infra)
+make local-down
+make local-build        # rebuild images
+make local-logs
+
+# Laravel, dans le conteneur
+make artisan CMD="route:list" ENV=local
+make migrate ENV=local
+make tinker ENV=local
+make shell ENV=local
+make db-backup ENV=local
+
+# Tests / qualité API — ordre obligatoire : lint → stan → test
+cd hotel-erp-api
+vendor/bin/pint --test                       # formatage (Pint)
+vendor/bin/phpstan analyse --memory-limit=512M
+php artisan test --compact                   # Pest
+php artisan test --filter=<Pattern>           # un test
+composer stan:baseline                        # uniquement pour figer un écart
+
+# Tests / qualité Web — ordre : typecheck → test
+cd hotel-erp-web
+npm run typecheck                             # tsc --noEmit sur apps/app
+npm run typecheck:all                         # apps + tous les packages
+npm run test:arch                             # vitest arch (config vitest.arch.config.ts)
+npm run test:unit                             # vitest unit
+```
+
+**Premier démarrage** : `cp .env.local.example .env.local` puis `make local-up`.
+
+**Référence env / runbooks** : [`environment-variables.md`](./docs/operations/environment-variables.md) · [`troubleshooting.md`](./docs/operations/troubleshooting.md) · [`backup-restore.md`](./docs/operations/backup-restore.md) · [`docker.md`](./docs/operations/docker.md) · [`security.md`](./docs/operations/security.md).

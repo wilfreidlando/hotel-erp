@@ -52,7 +52,7 @@ class FolioCharge extends Model
         'spa_booking_id', 'minibar_consumption_id', 'service_order_id',
         'description', 'quantity', 'unit_price_cents', 'total_cents',
         'tax_id', 'occurred_at', 'posted_by_user_id',
-        'source', 'source_reference', 'lamport_seq',
+        'source', 'source_reference', 'lamport_seq', 'idempotency_key',
     ];
 
     protected $casts = [

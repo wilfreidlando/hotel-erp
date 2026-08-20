@@ -26,6 +26,10 @@ final class MaintenanceTicketFactory extends Factory
             'establishment_id' => UuidV7::generate(),
             'status' => MaintenanceTicketStatus::OPEN->value,
             'priority' => MaintenancePriority::NORMAL->value,
+            // Chantier 16 — Vague 2 (M2-14) : par défaut un ticket
+            // n'est PAS critique. Les tests qui exercent le
+            // comportement de blocage utilisent `->critical()`.
+            'is_critical' => false,
             'category' => $this->faker->randomElement(['plumbing', 'electrical', 'hvac', 'furniture']),
             'title' => $this->faker->randomElement([
                 'Fuite sous le lavabo',
@@ -60,5 +64,18 @@ final class MaintenanceTicketFactory extends Factory
     public function urgent(): static
     {
         return $this->state(['priority' => MaintenancePriority::URGENT->value]);
+    }
+
+    /**
+     * Chantier 16 — Vague 2 (M2-14) : marque le ticket comme
+     * critique (sécurité, hygiène) — bloque la chambre à la vente
+     * jusqu'à résolution. Par défaut, les tickets de la factory
+     * ne sont **pas** critiques — c'est conforme à l'usage : la
+     * plupart des pannes (ampoule grillée, etc.) ne bloquent pas
+     * la chambre.
+     */
+    public function critical(): static
+    {
+        return $this->state(['is_critical' => true]);
     }
 }

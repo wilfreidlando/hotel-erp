@@ -23,6 +23,20 @@ final class PostChargeAction extends BaseAction
     public function execute(PostChargeInput $input): FolioCharge
     {
         return $this->transaction(function () use ($input): FolioCharge {
+            // Chantier 5, Lot 3 (ADR-0049) — même patron que
+            // OpenFolioAction : une clé déjà vue renvoie la charge
+            // existante plutôt que d'en reposter une seconde. Sans ça,
+            // une remontée hors-ligne rejouée après coupure aurait pu
+            // facturer deux fois le même supplément.
+            if ($input->idempotency_key !== null && $input->idempotency_key !== '') {
+                $byKey = FolioCharge::query()
+                    ->where('idempotency_key', $input->idempotency_key)
+                    ->first();
+                if ($byKey !== null) {
+                    return $byKey;
+                }
+            }
+
             $folio = Folio::query()
                 ->where('id', $input->folio_id)
                 ->lockForUpdate()
@@ -53,6 +67,7 @@ final class PostChargeAction extends BaseAction
                 'posted_by_user_id' => $input->posted_by_user_id,
                 'source' => $input->source?->value,
                 'source_reference' => $input->source_reference,
+                'idempotency_key' => $input->idempotency_key,
             ]);
 
             $folio->applyCharge($totalCents);

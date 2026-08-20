@@ -87,6 +87,10 @@ enum ErrorCode: string
     case ROOM_NOT_ASSIGNABLE = 'ROOM_NOT_ASSIGNABLE';
     case POS_LINE_INVALID_TRANSITION = 'POS_LINE_INVALID_TRANSITION';
 
+    // --- Chantier 16 — Outillage M1 (M1-7, P1-6) ---
+    case ROOM_WITHOUT_STRUCTURE = 'ROOM_WITHOUT_STRUCTURE';
+    case RATE_PLAN_MISSING_POLICIES = 'RATE_PLAN_MISSING_POLICIES';
+
     public function httpStatus(): int
     {
         return match ($this) {
@@ -128,6 +132,8 @@ enum ErrorCode: string
             self::SUPPLIER_DUPLICATE => 409,
             self::ROOM_NOT_ASSIGNABLE => 422,
             self::POS_LINE_INVALID_TRANSITION => 409,
+            self::ROOM_WITHOUT_STRUCTURE => 422,
+            self::RATE_PLAN_MISSING_POLICIES => 422,
         };
     }
 }

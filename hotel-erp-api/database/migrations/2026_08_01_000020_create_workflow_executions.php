@@ -79,14 +79,14 @@ return new class extends Migration
             DB::statement('ALTER TABLE workflow_executions ENABLE ROW LEVEL SECURITY');
             DB::statement('ALTER TABLE workflow_step_logs ENABLE ROW LEVEL SECURITY');
             DB::statement(
-                "CREATE POLICY workflow_executions_tenant_isolation ON workflow_executions "
-                . "USING (establishment_id = current_setting('app.current_establishment_id', true)::uuid "
-                . "OR current_setting('app.bypass_rls', true) = 'true')"
+                'CREATE POLICY workflow_executions_tenant_isolation ON workflow_executions '
+                ."USING (establishment_id = current_setting('app.current_establishment_id', true)::uuid "
+                ."OR current_setting('app.bypass_rls', true) = 'true')"
             );
             DB::statement(
-                "CREATE POLICY workflow_step_logs_tenant_isolation ON workflow_step_logs "
-                . "USING (establishment_id = current_setting('app.current_establishment_id', true)::uuid "
-                . "OR current_setting('app.bypass_rls', true) = 'true')"
+                'CREATE POLICY workflow_step_logs_tenant_isolation ON workflow_step_logs '
+                ."USING (establishment_id = current_setting('app.current_establishment_id', true)::uuid "
+                ."OR current_setting('app.bypass_rls', true) = 'true')"
             );
         }
     }

@@ -17,9 +17,9 @@ final readonly class BlockRoomInput
         public RoomStatus $blocked_status,
         public BlockReason $block_reason,
         public string $actor_id,
-        public string|null $terminal_id,
-        public string|null $reason_note,
-        public \DateTimeInterface|null $blocked_until,
+        public ?string $terminal_id,
+        public ?string $reason_note,
+        public ?\DateTimeInterface $blocked_until,
         public ?int $lamport_seq = null,
     ) {}
 

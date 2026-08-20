@@ -7,8 +7,9 @@ namespace App\Support\Notifications;
 use App\Domain\Identity\Models\User;
 use App\Domain\Notification\Enums\NotificationType;
 use App\Domain\Notification\Models\Notification;
-use App\Domain\Support\Tenancy\Contracts\TenancyContext;
+use App\Support\Tenancy\Contracts\TenancyContext;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -79,24 +80,48 @@ final class NotificationDispatcher
 
         $created = collect();
         $typeValue = $type?->value ?? (string) $template;
-        foreach ($userIds as $userId) {
-            $notification = Notification::create([
-                'establishment_id' => $establishmentId,
-                'user_id' => (string) $userId,
-                'type' => $typeValue,
-                'title' => $this->renderTitle($type, $payload),
-                'body' => $this->renderBody($type, $payload),
-                'payload' => $payload,
-                'severity' => $severity,
-                'route' => $route,
-            ]);
-            $created->push($notification);
 
-            // Reverb broadcast (best-effort). The persistent log is
-            // the source of truth; the broadcast only speeds up the
-            // badge counter.
-            $this->events->dispatch('notification.broadcast.' . $userId, $notification);
-        }
+        // CORRECTIF (étape 1 fondation rôles, 17 août 2026) : la
+        // table `notifications` est RLS-scopée par `establishment_id`
+        // (cf. migration `2026_07_31_000012_create_notifications_table.php:43-55`).
+        // Hors d'une requête HTTP, en particulier sur un worker de
+        // queue, `app.current_establishment_id` n'est pas positionné —
+        // l'INSERT viole la policy RLS et le listener échoue
+        // silencieusement. On pose `SET LOCAL app.bypass_rls = 'true'`
+        // dans la transaction d'INSERT, exactement comme `GroupNotificationDispatcher`.
+        // Le `LOCAL` garantit la levée à la fin de la transaction —
+        // pas de fuite RLS.
+        DB::transaction(function () use (
+            $userIds,
+            $establishmentId,
+            $typeValue,
+            $type,
+            $payload,
+            $severity,
+            $route,
+            &$created,
+        ): void {
+            DB::statement('SET LOCAL app.bypass_rls = \'true\'');
+
+            foreach ($userIds as $userId) {
+                $notification = Notification::create([
+                    'establishment_id' => $establishmentId,
+                    'user_id' => (string) $userId,
+                    'type' => $typeValue,
+                    'title' => $this->renderTitle($type, $payload),
+                    'body' => $this->renderBody($type, $payload),
+                    'payload' => $payload,
+                    'severity' => $severity,
+                    'route' => $route,
+                ]);
+                $created->push($notification);
+
+                // Reverb broadcast (best-effort). The persistent log is
+                // the source of truth; the broadcast only speeds up the
+                // badge counter.
+                $this->events->dispatch('notification.broadcast.' . $userId, $notification);
+            }
+        });
 
         return $created->first() ?? new Notification();
     }

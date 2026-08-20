@@ -30,7 +30,7 @@ Le second membre de la phrase est une contrainte forte : un problème commercial
 
 | # | Règle | Source |
 |---|---|---|
-| **M7-1** | Un plan définit les modules activés, les quotas inclus, le tarif et le cycle de facturation | Specs V1 M7, confirmé |
+| **M7-1** | Un plan définit le tarif, le cycle de facturation et les quotas inclus. **Tous les modules sont disponibles à tout établissement, quel que soit le plan** | Specs V1 M7 (modules activés), précisée par [D-048](../../00-vision/journal-decisions.md#d-048--un-plan-ne-segmente-plus-par-module--tous-les-modules-sont-disponibles-à-tout-établissement--précise-m7-1) le 17 août 2026 |
 | **M7-2** | La souscription est rattachée au **groupe**, jamais à un établissement | Tranché — [D-007](../../00-vision/journal-decisions.md#d-007--la-souscription-est-rattachée-au-groupe-et-porte-un-quota-détablissements) |
 | **M7-3** | La souscription porte un **quota d'établissements**. Un groupe ne peut créer au-delà | Tranché — D-007 |
 | **M7-4** | Les quotas de notifications et de stockage sont **globaux au groupe**, la consommation restant ventilable par établissement | Tranché — [D-016](../../00-vision/journal-decisions.md#d-016--les-quotas-de-notifications-et-de-stockage-sont-globaux-au-groupe) |
@@ -83,7 +83,7 @@ Le second membre de la phrase est une contrainte forte : un problème commercial
 
 | Entité | Rôle | Famille |
 |---|---|---|
-| **Plan** | Offre commerciale : modules, quotas, tarif, cycle, période d'essai | C |
+| **Plan** | Offre commerciale : quotas, tarif, cycle, période d'essai (D-048 — ne segmente plus par module) | C |
 | **Invitation d'entrée** | Ouverture d'accès nominative, portant l'offre convenue | C |
 | **Souscription** | Engagement d'un groupe sur un plan : dates, état, quotas | B et C |
 | **Consommation de quota** | Mesure de l'usage sur la période, ventilable par établissement | B |
@@ -101,7 +101,7 @@ Le second membre de la phrase est une contrainte forte : un problème commercial
 | M7 → M4 | Sécurité | Un groupe suspendu perd l'accès fonctionnel |
 | M7 ↔ M41 | Notifications | Consommation du quota d'envoi · alertes de quota, de validation, d'impayé |
 | M7 ↔ M39 | Documents | Consommation du quota de stockage |
-| M7 → **tous** | — | Les modules activés par le plan |
+| M7 → **tous** | — | Suspension pour impayé : perte d'accès fonctionnel (D-048 — plus de segmentation par module en amont) |
 
 ---
 

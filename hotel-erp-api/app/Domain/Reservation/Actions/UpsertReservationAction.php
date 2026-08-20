@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
 use App\Domain\Reservation\Actions\Inputs\SyncReservationInput;
 use App\Domain\Reservation\Exceptions\ReservationConflictException;
+use App\Domain\Reservation\Exceptions\ReservationUnavailableException;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Support\BaseAction;
@@ -24,11 +26,25 @@ use App\Support\Lamport\LamportClock;
  *
  * Idempotency key wins over id when present: same key on the same
  * tenant → return the previously-created row.
+ *
+ * Chantier 5, Lot 7 (M9-É8) — la branche de création délègue
+ * désormais entièrement à {@see CreateReservationAction} plutôt que
+ * de dupliquer sa propre écriture partielle : l'ancienne version de
+ * cette branche ne créait ni ligne de réservation
+ * (`reservation->lines()->first()` levait ensuite pour tout transfert
+ * de chambre), ni tarif (`total_amount`/`tax_amount` restaient à 0
+ * indéfiniment), et ne vérifiait aucune disponibilité — une
+ * réservation prise hors-ligne était acceptée sans savoir si la
+ * catégorie avait encore une chambre libre (M9-6/M9-7). Une seule
+ * Action fait autorité sur la création d'une réservation, que la
+ * demande vienne d'un guichet en ligne ou d'une remontée hors-ligne.
  */
 final class UpsertReservationAction extends BaseAction
 {
     public function __construct(
         private readonly LamportClock $lamportClock,
+        private readonly CreateReservationAction $createReservation,
+        private readonly CheckReservationAvailabilityAction $checkAvailability,
     ) {}
 
     public function execute(SyncReservationInput $input): Reservation
@@ -49,7 +65,36 @@ final class UpsertReservationAction extends BaseAction
                 $existing = Reservation::query()->find($input->id);
             }
 
-            if ($existing !== null) {
+            if ($existing === null) {
+                return $this->createReservation->execute(new CreateReservationInput(
+                    reference: $input->reference,
+                    source: $input->source,
+                    channel: $input->channel,
+                    guest_id: $input->guest_id,
+                    guest_full_name: $input->guest_full_name,
+                    guest_email: $input->guest_email,
+                    guest_phone: $input->guest_phone,
+                    guest_locale: $input->guest_locale,
+                    guest_country_code: $input->guest_country_code,
+                    check_in_date: $input->check_in_date,
+                    check_out_date: $input->check_out_date,
+                    adults: $input->adults,
+                    children: $input->children,
+                    infants: $input->infants,
+                    room_category_id: $input->room_category_id,
+                    rate_plan_id: $input->rate_plan_id,
+                    currency: $input->currency,
+                    special_requests: $input->special_requests,
+                    metadata: $input->metadata,
+                    created_by_user_id: null,
+                    created_offline: $input->created_offline,
+                    terminal_id: $input->terminal_id,
+                    idempotency_key: $input->idempotency_key,
+                    lamport_seq: $input->lamport_seq,
+                    id: $input->id,
+                    status: ReservationStatus::tryFrom($input->status),
+                ));
+            } else {
                 $incoming = [
                     'lamport_seq' => $input->lamport_seq,
                     'updated_at' => ($input->synced_at ?? \Carbon\Carbon::now())->toDateTimeString(),
@@ -59,6 +104,35 @@ final class UpsertReservationAction extends BaseAction
                     throw new ReservationConflictException(
                         reservation: $existing,
                         incomingLamportSeq: $input->lamport_seq,
+                    );
+                }
+
+                // M9-6/M9-7/M9-É8 — une modification qui déplace le
+                // séjour (catégorie et/ou dates) consomme une
+                // disponibilité différente de celle déjà tenue par
+                // cette réservation : revalidée, en excluant la
+                // réservation elle-même (elle ne doit jamais se
+                // bloquer sa propre place). Une remontée qui ne
+                // change ni catégorie ni dates ne revalide rien —
+                // elle tient déjà son créneau, le revérifier serait
+                // un faux rejet possible si l'inventaire a varié
+                // entre-temps pour une raison sans rapport.
+                $stayChanged = $input->room_category_id !== $existing->room_category_id
+                    || ! $input->check_in_date->equalTo($existing->check_in_date)
+                    || ! $input->check_out_date->equalTo($existing->check_out_date);
+                if ($stayChanged
+                    && $input->room_category_id !== null
+                    && ! $this->checkAvailability->isAvailable(
+                        $existing->establishment_id,
+                        $input->room_category_id,
+                        $input->check_in_date,
+                        $input->check_out_date,
+                        excludingReservationId: $existing->id,
+                    )) {
+                    throw new ReservationUnavailableException(
+                        roomCategoryId: $input->room_category_id,
+                        checkInDate: $input->check_in_date->toDateString(),
+                        checkOutDate: $input->check_out_date->toDateString(),
                     );
                 }
 
@@ -91,53 +165,6 @@ final class UpsertReservationAction extends BaseAction
 
                 return $existing->fresh('lines');
             }
-
-            $establishmentId = app(\App\Support\Tenancy\Contracts\TenancyContext::class)
-                ->currentEstablishmentId();
-
-            if ($establishmentId === null) {
-                throw new \DomainException(
-                    'Cannot create a reservation without an active TenancyContext establishment_id.'
-                );
-            }
-
-            $lamportSeq = $this->lamportClock->next($establishmentId, 'reservations');
-
-            $reservation = Reservation::create([
-                'id' => $input->id, // may be null → model generates a UUID v7
-                'establishment_id' => $establishmentId,
-                'is_master' => true,
-                'reference' => $input->reference,
-                'source' => $input->source,
-                'channel' => $input->channel,
-                'guest_id' => $input->guest_id,
-                'guest_full_name' => $input->guest_full_name,
-                'guest_email' => $input->guest_email,
-                'guest_phone' => $input->guest_phone,
-                'guest_locale' => $input->guest_locale,
-                'guest_country_code' => $input->guest_country_code,
-                'check_in_date' => $input->check_in_date,
-                'check_out_date' => $input->check_out_date,
-                'nights' => max(1, (int) $input->check_in_date->diffInDays($input->check_out_date)),
-                'adults' => $input->adults,
-                'children' => $input->children,
-                'infants' => $input->infants,
-                'room_category_id' => $input->room_category_id,
-                'rate_plan_id' => $input->rate_plan_id,
-                'currency' => $input->currency,
-                'status' => ReservationStatus::tryFrom($input->status) ?? ReservationStatus::DRAFT,
-                'special_requests' => $input->special_requests,
-                'metadata' => $input->metadata,
-                'created_offline' => $input->created_offline,
-                'terminal_id' => $input->terminal_id,
-                'synced_at' => now(),
-                'lamport_seq' => max($lamportSeq, $input->lamport_seq),
-                'idempotency_key' => $input->idempotency_key,
-                'total_amount' => 0,
-                'tax_amount' => 0,
-            ]);
-
-            return $reservation->fresh('lines');
         });
     }
 }

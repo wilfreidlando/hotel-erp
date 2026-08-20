@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\Schema;
  * carries `establishment_id` and the canonical policy is
  * `establishment_id = current_setting('app.current_establishment_id')::uuid`.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('establishments', function (Blueprint $table) {
@@ -49,7 +49,7 @@ return new class extends Migration {
         });
 
         // Enable publication for PowerSync logical replication
-        DB::statement("ALTER TABLE establishments REPLICA IDENTITY FULL");
+        DB::statement('ALTER TABLE establishments REPLICA IDENTITY FULL');
 
         // Canonical tenant RLS policy
         DB::statement('ALTER TABLE establishments ENABLE ROW LEVEL SECURITY');

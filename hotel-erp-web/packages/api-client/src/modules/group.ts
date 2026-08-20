@@ -33,6 +33,7 @@ import type {
   GroupMe,
   GroupProfile,
   GroupRole,
+  GroupRolePermission,
   GroupSubscription,
   UpdateGroupBrandInput,
   UpdateGroupEstablishmentInput,
@@ -278,8 +279,25 @@ export class GroupClient {
 
   // ---- Rôles au périmètre groupe ----------------------------------------
 
+  /** GET /group/permissions — catalogue des permissions groupe. */
+  public async listPermissions(): Promise<ApiResponse<{
+    permissions: GroupRolePermission[];
+    grouped: Record<string, GroupRolePermission[]>;
+    total: number;
+    sensitive_count: number;
+  }>> {
+    return this.http.fetchJson("/group/permissions");
+  }
+
   public async listRoles(): Promise<ApiResponse<GroupRole[]>> {
     return this.http.fetchJson<ApiResponse<GroupRole[]>>("/group/roles");
+  }
+
+  /** GET /group/roles/{id} — détail d'un rôle groupe. */
+  public async getRole(id: string): Promise<ApiResponse<GroupRole>> {
+    return this.http.fetchJson<ApiResponse<GroupRole>>(
+      `/group/roles/${encodeURIComponent(id)}`,
+    );
   }
 
   public async createRole(
@@ -298,6 +316,16 @@ export class GroupClient {
     return this.http.fetchJson<ApiResponse<GroupRole>>(
       `/group/roles/${encodeURIComponent(id)}/permissions`,
       { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  /** GET /group/roles/{id}/permissions — permissions d'un rôle. */
+  public async getRolePermissions(id: string): Promise<ApiResponse<{
+    role: GroupRole;
+    permissions: GroupRolePermission[];
+  }>> {
+    return this.http.fetchJson(
+      `/group/roles/${encodeURIComponent(id)}/permissions`,
     );
   }
 

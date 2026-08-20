@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\Schema;
  * (PowerSync sync, manual DB::table(), admin queries) that would
  * otherwise bypass the Eloquent global scope on RoomCategory.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('room_category_equipment', function (Blueprint $table) {

@@ -1,0 +1,29 @@
+# =============================================================================
+# Hotel ERP — orchestrateur DEV / STAGING / PROD (racine)
+# =============================================================================
+# Combine les deux stacks autonomes (API + Web) pour un déploiement conjoint
+# sur un même hôte — cas de dev et de staging (D-063), et de prod tant que
+# les deux projets ne sont pas scindés sur des serveurs séparés.
+#
+# Ce fichier ne redéfinit AUCUN service : il `include:` les composes
+# standalone de chaque projet, la seule source de vérité pour leurs
+# services (ADR-0047 §3.1). Rien n'est dupliqué, rien ne peut diverger
+# entre un déploiement combiné et un déploiement scindé.
+#
+# Les environnements se distinguent UNIQUEMENT par :
+#   - le nom de projet Compose passé en CLI  (-p hotel-erp-<env>)
+#   - le fichier `.env` de chaque projet      (hotel-erp-api/.env, hotel-erp-web/.env)
+#   - la valeur de DOCKER_NETWORK dans ces .env, DISTINCTE par environnement
+#
+# Usage (voir Makefile — ne pas invoquer directement en pratique) :
+#   docker compose -f docker-compose.deploy.yml \
+#     --env-file hotel-erp-api/.env \
+#     -p hotel-erp-<env> up -d --wait
+#
+# NE PAS utiliser pour le dev local d'un poste développeur — voir
+# docker-compose.local.yml (bind-mount, hot-reload, MailHog, MinIO).
+# =============================================================================
+
+include:
+  - path: ./hotel-erp-api/docker-compose.yml
+  - path: ./hotel-erp-web/docker-compose.yml

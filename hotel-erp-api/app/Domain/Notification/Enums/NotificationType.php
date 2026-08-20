@@ -33,6 +33,18 @@ enum NotificationType: string
     case LATE_CHECKOUT_FEE_POSTED = 'LATE_CHECKOUT_FEE_POSTED'; // Sprint M2-T5
     case ESTABLISHMENT_VALIDATED = 'ESTABLISHMENT_VALIDATED'; // SA-É2, 11 août
     case ESTABLISHMENT_REJECTED = 'ESTABLISHMENT_REJECTED'; // SA-É2, 11 août
+    case ESTABLISHMENT_REACTIVATED = 'ESTABLISHMENT_REACTIVATED'; // Chantier 16, M1-15, 17 août
+
+    // Chantier 16 — Vague 1 (M2-17) : la chaîne de notification du
+    // domaine M2 (chambres) est rompue — 6 events émis, 0 listener
+    // (cf. audit M2×M41 du 17 août 2026). La règle M2-17 (« Un
+    // changement d'état déclenche une notification vers le service
+    // concerné ») est désormais traduite dans le catalogue.
+    case ROOM_BLOCKED = 'ROOM_BLOCKED';                       // réception : chambre non vendable
+    case ROOM_UNBLOCKED = 'ROOM_UNBLOCKED';                   // réception : chambre de nouveau vendable
+    case ROOM_STATUS_CHANGED = 'ROOM_STATUS_CHANGED';         // gouvernance : changement de statut cyclique
+    case ROOM_ASSIGNED = 'ROOM_ASSIGNED';                     // gouvernante : chambre devenue occupée
+    case HOUSEKEEPING_COMPLETED = 'HOUSEKEEPING_COMPLETED';   // réception : chambre prête (≠ HOUSEKEEPING_TASK_COMPLETED qui concerne la tâche)
 
     public function label(): string
     {
@@ -60,6 +72,15 @@ enum NotificationType: string
             self::LATE_CHECKOUT_FEE_POSTED => 'Supplément late check-out',
             self::ESTABLISHMENT_VALIDATED => 'Établissement validé',
             self::ESTABLISHMENT_REJECTED => 'Établissement refusé',
+            self::ESTABLISHMENT_REACTIVATED => 'Établissement réouvert',
+            // Chantier 16 — M2-17 : libellés orientés métier, sans
+            // jargon technique (« api », « endpoint », etc.). La
+            // notification est un fait, pas une commande.
+            self::ROOM_BLOCKED => 'Chambre indisponible',
+            self::ROOM_UNBLOCKED => 'Chambre de nouveau disponible',
+            self::ROOM_STATUS_CHANGED => 'Statut chambre modifié',
+            self::ROOM_ASSIGNED => 'Chambre attribuée',
+            self::HOUSEKEEPING_COMPLETED => 'Chambre nettoyée',
         };
     }
 }

@@ -1,8 +1,12 @@
 # Variables d'environnement — référence complète
 
 > **Convention** : tous les secrets sont dans `.env` (gitignored).
-> Les templates `.env.example`, `.env.prod.example`, `.env.dev.example`,
-> `.env.local.example` sont versionnés et documentent toutes les variables.
+> Chaque projet (`hotel-erp-api/`, `hotel-erp-web/`) porte ses propres
+> templates versionnés : `.env.dev.example`, `.env.staging.example`,
+> `.env.prod.example`. La racine du dépôt ne porte qu'un seul template,
+> `.env.local.example`, pour l'orchestrateur de dev local (ADR-0047).
+> Un `.env.dev.example` avait auparavant été ébauché à la racine sans
+> jamais être raccordé à aucun compose ni au Makefile — supprimé.
 
 ## Génération de secrets
 
@@ -18,7 +22,12 @@ openssl rand -base64 32   # puis préfixer "base64:"
 
 | Variable | Requis | Défaut prod | Description |
 |----------|--------|-------------|-------------|
-| `DOCKER_NETWORK` | non | `hotel-erp-net` | Réseau Docker externe partagé. |
+| `DOCKER_NETWORK` | **OUI** | `hotel-erp-prod-net` | Réseau Docker interne au projet. **DISTINCT par environnement** (ADR-0047, D-063) — dev et staging partagent un VPS, une même valeur y provoquerait une collision. Doit avoir la MÊME valeur dans `hotel-erp-api/.env` et `hotel-erp-web/.env` pour un environnement donné. Provisionné par `make network-init ENV=<env>`. |
+| **Reverse proxy externe (`nginx-proxy`)** | | | ADR-0047 §3.4 — TLS et découverte automatiques, aucun certificat géré à la main. |
+| `API_VIRTUAL_HOST` | oui | - | Domaine public de l'API pour cet environnement (ex. `api-dev.hotel-erp.cm`). |
+| `REVERB_VIRTUAL_HOST` | oui | - | Domaine public du WebSocket Reverb (ex. `ws-dev.hotel-erp.cm`). |
+| `LETSENCRYPT_EMAIL` | oui | - | Email de contact pour le renouvellement des certificats. |
+| `NGINX_PROXY_NETWORK` | non | `nginx-proxy` | Nom du réseau `nginx-proxy` — **global au VPS**, jamais namespacé par environnement (contrairement à `DOCKER_NETWORK` ci-dessus). |
 | **Application** | | | |
 | `APP_NAME` | oui | `Hotel ERP` | Nom affiché. |
 | `APP_ENV` | oui | `production` | `local`/`staging`/`production`. |
@@ -115,7 +124,10 @@ uniquement l'API via une URL publique.
 | `NEXT_PUBLIC_REVERB_PORT` | non | `443` (TLS). |
 | `NEXT_PUBLIC_REVERB_SCHEME` | non | `https`. |
 | `SESSION_COOKIE_SECRET` | **OUI** | Secret serveur (32 bytes hex) signant le cookie de routage du middleware (ADR-0034). **Jamais** préfixé `NEXT_PUBLIC_` — ne doit jamais atteindre le bundle client. |
-| `DOCKER_NETWORK` | non | `hotel-erp-net`. |
+| `DOCKER_NETWORK` | **OUI** | Réseau Docker interne — MÊME valeur que `hotel-erp-api/.env` pour cet environnement (ADR-0047, D-063). |
+| `WEB_VIRTUAL_HOST` | **OUI** | Domaine public du frontend pour cet environnement (ex. `dev.hotel-erp.cm`), consommé par `nginx-proxy`. |
+| `LETSENCRYPT_EMAIL` | **OUI** | Email de contact pour le renouvellement des certificats. |
+| `NGINX_PROXY_NETWORK` | non | `nginx-proxy` — global au VPS, jamais namespacé par environnement. |
 
 > **Important** : `NEXT_PUBLIC_*` est inliné dans le bundle JS au BUILD
 > time. Modifier après build ne change pas le code côté client.
@@ -130,23 +142,47 @@ uniquement l'API via une URL publique.
 | `DB_USERNAME` | `app_user` |
 | `DB_PASSWORD` | `dev_app_user` |
 | `REDIS_PASSWORD` | `null` (dev, pas de mot de passe) |
-| `REVERB_APP_KEY` | `local_cpf_key` |
-| `REVERB_APP_SECRET` | `local_cpf_secret` |
+| `REVERB_APP_KEY` | `local_hotel_erp_key` |
+| `REVERB_APP_SECRET` | `local_hotel_erp_secret` |
 | `AWS_ACCESS_KEY_ID` | `dev_minio` |
 | `AWS_SECRET_ACCESS_KEY` | `dev_minio_password` |
-| `MAIL_HOST` | `cpf_local_mailhog` |
+| `MAIL_HOST` | `hotel-erp-local-mailhog` |
 | `APP_KEY` | **DOIT** être regénéré (`php artisan key:generate`) |
+
+### Ports hôte configurables (conflits avec d'autres projets)
+
+Un poste développeur héberge souvent déjà d'autres stacks Docker
+occupant les ports par défaut (5432, 6379, 3000...). Chaque port publié
+par `docker-compose.local.yml` est surchargeable dans `.env.local`, sans
+toucher au compose :
+
+| Variable | Défaut | Service |
+|---|---|---|
+| `LOCAL_API_PORT` | `8000` | API Laravel |
+| `LOCAL_REVERB_PORT` | `8081` | WebSocket Reverb |
+| `LOCAL_WEB_PORT` | `3000` | Next.js |
+| `LOCAL_POSTGRES_PORT` | `5432` | PostgreSQL |
+| `LOCAL_REDIS_PORT` | `6379` | Redis |
+| `LOCAL_MINIO_PORT` | `9000` | MinIO API S3 |
+| `LOCAL_MINIO_CONSOLE_PORT` | `9001` | MinIO console |
+| `LOCAL_MAILHOG_SMTP_PORT` | `1025` | MailHog SMTP |
+| `LOCAL_MAILHOG_UI_PORT` | `8025` | MailHog UI |
+
+Le port CONTENEUR ne change jamais (ex. Laravel écoute toujours `:8000`
+en interne) — seule la face hôte est reconfigurable. Si `LOCAL_API_PORT`
+change, penser à ajuster en cohérence les URLs qui en dépendent dans
+`.env.local` (`NEXT_PUBLIC_API_BASE_URL`, etc.).
 
 ## Variables par service Docker
 
-### `cpf_local_postgres` (image postgres:16-alpine)
+### `hotel-erp-local-postgres` (image postgres:16-alpine)
 
 Variables spécifiques à l'image officielle :
 - `POSTGRES_DB` : nom de la base créée au premier démarrage
 - `POSTGRES_USER` : super-user
 - `POSTGRES_PASSWORD` : mot de passe super-user (REQUIRED par l'image)
 
-### `cpf_local_redis` (image redis:7-alpine)
+### `hotel-erp-local-redis` (image redis:7-alpine)
 
 - `REDIS_PASSWORD` (REQUIRED) : mot de passe via `--requirepass`
 
@@ -154,14 +190,16 @@ Variables spécifiques à l'image officielle :
 
 | Variable | Valeur | Usage |
 |----------|--------|-------|
-| `COMPOSE_PROJECT_NAME` | `hotel-erp-local` | Préfixe des conteneurs. |
+| `COMPOSE_PROJECT_NAME` | `hotel-erp-local` (dev local) / `hotel-erp-<env>` (dev, staging, prod — passé via `-p`, jamais une variable d'env) | Préfixe des conteneurs et volumes. C'est ce nom de projet, pas un `container_name:`, qui isole dev et staging sur un même VPS (D-063). |
 | `DOCKER_BUILDKIT` | `1` | Active BuildKit (cache avancé). |
 | `BUILDKIT_INLINE_CACHE` | `1` | Cache `--mount=type=cache` dans Dockerfile. |
 
-## Secrets production — checklist
+## Secrets — checklist par environnement
 
-Avant de déployer en prod, vérifier que **chaque** secret est généré
-séparément pour la prod (ne PAS réutiliser les valeurs de dev) :
+Chaque environnement (dev, staging, prod) a son **propre** jeu de secrets,
+jamais réutilisé d'un environnement à l'autre — dev et staging partagent un
+VPS (D-063), une fuite ou une erreur de configuration sur l'un ne doit
+jamais compromettre l'autre. Avant de déployer :
 
 ```bash
 # Générer tous les secrets
@@ -182,3 +220,4 @@ AWS_SECRET_ACCESS_KEY=<depuis votre provider>
 - [backup-restore.md](./backup-restore.md) — où sont stockés les secrets
 - [../decisions/0004-lamport-clock.md](../decisions/0004-lamport-clock.md) — pourquoi Lamport
 - [../decisions/0011-logging-strategy.md](../decisions/0011-logging-strategy.md) — JSON logs
+- [../decisions/0047-infra-multi-environnements.md](../decisions/0047-infra-multi-environnements.md) — dev/staging/prod, nginx-proxy

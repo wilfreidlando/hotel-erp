@@ -9,7 +9,6 @@ use App\Domain\Room\Events\RoomStatusChanged;
 use App\Domain\Room\Events\RoomUnblocked;
 use App\Domain\Room\Exceptions\RoomStatusStaleConflictException;
 use App\Domain\Room\Models\Room;
-use App\Domain\Room\Models\RoomStatus;
 use App\Domain\Room\Models\RoomStatusHistory;
 use App\Domain\Support\BaseAction;
 use App\Support\Lamport\LamportClock;

@@ -145,7 +145,6 @@ final class EstablishmentRoleController extends Controller
 
         $this->deleteRole->execute(
             role: $role,
-            establishmentId: $establishmentId,
             actorId: (string) $request->user()?->getAuthIdentifier(),
         );
 

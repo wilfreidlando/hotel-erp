@@ -10,6 +10,13 @@ export interface GroupDashboardRoomStats {
   total: number;
   vacant_clean: number;
   vacant_dirty: number;
+  // Chantier 16 — Vague 1 (M2-17) : les chambres en transition
+  // ménage (cleaning_in_progress) sont exposées au niveau groupe
+  // pour que la consolidation reflète la réalité opérationnelle. Sans
+  // cette clé, le total du groupe sous-estime le nombre de chambres
+  // « entre deux séjours » — un indicateur important pour le revenue
+  // manager (time-to-sell réel).
+  cleaning_in_progress: number;
   occupied: number;
   inspected: number;
   blocked: number;
@@ -32,6 +39,7 @@ export interface GroupDashboardTotals {
   rooms_total: number;
   rooms_vacant_clean: number;
   rooms_vacant_dirty: number;
+  rooms_cleaning_in_progress: number;
   rooms_occupied: number;
   rooms_inspected: number;
   rooms_blocked: number;

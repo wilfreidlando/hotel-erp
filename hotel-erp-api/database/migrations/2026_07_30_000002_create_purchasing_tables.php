@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Schema;
  * Cycle complet: Demande → BC → Réception → Facture → 3-way match →
  * Approbation → Paiement. Toutes les tables RLS via ADR-0002.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // ============================================================

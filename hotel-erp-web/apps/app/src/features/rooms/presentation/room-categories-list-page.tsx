@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Plus, Trash2, Pencil, X, Image as ImageIcon } from "lucide-react";
+import { MediaGallery } from "@/features/media/presentation";
 import {
   PageHeader,
   Button,
@@ -23,7 +24,6 @@ import type {
   PaginatedResult,
   RoomCategory,
   RoomCategoryEquipment,
-  RoomCategoryPhoto,
   UpdateRoomCategoryInput,
   UUID,
 } from "@hotel-erp/domain-types";
@@ -587,126 +587,20 @@ function PhotosSheet({
   category: RoomCategory;
   onClose: () => void;
 }) {
-  const { session } = useSessionContext();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [photoList, setPhotoList] = React.useState<RoomCategoryPhoto[]>(category.photos ?? []);
-
-  const addPhoto = useMutation<unknown, ApiError, { url: string; caption?: string }>({
-    mutationFn: async (payload) => {
-      const client = createApiClient({ session });
-      return client.roomCategories.addPhoto(category.id, payload);
-    },
-    onSuccess: (data) => {
-      qc.invalidateQueries({ queryKey: ["room-categories"] });
-      toast.success("Photo ajoutée.");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-
-  const delPhoto = useMutation<unknown, ApiError, UUID>({
-    mutationFn: async (photoId) => {
-      const client = createApiClient({ session });
-      return client.roomCategories.deletePhoto(category.id, photoId);
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["room-categories"] });
-      toast.success("Photo supprimée.");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-
-  const [url, setUrl] = React.useState("");
-  const [caption, setCaption] = React.useState("");
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!url.trim()) return;
-    addPhoto.mutate(
-      { url: url.trim(), caption: caption.trim() || undefined },
-      {
-        onSuccess: () => {
-          setUrl("");
-          setCaption("");
-        },
-      },
-    );
-  };
+  // Phase 1 — Le CRUD legacy `room_category_photos` est supprimé.
+  // Les photos vivent dans `media_attachments` (polymorphe), consommées
+  // par `<MediaGallery>` qui sait gérer upload / réordonnancement /
+  // suppression / anonymisation / primary, le tout gated par RBAC.
+  const subjectType = "App\\Domain\\RoomCategory\\Models\\RoomCategory";
 
   return (
-    <Modal size="lg"
-      open
-      onClose={onClose}
-      title={`Photos — ${category.name}`}
-      description="Les URLs doivent pointer vers le bucket S3/MinIO (public)."
-    >
-      <div className="flex flex-col gap-5 px-6 pb-8 pt-6">
-        <form onSubmit={submit} className="flex flex-col gap-3">
-          <Field label="URL image" required>
-            <Input
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://cdn.example.com/rooms/deluxe-1.jpg"
-              type="url"
-            />
-          </Field>
-          <Field label="Légende" optional>
-            <Input
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Vue mer depuis le balcon"
-            />
-          </Field>
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={addPhoto.isPending}
-            >
-              Ajouter la photo
-            </Button>
-          </div>
-        </form>
-
-        <hr className="border-ink-100" />
-
-        {photoList.length === 0 && (
-          <p className="text-sm italic text-ink-400">
-            Aucune photo pour cette catégorie.
-          </p>
-        )}
-        {photoList.length > 0 && (
-          <ul className="space-y-2">
-            {photoList.map((p) => (
-              <li
-                key={p.id}
-                className="flex items-center justify-between rounded-md border border-ink-100 p-3 text-sm"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="grid h-12 w-12 place-items-center rounded-md bg-canvas-subtle text-ink-400">
-                    <ImageIcon className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate font-mono text-xs text-ink-700">
-                      {p.url}
-                    </p>
-                    {p.caption && (
-                      <p className="text-xs text-ink-500">{p.caption}</p>
-                    )}
-                  </div>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  leftIcon={<Trash2 className="h-3 w-3" />}
-                  onClick={() => delPhoto.mutate(p.id)}
-                >
-                  Supprimer
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+    <Modal size="lg" open onClose={onClose} title={`Photos — ${category.name}`}>
+      <div className="px-6 pb-8 pt-6">
+        <MediaGallery
+          subjectType={subjectType}
+          subjectId={category.id}
+          kind="photo"
+        />
       </div>
     </Modal>
   );

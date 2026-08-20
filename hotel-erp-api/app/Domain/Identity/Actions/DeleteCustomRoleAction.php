@@ -13,29 +13,44 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 /**
- * ADR-0032 — Supprime un rôle custom au périmètre établissement.
+ * ADR-0032 + ADR-0037 — Supprime un rôle personnalisé, aux trois
+ * périmètres.
  *
  * Refuse de supprimer un rôle catalogue (is_custom = false).
  * Révoque d'abord les user_roles qui pointent dessus (soft-revoke
  * append-only), puis détache les permissions, puis supprime.
+ *
+ * Le périmètre d'appartenance (groupe, établissement, ou plateforme
+ * si les deux sont NULL) est lu directement sur `$role` — jamais
+ * reçu en paramètre séparé. Un précédent défaut faisait passer un
+ * `$establishmentId` toujours filtré sur la colonne
+ * `establishment_id`, y compris pour un rôle **groupe** : la
+ * révocation des `user_roles` ne trouvait alors jamais rien
+ * (mauvaise colonne), laissant des rattachements actifs pointer
+ * vers un rôle groupe supprimé.
  */
 final class DeleteCustomRoleAction extends BaseAction
 {
-    public function execute(Role $role, string $establishmentId, string $actorId): void
+    public function execute(Role $role, string $actorId): void
     {
-        $this->transaction(function () use ($role, $establishmentId, $actorId): void {
+        $this->transaction(function () use ($role, $actorId): void {
             if (! $role->is_custom) {
                 throw ValidationException::withMessages([
                     'id' => 'Un rôle catalogue ne peut pas être supprimé.',
                 ]);
             }
 
-            // Révoque les user_roles.
-            $userRoles = UserRole::query()
+            // Révoque les user_roles, filtrés sur la colonne qui
+            // correspond réellement au périmètre de CE rôle.
+            $query = UserRole::query()
                 ->where('role_id', $role->id)
-                ->where('establishment_id', $establishmentId)
-                ->whereNull('revoked_at')
-                ->get();
+                ->whereNull('revoked_at');
+            $query = match (true) {
+                $role->owner_group_id !== null => $query->where('group_id', $role->owner_group_id),
+                $role->owner_establishment_id !== null => $query->where('establishment_id', $role->owner_establishment_id),
+                default => $query->whereNull('group_id')->whereNull('establishment_id'),
+            };
+            $userRoles = $query->get();
 
             foreach ($userRoles as $userRole) {
                 $userRole->update([
@@ -50,14 +65,15 @@ final class DeleteCustomRoleAction extends BaseAction
             }
 
             $role->permissions()->detach();
-            $roleSlug = $role->slug;
             $roleId = $role->id;
+            $roleSlug = $role->slug;
+            $ownerId = $role->owner_group_id ?? $role->owner_establishment_id;
             $role->delete();
 
             $this->emit(new CustomRoleDeleted(
                 role_id: $roleId,
                 role_slug: $roleSlug,
-                owner_establishment_id: $establishmentId,
+                owner_id: $ownerId,
                 actor_id: $actorId,
             ));
         });

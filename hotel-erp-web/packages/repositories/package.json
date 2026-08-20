@@ -10,6 +10,7 @@
   "dependencies": {
     "@hotel-erp/api-client": "*",
     "@hotel-erp/domain-types": "*",
+    "@hotel-erp/offline": "*",
     "@powersync/web": "^1.0.0"
   },
   "devDependencies": {

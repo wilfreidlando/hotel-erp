@@ -30,17 +30,17 @@ return new class extends Migration
         DB::statement('DROP POLICY IF EXISTS support_tickets_tenant_isolation ON support_tickets');
         DB::statement(
             'CREATE POLICY support_tickets_tenant_isolation ON support_tickets '
-            . 'USING (establishment_id = current_setting(\'app.current_establishment_id\', true)::uuid '
-            . '      OR current_setting(\'app.bypass_rls\', true) = \'true\')'
+            .'USING (establishment_id = current_setting(\'app.current_establishment_id\', true)::uuid '
+            .'      OR current_setting(\'app.bypass_rls\', true) = \'true\')'
         );
 
         DB::statement('DROP POLICY IF EXISTS support_messages_tenant_isolation ON support_messages');
         DB::statement(
             'CREATE POLICY support_messages_tenant_isolation ON support_messages '
-            . 'USING (EXISTS (SELECT 1 FROM support_tickets t '
-            . '        WHERE t.id = support_messages.ticket_id '
-            . '          AND (t.establishment_id = current_setting(\'app.current_establishment_id\', true)::uuid '
-            . '               OR current_setting(\'app.bypass_rls\', true) = \'true\')))'
+            .'USING (EXISTS (SELECT 1 FROM support_tickets t '
+            .'        WHERE t.id = support_messages.ticket_id '
+            .'          AND (t.establishment_id = current_setting(\'app.current_establishment_id\', true)::uuid '
+            .'               OR current_setting(\'app.bypass_rls\', true) = \'true\')))'
         );
     }
 
@@ -53,17 +53,17 @@ return new class extends Migration
         DB::statement('DROP POLICY IF EXISTS support_tickets_tenant_isolation ON support_tickets');
         DB::statement(
             'CREATE POLICY support_tickets_tenant_isolation ON support_tickets '
-            . 'USING (establishment_id = current_setting(\'app.current_establishment_id\')::uuid '
-            . '      OR current_setting(\'app.bypass_rls\', true) = \'true\')'
+            .'USING (establishment_id = current_setting(\'app.current_establishment_id\')::uuid '
+            .'      OR current_setting(\'app.bypass_rls\', true) = \'true\')'
         );
 
         DB::statement('DROP POLICY IF EXISTS support_messages_tenant_isolation ON support_messages');
         DB::statement(
             'CREATE POLICY support_messages_tenant_isolation ON support_messages '
-            . 'USING (EXISTS (SELECT 1 FROM support_tickets t '
-            . '        WHERE t.id = support_messages.ticket_id '
-            . '          AND (t.establishment_id = current_setting(\'app.current_establishment_id\')::uuid '
-            . '               OR current_setting(\'app.bypass_rls\', true) = \'true\')))'
+            .'USING (EXISTS (SELECT 1 FROM support_tickets t '
+            .'        WHERE t.id = support_messages.ticket_id '
+            .'          AND (t.establishment_id = current_setting(\'app.current_establishment_id\')::uuid '
+            .'               OR current_setting(\'app.bypass_rls\', true) = \'true\')))'
         );
     }
 };

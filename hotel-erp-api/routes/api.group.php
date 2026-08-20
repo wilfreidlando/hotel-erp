@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\V1\Group\GroupDashboardController;
 use App\Http\Controllers\Api\V1\Group\GroupDirectorController;
 use App\Http\Controllers\Api\V1\Group\GroupIdentityController;
 use App\Http\Controllers\Api\V1\Group\GroupMemberController;
+use App\Http\Controllers\Api\V1\Group\GroupPermissionController;
 use App\Http\Controllers\Api\V1\Group\GroupRoleController;
 use App\Http\Controllers\Api\V1\Group\GroupTerminalController;
 use App\Http\Controllers\Api\V1\Notification\GroupNotificationController;
@@ -96,6 +97,23 @@ Route::middleware(['auth:sanctum', 'group.context'])
         Route::get('establishments/{id}', [EstablishmentController::class, 'show']);
         Route::patch('establishments/{id}', [EstablishmentController::class, 'update']);
         Route::delete('establishments/{id}', [EstablishmentController::class, 'destroy']);
+
+        // Ajout d'un hôtel au groupe avec provisioning de souscription
+        // trial en une opération (Sprint 6B-1.1). La méthode, le
+        // FormRequest et l'action existaient depuis longtemps mais
+        // n'avaient jamais été branchés à une URL — l'UI appelait un
+        // chemin qui n'existait pas (404 en runtime).
+        //
+        // Note de scope : le contrôleur vit dans le namespace
+        // `Api\V1\Establishment` pour des raisons historiques (il
+        // manipule la table `establishments`), mais l'endpoint est
+        // strictement de niveau groupe : un responsable de groupe crée
+        // un nouvel établissement dans le quota de sa souscription. Le
+        // middleware `group.context` est donc requis.
+        //
+        // Référence : ADR-0043 §3.2, chantier 16 Vague 1.
+        Route::post('establishments/add-hotel', [EstablishmentController::class, 'addHotel'])
+            ->middleware('require.permission:group.establishment.create');
 
         // Désignation du directeur d'établissement (G4 — D-020).
         // La permission `group.establishment.designate_director` est
@@ -170,6 +188,13 @@ Route::middleware(['auth:sanctum', 'group.context'])
 Route::middleware(['auth:sanctum', 'group.context'])
     ->prefix('group')
     ->group(function (): void {
+        // Étape 1 fondation rôles (chantier 17, 17 août 2026) :
+        // ajout de la matrice de permissions groupe — symétrie avec
+        // `/platform/permissions` et `/establishment/permissions`. Le
+        // contrôleur `GroupPermissionController` retourne les slugs
+        // scopés `group.*` groupés par `ui_group`.
+        Route::get('permissions', [GroupPermissionController::class, 'index']);
+
         Route::get('roles', [GroupRoleController::class, 'index']);
         Route::post('roles', [GroupRoleController::class, 'store']);
         Route::patch('roles/{id}/permissions', [GroupRoleController::class, 'updatePermissions']);

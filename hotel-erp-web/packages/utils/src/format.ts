@@ -56,14 +56,3 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function uuidv7(): string {
-  const c =
-    typeof globalThis !== "undefined" && globalThis.crypto
-      ? globalThis.crypto
-      : null;
-  if (c && "randomUUID" in c) return c.randomUUID();
-  return `m-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-}
-
-/** Alias kept for clarity at call sites. */
-export const mintIdempotencyKey = uuidv7;

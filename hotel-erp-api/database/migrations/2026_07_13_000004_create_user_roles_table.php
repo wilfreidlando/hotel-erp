@@ -21,8 +21,8 @@ use Illuminate\Support\Facades\Schema;
  * RLS uses the establishment_id column so the same policy pattern
  * as `user_establishment` applies.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('user_roles', function (Blueprint $table) {

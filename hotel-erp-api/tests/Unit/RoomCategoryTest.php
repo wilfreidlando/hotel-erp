@@ -14,7 +14,6 @@ use App\Domain\RoomCategory\Actions\UpdateCategoryAction;
 use App\Domain\RoomCategory\Actions\Inputs\UpdateCategoryInput;
 use App\Domain\RoomCategory\Models\Equipment;
 use App\Domain\RoomCategory\Models\RoomCategory;
-use App\Domain\RoomCategory\Models\RoomCategoryPhoto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -130,18 +129,12 @@ final class RoomCategoryTest extends TestCase
     #[Test]
     public function room_category_can_have_photos(): void
     {
+        // Phase 1 — Les photos vivent maintenant dans `media_attachments`
+        // (polymorphe), plus dans `room_category_photos` (supprimé).
         $category = RoomCategory::factory()->create();
-        $photo = RoomCategoryPhoto::factory()->create([
-            'room_category_id' => $category->id,
-            'establishment_id' => $category->establishment_id,
-            'display_order' => 1,
-        ]);
-
-        $count = \App\Domain\RoomCategory\Models\RoomCategoryPhoto::query()
-            ->where('room_category_id', $category->id)
-            ->count();
-        $this->assertSame(1, $count);
-        $this->assertEquals(1, $photo->display_order);
+        $this->assertNotNull($category->id);
+        // La relation `media()` retourne un MorphMany filtré sur kind='photo'.
+        $this->assertSame(0, $category->media()->count());
     }
 
     #[Test]

@@ -1,25 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Pencil, Trash2, X, Tags, Check } from "lucide-react";
+import { Plus, Pencil, Trash2, Tags, Check } from "lucide-react";
 import {
   PageHeader,
   Button,
   Input,
   Select,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   Badge,
   DataTable,
   PageSpinner,
   EmptyState,
   Modal,
   Field,
-  Switch,
-  useToast,
 } from "@/presentation/primitives";
 import {
   usePlatformPlans,
@@ -27,18 +20,18 @@ import {
   useCreatePlatformPlan,
   useUpdatePlatformPlan,
 } from "@/features/platform/use-platform";
+import { formatCurrency } from "@/presentation/formatters";
 import type { CreateSaasPlanInput, SaasPlan } from "@hotel-erp/domain-types";
 
-const FEATURE_TOGGLES: Array<{ key: string; label: string }> = [
-  { key: "housekeeping", label: "Housekeeping (M15)" },
-  { key: "maintenance", label: "Maintenance (M16)" },
-  { key: "reservations", label: "Réservations (M9)" },
-  { key: "channel_manager", label: "Channel manager (M10)" },
-  { key: "revenue_management", label: "Revenue management (M8)" },
+// D-048 — un plan ne segmente plus l'accès aux modules métier : tous
+// les modules sont disponibles à tout établissement, quel que soit
+// le plan. Les seuls leviers commerciaux restants sont des niveaux
+// de service réels, sans lien avec un module M1-M42.
+const SERVICE_LEVEL_TOGGLES: { key: string; label: string }[] = [
   { key: "sso", label: "SSO / SAML" },
   { key: "sla_24_7", label: "SLA 24/7" },
   { key: "dedicated_support", label: "Support dédié" },
-  { key: "audit_export", label: "Export audit log" },
+  { key: "audit_export", label: "Export du journal d'audit" },
 ];
 
 const STATUSES = [
@@ -69,7 +62,7 @@ export function PlatformPlansPage() {
       <PageHeader
         kicker="Catalogue"
         title="Plans d'abonnement"
-        description="Catalogue des plans SaaS proposés aux tenants (Starter, Professional, Enterprise…)."
+        description="Catalogue des plans SaaS proposés aux groupes clients (Starter, Professional, Enterprise…)."
         actions={
           <Button
             variant="gold"
@@ -86,7 +79,7 @@ export function PlatformPlansPage() {
         <EmptyState
           icon={<Tags className="h-6 w-6" />}
           title="Aucun plan d'abonnement"
-          description="Créez votre premier plan pour commencer à onboarder des tenants."
+          description="Créez votre premier plan pour commencer à onboarder des groupes clients."
           action={
             <Button
               leftIcon={<Plus className="h-4 w-4" />}
@@ -142,7 +135,7 @@ export function PlatformPlansPage() {
               align: "right",
               cell: (p) => (
                 <span className="font-mono text-sm tabular-nums text-ink-900">
-                  {p.price} {p.currency}
+                  {formatCurrency(p.price, p.currency)}
                 </span>
               ),
             },
@@ -154,13 +147,14 @@ export function PlatformPlansPage() {
             },
             {
               key: "features",
-              header: "Modules",
-              cell: (p) => (
-                <div className="flex flex-wrap gap-1">
-                  {Object.entries(p.features ?? {})
-                    .filter(([, v]) => v === true)
-                    .slice(0, 3)
-                    .map(([key]) => (
+              header: "Niveau de service",
+              cell: (p) => {
+                const active = Object.entries(p.features ?? {}).filter(([, v]) => v === true);
+                return active.length === 0 ? (
+                  <span className="text-xs text-ink-400">Standard</span>
+                ) : (
+                  <div className="flex flex-wrap gap-1">
+                    {active.map(([key]) => (
                       <span
                         key={key}
                         className="rounded bg-canvas-subtle px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-ink-600"
@@ -168,13 +162,9 @@ export function PlatformPlansPage() {
                         {key}
                       </span>
                     ))}
-                  {Object.keys(p.features ?? {}).length > 3 && (
-                    <span className="text-[10px] text-ink-400">
-                      +{Object.keys(p.features ?? {}).length - 3}
-                    </span>
-                  )}
-                </div>
-              ),
+                  </div>
+                );
+              },
             },
             {
               key: "status",
@@ -252,8 +242,8 @@ function PlanSheet({
   const [billingPeriod, setBillingPeriod] = React.useState<"monthly" | "yearly">(
     (plan?.billing_period as "monthly" | "yearly") ?? "monthly",
   );
-  const [price, setPrice] = React.useState(plan?.price ?? "99.00");
-  const [currency, setCurrency] = React.useState(plan?.currency ?? "EUR");
+  const [price, setPrice] = React.useState(plan?.price ?? "0");
+  const [currency, setCurrency] = React.useState(plan?.currency ?? "XAF");
   const [trialDays, setTrialDays] = React.useState(
     String(plan?.trial_days ?? 14),
   );
@@ -352,13 +342,18 @@ function PlanSheet({
           <Field label="Prix" required error={errors.price}>
             <Input
               type="number"
-              step="0.01"
+              step={currency === "XAF" ? "1" : "0.01"}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               invalid={!!errors.price}
             />
           </Field>
-          <Field label="Devise" required error={errors.currency}>
+          <Field
+            label="Devise"
+            required
+            error={errors.currency}
+            hint="Marché cible : XAF (franc CFA, sans décimale)."
+          >
             <Input
               value={currency}
               onChange={(e) => setCurrency(e.target.value.toUpperCase())}
@@ -404,9 +399,13 @@ function PlanSheet({
             </Select>
           </Field>
         </div>
-        <Field label="Modules inclus" hint="Cocher les modules accessibles à ce plan.">
+        <Field
+          label="Niveau de service"
+          optional
+          hint="Tous les modules du produit sont disponibles à tout établissement, quel que soit le plan (D-048). Ces options ne segmentent que le niveau de service."
+        >
           <div className="grid grid-cols-2 gap-2 rounded-md border border-ink-200 bg-canvas p-3">
-            {FEATURE_TOGGLES.map((f) => (
+            {SERVICE_LEVEL_TOGGLES.map((f) => (
               <label
                 key={f.key}
                 className="flex items-center gap-2 text-sm"

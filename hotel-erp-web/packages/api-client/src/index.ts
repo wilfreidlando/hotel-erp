@@ -12,7 +12,7 @@
  */
 
 // Transport layer
-export { ApiError, HttpClient } from "./http-client";
+export { ApiError, BackendEndpointNotImplementedError, HttpClient } from "./http-client";
 export type { HttpClientOptions } from "./http-client";
 
 // Facade
@@ -44,6 +44,8 @@ export type {
   AddHotelToGroupResult,
   TerminalStateDTO,
   TerminalArrivalDTO,
+  EstablishmentSetupView,
+  SetupRequirementState,
 } from "./modules/establishments";
 export type {
   GroupDashboard,
@@ -124,6 +126,8 @@ export type { ListSupportTicketsArgs } from "./modules/support";
 
 export { InventoryClient } from "./modules/inventory";
 export { PurchasingClient } from "./modules/purchasing";
+export { DocumentsClient } from "./modules/documents";
+export { MediaClient } from "./modules/media";
 
 export { UsersClient } from "./modules/users";
 export type {

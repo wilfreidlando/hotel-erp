@@ -12,7 +12,21 @@
 
 import type { ISODateString, UUID } from "./common";
 
-export type EstablishmentStatus = "draft" | "active" | "paused" | "archived";
+/**
+ * Statuts réels d'un établissement — alignés sur le backend
+ * `Establishment::STATUS_*` (constantes Laravel). Chantier 16 (17 août
+ * 2026) : `pending_validation` et `rejected` ajoutés à la liste — le
+ * client API les renvoyait déjà mais le type partagé ne les exposait
+ * pas, source de couplage et de drift. La source de vérité reste le
+ * backend ; ce type est la projection TypeScript.
+ */
+export type EstablishmentStatus =
+  | "draft"
+  | "pending_validation"
+  | "active"
+  | "paused"
+  | "archived"
+  | "rejected";
 
 /**
  * Status of a hotel `Group` (commercial/legal entity).
@@ -232,3 +246,29 @@ export type RegisterTerminalInput = {
 
 /** Back-compat alias — older screens reference `CreateTerminalInput`. */
 export type CreateTerminalInput = RegisterTerminalInput;
+
+// ---- RBAC (étape 1 fondation rôles, 17 août 2026) ----------------
+// Types partagés par les trois scopes (plateforme, groupe, établissement).
+// Le composant `<RoleComposer>` côté front consomme ces shapes — voir
+// ADR-0037 §3.5 (un composant partagé, monté séparément sur les
+// trois portails). Les valeurs concrètes des `id`/`slug` diffèrent
+// d'un scope à l'autre, mais la structure est identique.
+
+export interface EstablishmentRole {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  is_system: boolean;
+}
+
+/** Forme d'une permission catalogue côté front. Source backend :
+ *  `Permission` enum (snake_case values). */
+export interface EstablishmentRolePermission {
+  id: string;
+  slug: string;
+  name: string;
+  group: string;
+  description: string | null;
+  is_sensitive: boolean;
+}

@@ -35,6 +35,7 @@ import { VendorClient } from "./modules/vendor";
 import { SupportClient } from "./modules/support";
 import { InventoryClient } from "./modules/inventory";
 import { PurchasingClient } from "./modules/purchasing";
+import { DocumentsClient } from "./modules/documents";
 import { NotificationsClient } from "./modules/notifications";
 import { GroupNotificationsClient } from "./modules/group-notifications";
 import { GuestPreferenceAndLoyaltyClient } from "./modules/guest-preferences-loyalty";
@@ -44,6 +45,7 @@ import { ReputationComplaintBiClient } from "./modules/reputation-complaint-bi";
 import { FoliosClient } from "./modules/folios";
 import { SurveysClient } from "./modules/surveys";
 import { WorkflowExecutionsClient } from "./modules/workflow-executions";
+import { MediaClient } from "./modules/media";
 
 export { ApiError, HttpClient } from "./http-client";
 
@@ -74,6 +76,8 @@ export class HotelErpClient {
   public readonly support: SupportClient;
   public readonly inventory: InventoryClient;
   public readonly purchasing: PurchasingClient;
+  public readonly documents: DocumentsClient;
+  public readonly media: MediaClient;
 
   // Operational pivot
   public readonly reservations: ReservationsClient;
@@ -113,6 +117,8 @@ export class HotelErpClient {
     this.support = new SupportClient(this.http);
     this.inventory = new InventoryClient(this.http);
     this.purchasing = new PurchasingClient(this.http);
+    this.documents = new DocumentsClient(this.http);
+    this.media = new MediaClient(this.http);
     this.reservations = new ReservationsClient(this.http);
     this.checkIn = new CheckInClient(this.http);
     this.notifications = new NotificationsClient(this.http);

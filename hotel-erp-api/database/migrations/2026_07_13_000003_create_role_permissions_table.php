@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\Schema;
  * No timestamps and no soft deletes by design — a permission grant
  * is a present-tense fact, not a lifecycle.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('role_permissions', function (Blueprint $table) {

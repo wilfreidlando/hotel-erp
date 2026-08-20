@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Schema;
  * the order is posted. They share the same `ServiceOrder` shape with
  * source-specific extensions.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // ===== Module 20 — Room Service =====

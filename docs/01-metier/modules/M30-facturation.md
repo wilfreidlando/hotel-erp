@@ -148,7 +148,7 @@
 | **M30-É6** | Aucune garantie d'absence de trou dans la numérotation, en particulier hors-ligne | **Élevée** | Tranché — M30-10 |
 | **M30-É7** | Le compte débiteur est **orphelin** : il référence un partenaire dont la table n'existe pas | **Élevée** | Tranché — [M12-É1](M12-gestion-commerciale.md#écarts-avec-le-code-actuel) |
 | **M30-É8** | Aucune relance programmée ni passage en perte tracé sur les créances | **Moyenne** | Tranché — M30-22, M30-23 |
-| **M30-É9** | Le hors-ligne n'est pas opérationnel | **Élevée** | Tranché — §Hors-ligne |
+| **M30-É9** | Le hors-ligne n'est pas opérationnel. **Progrès partiel** (chantier 5, Lot 3, 19 août 2026) : `postCharge`/`recordPayment`/`close` ont désormais un point de remontée réel et idempotent (`FolioController`, `establishment/folios/{id}/*`), prouvé par 14 tests contre une vraie base — jusqu'ici ces routes n'existaient pas du tout, ni même en ligne. Reste non prouvé : le drainage réel côté client (`pending_mutations` → `uploadData()`) avec un vrai client PowerSync déconnecté/reconnecté, et la péremption de configuration à 48 h (O4) | **Élevée** | Tranché — §Hors-ligne |
 | **M30-É10** | Les mentions réglementaires et le multi-langue ne sont pas appliqués à la facture | **Moyenne** | Tranché — M30-11, M30-12 |
 
 **Ce qui est conforme** : folio avec imputations, règlements et clôture équilibrée · **folios multiples par séjour** · sources d'imputation typées · facture avec lignes et ventilation des taxes · **ventilation du folio par service** · avoirs avec lignes · paiements avec clé d'idempotence · créances · **génération de document PDF réellement installée et fonctionnelle** · événements émis.

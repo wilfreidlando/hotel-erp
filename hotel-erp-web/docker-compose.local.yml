@@ -3,7 +3,7 @@
 # =============================================================================
 # Bind-mount total du code source. Hot-reload Next.js via :
 #   - modification du code → recompilation automatique (Turbopack)
-#   - nouvelle dépendance npm → `docker exec cpf_local_web npm install ...`
+#   - nouvelle dépendance npm → `docker exec hotel-erp-local-web npm install ...`
 #
 # Ce fichier est référencé par `../docker-compose.local.yml` via `include:`.
 # NE PAS lancer directement.
@@ -15,17 +15,17 @@
 
 services:
 
-  cpf_local_web:
+  hotel-erp-local-web:
     build:
       context: ..
       dockerfile: hotel-erp-web/Dockerfile
       target: app
     image: hotel-erp/web:local
-    container_name: cpf_local_web
+    container_name: hotel-erp-local-web
     restart: unless-stopped
     env_file: ../.env.local
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${LOCAL_WEB_PORT:-3000}:3000"
     volumes:
       - ../hotel-erp-web/apps/app:/app/apps/app
       - ../hotel-erp-web/packages:/app/packages

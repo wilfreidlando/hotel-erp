@@ -64,7 +64,7 @@ class PosSaleLine extends Model
         'tax_amount', 'discount_amount', 'modifiers', 'notes', 'status',
         'voided_reason', 'sent_at', 'prepared_at', 'served_at', 'voided_at',
         'voided_by_user_id', 'comped_by_user_id', 'comped_reason',
-        'sort_order',
+        'sort_order', 'cost_of_goods_sold',
     ];
 
     protected $casts = [
@@ -116,6 +116,15 @@ class PosSaleLine extends Model
 
     public function transitionTo(string $next, string $actorId, ?string $reason = null): void
     {
+        // Chantier 5, Lot 4 — une remontée hors-ligne rejouée après
+        // coupure peut retrouver la ligne déjà dans l'état visé (la
+        // première tentative a réussi côté serveur, seule la réponse
+        // s'est perdue). Ce n'est pas une transition invalide : c'est
+        // le résultat attendu, traité comme un succès idempotent
+        // plutôt qu'un second échec (ADR-0049).
+        if ($this->status === $next) {
+            return;
+        }
         if (! $this->canTransitionTo($next)) {
             throw new InvalidLineTransitionException($this->status, $next);
         }

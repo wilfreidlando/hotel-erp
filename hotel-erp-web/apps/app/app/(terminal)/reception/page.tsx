@@ -146,12 +146,16 @@ export default function ReceptionPage() {
   const data = stateQuery.data?.data;
   const roomsByStatus = data?.establishment.rooms_by_status ?? {};
   const totalRooms = data?.establishment.room_count ?? 0;
+
+  // ⚠ Drift corrigé : la valeur wire-format est `inspected`,
+  // pas `vacant_inspected` (nom de cas PHP). Cf. ADR-0046 §3.1.
+  const inHousekeeping = roomsByStatus["cleaning_in_progress"] ?? 0;
   const occupied =
     (roomsByStatus["occupied_clean"] ?? 0) + (roomsByStatus["occupied_dirty"] ?? 0);
   const vacant =
     (roomsByStatus["vacant_clean"] ?? 0) +
     (roomsByStatus["vacant_dirty"] ?? 0) +
-    (roomsByStatus["vacant_inspected"] ?? 0);
+    (roomsByStatus["inspected"] ?? 0);
 
   // Use repository data when available (offline-friendly), fall back to
   // terminal-state endpoint.
@@ -201,7 +205,11 @@ export default function ReceptionPage() {
             icon={<BedDouble className="h-4 w-4" />}
             label="Disponibles"
             value={vacant}
-            sub={`${totalRooms} au total`}
+            sub={
+              inHousekeeping > 0
+                ? `${totalRooms} au total · ${inHousekeeping} en ménage`
+                : `${totalRooms} au total`
+            }
           />
           <Stat
             icon={<Sparkles className="h-4 w-4" />}

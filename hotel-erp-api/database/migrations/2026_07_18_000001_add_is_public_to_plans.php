@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Schema;
  * Default: `true` so every existing plan becomes public after
  * the migration (preserves the public landing experience).
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('plans', function (Blueprint $table): void {

@@ -34,6 +34,16 @@ final class CloseMaintenanceTicketAction extends BaseAction
         return $this->transaction(function () use ($ticket, $input): MaintenanceTicket {
             $current = $ticket->statusEnum();
 
+            // Chantier 5, Lot 5 — rejeu idempotent (voir
+            // StartMaintenanceTicketAction pour le raisonnement
+            // complet). Particulièrement important ici : sans cette
+            // garde, un rejeu écrasait `closed_at`/`resolution_note`
+            // avec les valeurs de la tentative rejouée — un fait déjà
+            // écrit ne se réécrit jamais (`.claude/rules/service.md`).
+            if ($current === MaintenanceTicketStatus::CLOSED) {
+                return $ticket;
+            }
+
             if (! $current->canTransitionTo(MaintenanceTicketStatus::CLOSED)) {
                 throw new InvalidMaintenanceTicketTransitionException(
                     "Cannot close ticket in status '{$current->value}'."
@@ -44,10 +54,23 @@ final class CloseMaintenanceTicketAction extends BaseAction
                 'status' => MaintenanceTicketStatus::CLOSED->value,
                 'closed_at' => now(),
                 'closed_by_user_id' => $input->closed_by_user_id,
-                'resolution_note' => $input->resolution_note,
+                // Chantier 5, Lot 5 — un `close` sans note ne doit pas
+                // effacer celle déjà écrite par `resolve` : un fait
+                // écrit ne se réécrit jamais (`.claude/rules/service.md`).
+                // Seule une note explicitement fournie ici la remplace.
+                'resolution_note' => $input->resolution_note ?? $ticket->resolution_note,
             ]);
 
-            // Unblock the room only if no other ticket is still open.
+            // Unblock the room only if no other ticket is still open
+            // AND the room is currently `BLOCKED` (le seul statut
+            // qu'un ticket critique peut avoir posé — Chantier 16
+            // Vague 2, M16-3). Un déblocage depuis `OUT_OF_SERVICE`
+            // ou `OUT_OF_ORDER` reste manuel (M16-8 : validation
+            // technique séparée, cf. M16-Q1 dans la fiche module).
+            //
+            // Garde supplémentaire : on ne débloque jamais une
+            // chambre occupée. Un client présent (`OCCUPIED_*`) ne
+            // doit pas être écrasé par un déblocage maintenance.
             $otherOpen = MaintenanceTicket::query()
                 ->where('room_id', $ticket->room_id)
                 ->where('id', '!=', $ticket->id)
@@ -60,12 +83,20 @@ final class CloseMaintenanceTicketAction extends BaseAction
 
             if (! $otherOpen) {
                 $room = Room::find($ticket->room_id);
-                if ($room && $room->status->isBlocked()) {
+                if ($room && $room->status === RoomStatus::BLOCKED && ! $room->status->isOccupied()) {
                     $this->unblockRoomAction->execute($room, new UnblockRoomInput(
                         actor_id: $input->closed_by_user_id,
                         target_status: RoomStatus::VACANT_CLEAN,
                         terminal_id: null,
                         reason: 'Ticket #' . substr($ticket->id, 0, 8) . ' closed.',
+                        // Sans valeur, `UnblockRoomAction` retombait sur
+                        // 0 — toujours plus ancien que le lamport_seq
+                        // réel de la chambre, donc rejeté comme conflit
+                        // périmé à chaque déblocage (chantier 5, Lot 5).
+                        // `+1` (voir OpenMaintenanceTicketAction) pour
+                        // ne jamais dépendre du départage par
+                        // horodatage à la seconde près.
+                        lamport_seq: $room->lamport_seq + 1,
                     ));
                 }
             }

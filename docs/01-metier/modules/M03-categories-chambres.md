@@ -128,6 +128,11 @@ Le module est **bien couvert**.
 | **M3-É4** | Aucune protection contre la suppression d'une catégorie portant des chambres ou des réservations futures | **Moyenne** | Tranché — M3-8 |
 | **M3-É5** | Le seuil au-delà duquel un surclassement exige une validation managériale n'est relié à aucun circuit | **Moyenne** | Tranché — M3-12, hérité de [M4-É6](M04-administration-securite.md#écarts-avec-le-code-actuel) |
 
+**Écarts fermés** :
+| Écart | Date | Chantier | Correctif |
+|---|---|---|---|
+| **M3-É1** | 19 août 2026 | avancement M2/M3 | Sémantique explicite : une chambre sans catégorie est **invendable** mais reste **créable** (FK `room_category_id` nullable). Méthodes `Room::isWithoutCategory()`, `Room::isSellable()`, `Room::assertSellable()`. Exception `RoomNotSellableException` qui distingue dans son message les deux causes (statut non attribuable vs absence de catégorie). Le moteur de réservation (M9) et la distribution (M10) consommeront `assertSellable()` au point d'entrée — toute chambre sans catégorie est exclue du stock vendable, sans exception. Tests Pest `RoomStatusTransitionTest` (5 cas M3-É1). |
+
 **Ce qui est conforme** : création et modification de catégories · tarif de base · équipements type rattachés · photos avec réordonnancement · **règles de surclassement** · **historique des changements de catégorie**, qui satisfait directement M3-6 · événements de création, modification, suppression et changement de catégorie.
 
 ---

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * Purchasing — Goods receipt (bons de réception).
@@ -27,14 +28,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $receipt_number
  * @property GoodsReceiptStatus $status
  * @property string|null $received_by
- * @property \Illuminate\Support\Carbon $received_at
+ * @property Carbon $received_at
  * @property string|null $delivery_note_ref
  * @property string $subtotal
  * @property string $tax_total
  * @property string $total
  * @property string|null $notes
  * @property string|null $validated_by
- * @property \Illuminate\Support\Carbon|null $validated_at
+ * @property Carbon|null $validated_at
  */
 class GoodsReceipt extends Model
 {

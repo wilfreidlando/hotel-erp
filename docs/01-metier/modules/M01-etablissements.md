@@ -137,12 +137,26 @@ L'administration de la structure est un usage de back-office : créer un établi
 
 **Ce qui est conforme** : la structure physique complète (bâtiments, ailes, étages) est livrée · les états actif / pause / archivé existent avec leurs événements · l'enrôlement et la révocation de terminal existent · l'isolation par établissement est appliquée sur les tables du module.
 
+**Écarts fermés le 17 août 2026 (chantier 16)** :
+
+| Règle | Constat avant | Après chantier 16 |
+|---|---|---|
+| **M1-7** | `CreateRoomAction` acceptait `floor_id` null | `CreateRoomAction` lève `RoomWithoutStructureException` si `floor` ou `building` null |
+| **M1-12** | `CreateEstablishmentAction` forçait `STATUS_DRAFT` sans signal explicite côté UI | Émet `EstablishmentIncomplete` (informatif) quand devise OU `tax_id` manquent — `STATUS_DRAFT` reste appliqué pour le premier établissement du groupe |
+| **M1-14** | `PauseEstablishmentAction` n'émettait aucun signalement pour les réservations futures | Listener `NotifyExistingReservationsOnPause` marque chaque réservation future confirmée en `pending_reallocation` et émet `ReservationAffectedByEstablishmentPause` |
+| **M1-15** | Aucune colonne `reopen_at`, aucun scheduler | Colonne `reopen_at` ajoutée, commande planifiée `establishments:reactivate-paused` (quotidien), action `ReactivateEstablishmentAction` |
+| **M1-18** | Aucun `logo_url` sur `establishments` | Colonne `logo_url` ajoutée (distinct de `Brand.charter.logo_url`) |
+| **M1-19** | `star_rating` en base mais aucun consommateur downstream | Table `regulatory_mentions` (pays × classement), seeder Cameroun, service `RegulatoryMentionResolver` |
+| **P1-6** | `rate_plans` sans FK vers les politiques | Colonnes `cancellation_policy_id` + `guarantee_policy_id` FK NOT NULL (en deux temps : nullable d'abord, NOT NULL après backfill) ; action `PublishRatePlanAction` refuse la publication sans les deux |
+
+**Bug runtime résolu** : `POST /establishments/add-hotel` n'était branché à aucune route — l'UI appelait un chemin mort (404). Route ajoutée sous `POST /group/establishments/add-hotel` (espace groupe, conforme à ADR-0031) ; le client API a été mis à jour.
+
 ---
 
 ## Zones ouvertes
 
-**Q1 — Le décompte du quota se fait-il à la création ou à la validation ?** Décompter à la création évite les créations en rafale ; décompter à la validation reflète la consommation réelle. *Ma recommandation : décompter à la création, libérer en cas de refus.*
+**Q1 — Le décompte du quota se fait-il à la création ou à la validation ?** ✅ **Tranché par D-056** — décompte à la création, libéré en cas de refus motivé.
 
-**Q2 — Que deviennent les réservations futures d'un établissement mis en pause ?** M1-14 prévoit une alerte de traitement. Reste à définir : relogement automatique proposé, annulation avec application de la politique, ou traitement manuel obligatoire. À croiser avec M9.
+**Q2 — Que deviennent les réservations futures d'un établissement mis en pause ?** ✅ **Tranché partiellement par D-057** — marquage en `pending_reallocation`, sort final à la main de l'opérateur (relogement, annulation, confirmation en exception). Reste ouvert : le délai d'escalade vers le directeur d'établissement ou le groupe quand une réservation n'est pas traitée.
 
-**Q3 — Un utilisateur peut-il appartenir à plusieurs départements ?** Les specs l'évoquent. Sans conséquence sur la sécurité (M1-8), mais complique plannings et statistiques de service. À trancher avec M4 et M35.
+**Q3 — Un utilisateur peut-il appartenir à plusieurs départements ?** ✅ **Tranché par D-058** — oui, sans conséquence sécurité (ET-10). La table pivot `user_establishment` autorise plusieurs lignes par couple `(user_id, establishment_id)` avec `department_id` distinct.

@@ -90,10 +90,15 @@ final class ChangeRoomCategoryAction extends BaseAction
             ->where('room_category_id', $category->id)
             ->whereNull('deleted_at')
             ->count();
+        // Chantier 17 — M2-É1 : « disponible » passe par le contrat
+        // `RoomStatus::isAssignable()` (et non par une liste de
+        // chaînes dupliquée). Toute évolution future de la règle
+        // reste centralisée dans l'enum.
         $available = Room::query()
             ->where('room_category_id', $category->id)
             ->whereNull('deleted_at')
-            ->whereIn('status', ['vacant_clean', 'inspected'])
+            ->get()
+            ->filter(fn (Room $r): bool => $r->status->isAssignable())
             ->count();
         $category->total_rooms = $total;
         $category->available_rooms = $available;

@@ -12,7 +12,7 @@ use App\Http\Requests\Api\V1\RoomCategory\CreateRoomCategoryRequest;
 final readonly class CreateCategoryInput
 {
     /**
-     * @param array<string>|null $photos
+     * @param  array<string>|null  $photos
      */
     public function __construct(
         public string $name,

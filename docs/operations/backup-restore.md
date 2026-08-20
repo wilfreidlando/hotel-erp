@@ -6,8 +6,8 @@ Trois familles de données à sauvegarder :
 
 | Donnée | Criticité | Outil | Destination |
 |--------|-----------|-------|-------------|
-| **PostgreSQL** (source de vérité) | Critique | `pg_dump` | `./backups/cpf-prod/` + S3 externe |
-| **Redis** (cache, queues, Lamport) | Modérée | `BGSAVE` + `RDB` copy | `./backups/cpf-prod/` |
+| **PostgreSQL** (source de vérité) | Critique | `pg_dump` | `./backups/hotel-erp-<env>/` + S3 externe |
+| **Redis** (cache, queues, Lamport) | Modérée | `BGSAVE` + `RDB` copy | `./backups/hotel-erp-<env>/` |
 | **Fichiers S3** (uploads, images, documents) | Critique | Provider S3 versioning | Bucket S3 (responsabilité provider) |
 | **Volumes Docker** (postgres-data, redis-data) | - | Inclus dans pg_dump/redis backup | - |
 
@@ -20,13 +20,14 @@ Trois familles de données à sauvegarder :
 ### Manuel (à la demande)
 
 ```bash
-# Via Makefile
-make db-backup ENV=local
-# Ou directement :
-docker compose -f docker-compose.local.yml exec -T cpf_local_postgres \
-    pg_dump -U postgres -d hotel_erp --no-owner --clean --if-exists \
-    | gzip > backups/cpf-local/backup_$(date +%Y%m%d_%H%M%S).sql.gz
+make db-backup ENV=local     # ou dev / staging / prod
 ```
+
+`make db-backup` (Makefile) est la SEULE source de vérité de la commande de
+sauvegarde — jamais une commande `docker compose` réécrite à la main
+ailleurs (runbook, cron, CI) : c'est précisément la duplication qui avait
+laissé un `POSTGRES_SUPERUSER` jamais défini traîner dans l'ancien
+`.gitlab-ci.yml` sans que personne ne le remarque (ADR-0047).
 
 Le script :
 1. Dump via `pg_dump` (format plain SQL, compatible avec toutes les versions PG)
@@ -37,36 +38,50 @@ Le script :
 ### Automatique (cron quotidien)
 
 ```cron
-# /etc/cron.d/hotel-erp-backup
+# /etc/cron.d/hotel-erp-backup — un fichier par environnement hébergé
+# sur ce VPS (ex. dev + staging, D-063), chacun avec son propre chemin.
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-0 3 * * *  cd /opt/hotel-erp && /usr/local/bin/docker compose exec -T cpf_postgres pg_dump -U postgres -d hotel_erp --no-owner --clean --if-exists | gzip > /opt/hotel-erp/backups/cpf-prod/backup_$(date +\%Y\%m\%d_\%H\%M\%S).sql.gz
-0 4 * * *  cd /opt/hotel-erp && find /opt/hotel-erp/backups/cpf-prod -name "backup_*.sql.gz" -mtime +30 -delete
+0 3 * * *  cd /opt/hotel-erp-prod && make db-backup ENV=prod
+0 4 * * *  find /opt/hotel-erp-prod/backups/hotel-erp-prod -name "backup_*.sql.gz" -mtime +30 -delete
 ```
+
+`make db-backup` applique déjà sa propre rétention 7 jours (Makefile) ; la
+seconde ligne n'est nécessaire que pour une rétention plus longue en prod.
 
 **RPO** : 24h (entre deux cron quotidiens).
 **RTO** : 5-15 min (selon taille de la base).
 
 ### Restauration PostgreSQL
 
+Le nom du service DB diffère par topologie (jamais un nom de conteneur
+codé en dur, ADR-0047) : `hotel-erp-local-postgres` en local (le seul
+environnement à porter un `container_name:` fixe), `postgres` en
+dev/staging/prod (namespacé par `-p hotel-erp-<env>`).
+
 ```bash
+# Exemple : environnement local. En dev/staging/prod, remplacer la
+# commande docker compose par :
+#   docker compose -f docker-compose.deploy.yml --env-file hotel-erp-api/.env \
+#     -p hotel-erp-<env> exec -T postgres ...
+
 # 1. Lister les backups disponibles
-ls -lh backups/cpf-local/
+ls -lh backups/hotel-erp-local/
 
 # 2. Restaurer le dernier
-gunzip -c backups/cpf-local/backup_20260805_030000.sql.gz \
-    | docker compose -f docker-compose.local.yml exec -T cpf_local_postgres \
+gunzip -c backups/hotel-erp-local/backup_20260805_030000.sql.gz \
+    | docker compose -f docker-compose.local.yml exec -T hotel-erp-local-postgres \
         psql -U postgres -d postgres
 
 # 3. OU restaurer un fichier spécifique dans une base temporaire (DRY-RUN)
-docker compose -f docker-compose.local.yml exec -T cpf_local_postgres \
+docker compose -f docker-compose.local.yml exec -T hotel-erp-local-postgres \
     createdb -U postgres hotel_erp_drill
-gunzip -c backups/cpf-local/backup_20260805_030000.sql.gz \
-    | docker compose -f docker-compose.local.yml exec -T cpf_local_postgres \
+gunzip -c backups/hotel-erp-local/backup_20260805_030000.sql.gz \
+    | docker compose -f docker-compose.local.yml exec -T hotel-erp-local-postgres \
         psql -U postgres -d hotel_erp_drill
 
 # 4. Si OK, basculer
-docker compose -f docker-compose.local.yml exec -T cpf_local_postgres \
+docker compose -f docker-compose.local.yml exec -T hotel-erp-local-postgres \
     psql -U postgres -c "DROP DATABASE hotel_erp; CREATE DATABASE hotel_erp;"
 # Répéter l'étape 2 sur hotel_erp
 ```
@@ -83,25 +98,27 @@ est utile principalement pour :
 ### Snapshot
 
 ```bash
-# Manuel
-docker compose -f docker-compose.local.yml exec cpf_local_redis redis-cli BGSAVE
+# Manuel (local)
+docker compose -f docker-compose.local.yml exec hotel-erp-local-redis redis-cli BGSAVE
 
-# Copier le RDB
-docker compose -f docker-compose.local.yml exec cpf_local_redis \
-    cat /data/dump.rdb > backups/cpf-local/redis_$(date +%Y%m%d_%H%M%S).rdb
+# Copier le RDB (local)
+docker compose -f docker-compose.local.yml exec hotel-erp-local-redis \
+    cat /data/dump.rdb > backups/hotel-erp-local/redis_$(date +%Y%m%d_%H%M%S).rdb
 
-# Automatique (cron) — quotidien
-0 5 * * *  cd /opt/hotel-erp && docker compose exec -T cpf_redis redis-cli BGSAVE && sleep 5 && docker compose exec -T cpf_redis cat /data/dump.rdb > /opt/hotel-erp/backups/cpf-prod/redis_$(date +\%Y\%m\%d_\%H\%M\%S).rdb
+# Automatique (cron) — quotidien, exemple prod
+COMPOSE_PROD="docker compose -f docker-compose.deploy.yml --env-file hotel-erp-api/.env -p hotel-erp-prod"
+0 5 * * *  cd /opt/hotel-erp-prod && $COMPOSE_PROD exec -T redis redis-cli BGSAVE && sleep 5 && $COMPOSE_PROD exec -T redis cat /data/dump.rdb > /opt/hotel-erp-prod/backups/hotel-erp-prod/redis_$(date +\%Y\%m\%d_\%H\%M\%S).rdb
 ```
 
 ### Restauration Redis
 
 ```bash
-docker compose stop cpf_redis
-# Restaurer le RDB
-docker compose run --rm -v $(pwd)/backups:/backups cpf_redis \
+# Exemple prod — remplacer -p hotel-erp-prod par l'environnement visé
+docker compose -f docker-compose.deploy.yml --env-file hotel-erp-api/.env -p hotel-erp-prod stop redis
+docker compose -f docker-compose.deploy.yml --env-file hotel-erp-api/.env -p hotel-erp-prod \
+    run --rm -v $(pwd)/backups:/backups redis \
     sh -c "cp /backups/redis_20260805.rdb /data/dump.rdb"
-docker compose start cpf_redis
+docker compose -f docker-compose.deploy.yml --env-file hotel-erp-api/.env -p hotel-erp-prod start redis
 ```
 
 > **Note** : redémarrer Redis efface le cache Laravel. C'est normal —
@@ -156,7 +173,7 @@ un dossier local (pour debug) :
 
 ```bash
 # Utiliser aws cli ou rclone
-aws s3 sync s3://hotel-erp-documents backups/cpf-local/s3-bucket/
+aws s3 sync s3://hotel-erp-documents backups/hotel-erp-local/s3-bucket/
 ```
 
 ## Backup volumes Docker (postgres, redis)
@@ -169,11 +186,11 @@ re-jouer les migrations).
 ### Snapshot (optionnel, gros volumes)
 
 ```bash
-# Postgres
-docker compose stop cpf_postgres
-cp -a /var/lib/docker/volumes/hotel-erp_postgres-data-prod/_data \
-      /opt/hotel-erp/backups/cpf-prod/postgres-volume-snapshot-$(date +%Y%m%d)
-docker compose start cpf_postgres
+# Postgres — exemple prod
+docker compose -f docker-compose.deploy.yml --env-file hotel-erp-api/.env -p hotel-erp-prod stop postgres
+cp -a /var/lib/docker/volumes/hotel-erp-prod_postgres-data/_data \
+      /opt/hotel-erp-prod/backups/hotel-erp-prod/postgres-volume-snapshot-$(date +%Y%m%d)
+docker compose -f docker-compose.deploy.yml --env-file hotel-erp-api/.env -p hotel-erp-prod start postgres
 ```
 
 > **Note** : `cp -a` préserve les permissions unix. Ne PAS utiliser
@@ -185,14 +202,14 @@ docker compose start cpf_postgres
 
 ```bash
 # 1. Identifier le dernier backup sain
-ls -lh backups/cpf-prod/ | tail
+ls -lh backups/hotel-erp-prod/ | tail
 
 # 2. Restaurer (cf. section PostgreSQL ci-dessus)
-gunzip -c backups/cpf-prod/backup_20260805_030000.sql.gz | psql ...
+gunzip -c backups/hotel-erp-prod/backup_20260805_030000.sql.gz | psql ...
 
 # 3. Vérifier l'intégrité
-docker compose exec cpf_api php artisan migrate:status
-docker compose exec cpf_api php artisan tinker --execute="echo \App\Models\User::count();"
+make artisan ENV=prod CMD="migrate:status"
+make artisan ENV=prod CMD="tinker --execute='echo \App\Models\User::count();'"
 
 # 4. Communication
 # Informer les stakeholders, vérifier les métriques, RTO < 30 min
@@ -207,13 +224,14 @@ Si le provider S3 perd des données (peu probable avec versioning) :
 
 ### Scénario 3 : Perte complète du serveur
 
-1. Provisionner un nouveau VPS
-2. Installer Docker + Docker Compose
-3. Cloner le repo
-4. Copier `.env` (depuis le backup chiffré type Vault)
-5. `docker compose -f hotel-erp-api/docker-compose.yml up -d --wait`
-6. `docker compose -f hotel-erp-api/docker-compose.yml exec cpf_api php artisan migrate --force`
-7. Mêmes étapes pour le web
+1. Provisionner un nouveau VPS, installer Docker + Docker Compose
+2. S'assurer que le réseau `nginx-proxy` existe (provisionné par l'infra VPS)
+3. Cloner le repo dans `/opt/hotel-erp-<env>`
+4. Copier `hotel-erp-api/.env` et `hotel-erp-web/.env` (depuis le backup
+   chiffré type Vault)
+5. `make network-init ENV=<env>`
+6. `make deploy ENV=<env>` (build + up API et web ensemble)
+7. `make migrate ENV=<env>`
 
 ## Tests de reprise (DR drill)
 
@@ -223,10 +241,10 @@ Tous les mois :
 1. Créer un backup : `make db-backup ENV=local`
 2. Lancer un test de restauration dans une DB jetable :
    ```bash
-   docker compose exec -T cpf_local_postgres \
+   docker compose -f docker-compose.local.yml exec -T hotel-erp-local-postgres \
        createdb -U postgres hotel_erp_drill
-   gunzip -c backups/cpf-prod/backup_*.sql.gz | \
-       docker compose exec -T cpf_local_postgres \
+   gunzip -c backups/hotel-erp-local/backup_*.sql.gz | \
+       docker compose -f docker-compose.local.yml exec -T hotel-erp-local-postgres \
            psql -U postgres -d hotel_erp_drill
    ```
 3. Vérifier l'intégrité : `php artisan tinker` → compter les rows
@@ -237,8 +255,7 @@ Tous les mois :
 
 | Quoi | Où |
 |------|-----|
-| Backups DB locaux (dev) | `./backups/cpf-local/` |
-| Backups DB distants (prod) | `./backups/cpf-prod/` |
+| Backups DB — un dossier par environnement | `./backups/hotel-erp-<env>/` (`local`, `dev`, `staging`, `prod`) |
 | Backups S3 distants | `s3://hotel-erp-documents/backup/` (optionnel) |
 | Fichiers métier | Bucket S3 (versioning activé) |
 | Volumes Docker (postgres, redis) | `/var/lib/docker/volumes/` sur l'hôte |

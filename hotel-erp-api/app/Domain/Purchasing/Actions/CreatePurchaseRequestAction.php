@@ -26,7 +26,7 @@ final class CreatePurchaseRequestAction extends BaseAction
             $number = DocumentSequence::next(
                 'purchase_request',
                 $input->establishment_id,
-                'PR-' . now()->format('Ymd') . '-',
+                'PR-'.now()->format('Ymd').'-',
                 now()->format('Ymd'),
             );
 

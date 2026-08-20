@@ -1,0 +1,23 @@
+# =============================================================================
+# PowerSync — sync rules RÉELLES, format minimal de preuve (ADR-0048)
+# =============================================================================
+# ATTENTION — ce fichier n'est PAS la traduction complète de
+# `docs/architecture/powersync-sync-rules.yml` (qui décrit 7 buckets avec
+# filtrage par rôle/permission, mais dans un format qui n'est PAS celui
+# que le service PowerSync sait lire). Cette traduction complète est un
+# chantier séparé, à vérifier contre `tests/Feature/MultiTenant/
+# PowerSyncIsolationTest.php` avant toute activation en production —
+# une erreur ici est une fuite de données entre établissements.
+#
+# Ce fichier prouve seulement que le mécanisme fonctionne, avec la
+# règle non négociable : **aucune ligne ne franchit la frontière d'un
+# établissement**. Une seule table (`rooms`), en lecture seule.
+#
+# Syntaxe réelle : https://docs.powersync.com/usage/sync-rules/parameter-queries
+# =============================================================================
+
+bucket_definitions:
+  establishment_rooms_proof_of_concept:
+    parameters: SELECT request.jwt() ->> 'establishment_id' as establishment_id
+    data:
+      - SELECT * FROM rooms WHERE establishment_id = bucket.establishment_id AND deleted_at IS NULL

@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Schema;
  * is independent and can be settled, transferred to a folio, or
  * cancelled without cross-pollination.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('pos_tables', function (Blueprint $table): void {

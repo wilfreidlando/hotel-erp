@@ -80,11 +80,12 @@ class PosSale extends Model
     protected $table = 'pos_sales';
 
     protected $fillable = [
-        'establishment_id', 'number', 'table_id', 'folio_id', 'reservation_id',
+        'id', 'establishment_id', 'number', 'table_id', 'folio_id', 'reservation_id',
         'guest_id', 'guest_name', 'covers', 'channel', 'status',
         'server_user_id', 'subtotal', 'tax_total', 'total',
         'paid_amount', 'discount_amount', 'gratuity_amount', 'tip_amount',
         'balance', 'currency', 'opened_at', 'closed_at', 'notes',
+        'idempotency_key', 'settle_idempotency_key',
     ];
 
     protected $casts = [

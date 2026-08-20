@@ -20,7 +20,7 @@ class RoleFactory extends Factory
         $name = fake()->unique()->jobTitle();
 
         return [
-            'slug' => Str::slug($name) . '_' . Str::lower(Str::random(4)),
+            'slug' => Str::slug($name).'_'.Str::lower(Str::random(4)),
             'name' => $name,
             'description' => fake()->sentence(),
             'is_system' => false,

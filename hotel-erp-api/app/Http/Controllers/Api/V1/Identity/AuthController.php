@@ -21,6 +21,9 @@ use App\Domain\Identity\Actions\RequestPasswordResetAction;
 use App\Domain\Identity\Actions\ResetPasswordAction;
 use App\Domain\Identity\Actions\SignupAction;
 use App\Domain\Identity\Actions\VerifyMfaSetupAction;
+use App\Domain\Identity\Enums\RoleScope;
+use App\Domain\Identity\Services\PermissionChecker;
+use App\Support\Tenancy\Contracts\TenancyContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Identity\AcceptInvitationRequest;
 use App\Http\Requests\Api\V1\Identity\DisableMfaRequest;
@@ -162,13 +165,53 @@ final class AuthController extends Controller
 
     /**
      * GET /auth/me
+     *
+     * Étape 1 fondation rôles (chantier 17, 17 août 2026) : la
+     * réponse expose les permissions effectives du contexte courant
+     * (`scope` + `perimeter_id`) pour permettre au front d'exploiter
+     * `usePermission()` et `<Permission>` sans round-trip par page.
+     *
+     * Périmètre résolu comme suit :
+     *  - `is_platform_admin` (User colonne legacy) → `RoleScope::PLATFORM`.
+     *  - sinon, `current_establishment_id` (X-Establishment-Id) →
+     *    `RoleScope::ESTABLISHMENT` (cas hôtellerie).
+     *  - sinon, périmètre non résolu → `permissions: []` (fail-closed,
+     *    cohérent avec `PermissionChecker::computeEffectivePermissions`).
+     *
+     * Note de format : on enrichit la réponse `data` (l'envelope
+     * standard `UserResource`) avec les champs `permissions` /
+     * `scope` / `perimeter_id` au niveau `data.*` — le front a ainsi
+     * un seul endroit où lire l'identité utilisateur + ses
+     * permissions effectives, sans aller fouiller dans `meta`.
      */
-    public function me(Request $request): JsonResponse
+    public function me(Request $request, PermissionChecker $checker, TenancyContext $tenancy): JsonResponse
     {
         $user = $request->user();
         $user->loadMissing(['userRoles.role', 'establishments', 'userRoles.role.permissions']);
 
-        return (new UserResource($user))->response();
+        // Résolution du scope courant.
+        $scope = $user->isPlatformAdmin()
+            ? RoleScope::PLATFORM
+            : RoleScope::ESTABLISHMENT;
+        $perimeterId = $scope === RoleScope::ESTABLISHMENT
+            ? $tenancy->currentEstablishmentId()
+            : null;
+
+        $effectivePermissions = $checker->effectivePermissions(
+            $user,
+            $perimeterId,
+            $scope,
+        );
+
+        $base = (new UserResource($user))->resolve($request);
+
+        return response()->json([
+            'data' => array_merge($base, [
+                'permissions' => $effectivePermissions,
+                'scope' => $scope->value,
+                'perimeter_id' => $perimeterId,
+            ]),
+        ]);
     }
 
     /**

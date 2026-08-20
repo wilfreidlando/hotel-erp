@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Purchasing\Models;
 
 use App\Domain\Purchasing\Enums\PurchaseOrderStatus;
+use App\Domain\Purchasing\Exceptions\PurchaseOrderImmutableException;
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Ids\UuidV7;
 use App\Support\Tenancy\BelongsToTenant;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * Purchasing — Purchase order (Bon de Commande).
@@ -28,8 +30,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $number
  * @property string|null $supplier_reference
  * @property PurchaseOrderStatus $status
- * @property \Illuminate\Support\Carbon $order_date
- * @property \Illuminate\Support\Carbon|null $expected_delivery_date
+ * @property Carbon $order_date
+ * @property Carbon|null $expected_delivery_date
  * @property string $subtotal
  * @property string $tax_total
  * @property string $total
@@ -37,11 +39,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $payment_terms_days
  * @property array|null $delivery_address
  * @property string|null $notes
- * @property \Illuminate\Support\Carbon|null $sent_at
+ * @property Carbon|null $sent_at
  * @property string|null $created_by
  * @property string|null $approved_by
- * @property \Illuminate\Support\Carbon|null $approved_at
- * @property \Illuminate\Support\Carbon|null $closed_at
+ * @property Carbon|null $approved_at
+ * @property Carbon|null $closed_at
  */
 class PurchaseOrder extends Model
 {
@@ -118,7 +120,7 @@ class PurchaseOrder extends Model
     public function transitionTo(PurchaseOrderStatus $next): void
     {
         if (! $this->status->canTransitionTo($next)) {
-            throw new \App\Domain\Purchasing\Exceptions\PurchaseOrderImmutableException(
+            throw new PurchaseOrderImmutableException(
                 $this->status->value,
                 "transition to {$next->value}",
             );

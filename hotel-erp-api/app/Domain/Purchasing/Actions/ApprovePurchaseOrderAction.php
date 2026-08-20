@@ -6,6 +6,7 @@ namespace App\Domain\Purchasing\Actions;
 
 use App\Domain\Purchasing\Enums\PurchaseOrderStatus;
 use App\Domain\Purchasing\Events\PurchaseOrderApproved;
+use App\Domain\Purchasing\Exceptions\PurchaseOrderImmutableException;
 use App\Domain\Purchasing\Models\PurchaseOrder;
 use App\Domain\Support\BaseAction;
 
@@ -18,7 +19,7 @@ final class ApprovePurchaseOrderAction extends BaseAction
             $order = PurchaseOrder::findOrFail($orderId);
             if ($order->status !== PurchaseOrderStatus::PENDING_APPROVAL
                 && $order->status !== PurchaseOrderStatus::DRAFT) {
-                throw new \App\Domain\Purchasing\Exceptions\PurchaseOrderImmutableException(
+                throw new PurchaseOrderImmutableException(
                     $order->status->value,
                     'approve',
                 );
@@ -29,6 +30,7 @@ final class ApprovePurchaseOrderAction extends BaseAction
                 'approved_at' => now(),
             ]);
             $this->emit(new PurchaseOrderApproved($order, $actorUserId));
+
             return $order->fresh();
         });
     }

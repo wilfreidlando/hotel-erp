@@ -95,7 +95,7 @@ export interface TerminalArrivalDTO {
   vip: boolean;
 }
 
-/** Payload for POST /establishments/add-hotel (Sprint 6B-1.1). */
+/** Payload for POST /group/establishments/add-hotel (Sprint 6B-1.1). */
 export interface AddHotelToGroupArgs {
   group_id: UUID;
   name: string;
@@ -217,12 +217,17 @@ export class EstablishmentsClient {
    * resolved plan in a single envelope. The client uses the
    * subscription's `trial_ends_at` to surface the trial duration
    * to the owner.
+   *
+   * Routed under `/group/establishments/add-hotel` (chantier 16,
+   * ADR-0043 §3.2 — bug runtime fixé le 17 août 2026 : l'ancien
+   * path `/establishments/add-hotel` n'était branché à aucune
+   * route et répondait 404 en production).
    */
   public async addHotelToGroup(
     input: AddHotelToGroupArgs,
   ): Promise<ApiResponse<AddHotelToGroupResult>> {
     return this.http.fetchJson<ApiResponse<AddHotelToGroupResult>>(
-      "/establishments/add-hotel",
+      "/group/establishments/add-hotel",
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -324,4 +329,141 @@ export class EstablishmentsClient {
       audience: string;
     }>>(`/terminals/${id}/issue-token`, { method: "POST" });
   }
+
+  // ---- Mise en exploitation (Chantier 16, M1 outillage P1) ----------
+
+  /**
+   * Récupère l'état de mise en exploitation d'un établissement : identité
+   * + checklist des six pré-requis P1 + horodatage du snapshot.
+   * Endpoint : `GET /establishment/{id}/setup`
+   */
+  public async getSetup(id: UUID): Promise<ApiResponse<EstablishmentSetupView>> {
+    return this.http.fetchJson<ApiResponse<EstablishmentSetupView>>(
+      `/establishment/${id}/setup`,
+      { method: "GET" },
+    );
+  }
+
+  /**
+   * Active l'établissement (`STATUS_DRAFT` ou `STATUS_PAUSED` →
+   * `STATUS_ACTIVE`). Échec si les six pré-requis ne sont pas tous
+   * remplis — endpoint : `POST /establishment/{id}/activate`.
+   */
+  public async activate(id: UUID): Promise<ApiResponse<{ id: UUID; status: EstablishmentStatus }>> {
+    return this.http.fetchJson<ApiResponse<{ id: UUID; status: EstablishmentStatus }>>(
+      `/establishment/${id}/activate`,
+      { method: "POST" },
+    );
+  }
+
+  /**
+   * Met l'établissement en pause. Motif obligatoire, date de
+   * réouverture optionnelle. Endpoint : `POST /establishment/{id}/pause`.
+   */
+  public async pause(
+    id: UUID,
+    input: { reason: string; reopen_at: string | null },
+  ): Promise<ApiResponse<{ id: UUID; status: EstablishmentStatus }>> {
+    return this.http.fetchJson<ApiResponse<{ id: UUID; status: EstablishmentStatus }>>(
+      `/establishment/${id}/pause`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  // ---- RBAC (étape 1 fondation rôles, 17 août 2026) ----------------
+  // Méthodes scopées **établissement** (préfixe `/establishment/...`).
+  // Pour le scope plateforme et groupe, voir les clients
+  // `PlatformClient` et `GroupClient`. Le composant partagé
+  // `<RoleComposer>` (apps/app/src/features/rbac/) consomme ces
+  // hooks via les props injectés — voir ADR-0037 §3.5.
+
+  /** GET /establishment/permissions — catalogue des permissions établissement. */
+  public async listPermissions(): Promise<ApiResponse<{
+    permissions: EstablishmentRolePermission[];
+    grouped: Record<string, EstablishmentRolePermission[]>;
+    total: number;
+    sensitive_count: number;
+  }>> {
+    return this.http.fetchJson("/establishment/permissions");
+  }
+
+  /** GET /establishment/roles — catalogue + rôles personnalisés. */
+  public async listRoles(): Promise<ApiResponse<EstablishmentRole[]>> {
+    return this.http.fetchJson("/establishment/roles");
+  }
+
+  /** GET /establishment/roles/{id} — détail d'un rôle. */
+  public async getRole(id: UUID): Promise<ApiResponse<EstablishmentRole>> {
+    return this.http.fetchJson<ApiResponse<EstablishmentRole>>(`/establishment/roles/${id}`);
+  }
+
+  /** POST /establishment/roles — création d'un rôle personnalisé. */
+  public async createRole(input: {
+    slug: string;
+    name: string;
+    description?: string | null;
+  }): Promise<ApiResponse<EstablishmentRole>> {
+    return this.http.fetchJson<ApiResponse<EstablishmentRole>>(
+      "/establishment/roles",
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  /** PATCH /establishment/roles/{id}/permissions — composition libre (D-046). */
+  public async updateRolePermissions(
+    id: UUID,
+    input: { add: string[]; remove: string[] },
+  ): Promise<ApiResponse<EstablishmentRole>> {
+    return this.http.fetchJson<ApiResponse<EstablishmentRole>>(
+      `/establishment/roles/${id}/permissions`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+  }
+
+  /** DELETE /establishment/roles/{id} — suppression d'un rôle personnalisé. */
+  public async deleteRole(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/establishment/roles/${id}`, { method: "DELETE" });
+  }
+
+  /** GET /establishment/roles/{id}/permissions — permissions d'un rôle. */
+  public async getRolePermissions(id: UUID): Promise<ApiResponse<{
+    role: EstablishmentRole;
+    permissions: EstablishmentRolePermission[];
+  }>> {
+    return this.http.fetchJson(`/establishment/roles/${id}/permissions`);
+  }
+}
+
+// ---- Types spécifiques au setup (Chantier 16) ----------------------
+
+export type SetupRequirementState = "complete" | "incomplete" | "blocked";
+
+export interface EstablishmentSetupView {
+  establishment: {
+    id: UUID;
+    name: string;
+    legal_name: string | null;
+    country_code: string;
+    currency: string;
+    star_rating: number | null;
+    status: EstablishmentStatus;
+    validated_at: string | null;
+    paused_reason: string | null;
+    reopen_at: string | null;
+  };
+  checklist: ReadonlyArray<{
+    id: string;
+    stepNumber: string;
+    title: string;
+    description: string;
+    state: SetupRequirementState;
+    counters: ReadonlyArray<{
+      label: string;
+      value: string;
+      hint?: string;
+    }>;
+    actionHref: string;
+    actionLabel: string;
+  }>;
+  fetched_at: string;
 }

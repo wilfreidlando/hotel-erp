@@ -40,10 +40,15 @@ final class IssuePowerSyncTokenAction extends BaseAction
             'terminal_id' => $terminal->id,
         ];
 
+        // `kid` doit matcher `client_auth.jwks.keys[].kid` du service
+        // PowerSync (docker/powersync/service.yaml) — sans lui, le
+        // service rejette le token (PSYNC_S2101). Même défaut trouvé et
+        // corrigé côté IssuePowerSyncTokenController le 18 août 2026.
         $jwt = \Firebase\JWT\JWT::encode(
             $claims,
             config('powersync.jwt_secret'),
             'HS256',
+            config('powersync.jwt_kid'),
         );
 
         $terminal->update(['last_seen_at' => now()]);

@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Schema;
  * refund | adjustment. Backward-compatible: existing rows default
  * to 'SETTLEMENT' (the historical meaning).
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('payments', function (Blueprint $table): void {

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import {
   PageHeader,
   Tabs,
@@ -39,11 +40,43 @@ import { WorkflowsTab } from "./components/workflows-tab";
  * Each tab renders full CRUD against the corresponding endpoint,
  * mirroring the backend Form Request rules.
  *
+ * L'onglet initial est sélectionné via le query param `?tab=…` —
+ * par exemple, depuis la page « Mise en exploitation »
+ * (`/establishments/[id]/setup`), le clic sur « Configurer les
+ * politiques » renvoie vers `/configuration?tab=policies` pour
+ * ouvrir directement la bonne section. Sans query param, l'onglet
+ * par défaut est `policies` (rétrocompatibilité).
+ *
  * Email/SMS templates and Workflows are still deferred to Sprint 3+
  * (ADR-0027).
  */
+const VALID_TABS = new Set([
+  "policies",
+  "sequences",
+  "currencies",
+  "periods",
+  "documents",
+  "emails",
+  "whatsapp",
+  "thresholds",
+  "taxes",
+  "payments",
+  "workflows",
+]);
+
 export default function ConfigurationPage() {
-  const [tab, setTab] = React.useState("policies");
+  const searchParams = useSearchParams();
+  const requested = searchParams.get("tab") ?? "policies";
+  const initialTab = VALID_TABS.has(requested) ? requested : "policies";
+  const [tab, setTab] = React.useState(initialTab);
+
+  // Si le user arrive avec un autre ?tab=…, on s'aligne (utile pour
+  // les liens profonds depuis une autre page).
+  React.useEffect(() => {
+    if (VALID_TABS.has(requested) && requested !== tab) {
+      setTab(requested);
+    }
+  }, [requested, tab]);
 
   return (
     <div className="space-y-8">

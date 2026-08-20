@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\DB;
 final class ThreeWayMatchAction extends BaseAction
 {
     public const COST_TOLERANCE_PCT = 2.0;
+
     public const TOTAL_TOLERANCE_AMOUNT = 5.00;
 
     public function execute(string $invoiceId, string $actorUserId, ?string $idempotencyKey = null): SupplierInvoice
@@ -67,6 +68,7 @@ final class ThreeWayMatchAction extends BaseAction
                     'matched_at' => now(),
                     'matched_by' => $actorUserId,
                 ]);
+
                 return $invoice->fresh();
             }
 
@@ -133,6 +135,7 @@ final class ThreeWayMatchAction extends BaseAction
             }
 
             $this->emit(new ThreeWayMatched($invoice, $actorUserId));
+
             return $invoice->fresh();
         });
     }

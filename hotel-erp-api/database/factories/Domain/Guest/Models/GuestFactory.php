@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories\Domain\Guest\Models;
 
+use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Guest\Models\Guest;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -21,7 +22,7 @@ class GuestFactory extends Factory
             // (P1 + M24-1). Le test qui appelle ce factory doit
             // le préciser via ->for($establishment) ou en
             // paramètre de create().
-            'establishment_id' => \App\Domain\Establishment\Models\Establishment::factory(),
+            'establishment_id' => Establishment::factory(),
             'external_id' => null,
             'first_name' => $this->faker->firstName(),
             'last_name' => $this->faker->lastName(),
@@ -34,7 +35,7 @@ class GuestFactory extends Factory
         ];
     }
 
-    public function forEstablishment(\App\Domain\Establishment\Models\Establishment $e): static
+    public function forEstablishment(Establishment $e): static
     {
         return $this->state(['establishment_id' => $e->id]);
     }

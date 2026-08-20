@@ -25,7 +25,7 @@ import { useFolioList } from "@/features/folio/hooks";
 import { CheckInSheet } from "@/features/check-in/presentation/check-in-sheet";
 import { CheckOutFlow } from "@/features/check-in/presentation/check-out-flow";
 import { NoShowDialog } from "@/features/check-in/presentation/no-show-dialog";
-import type { Reservation, ReservationStatus, Room } from "@hotel-erp/domain-types";
+import type { Reservation, ReservationStatus, Room, RoomStatus } from "@hotel-erp/domain-types";
 import {
   RESERVATION_STATUS_LABEL,
   RESERVATION_STATUS_VARIANT,
@@ -64,8 +64,17 @@ export function ReservationListPage() {
   const items = data?.data ?? [];
 
   const allRooms: Room[] = (roomsData?.data ?? []) as Room[];
+  // Chantier 17 — Vague 1 (M2-É1 fermé) : alignement strict sur
+  // les valeurs snake_case de l'enum PHP `RoomStatus` (domaine source).
+  // Une chambre est attribuable uniquement si elle est `vacant_clean`
+  // ou `vacant_inspected` — toute chambre occupée est refusée, sans
+  // exception (M2-11). Le contrat frontend doit rester en miroir
+  // exact du backend.
+  // ⚠ Drift corrigé : la valeur wire-format est `inspected`
+  // (lowercase), pas `vacant_inspected` (qui est un nom de cas
+  // PHP, jamais émis). Cf. `RoomStatus::isAssignable()` côté backend.
   const assignableRooms = allRooms.filter(
-    (r) => r.status === "VACANT_CLEAN" || r.status === "VACANT_INSPECTED",
+    (r) => r.status === ("vacant_clean" as RoomStatus) || r.status === ("inspected" as RoomStatus),
   );
 
   return (

@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Schema;
  * that groups one or more establishments under a common charter and
  * service standard. RLS-scoped by group.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('brands', function (Blueprint $table) {

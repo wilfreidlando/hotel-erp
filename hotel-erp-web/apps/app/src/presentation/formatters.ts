@@ -9,7 +9,14 @@
 
 const CURRENCY_FORMATTERS = new Map<string, Intl.NumberFormat>();
 
-export function formatCurrency(amount: string | number | null | undefined, currency = "EUR"): string {
+/**
+ * Formate un montant dans sa devise. Le nombre de décimales est une
+ * propriété de la devise, jamais une constante (règle du dépôt) : on
+ * laisse `Intl.NumberFormat` dériver le nombre de décimales propre à
+ * chaque devise ISO 4217 (0 pour XAF — pas de sous-unité — 2 pour
+ * EUR/USD…) plutôt que de le figer nous-mêmes.
+ */
+export function formatCurrency(amount: string | number | null | undefined, currency = "XAF"): string {
   if (amount === null || amount === undefined || amount === "") return "—";
   const num = typeof amount === "string" ? Number(amount) : amount;
   if (!Number.isFinite(num)) return "—";
@@ -20,7 +27,6 @@ export function formatCurrency(amount: string | number | null | undefined, curre
       style: "currency",
       currency,
       currencyDisplay: "symbol",
-      maximumFractionDigits: 2,
     });
     CURRENCY_FORMATTERS.set(key, fmt);
   }

@@ -83,8 +83,8 @@ class Payment extends Model
 
     protected $fillable = [
         'establishment_id', 'folio_id', 'invoice_id', 'method', 'status',
-        'kind', 'amount', 'currency', 'provider_reference', 'card_brand',
-        'card_last4', 'split_invoice_id', 'received_by_user_id',
+        'kind', 'amount', 'currency', 'provider_reference', 'idempotency_key',
+        'card_brand', 'card_last4', 'split_invoice_id', 'received_by_user_id',
         'received_at', 'notes',
     ];
 

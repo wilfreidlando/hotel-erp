@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Schema;
  * tax at issue time. The decimal `tax_rate` column is kept for
  * historical stability — the FK is the canonical source.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::table('pos_sale_lines', function (Blueprint $table): void {

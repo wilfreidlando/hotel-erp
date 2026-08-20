@@ -25,9 +25,14 @@ declare(strict_types=1);
  * support sous SupportGrant — ADR-0033 §2.5).
  */
 
-use Illuminate\Support\Facades\Schema;
+use App\Support\Tenancy\BelongsToGroup;
+use App\Support\Tenancy\BelongsToTenant;
+use App\Support\Tenancy\Contracts\GroupContext;
+use App\Support\Tenancy\GroupScope;
+use App\Support\Tenancy\RequestGroupContext;
+use Illuminate\Database\Eloquent\Model;
 
-require_once __DIR__ . '/ArchitectureTest.php';
+require_once __DIR__.'/ArchitectureTest.php';
 
 it('every model with establishment_id uses BelongsToTenant', function (): void {
     $models = discoverDomainModels();
@@ -53,7 +58,7 @@ it('every model with establishment_id uses BelongsToTenant', function (): void {
     expect(
         $offenders,
         "These models declare an establishment_id column but do not use BelongsToTenant:\n  - "
-        . implode("\n  - ", $offenders),
+        .implode("\n  - ", $offenders),
     )->toEqual([]);
 });
 
@@ -80,7 +85,7 @@ it('every model with group_id uses BelongsToGroup', function (): void {
     expect(
         $offenders,
         "These models declare a group_id column but do not use BelongsToGroup:\n  - "
-        . implode("\n  - ", $offenders),
+        .implode("\n  - ", $offenders),
     )->toEqual([]);
 });
 
@@ -88,8 +93,8 @@ it('BelongsToGroup trait is structurally symmetric to BelongsToTenant', function
     // Symmetry invariant — both traits must expose the same
     // boot / static API so that a controller author can switch
     // between them without surprise.
-    $tenantTrait = new ReflectionClass(\App\Support\Tenancy\BelongsToTenant::class);
-    $groupTrait = new ReflectionClass(\App\Support\Tenancy\BelongsToGroup::class);
+    $tenantTrait = new ReflectionClass(BelongsToTenant::class);
+    $groupTrait = new ReflectionClass(BelongsToGroup::class);
 
     $tenantStatics = array_map(
         fn (ReflectionMethod $m) => $m->getName(),
@@ -109,7 +114,8 @@ it('BelongsToGroup trait is structurally symmetric to BelongsToTenant', function
 
 it('GroupScope refuses to leak data when GroupContext is empty', function (): void {
     // Build a minimal mock model — we only need its table() answer.
-    $model = new class () extends \Illuminate\Database\Eloquent\Model {
+    $model = new class extends Model
+    {
         protected $table = 'brands';
 
         public function getTable()
@@ -119,18 +125,19 @@ it('GroupScope refuses to leak data when GroupContext is empty', function (): vo
     };
 
     // Make sure no group context is bound.
-    app()->forgetInstance(\App\Support\Tenancy\Contracts\GroupContext::class);
-    app()->bind(\App\Support\Tenancy\Contracts\GroupContext::class, fn () => new \App\Support\Tenancy\RequestGroupContext());
+    app()->forgetInstance(GroupContext::class);
+    app()->bind(GroupContext::class, fn () => new RequestGroupContext);
 
     $builder = $model->newQuery();
-    (new \App\Support\Tenancy\GroupScope())->apply($builder, $model);
+    (new GroupScope)->apply($builder, $model);
 
     $sql = $builder->toSql();
     expect($sql)->toContain('1 = 0');
 });
 
 it('GroupScope filters by group_id when GroupContext is set', function (): void {
-    $model = new class () extends \Illuminate\Database\Eloquent\Model {
+    $model = new class extends Model
+    {
         protected $table = 'brands';
 
         public function getTable()
@@ -139,19 +146,20 @@ it('GroupScope filters by group_id when GroupContext is set', function (): void 
         }
     };
 
-    $context = new \App\Support\Tenancy\RequestGroupContext();
+    $context = new RequestGroupContext;
     $context->set('group-test-123');
-    app()->instance(\App\Support\Tenancy\Contracts\GroupContext::class, $context);
+    app()->instance(GroupContext::class, $context);
 
     $builder = $model->newQuery();
-    (new \App\Support\Tenancy\GroupScope())->apply($builder, $model);
+    (new GroupScope)->apply($builder, $model);
 
     expect($builder->toSql())->toContain('group_id');
     expect($builder->getBindings())->toContain('group-test-123');
 });
 
 it('GroupScope is bypassed when group.scope.disabled is bound', function (): void {
-    $model = new class () extends \Illuminate\Database\Eloquent\Model {
+    $model = new class extends Model
+    {
         protected $table = 'brands';
 
         public function getTable()
@@ -162,7 +170,7 @@ it('GroupScope is bypassed when group.scope.disabled is bound', function (): voi
 
     app()->instance('group.scope.disabled', true);
     $builder = $model->newQuery();
-    (new \App\Support\Tenancy\GroupScope())->apply($builder, $model);
+    (new GroupScope)->apply($builder, $model);
 
     expect($builder->toSql())->not->toContain('1 = 0');
     expect($builder->toSql())->not->toContain('group_id');
@@ -181,35 +189,35 @@ it('GroupScope is bypassed when group.scope.disabled is bound', function (): voi
 function discoverDomainModels(): array
 {
     $models = [];
-    $domainPath = realpath(__DIR__ . '/../../app/Domain');
+    $domainPath = realpath(__DIR__.'/../../app/Domain');
     if ($domainPath === false) {
         return $models;
     }
 
-    foreach (new \RecursiveIteratorIterator(
-        new \RecursiveDirectoryIterator($domainPath, \FilesystemIterator::SKIP_DOTS),
-        \RecursiveIteratorIterator::LEAVES_ONLY,
+    foreach (new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($domainPath, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::LEAVES_ONLY,
     ) as $file) {
-        /** @var \SplFileInfo $file */
+        /** @var SplFileInfo $file */
         if ($file->getExtension() !== 'php') {
             continue;
         }
-        if (! str_contains($file->getPathname(), DIRECTORY_SEPARATOR . 'Models' . DIRECTORY_SEPARATOR)) {
+        if (! str_contains($file->getPathname(), DIRECTORY_SEPARATOR.'Models'.DIRECTORY_SEPARATOR)) {
             continue;
         }
 
         $relative = str_replace(
-            [realpath(__DIR__ . '/../../app') . DIRECTORY_SEPARATOR, '.php', DIRECTORY_SEPARATOR],
+            [realpath(__DIR__.'/../../app').DIRECTORY_SEPARATOR, '.php', DIRECTORY_SEPARATOR],
             ['', '', '\\'],
             $file->getPathname(),
         );
-        $class = 'App\\' . $relative;
+        $class = 'App\\'.$relative;
 
         if (! class_exists($class)) {
             require_once $file->getPathname();
         }
 
-        if (class_exists($class) && is_subclass_of($class, \Illuminate\Database\Eloquent\Model::class)) {
+        if (class_exists($class) && is_subclass_of($class, Model::class)) {
             $models[] = new ReflectionClass($class);
         }
     }

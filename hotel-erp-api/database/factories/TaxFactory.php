@@ -19,7 +19,7 @@ class TaxFactory extends Factory
     {
         return [
             'establishment_id' => Establishment::factory(),
-            'name' => fake()->randomElement(['TVA', 'Taxe de séjour', 'Taxe locale', 'Service charge']) . ' ' . fake()->numerify('#.#%'),
+            'name' => fake()->randomElement(['TVA', 'Taxe de séjour', 'Taxe locale', 'Service charge']).' '.fake()->numerify('#.#%'),
             'code' => strtoupper(fake()->unique()->lexify('TAX???')),
             'type' => fake()->randomElement([Tax::TYPE_VAT, Tax::TYPE_TOURIST_TAX, Tax::TYPE_SERVICE_CHARGE, Tax::TYPE_LOCAL]),
             'rate' => fake()->randomFloat(4, 0.01, 0.25),

@@ -1,7 +1,13 @@
 "use client";
 
+import type { Room, RoomStatus } from "@hotel-erp/domain-types";
+import { cn } from "@hotel-erp/utils";
+import { BedDouble, Plus, ArrowUpDown, LayoutGrid, List } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
-import { BedDouble, Plus, Filter, ArrowUpDown, LayoutGrid, List } from "lucide-react";
+
+import { useRoomList } from "./use-room-list";
+
 import {
   PageHeader,
   Button,
@@ -13,19 +19,18 @@ import {
   PageSpinner,
   EmptyState,
 } from "@/presentation/primitives";
-import { cn } from "@hotel-erp/utils";
-import { useRoomList } from "./use-room-list";
-import type { Room, RoomStatus } from "@hotel-erp/domain-types";
+
 
 const STATUS_LABEL: Record<RoomStatus, { label: string; variant: "success" | "warning" | "info" | "danger" | "muted" | "gold" | "neutral" }> = {
-  VACANT_CLEAN: { label: "Libre / Propre", variant: "success" },
-  VACANT_DIRTY: { label: "Libre / Sale", variant: "warning" },
-  OCCUPIED_CLEAN: { label: "Occupée / Propre", variant: "info" },
-  OCCUPIED_DIRTY: { label: "Occupée / Sale", variant: "warning" },
-  VACANT_INSPECTED: { label: "Inspectée", variant: "gold" },
-  BLOCKED: { label: "Bloquée", variant: "danger" },
-  OUT_OF_SERVICE: { label: "Hors service", variant: "muted" },
-  OUT_OF_ORDER: { label: "Hors d'usage", variant: "danger" },
+  vacant_clean: { label: "Libre / Propre", variant: "success" },
+  vacant_dirty: { label: "Libre / Sale", variant: "warning" },
+  cleaning_in_progress: { label: "Ménage en cours", variant: "info" },
+  occupied_clean: { label: "Occupée / Propre", variant: "info" },
+  occupied_dirty: { label: "Occupée / Sale", variant: "warning" },
+  inspected: { label: "Inspectée", variant: "gold" },
+  blocked: { label: "Bloquée", variant: "danger" },
+  out_of_service: { label: "Hors service", variant: "muted" },
+  out_of_order: { label: "Hors d'usage", variant: "danger" },
 };
 
 export function RoomListPage() {
@@ -59,10 +64,16 @@ export function RoomListPage() {
         description="État en temps réel des chambres de l'établissement. Filtrez par statut, étage ou catégorie."
         actions={
           <>
-            <Button variant="outline" leftIcon={<Filter className="h-4 w-4" />}>
-              Filtres
+            <Button
+              variant="outline"
+              leftIcon={<LayoutGrid className="h-4 w-4" />}
+            >
+              <Link href="/rooms/rack">Plan des chambres</Link>
             </Button>
-            <Button variant="gold" leftIcon={<Plus className="h-4 w-4" />}>
+            <Button
+              variant="outline"
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
               Nouvelle chambre
             </Button>
           </>
@@ -189,6 +200,7 @@ export function RoomListPage() {
 function RoomCard({ room }: { room: Room }) {
   const meta = STATUS_LABEL[room.status];
   return (
+    <Link href={`/rooms/${room.id}`} className="block">
     <Card className="group cursor-pointer overflow-hidden">
       {/* Visual header — gold accent if VIP / inspected */}
       <div
@@ -222,5 +234,6 @@ function RoomCard({ room }: { room: Room }) {
         </div>
       </CardContent>
     </Card>
+    </Link>
   );
 }

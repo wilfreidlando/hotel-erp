@@ -17,6 +17,8 @@ use App\Domain\Maintenance\Models\MaintenanceTicketStatus;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use App\Support\Lamport\LamportClock;
+use Illuminate\Contracts\Redis\Connection as RedisConnection;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
 use PHPUnit\Framework\Attributes\Test;
@@ -55,14 +57,35 @@ final class MaintenanceTicketApiTest extends TestCase
         // The test environment has no Redis (phpunit.xml does not
         // configure a REDIS_HOST). The LamportClock used by
         // BlockRoomAction / UnblockRoomAction requires Redis to
-        // allocate the next sequence. Replace it with a deterministic
-        // in-memory counter so the action side-effects are exercised
-        // end-to-end without external services.
-        $this->app->instance(LamportClock::class, Mockery::mock(LamportClock::class)
-            ->shouldReceive('next')
-            ->andReturnUsing(static fn (string $establishmentId, string $scope = 'global'): int => 1)
-            ->getMock(),
-        );
+        // allocate the next sequence.
+        //
+        // Chantier 5, Lot 5 — `LamportClock` is `final` : Mockery ne
+        // peut plus produire un double injectable à sa place (« marked
+        // final and its methods cannot be replaced » — le double
+        // n'est jamais réellement un `LamportClock`, le type-hint du
+        // constructeur le rejette). Les 7 tests de ce fichier
+        // échouaient tous avant ce correctif, jamais exécutés
+        // jusqu'ici (même défaut que `CreateReservationActionTest`,
+        // hors périmètre de ce lot). On construit une vraie instance
+        // de `LamportClock`, adossée à un `redis`/`db` factices dont
+        // le seul appel réel (`incr`) reste déterministe — le compteur
+        // démarre au-delà de 1 pour ne jamais déclencher le chemin de
+        // récupération à froid (`$value === 1`), qui exigerait de
+        // simuler en plus la requête Postgres fluide.
+        $counter = 1000;
+        $redis = Mockery::mock(RedisConnection::class);
+        $redis->shouldReceive('incr')->andReturnUsing(static function () use (&$counter): int {
+            return ++$counter;
+        });
+        $redis->shouldReceive('get')->andReturnNull();
+        $redis->shouldReceive('set')->andReturnNull();
+        $redis->shouldReceive('incrby')->andReturnUsing(static function (string $key, int $by) use (&$counter): int {
+            $counter += $by;
+            return $counter;
+        });
+        $db = Mockery::mock(ConnectionInterface::class);
+
+        $this->app->instance(LamportClock::class, new LamportClock('test-lamport', $db, $redis));
     }
 
     protected function tearDown(): void
@@ -79,6 +102,10 @@ final class MaintenanceTicketApiTest extends TestCase
         $room = Room::factory()->create([
             'establishment_id' => $establishment->id,
             'status' => RoomStatus::VACANT_CLEAN->value,
+            // Chantier 5, Lot 5 — évite l'ambiguïté LWW du tie-break
+            // seconde-près (Room::isNewerThan()) quand un blocage
+            // suit la création dans le même test.
+            'updated_at' => now()->subMinute(),
         ]);
 
         $action = app(OpenMaintenanceTicketAction::class);
@@ -88,17 +115,64 @@ final class MaintenanceTicketApiTest extends TestCase
             title: 'Fuite robinet salle de bain',
             description: 'Le robinet fuit en continu depuis ce matin.',
             priority: MaintenancePriority::URGENT->value,
+            is_critical: true, // Chantier 16 — Vague 2 (M2-14) : sécurité/hygiène
+
+            expected_return_date: now()->addDays(2)->toDateString(),
             category: 'plumbing',
         ));
 
         $this->assertSame(MaintenanceTicketStatus::OPEN->value, $ticket->status);
         $this->assertSame(MaintenancePriority::URGENT->value, $ticket->priority);
         $this->assertSame('Fuite robinet salle de bain', $ticket->title);
+        $this->assertTrue($ticket->is_critical, 'Ticket must be marked as critical.');
         $this->assertNotNull($ticket->opened_at);
         $this->assertNull($ticket->closed_at);
 
         $room->refresh();
-        $this->assertTrue($room->status->isBlocked(), 'Room must be blocked when ticket opens.');
+        $this->assertTrue($room->status->isBlocked(), 'Room must be blocked when a critical ticket opens.');
+    }
+
+    #[Test]
+    public function opening_a_non_critical_ticket_does_not_block_the_room(): void
+    {
+        // Chantier 16 — Vague 2 (M2-14) : seule une panne
+        // **critique** (sécurité, hygiène) bloque la chambre. Une
+        // ampoule grillée, une télécommande HS, une tâche de
+        // maintenance ordinaire (priorité URGENT incluse) ne
+        // bloquent pas la chambre — le ticket existe, le ticket a
+        // une priorité, le ticket est traçable, mais la chambre
+        // reste vendable. C'est la sémantique métier corrigée par
+        // cette vague (avant : toute panne bloquait, cf. audit M16
+        // du 17 août 2026).
+        $user = User::factory()->create();
+        $establishment = Establishment::factory()->create();
+        $room = Room::factory()->create([
+            'establishment_id' => $establishment->id,
+            'status' => RoomStatus::VACANT_CLEAN->value,
+            // Chantier 5, Lot 5 — évite l'ambiguïté LWW du tie-break
+            // seconde-près (Room::isNewerThan()) quand un blocage
+            // suit la création dans le même test.
+            'updated_at' => now()->subMinute(),
+        ]);
+
+        $ticket = app(OpenMaintenanceTicketAction::class)->execute(new OpenMaintenanceTicketInput(
+            room_id: $room->id,
+            opened_by_user_id: $user->id,
+            title: 'Télécommande TV HS',
+            description: 'Piles à remplacer.',
+            priority: MaintenancePriority::NORMAL->value,
+            is_critical: false,
+        ));
+
+        $this->assertSame(MaintenanceTicketStatus::OPEN->value, $ticket->status);
+        $this->assertFalse($ticket->is_critical);
+
+        $room->refresh();
+        $this->assertSame(
+            RoomStatus::VACANT_CLEAN,
+            $room->status,
+            'A non-critical ticket must not block the room — the room stays vendable.',
+        );
     }
 
     #[Test]
@@ -109,14 +183,21 @@ final class MaintenanceTicketApiTest extends TestCase
         $room = Room::factory()->create([
             'establishment_id' => $establishment->id,
             'status' => RoomStatus::VACANT_CLEAN->value,
+            // Chantier 5, Lot 5 — évite l'ambiguïté LWW du tie-break
+            // seconde-près (Room::isNewerThan()) quand un blocage
+            // suit la création dans le même test.
+            'updated_at' => now()->subMinute(),
         ]);
 
         $ticket = app(OpenMaintenanceTicketAction::class)->execute(new OpenMaintenanceTicketInput(
             room_id: $room->id,
             opened_by_user_id: $user->id,
-            title: 'Ampoule grillée',
-            description: 'Lumière entrée HS.',
-            priority: MaintenancePriority::LOW->value,
+            title: 'Fuite eau critique',
+            description: 'Fuite au-dessus de la chambre 305.',
+            priority: MaintenancePriority::URGENT->value,
+            is_critical: true,
+
+            expected_return_date: now()->addDays(2)->toDateString(),
         ));
 
         $room->refresh();
@@ -140,13 +221,25 @@ final class MaintenanceTicketApiTest extends TestCase
     }
 
     #[Test]
-    public function closing_a_terminal_ticket_throws(): void
+    public function closing_an_already_closed_ticket_is_an_idempotent_no_op(): void
     {
+        // Chantier 5, Lot 5 (ADR-0049) — corrige une incohérence :
+        // `MaintenanceTicketStatus::canTransitionTo()` déclare déjà
+        // CLOSED→CLOSED comme une transition valide (`$this === $next`),
+        // mais l'action rejetait quand même le rejeu avant ce lot. Une
+        // remontée hors-ligne rejouée après coupure sur un ticket déjà
+        // clos par la même tentative n'est pas un second échec — sinon
+        // la ligne resterait bloquée en `failed` dans `pending_mutations`
+        // indéfiniment pour un cas déjà résolu avec succès.
         $user = User::factory()->create();
         $establishment = Establishment::factory()->create();
         $room = Room::factory()->create([
             'establishment_id' => $establishment->id,
             'status' => RoomStatus::VACANT_CLEAN->value,
+            // Chantier 5, Lot 5 — évite l'ambiguïté LWW du tie-break
+            // seconde-près (Room::isNewerThan()) quand un blocage
+            // suit la création dans le même test.
+            'updated_at' => now()->subMinute(),
         ]);
 
         $ticket = app(OpenMaintenanceTicketAction::class)->execute(new OpenMaintenanceTicketInput(
@@ -155,19 +248,68 @@ final class MaintenanceTicketApiTest extends TestCase
             title: 'Test double close',
             description: 'Tente un double close.',
             priority: MaintenancePriority::NORMAL->value,
+            is_critical: true,
+
+            expected_return_date: now()->addDays(2)->toDateString(),
         ));
 
-        // First close: success.
+        app(CloseMaintenanceTicketAction::class)->execute(
+            $ticket,
+            new CloseMaintenanceTicketInput($user->id, 'OK'),
+        );
+        $ticket->refresh();
+        $closedAt = $ticket->closed_at;
+
+        // Rejeu — ne doit ni lever, ni écraser le fait déjà écrit
+        // (`closed_at`/`resolution_note` restent ceux de la première
+        // fermeture, jamais ceux de la tentative rejouée).
+        $again = app(CloseMaintenanceTicketAction::class)->execute(
+            $ticket->fresh(),
+            new CloseMaintenanceTicketInput($user->id, 'Again?'),
+        );
+
+        $this->assertSame(MaintenanceTicketStatus::CLOSED->value, $again->status);
+        $this->assertSame('OK', $again->resolution_note, 'Un rejeu ne doit jamais écraser le motif déjà écrit.');
+        $this->assertTrue($closedAt->equalTo($again->closed_at));
+    }
+
+    #[Test]
+    public function starting_a_closed_ticket_throws(): void
+    {
+        // Contrairement au rejeu même-état ci-dessus, une transition
+        // vers un état réellement différent depuis un état terminal
+        // reste un vrai rejet — jamais absorbée silencieusement.
+        $user = User::factory()->create();
+        $establishment = Establishment::factory()->create();
+        $room = Room::factory()->create([
+            'establishment_id' => $establishment->id,
+            'status' => RoomStatus::VACANT_CLEAN->value,
+            // Chantier 5, Lot 5 — évite l'ambiguïté LWW du tie-break
+            // seconde-près (Room::isNewerThan()) quand un blocage
+            // suit la création dans le même test.
+            'updated_at' => now()->subMinute(),
+        ]);
+
+        $ticket = app(OpenMaintenanceTicketAction::class)->execute(new OpenMaintenanceTicketInput(
+            room_id: $room->id,
+            opened_by_user_id: $user->id,
+            title: 'Test invalid transition',
+            description: 'Tente de redémarrer un ticket clos.',
+            priority: MaintenancePriority::NORMAL->value,
+            is_critical: true,
+
+            expected_return_date: now()->addDays(2)->toDateString(),
+        ));
+
         app(CloseMaintenanceTicketAction::class)->execute(
             $ticket,
             new CloseMaintenanceTicketInput($user->id, 'OK'),
         );
 
-        // Second close: must throw — CLOSED is a terminal state.
         $this->expectException(InvalidMaintenanceTicketTransitionException::class);
-        app(CloseMaintenanceTicketAction::class)->execute(
+        app(\App\Domain\Maintenance\Actions\StartMaintenanceTicketAction::class)->execute(
             $ticket->fresh(),
-            new CloseMaintenanceTicketInput($user->id, 'Again?'),
+            $user->id,
         );
     }
 
@@ -179,6 +321,10 @@ final class MaintenanceTicketApiTest extends TestCase
         $room = Room::factory()->create([
             'establishment_id' => $establishment->id,
             'status' => RoomStatus::VACANT_CLEAN->value,
+            // Chantier 5, Lot 5 — évite l'ambiguïté LWW du tie-break
+            // seconde-près (Room::isNewerThan()) quand un blocage
+            // suit la création dans le même test.
+            'updated_at' => now()->subMinute(),
         ]);
 
         $ticketA = app(OpenMaintenanceTicketAction::class)->execute(new OpenMaintenanceTicketInput(
@@ -187,6 +333,9 @@ final class MaintenanceTicketApiTest extends TestCase
             title: 'Issue A',
             description: 'plumbing',
             priority: MaintenancePriority::HIGH->value,
+            is_critical: true,
+
+            expected_return_date: now()->addDays(2)->toDateString(),
         ));
 
         $ticketB = app(OpenMaintenanceTicketAction::class)->execute(new OpenMaintenanceTicketInput(
@@ -195,6 +344,9 @@ final class MaintenanceTicketApiTest extends TestCase
             title: 'Issue B',
             description: 'electrical',
             priority: MaintenancePriority::URGENT->value,
+            is_critical: true,
+
+            expected_return_date: now()->addDays(2)->toDateString(),
         ));
 
         // Close the first ticket — the second one is still open so the

@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $establishment_id
  * @property string $status
  * @property string $priority
+ * @property bool $is_critical        // Chantier 16 — M16-3 / M2-14
  * @property string|null $category
  * @property string $title
  * @property string $description
@@ -48,10 +49,12 @@ class MaintenanceTicket extends Model
 
     protected $fillable = [
         'id',
+        'idempotency_key',
         'room_id',
         'establishment_id',
         'status',
         'priority',
+        'is_critical',
         'category',
         'title',
         'description',
@@ -68,6 +71,11 @@ class MaintenanceTicket extends Model
         'opened_at' => 'datetime',
         'resolved_at' => 'datetime',
         'closed_at' => 'datetime',
+        // Chantier 16 — Vague 2 (M2-14) : la criticité est un
+        // booléen strict, jamais null. `false` pour les pannes
+        // ordinaires (ampoule grillée, etc.), `true` pour les
+        // pannes sécurité / hygiène qui bloquent la chambre.
+        'is_critical' => 'boolean',
     ];
 
     public function newUniqueId(): string

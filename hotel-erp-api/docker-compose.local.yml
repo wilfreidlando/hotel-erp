@@ -3,7 +3,7 @@
 # =============================================================================
 # Bind-mount total du code source. Hot-reload via :
 #   - modification du code → `docker compose restart api-fpm`
-#   - nouvelle dépendance Composer → `docker exec cpf_local_api composer require ...`
+#   - nouvelle dépendance Composer → `docker exec hotel-erp-local-api composer require ...`
 # Storage partagé avec nginx + bind-mount sur le host pour inspection.
 #
 # Ce fichier est référencé par `../docker-compose.local.yml` via `include:`.
@@ -12,13 +12,29 @@
 
 services:
 
-  cpf_local_postgres:
+  hotel-erp-local-postgres:
     image: postgres:16-alpine
-    container_name: cpf_local_postgres
+    container_name: hotel-erp-local-postgres
     restart: unless-stopped
     env_file: ../.env.local
     ports:
-      - "127.0.0.1:5432:5432"
+      # Port hôte configurable (.env.local) — un poste dev héberge souvent
+      # déjà un Postgres sur 5432 pour un autre projet.
+      - "127.0.0.1:${LOCAL_POSTGRES_PORT:-5432}:5432"
+    # Même remarque qu'en dev/staging/prod (hotel-erp-api/docker-compose.yml) :
+    # le fichier monté dans conf.d/ n'est jamais lu par l'image officielle.
+    # wal_level=logical est requis en local aussi pour tester PowerSync.
+    command:
+      - "-c"
+      - "wal_level=logical"
+      - "-c"
+      - "max_wal_senders=10"
+      - "-c"
+      - "max_replication_slots=10"
+      - "-c"
+      - "wal_keep_size=1GB"
+      - "-c"
+      - "row_security=on"
     volumes:
       - postgres-data-local:/var/lib/postgresql/data
       - ./docker/postgres/conf:/etc/postgresql/conf.d:ro
@@ -32,13 +48,13 @@ services:
     networks:
       - hotel-erp-local
 
-  cpf_local_redis:
+  hotel-erp-local-redis:
     image: redis:7-alpine
-    container_name: cpf_local_redis
+    container_name: hotel-erp-local-redis
     restart: unless-stopped
     command: ["redis-server", "/etc/redis/redis.conf"]
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${LOCAL_REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data-local:/data
       - ./docker/redis/redis.conf:/etc/redis/redis.conf:ro
@@ -50,7 +66,7 @@ services:
     networks:
       - hotel-erp-local
 
-  cpf_local_api:
+  hotel-erp-local-api:
     # On utilise `php artisan serve` en dev local (Hot-reload PHP
     # built-in server) au lieu de php-fpm. C'est plus simple, pas de
     # problème de permission socket sur bind-mount Windows/Linux, et
@@ -60,11 +76,11 @@ services:
       dockerfile: hotel-erp-api/Dockerfile
       target: app
     image: hotel-erp/api:local
-    container_name: cpf_local_api
+    container_name: hotel-erp-local-api
     restart: unless-stopped
     env_file: ../.env.local
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${LOCAL_API_PORT:-8000}:8000"
     command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
     volumes:
       # Code source bind-mount (hot-reload).
@@ -74,9 +90,9 @@ services:
       - ./storage/app:/app/storage/app
       - ../.env.local:/app/.env:ro
     depends_on:
-      cpf_local_postgres:
+      hotel-erp-local-postgres:
         condition: service_healthy
-      cpf_local_redis:
+      hotel-erp-local-redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/api/v1/health"]
@@ -87,20 +103,20 @@ services:
     networks:
       - hotel-erp-local
 
-  cpf_local_nginx:
+  hotel-erp-local-nginx:
     # Désactivé en dev : le container api sert directement sur :8000
     # via php artisan serve. Le service nginx est conservé pour
     # compatibilité mais ne fait rien.
     image: nginx:alpine
-    container_name: cpf_local_nginx
+    container_name: hotel-erp-local-nginx
     restart: "no"
     profiles: ["no-nginx"]
     networks:
       - hotel-erp-local
 
-  cpf_local_worker:
+  hotel-erp-local-worker:
     image: hotel-erp/api:local
-    container_name: cpf_local_worker
+    container_name: hotel-erp-local-worker
     restart: unless-stopped
     command:
       - "php"
@@ -118,14 +134,14 @@ services:
       - /app/storage
       - ./storage/app:/app/storage/app
     depends_on:
-      cpf_local_api:
+      hotel-erp-local-api:
         condition: service_healthy
     networks:
       - hotel-erp-local
 
-  cpf_local_scheduler:
+  hotel-erp-local-scheduler:
     image: hotel-erp/api:local
-    container_name: cpf_local_scheduler
+    container_name: hotel-erp-local-scheduler
     restart: unless-stopped
     command: ["sh", "-c", "while true; do php artisan schedule:run --no-interaction; sleep 60; done"]
     env_file: ../.env.local
@@ -135,14 +151,14 @@ services:
       - /app/storage
       - ./storage/app:/app/storage/app
     depends_on:
-      cpf_local_api:
+      hotel-erp-local-api:
         condition: service_healthy
     networks:
       - hotel-erp-local
 
-  cpf_local_reverb:
+  hotel-erp-local-reverb:
     image: hotel-erp/api:local
-    container_name: cpf_local_reverb
+    container_name: hotel-erp-local-reverb
     restart: unless-stopped
     command:
       - "php"
@@ -153,14 +169,14 @@ services:
       - "--no-interaction"
     env_file: ../.env.local
     ports:
-      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:${LOCAL_REVERB_PORT:-8081}:8081"
     volumes:
       - ./:/app
       - /app/vendor
       - /app/storage
       - ./storage/app:/app/storage/app
     depends_on:
-      cpf_local_api:
+      hotel-erp-local-api:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "php -r \"fsockopen('127.0.0.1', 8081) && exit(0);\" 2>/dev/null || exit 1"]
@@ -171,9 +187,76 @@ services:
     networks:
       - hotel-erp-local
 
+  # ── PowerSync — synchronisation hors-ligne (profil "sync", opt-in) ──
+  # `make sync-up ENV=local` — jamais démarré par `make local-up` seul.
+  hotel-erp-local-mongo:
+    image: mongo:7.0
+    container_name: hotel-erp-local-mongo
+    command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
+    restart: unless-stopped
+    profiles: ["sync"]
+    ports:
+      - "127.0.0.1:${LOCAL_MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo-data-local:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - hotel-erp-local
+
+  hotel-erp-local-mongo-rs-init:
+    image: mongo:7.0
+    container_name: hotel-erp-local-mongo-rs-init
+    depends_on:
+      hotel-erp-local-mongo:
+        condition: service_healthy
+    restart: on-failure
+    profiles: ["sync"]
+    entrypoint:
+      - bash
+      - -c
+      - 'mongosh --host hotel-erp-local-mongo:27017 --eval ''try{rs.status().ok && quit(0)} catch {} rs.initiate({_id: "rs0", version: 1, members: [{ _id: 0, host: "hotel-erp-local-mongo:27017" }]})'''
+    networks:
+      - hotel-erp-local
+
+  hotel-erp-local-powersync:
+    image: journeyapps/powersync-service:latest
+    container_name: hotel-erp-local-powersync
+    command: ["start", "-r", "unified"]
+    restart: unless-stopped
+    profiles: ["sync"]
+    env_file: ../.env.local
+    ports:
+      # Défaut 8082 — distinct de Reverb (8081 par défaut) pour éviter
+      # toute collision quand les deux profils tournent en même temps.
+      - "127.0.0.1:${LOCAL_POWERSYNC_PORT:-8082}:${PS_PORT:-8080}"
+    volumes:
+      - ./docker/powersync:/config:ro
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+      NODE_OPTIONS: --max-old-space-size=1000
+    depends_on:
+      hotel-erp-local-mongo-rs-init:
+        condition: service_completed_successfully
+      hotel-erp-local-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:' + process.env.PS_PORT + '/probes/liveness').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - hotel-erp-local
+
 volumes:
   postgres-data-local:
   redis-data-local:
+  mongo-data-local:
 
 networks:
   hotel-erp-local:

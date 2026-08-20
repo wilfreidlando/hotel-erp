@@ -40,6 +40,7 @@ final class PostChargeInput
         public readonly ?string $source_reference = null,
         public readonly array $source_refs = [],
         public readonly string $posted_by_user_id,
+        public readonly ?string $idempotency_key = null,
     ) {}
 
     public static function fromArray(array $data): self
@@ -69,6 +70,7 @@ final class PostChargeInput
             source_reference: $data['source_reference'] ?? null,
             source_refs: $sourceRefs,
             posted_by_user_id: $data['posted_by_user_id'],
+            idempotency_key: $data['idempotency_key'] ?? null,
         );
     }
 }

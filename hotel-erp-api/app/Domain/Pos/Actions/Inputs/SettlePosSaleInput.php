@@ -19,6 +19,15 @@ final readonly class SettlePosSaleInput
         /** @var array<int, array{method: string, amount: float, provider_reference?: string|null, idempotency_key?: string|null}> */
         public array $payments,
         public string $actor_id = '',
+        /**
+         * Clé d'idempotence du règlement lui-même — distincte de la clé
+         * par paiement. Sans elle, un rejeu après coupure re-créerait
+         * chaque paiement de façon sûre (clé par paiement) mais
+         * incrémenterait `paid_amount` une seconde fois : la remontée
+         * ne serait pas réellement sûre pour ce champ (chantier 5,
+         * Lot 4, ADR-0049).
+         */
+        public string|null $idempotency_key = null,
     ) {}
 
     public static function fromArray(array $data): self
@@ -44,6 +53,7 @@ final readonly class SettlePosSaleInput
                 'idempotency_key' => $p['idempotency_key'] ?? null,
             ], $payments),
             actor_id: (string) ($data['actor_id'] ?? ''),
+            idempotency_key: $data['idempotency_key'] ?? null,
         );
     }
 

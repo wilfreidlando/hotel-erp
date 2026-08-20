@@ -1,0 +1,58 @@
+# =============================================================================
+# PowerSync self-hosted — configuration du service (ADR-0017, ADR-0048)
+# =============================================================================
+# Monté dans le conteneur `powersync` (dev/staging/prod) ou
+# `hotel-erp-local-powersync` (local) à `/config/service.yaml`. Toutes les
+# valeurs sensibles ou dépendantes de l'environnement viennent de `.env`
+# via la substitution `!env NOM_VARIABLE` — aucun secret en dur ici.
+#
+# Référence des clés : https://docs.powersync.com/self-hosting/installation/powersync-service-setup
+# =============================================================================
+
+replication:
+  connections:
+    - type: postgresql
+      uri: !env PS_DATA_SOURCE_URI
+      # Trafic interne au réseau Docker uniquement (postgres ne publie
+      # jamais de port sur l'hôte, cf. security.md) — TLS inutile ici.
+      sslmode: disable
+
+storage:
+  type: mongodb
+  uri: !env PS_MONGO_URI
+
+port: !env PS_PORT
+
+sync_config:
+  path: /config/sync-rules.yaml
+
+client_auth:
+  # HS256 à clé statique — même secret que celui utilisé par
+  # `IssuePowerSyncTokenController::signHs256()` côté Laravel
+  # (config('powersync.jwt_secret')). `k` est le secret encodé en
+  # base64url — voir PS_JWT_SECRET_B64URL dans .env.*.example pour la
+  # commande exacte de dérivation depuis POWERSYNC_JWT_SECRET.
+  #
+  # `!env` n'accepte QUE des variables préfixées `PS_` (contrainte du
+  # loader de config du service, trouvée le 18 août 2026 au premier
+  # démarrage réel — d'où le double nom PS_AUDIENCE / POWERSYNC_AUDIENCE
+  # ci-dessous et dans .env.*.example : la valeur DOIT rester identique
+  # entre les deux, une seule est un simple alias imposé par PowerSync.
+  audience:
+    - !env PS_AUDIENCE
+  jwks:
+    keys:
+      - kty: oct
+        alg: HS256
+        kid: hotel-erp-api-hs256
+        k: !env PS_JWT_SECRET_B64URL
+
+telemetry:
+  # Auto-hébergé, marché à connectivité intermittente (Cameroun) — pas
+  # d'appel sortant non essentiel.
+  disable_telemetry_sharing: true
+
+system:
+  logging:
+    level: !env PS_LOG_LEVEL
+    format: json

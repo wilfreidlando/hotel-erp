@@ -7,6 +7,8 @@ namespace App\Domain\RoomCategory\Models;
 use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Support\Carbon;
 
 /**
  * Pivot table between RoomCategory and Equipment.
@@ -21,10 +23,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $room_category_id
  * @property int $equipment_id
  * @property string $establishment_id
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
-class RoomCategoryEquipment extends \Illuminate\Database\Eloquent\Relations\Pivot
+class RoomCategoryEquipment extends Pivot
 {
     use BelongsToTenant;
     use HasFactory;

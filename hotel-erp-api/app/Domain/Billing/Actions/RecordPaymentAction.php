@@ -31,11 +31,17 @@ final class RecordPaymentAction extends BaseAction
     public function execute(CreatePaymentInput $input): Payment
     {
         return $this->transaction(function () use ($input): Payment {
-            // Idempotency check (when the client supplied a key).
+            // Chantier 5, Lot 3 (ADR-0049) — corrige une fausse
+            // idempotence : la clé était comparée à `provider_reference`,
+            // une colonne sans contrainte unique en base (référence de
+            // passerelle de paiement, jamais conçue pour dédupliquer).
+            // Une course concurrente pouvait créer deux paiements pour
+            // la même intention. `idempotency_key` porte désormais sa
+            // propre colonne, contrainte unique.
             if ($input->idempotency_key !== null) {
                 $existing = Payment::query()
                     ->where('establishment_id', $input->establishment_id)
-                    ->where('provider_reference', $input->idempotency_key)
+                    ->where('idempotency_key', $input->idempotency_key)
                     ->first();
                 if ($existing !== null) {
                     return $existing;
@@ -69,7 +75,8 @@ final class RecordPaymentAction extends BaseAction
                 'kind' => $input->kind,
                 'amount' => $input->amount,
                 'currency' => $input->currency,
-                'provider_reference' => $input->provider_reference ?? $input->idempotency_key,
+                'provider_reference' => $input->provider_reference,
+                'idempotency_key' => $input->idempotency_key,
                 'card_brand' => $input->card_brand,
                 'card_last4' => $input->card_last4,
                 'received_by_user_id' => $input->received_by_user_id,

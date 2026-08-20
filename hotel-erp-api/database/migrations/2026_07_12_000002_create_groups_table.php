@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\Schema;
  * only see their own group, but the super admin can use the
  * `tenancy.disabled` flag to bypass.
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('groups', function (Blueprint $table) {

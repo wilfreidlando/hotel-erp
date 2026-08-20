@@ -29,6 +29,7 @@ final class ApproveSupplierInvoiceAction extends BaseAction
                 'approved_by' => $actorUserId,
                 'approved_at' => now(),
             ]);
+
             return $invoice->fresh();
         });
     }

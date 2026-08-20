@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { WifiOff, Wifi, RefreshCw, Database } from "lucide-react";
+import { RefreshCw, Database } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
+import { useOfflineState } from "@hotel-erp/offline";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useNetworkOnline, useEstablishmentId } from "@hotel-erp/state";
 import { PageSpinner, Button, Badge } from "@/presentation/primitives";
@@ -14,24 +15,27 @@ import { useToast } from "@/presentation/primitives/toast";
  * Terminal layout — mobile-first, full-screen.
  * Used by reception, housekeeping, restaurant, maintenance.
  *
- * Sprint F1-T3 — "Force sync" button:
- *   - If PowerSync is initialized, the button calls `db.connect(new
- *     HttpBackend(token))` to drain the pending_mutations queue.
- *   - Otherwise it falls back to a hard reload (preserves previous
- *     behavior for online-only terminals that don't use PowerSync).
- *
- * The pending mutations count badge gives visual feedback to the
- * operator that the sync queue has work to do.
+ * Indicateur de synchronisation (O18, `.claude/rules/interfaces.md`)
+ * — état, saisies en attente, heure de la dernière réussite, jamais
+ * masquable en cas d'échec. Chantier 5, Lot 2 : la source de vérité
+ * est désormais `useOfflineState()` (`@hotel-erp/offline`), alimentée
+ * par `uploadData()` — ce composant maintenait auparavant son propre
+ * sondage local de `pending_mutations`, un quatrième mécanisme d'état
+ * déconnecté des trois autres déjà en place (statut de connexion,
+ * `status-store`, et le badge lui-même).
  */
 export function TerminalLayout({ children }: { children: React.ReactNode }) {
   const { session, hydrated, signOut } = useSessionContext();
   const router = useRouter();
   const online = useNetworkOnline();
   const establishmentId = useEstablishmentId();
+  const offline = useOfflineState();
   const toast = useToast();
   const [now, setNow] = React.useState<string>("");
   const [syncing, setSyncing] = React.useState(false);
-  const [pendingCount, setPendingCount] = React.useState<number | null>(null);
+
+  const pendingCount = offline.pendingWrites;
+  const syncFailed = offline.sync.kind === "error";
 
   React.useEffect(() => {
     if (hydrated && !session) {
@@ -53,64 +57,30 @@ export function TerminalLayout({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(id);
   }, []);
 
-  // F1-T3 — poll the pending_mutations table so the badge reflects the
-  // current queue size. PowerSync exposes a synchronous count() on
-  // each table, so this query is fast (single COUNT(*) on a local
-  // SQLite index).
-  React.useEffect(() => {
-    let cancelled = false;
-    const refresh = async (): Promise<void> => {
-      try {
-        const db = getPowerSyncDb();
-        if (!db) return;
-        const res = await db.get<{ n: number }>(
-          "SELECT COUNT(*) AS n FROM pending_mutations WHERE status = 'pending'",
-        );
-        if (!cancelled) setPendingCount(res?.n ?? 0);
-      } catch {
-        // PowerSync not yet initialized; no badge.
-        if (!cancelled) setPendingCount(null);
-      }
-    };
-    refresh();
-    const id = window.setInterval(refresh, 5_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, [online]);
+  const lastSyncLabel = offline.lastSyncAt
+    ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(
+        new Date(offline.lastSyncAt),
+      )
+    : null;
 
   const handleForceSync = async (): Promise<void> => {
     setSyncing(true);
     try {
       const db = getPowerSyncDb();
-      if (db && "connect" in db && typeof (db as never as { connect: (b: unknown) => Promise<void> }).connect === "function") {
-        // F1-T3 — real PowerSync drain.
-        // The actual HttpBackend injection is wired in OfflineProvider
-        // (apps/app/src/application/offline/offline-provider.tsx) which
-        // owns the PowerSyncDatabase lifecycle. Here we just trigger
-        // a connect() that re-fetches the bucket and replays the
-        // pending_mutations queue.
+      if (db && "connect" in db && typeof (db as never as { connect: (b?: unknown) => Promise<void> }).connect === "function") {
+        // `connect()` sans argument réutilise le connecteur déjà
+        // enregistré (OfflineProvider) et déclenche son `uploadData()`
+        // — c'est lui qui met à jour `useOfflineState()`, cette
+        // fonction n'a plus besoin de requêter la base elle-même.
         await (db as never as { connect: (b?: unknown) => Promise<void> }).connect();
-        // refresh the count
-        const res = await db.get<{ n: number }>(
-          "SELECT COUNT(*) AS n FROM pending_mutations WHERE status = 'pending'",
-        );
-        setPendingCount(res?.n ?? 0);
-        toast.success(
-          res?.n === 0
-            ? "Synchronisation terminée. Tout est à jour."
-            : `Synchronisation partielle — ${res?.n ?? 0} mutation(s) restante(s).`,
-        );
       } else {
         // Fallback for terminals that haven't initialized PowerSync
         // (online-only kiosks). Hard reload to refetch cached queries.
         window.location.reload();
+        return;
       }
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Échec de la synchronisation.",
-      );
+    } catch {
+      toast.error("Vos saisies n'ont pas pu être transmises. Nouvel essai automatique dès que possible.");
     } finally {
       setSyncing(false);
     }
@@ -126,7 +96,7 @@ export function TerminalLayout({ children }: { children: React.ReactNode }) {
       <header
         className={cn(
           "sticky top-0 z-20 flex h-12 items-center justify-between border-b border-ink-100 px-4 backdrop-blur-md",
-          online ? "bg-canvas/80" : "bg-ruby-50/80",
+          online && !syncFailed ? "bg-canvas/80" : "bg-ruby-50/80",
         )}
       >
         <div className="flex items-center gap-2">
@@ -142,12 +112,15 @@ export function TerminalLayout({ children }: { children: React.ReactNode }) {
             {online ? "En ligne" : "Hors ligne"}
           </span>
           <span className="text-xs tabular-nums text-ink-400">{now}</span>
-          {pendingCount !== null && pendingCount > 0 && (
+          {pendingCount > 0 && (
             <Badge variant="warning" className="ml-2">
               <Database className="mr-1 inline h-3 w-3" />
-              {pendingCount} en attente
+              {pendingCount} saisie{pendingCount > 1 ? "s" : ""} à transmettre
             </Badge>
           )}
+          <span className="hidden text-xs text-ink-400 sm:inline">
+            {lastSyncLabel ? `Transmis à ${lastSyncLabel}` : "Aucune transmission pour l'instant"}
+          </span>
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -171,6 +144,18 @@ export function TerminalLayout({ children }: { children: React.ReactNode }) {
           </Button>
         </div>
       </header>
+
+      {/* Échec de remontée — jamais masquable (`.claude/rules/interfaces.md`),
+          reste affiché tant que la file n'est pas revenue à zéro. */}
+      {syncFailed && (
+        <div
+          role="alert"
+          className="sticky top-12 z-10 flex items-center gap-2 border-b border-ruby-200 bg-ruby-100 px-4 py-2 text-xs font-medium text-ruby-800"
+        >
+          <Database className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          Vos saisies ne sont pas encore transmises. Elles restent en sécurité sur cet appareil — nouvel essai automatique dès que possible.
+        </div>
+      )}
 
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-2xl flex-col gap-6 p-4">
         {children}

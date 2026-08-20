@@ -19,7 +19,7 @@ class BrandFactory extends Factory
     {
         return [
             'group_id' => Group::factory(),
-            'name' => fake()->company() . ' Brand',
+            'name' => fake()->company().' Brand',
             'code' => strtoupper(fake()->unique()->lexify('???')),
             'description' => fake()->sentence(),
             'charter' => [

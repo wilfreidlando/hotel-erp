@@ -27,6 +27,7 @@ final class ApprovePurchaseRequestAction extends BaseAction
                 'approved_at' => now(),
             ]);
             $this->emit(new PurchaseRequestApproved($request, $actorUserId));
+
             return $request->fresh();
         });
     }

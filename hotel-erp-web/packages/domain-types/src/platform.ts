@@ -133,14 +133,51 @@ export interface ListPlatformGroupsArgs {
 
 // ---- Platform KPIs (computed server-side) -----------------------------
 
+// Chantier 15 (lot 7) — analytique plateforme filtrable par période
+// (docs/... "tout ce qui est possible pour un éditeur pour mesurer
+// si le produit se vend bien ou est bien utilisé").
+export type PlatformAnalyticsPeriod = "30d" | "90d" | "ytd" | "1y" | "all";
+
+export interface PlatformRevenueByCurrency {
+  mrr: number;
+  arr: number;
+  active_subscriptions: number;
+  invoiced_in_period: number;
+}
+
+export interface PlatformRevenueTrendPoint {
+  month: string; // "YYYY-MM"
+  by_currency: Record<string, number>;
+}
+
 export interface PlatformKpis {
-  active_tenants: number;
-  mrr_eur: string;
-  arr_eur: string;
-  trial_conversions_30d: number;
-  establishments_count: number;
-  churn_rate_30d: number;
-  subs_by_plan: Array<{ plan_code: string; plan_name: string; count: number }>;
+  period: { from: string; to: string };
+  revenue: {
+    by_currency: Record<string, PlatformRevenueByCurrency>;
+    trend: PlatformRevenueTrendPoint[];
+  };
+  subscriptions: {
+    active_count: number;
+    new_in_period: number;
+    cancelled_in_period: number;
+    trial_conversions_in_period: number;
+    churn_rate_in_period: number;
+    by_plan: Array<{ plan_code: string; plan_name: string; count: number }>;
+    by_status: Array<{ status: string; count: number }>;
+  };
+  establishments: {
+    active_count: number;
+    new_in_period: number;
+    by_status: Array<{ status: string; count: number }>;
+  };
+  groups: {
+    active_count: number;
+    new_in_period: number;
+    top_by_revenue: Array<{ group_id: string; group_name: string; currency: string; invoiced_in_period: number }>;
+  };
+  usage: {
+    by_metric: Array<{ metric: string; used: number; included: number }>;
+  };
   as_of: string;
 }
 
@@ -171,4 +208,103 @@ export interface PlatformTenant {
 export interface ListPlatformTenantsArgs {
   status?: "active" | "draft" | "paused" | "archived" | "pending_validation" | "rejected";
   search?: string;
+  group_id?: string;
+}
+
+// ---------------------------------------------------------------------------
+// RBAC plateforme — rôles et permissions (D-046, ADR-0037)
+// Même forme que côté groupe/établissement (RbacPermission, RbacRole
+// générique) — un rôle personnalisé se compose librement (ajout ET
+// retrait de permissions), aux trois périmètres.
+// ---------------------------------------------------------------------------
+
+export interface RbacPermission {
+  id: UUID;
+  slug: string;
+  name: string;
+  group: string;
+  description: string;
+  is_sensitive: boolean;
+}
+
+export interface PlatformRole {
+  id: UUID;
+  slug: string;
+  scope: "platform";
+  name: string;
+  description: string | null;
+  is_custom: boolean;
+  is_system: boolean;
+  priority: number;
+  permissions_count?: number;
+  permissions?: RbacPermission[];
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export interface CreatePlatformRoleInput {
+  name: string;
+  description?: string | null;
+  priority?: number;
+  /** Slug d'un rôle catalogue dont hériter les permissions. */
+  base_on_slug?: string | null;
+  /** Composition libre à la création (D-046). */
+  add_permissions?: string[];
+  remove_permissions?: string[];
+}
+
+export interface UpdatePlatformRolePermissionsInput {
+  /** Permissions à ajouter au rôle. */
+  add?: string[];
+  /** Permissions à retirer. */
+  remove?: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Facturation SaaS — cycle complet (D-046, chantier 15 lot 6)
+// ---------------------------------------------------------------------------
+
+export type SubscriptionInvoiceStatus = "pending" | "paid" | "overdue" | "void";
+
+export interface SubscriptionInvoiceLineItem {
+  label: string;
+  quantity: number;
+  unit_price: string | number;
+  amount: string | number;
+}
+
+export interface SubscriptionInvoiceCreditNote {
+  id: UUID;
+  number: string;
+  reason: string;
+  amount: string;
+  currency: string;
+  issued_at: ISODateString;
+}
+
+export interface SubscriptionInvoice {
+  id: UUID;
+  number: string;
+  subscription_id: UUID;
+  group_id: UUID | null;
+  group_name: string | null;
+  plan_name: string | null;
+  period_start: string;
+  period_end: string;
+  subtotal: string;
+  tax: string;
+  total: string;
+  currency: string;
+  status: SubscriptionInvoiceStatus;
+  issued_at: ISODateString | null;
+  due_at: ISODateString | null;
+  paid_at: ISODateString | null;
+  payment_method: string | null;
+  line_items: SubscriptionInvoiceLineItem[] | null;
+  credit_notes?: SubscriptionInvoiceCreditNote[];
+}
+
+export interface ListSubscriptionInvoicesArgs {
+  status?: SubscriptionInvoiceStatus;
+  group_id?: string;
 }

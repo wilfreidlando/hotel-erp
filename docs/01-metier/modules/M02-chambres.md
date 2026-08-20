@@ -163,6 +163,15 @@ Le module est **le mieux implémenté du système**. Les écarts n'en sont que p
 
 **Ce qui est conforme, et bien fait** : modèle de statut à deux dimensions, plus juste que la liste des specs · historique de statut complet avec origine et terminal · accessibilité PMR, malentendants et malvoyants · politique fumeur · type de vue · chambres communicantes avec garde-fou contre l'auto-référence · configuration des lits · **coordonnées sur le plan d'étage**, qui rendent la cartographie réalisable · plan des chambres, tableau de ménage et cartographie exposés · champs hors-ligne présents · résolution de conflit outillée.
 
+**Écarts fermés** :
+
+| Écart | Date | Chantier | Correctif |
+|---|---|---|---|
+| **M2-É1** | 17 août 2026 | chantier 17 Vague 1 | `RoomStatus::isAssignable()` corrigé pour retourner `false` sur `OCCUPIED_CLEAN` / `OCCUPIED_DIRTY`. Toute attribution sur une chambre occupée lève `RoomNotAssignableException`. Voir [ADR-0046](../decisions/0046-m2-occupied-not-assignable.md) §3.1 et D-061bis. |
+| **M2-É3** | 17 août 2026 | chantier 17 Vague 2 | Nouveau statut `CLEANING_IN_PROGRESS` ajouté à l'enum (`RoomStatus::CLEANING_IN_PROGRESS = 'cleaning_in_progress'`) et au CHECK constraint (`2026_08_17_000007_add_cleaning_in_progress_status.php`). Démarrer une tâche de ménage (M15) bascule la chambre via le listener `TransitionRoomToCleaningOnTaskStart`. La terminer la bascule en `VACANT_CLEAN` (via `MarkHousekeepingDoneAction` étendu pour accepter `cleaning_in_progress` comme état de départ). Voir [ADR-0046](../decisions/0046-m2-occupied-not-assignable.md) §3.2. |
+| **M2-17 (chaîne de notification M2)** | 17 août 2026 | chantier 16 Vague 1 | 5 listeners (`NotifyOnRoomBlocked`, `NotifyOnRoomUnblocked`, `NotifyOnRoomStatusChanged`, `NotifyOnRoomAssigned`, `NotifyOnHousekeepingCompleted`) branchés sur les 5 events M2 émis. 5 cas ajoutés à `NotificationType` (`ROOM_BLOCKED`, `ROOM_UNBLOCKED`, `ROOM_STATUS_CHANGED`, `ROOM_ASSIGNED`, `HOUSEKEEPING_COMPLETED`). Résolution par rôle (écart M41-É5 fermé au passage : fini le « broadcast à tous les utilisateurs »). Listener `NotifyOnRoomStatusChanged` filtre les transitions internes pour éviter le spam. |
+| **M2-14 (blocage automatique sur panne critique)** | 17 août 2026 | chantier 16 Vague 2 | `MaintenanceTicket::is_critical` (booléen) posé. `OpenMaintenanceTicketAction` ne bloque la chambre QUE si `is_critical = true`. `CloseMaintenanceTicketAction` débloque uniquement si la chambre est `BLOCKED` (pas `OUT_OF_SERVICE`/`OUT_OF_ORDER` — validation technique séparée) ET non occupée (un client présent n'est jamais écrasé). M16-É1 fermé. |
+
 ---
 
 ## Zones ouvertes

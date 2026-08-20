@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Laravel default tables: users, password_reset_tokens, sessions, cache,
@@ -16,8 +15,8 @@ use Illuminate\Support\Facades\DB;
  * applied to `users` because a user belongs to one or more
  * establishments (see user_establishment pivot).
  */
-return new class extends Migration {
-
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
