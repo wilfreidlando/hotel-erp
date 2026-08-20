@@ -14,6 +14,8 @@ import {
   Modal,
   Field,
   Switch,
+  PageError,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import {
   useRoleThresholdList,
@@ -21,6 +23,7 @@ import {
   useDeleteRoleThreshold,
 } from "@/features/configuration/hooks";
 import type { RoleThreshold, ThresholdType } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 const TYPES: ThresholdType[] = ["amount", "percentage", "duration", "count"];
 const TYPE_LABEL: Record<ThresholdType, string> = {
@@ -35,6 +38,7 @@ export function RoleThresholdsTab() {
   const del = useDeleteRoleThreshold();
   const [editing, setEditing] = React.useState<RoleThreshold | null>(null);
   const [open, setOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState<RoleThreshold | null>(null);
   const items = data?.data ?? [];
 
   return (
@@ -59,7 +63,7 @@ export function RoleThresholdsTab() {
         </div>
 
         {isLoading && <PageSpinner />}
-        {error && <EmptyState title="Erreur de chargement" description={error.message} />}
+        {error && <PageError kind="load" description={friendlyApiMessage(error.message)} />}
         {!isLoading && items.length === 0 && (
           <EmptyState icon={<Gauge className="h-6 w-6" />} title="Aucun seuil" description="Définissez votre premier seuil de validation." />
         )}
@@ -101,8 +105,7 @@ export function RoleThresholdsTab() {
                         variant="ghost"
                         size="sm"
                         leftIcon={<Trash2 className="h-3 w-3" />}
-                        onClick={() => { if (confirm(`Supprimer ${t.role_code} ?`)) del.mutate(t.id); }}
-                        isLoading={del.isPending}
+                        onClick={() => setDeleting(t)}
                       >
                         Supprimer
                       </Button>
@@ -116,6 +119,20 @@ export function RoleThresholdsTab() {
       </CardContent>
 
       <RoleThresholdSheet open={open} editing={editing} onClose={() => setOpen(false)} />
+
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer ce seuil ?"
+        description={`Le seuil du rôle « ${deleting?.role_code ?? ""} » sera retiré. Les validations en cours ne sont pas affectées.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
+      />
     </Card>
   );
 }

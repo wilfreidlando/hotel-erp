@@ -19,10 +19,13 @@ import {
   EmptyState,
   Modal,
   Field,
+  PageError,
 } from "@/presentation/primitives";
 import { PlatformShell } from "@/presentation/layouts/platform/platform-shell";
 import { useAuditLogList } from "@/features/audit/hooks";
 import type { AuditLog } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { AUDIT_ACTION_LABELS } from "@/presentation/status/status-labels";
 
 /**
  * Module 4 — Audit log viewer (Sprint 1C).
@@ -59,7 +62,7 @@ export default function PlatformAuditLogsPage() {
       <PageHeader
         kicker="Module 4"
         title="Journal d'audit"
-        description="Trace append-only (ADR-0007) de toutes les actions sensibles : créations, modifications, suppressions, événements métier. RLS au niveau backend via le header X-Establishment-Id."
+        description="Trace immuable de toutes les actions sensibles : créations, modifications, suppressions, événements métier."
         actions={
           <Button
             variant="outline"
@@ -81,20 +84,20 @@ export default function PlatformAuditLogsPage() {
           <Input
             value={action}
             onChange={(e) => setAction(e.target.value)}
-            placeholder="Action (ex. created, updated, deleted)"
+            placeholder="Action (ex. création, modification, suppression)"
             className="lg:w-64"
           />
           <Input
             value={establishmentId}
             onChange={(e) => setEstablishmentId(e.target.value.trim())}
-            placeholder="Établissement (UUID)"
+            placeholder="Identifiant de l'établissement"
             className="lg:w-64 font-mono"
           />
           <Input
             value={actorId}
             onChange={(e) => setActorId(e.target.value.trim())}
-            placeholder="Acteur (UUID)"
-            className="lg:w-64 font-mono"
+            placeholder="Acteur (nom ou e-mail)"
+            className="lg:w-64"
           />
           {(action || establishmentId || actorId) && (
             <Button
@@ -119,10 +122,7 @@ export default function PlatformAuditLogsPage() {
 
       {isLoading && <PageSpinner label="Chargement du journal…" />}
       {error && (
-        <EmptyState
-          title="Erreur de chargement"
-          description={error.message}
-        />
+        <PageError kind="load" description={friendlyApiMessage(error.message)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
@@ -193,20 +193,20 @@ function AuditRow({
         {row.establishment_id ? row.establishment_id.slice(0, 8) + "…" : "—"}
       </td>
       <td className="px-4 py-3">
-        <Badge variant={variant}>{row.action}</Badge>
+        <Badge variant={variant}>{AUDIT_ACTION_LABELS[row.action] ?? row.action}</Badge>
       </td>
       <td className="px-4 py-3">
         <p className="text-sm text-ink-900">
           {shortType(row.auditable_type)}
         </p>
         <p className="font-mono text-[10px] text-ink-400">
-          {row.auditable_id.slice(0, 8)}…
+          {row.auditable_id.slice(0, 8) + "…"}
         </p>
       </td>
       <td className="px-4 py-3">
         {row.actor_id ? (
           <p className="font-mono text-xs text-ink-500">
-            {row.actor_id.slice(0, 8)}…
+            {row.actor_id.slice(0, 8) + "…"}
           </p>
         ) : (
           <Badge variant="muted">Système</Badge>
@@ -227,7 +227,7 @@ function AuditDetailSheet({
   onClose: () => void;
 }) {
   return (
-    <Modal size="lg" open onClose={onClose} title={`Audit · ${row.action}`}>
+    <Modal size="lg" open onClose={onClose} title={`Audit · ${AUDIT_ACTION_LABELS[row.action] ?? row.action}`}>
       <div className="flex flex-col gap-6 px-6 pb-10 pt-6">
         <Meta label="Date" value={new Date(row.created_at).toLocaleString("fr-FR")} />
         <Meta
@@ -248,12 +248,12 @@ function AuditDetailSheet({
         {row.terminal_id && (
           <Meta label="Terminal" value={row.terminal_id} mono />
         )}
-        {row.ip_address && <Meta label="IP" value={row.ip_address} mono />}
+        {row.ip_address && <Meta label="Adresse IP" value={row.ip_address} mono />}
         {row.request_id && (
-          <Meta label="Request ID" value={row.request_id} mono />
+          <Meta label="Référence de la requête" value={row.request_id} mono />
         )}
         {row.user_agent && (
-          <Meta label="User agent" value={row.user_agent} />
+          <Meta label="Navigateur" value={row.user_agent} />
         )}
 
         {row.old_values && (

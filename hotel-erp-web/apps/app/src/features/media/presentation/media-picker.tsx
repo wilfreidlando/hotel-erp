@@ -12,8 +12,11 @@
  */
 
 import * as React from "react";
-import { Image as ImageIcon, Check, Loader2 } from "lucide-react";
-import { Button } from "@/presentation/primitives";
+import { Image as ImageIcon, Check } from "lucide-react";
+import {
+  Button,
+  Spinner
+} from "@/presentation/primitives";
 import { useSubjectMedia } from "../hooks";
 import type { MediaAttachment, UUID } from "@hotel-erp/domain-types";
 
@@ -43,7 +46,7 @@ export function MediaPicker({
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 text-sm text-ink-500">
-        <Loader2 className="h-4 w-4 animate-spin" />
+        <Spinner size={14} className="shrink-0" />
         Chargement…
       </div>
     );

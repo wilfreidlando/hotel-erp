@@ -10,6 +10,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   CreateHousekeepingTaskInput,
@@ -59,7 +60,7 @@ export function usePlanHousekeepingTask() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success(`Tâche planifiée (${task.scheduled_date}).`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -78,7 +79,7 @@ export function useStartHousekeepingTask() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success("Tâche démarrée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -107,7 +108,7 @@ export function useCompleteHousekeepingTask() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success("Tâche terminée — chambre repassée à propre.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -130,7 +131,7 @@ export function useInspectHousekeepingTask() {
       qc.invalidateQueries({ queryKey: queryKeys.housekeeping.all });
       toast.success("Inspection validée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -153,7 +154,7 @@ export function useCancelHousekeepingTask() {
       qc.invalidateQueries({ queryKey: queryKeys.housekeeping.all });
       toast.success("Tâche annulée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -183,7 +184,7 @@ export function useRejectHousekeepingInspection() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success("Inspection rejetée — tâche rouverte pour reprise.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -210,7 +211,7 @@ export function useReassignHousekeepingTask() {
           : "Tâche désassignée.",
       );
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -239,7 +240,7 @@ export function useSignalMaintenanceAnomaly() {
       qc.invalidateQueries({ queryKey: queryKeys.maintenance.all });
       toast.success("Anomalie signalée — ticket M16 créé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -266,6 +267,6 @@ export function useGenerateDailyHousekeepingPlan() {
           : "Planning déjà à jour — aucune nouvelle tâche.",
       );
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

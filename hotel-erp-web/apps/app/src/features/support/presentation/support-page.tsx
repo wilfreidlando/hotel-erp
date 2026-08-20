@@ -5,17 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Link from "next/link";
-import {
-  LifeBuoy,
-  Plus,
-  Send,
-  Loader2,
-  ArrowRight,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
-  X,
-} from "lucide-react";
+import { LifeBuoy, Plus, Send, ArrowRight, Clock, CheckCircle2, AlertTriangle, X } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import {
   PageHeader,
@@ -34,7 +24,10 @@ import {
   Textarea,
   Select,
   useToast,
+  PageError,
+  Spinner
 } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useEstablishmentId } from "@hotel-erp/state";
 import {
   SUPPORT_TICKET_CATEGORIES,
@@ -135,10 +128,9 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }) {
   if (isLoading) return <PageSpinner label="Chargement de vos tickets…" />;
   if (error) {
     return (
-      <EmptyState
-        icon={<AlertTriangle className="h-6 w-6" />}
-        title="Erreur de chargement"
-        description={error.message}
+      <PageError
+        kind="load"
+        description={friendlyApiMessage(error, "le chargement des tickets")}
       />
     );
   }
@@ -313,7 +305,7 @@ function NewTicketSheet({
             isLoading={create.isPending}
             leftIcon={
               create.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner size={14} className="shrink-0" />
               ) : (
                 <Send className="h-4 w-4" />
               )
@@ -474,7 +466,7 @@ function TicketDetailSheet({
                     isLoading={reply.isPending}
                     leftIcon={
                       reply.isPending ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Spinner size={14} className="shrink-0" />
                       ) : (
                         <Send className="h-3.5 w-3.5" />
                       )

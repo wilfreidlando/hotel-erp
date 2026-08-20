@@ -10,6 +10,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   CreateInvitationInput,
@@ -59,7 +60,7 @@ export function useCreateInvitation() {
       qc.invalidateQueries({ queryKey: queryKeys.auth.invitations() });
       toast.success("Invitation envoyée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -76,7 +77,7 @@ export function useRevokeInvitation() {
       qc.invalidateQueries({ queryKey: queryKeys.auth.invitations() });
       toast.success("Invitation révoquée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 

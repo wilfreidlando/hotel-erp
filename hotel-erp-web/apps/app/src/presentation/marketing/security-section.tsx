@@ -35,8 +35,8 @@ export function SecuritySection() {
     },
     {
       icon: <Database className="h-5 w-5" />,
-      title: "Multi-tenant strict",
-      body: "Isolation par tenant_id à 2 niveaux (PostgreSQL RLS + middleware applicatif). Aucune fuite cross-tenant.",
+      title: "Cloisonnement strict entre établissements",
+      body: "Isolation à 2 niveaux (PostgreSQL RLS + middleware applicatif). Aucune fuite d'un hôtel à l'autre, y compris au sein d'un même groupe.",
     },
   ];
 

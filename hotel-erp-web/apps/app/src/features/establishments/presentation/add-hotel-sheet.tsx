@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Building2, CheckCircle2, Loader2, Sparkles, Wrench } from "lucide-react";
+import { Building2, CheckCircle2, Sparkles, Wrench } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,6 +16,7 @@ import {
   Card,
   CardContent,
   Badge,
+  Spinner
 } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useAddHotelToGroup } from "../hooks";
@@ -314,7 +315,7 @@ export function AddHotelSheet({
               isLoading={addHotel.isPending}
               leftIcon={
                 addHotel.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Spinner size={14} className="shrink-0" />
                 ) : (
                   <CheckCircle2 className="h-4 w-4" />
                 )

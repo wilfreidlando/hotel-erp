@@ -32,8 +32,11 @@ import {
   TabsContent,
   Avatar,
   Textarea,
+  PageError,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import { useEstablishmentId } from "@hotel-erp/state";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
   useUserList,
   useCurrentUser,
@@ -116,6 +119,7 @@ export function IdentityListPage() {
 function UsersTab() {
   const [search, setSearch] = React.useState("");
   const [openCreate, setOpenCreate] = React.useState(false);
+  const [deleting, setDeleting] = React.useState<User | null>(null);
   const { data, isLoading, error } = useUserList({
     search: search || undefined,
   });
@@ -152,7 +156,7 @@ function UsersTab() {
 
       {isLoading && <PageSpinner label="Chargement des utilisateurs…" />}
       {error && (
-        <EmptyState title="Erreur de chargement" description={error.message} />
+        <PageError kind="load" description={friendlyApiMessage(error.message)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
@@ -184,9 +188,7 @@ function UsersTab() {
                 <UserRow
                   key={u.id}
                   user={u}
-                  onDelete={() => {
-                    if (confirm(`Supprimer ${u.name} ?`)) del.mutate(u.id);
-                  }}
+                  onDelete={() => setDeleting(u)}
                 />
               ))}
             </tbody>
@@ -195,6 +197,20 @@ function UsersTab() {
       )}
 
       {openCreate && <CreateUserSheet onClose={() => setOpenCreate(false)} />}
+
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer cet utilisateur ?"
+        description={`« ${deleting?.name ?? ""} » perdra l'accès. Les actions en main courante restent visibles.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
+      />
     </>
   );
 }
@@ -599,7 +615,7 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
                     <p className="mt-0.5 font-mono text-xs text-ink-500">
                       {b.role_slug}
                       {b.establishment_id && (
-                        <> · établissement {b.establishment_id.slice(0, 8)}…</>
+                        <> · {b.establishment_id ? "autre établissement" : "portée groupe"}</>
                       )}
                       {b.expires_at && (
                         <> · expire {new Date(b.expires_at).toLocaleDateString("fr-FR")}</>
@@ -717,7 +733,7 @@ function InvitationsTab() {
               <Clock className="mr-1 inline h-3.5 w-3.5" />
               Établissement actif :{" "}
               {establishmentId ? (
-                <span className="font-mono">{establishmentId.slice(0, 8)}…</span>
+                <span>Établissement courant</span>
               ) : (
                 <em className="text-ruby-600">aucun</em>
               )}
@@ -740,10 +756,7 @@ function InvitationsTab() {
 
       {isLoading && <PageSpinner label="Chargement des invitations…" />}
       {error && (
-        <EmptyState
-          title="Erreur de chargement"
-          description={error.message}
-        />
+        <PageError kind="load" description={friendlyApiMessage(error.message)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState

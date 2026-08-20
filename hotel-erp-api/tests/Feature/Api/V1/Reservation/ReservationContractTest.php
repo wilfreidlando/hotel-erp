@@ -11,6 +11,8 @@ use App\Domain\Rate\Models\RatePlan;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Room\Models\Room;
+use App\Domain\Subscription\Models\Plan;
+use App\Domain\Subscription\Models\Subscription;
 use Database\Factories\Domain\Room\Models\RoomFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -51,6 +53,32 @@ final class ReservationContractTest extends TestCase
         $this->est = Establishment::factory()->create(['group_id' => $group->id]);
         $this->user = User::factory()->create();
 
+        // `EnsureEstablishmentActive` exige un abonnement actif sur
+        // le groupe — même patron que `ReservationApiTest`.
+        $plan = Plan::create([
+            'code' => 'test-plan-' . substr((string) $this->est->id, 0, 8),
+            'name' => 'Plan de test',
+            'status' => Plan::STATUS_ACTIVE,
+            'billing_period' => Plan::PERIOD_MONTHLY,
+            'price' => 65_000,
+            'currency' => 'XAF',
+            'included_notifications_per_period' => 0,
+            'included_storage_bytes' => 0,
+            'included_users' => 10,
+            'included_establishments' => 10,
+            'overage_policy' => Plan::OVERAGE_BLOCK,
+            'overage_unit_price' => 0,
+            'features' => [],
+            'trial_days' => 0,
+        ]);
+        Subscription::withoutGroupScope()->create([
+            'plan_id' => $plan->id,
+            'group_id' => $group->id,
+            'status' => Subscription::STATUS_ACTIVE,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
+
         // Attach user to establishment so TenancyContext can resolve.
         \DB::table('user_establishment')->insert([
             'user_id' => $this->user->id,
@@ -62,9 +90,18 @@ final class ReservationContractTest extends TestCase
         ]);
 
         $ratePlan = RatePlan::factory()->create(['establishment_id' => $this->est->id]);
+        $category = \App\Domain\RoomCategory\Models\RoomCategory::factory()->create(['establishment_id' => $this->est->id]);
+        \DB::table('rate_plan_room_categories')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'rate_plan_id' => $ratePlan->id,
+            'room_category_id' => $category->id,
+            'establishment_id' => $this->est->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        $this->roomA = RoomFactory::new()->create(['establishment_id' => $this->est->id]);
-        $this->roomB = RoomFactory::new()->create(['establishment_id' => $this->est->id]);
+        $this->roomA = RoomFactory::new()->create(['establishment_id' => $this->est->id, 'room_category_id' => $category->id]);
+        $this->roomB = RoomFactory::new()->create(['establishment_id' => $this->est->id, 'room_category_id' => $category->id]);
 
         $this->reservation = Reservation::create([
             'id' => (string) \Illuminate\Support\Str::uuid(),

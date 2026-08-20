@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   CreateSupportTicketInput,
   PaginatedResult,
@@ -68,7 +69,7 @@ export function useCreateSupportTicket() {
       toast.success("Ticket créé — l'équipe Maison vous répond sous 24h.");
       return ticket;
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -87,6 +88,6 @@ export function useReplySupportTicket(ticketId: UUID) {
       qc.invalidateQueries({ queryKey: supportKeys.all });
       toast.success("Réponse envoyée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

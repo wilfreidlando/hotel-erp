@@ -1,0 +1,166 @@
+"use client";
+
+import { useCallback } from "react";
+import { useToast } from "@/presentation/primitives/toast";
+
+/**
+ * useApiError — transforme les erreurs techniques API en messages
+ * métier parlables. La règle « l'interface ne parle que le métier »
+ * ([D-039](../docs/00-vision/journal-decisions.md)) vaut aussi pour
+ * les toasts d'erreur : un `e.message` brut du backend ne doit jamais
+ * arriver à l'utilisateur.
+ *
+ * Trois usages typiques :
+ *
+ *   const { showError } = useApiError();
+ *   mutation.onError = (e) => showError(e, "la mise à jour de la chambre");
+ *
+ *   const { friendlyMessage } = useApiError();
+ *   <EmptyState description={friendlyMessage(e)} />
+ *
+ *   const { describeError } = useApiError();
+ *   const message = describeError(e, "la création de la réservation");
+ */
+export type ApiErrorKind =
+  | "validation"
+  | "not_found"
+  | "forbidden"
+  | "unauthorized"
+  | "conflict"
+  | "network"
+  | "server"
+  | "unknown";
+
+export interface ApiErrorHint {
+  status?: number;
+  code?: string;
+  message?: string;
+  kind?: string;
+}
+
+function classify(hint: ApiErrorHint | Error | null | undefined): {
+  kind: ApiErrorKind;
+  title: string;
+  message: string;
+} {
+  const status = hint && "status" in (hint as object) ? (hint as ApiErrorHint).status : undefined;
+  const code = hint && "code" in (hint as object) ? (hint as ApiErrorHint).code : undefined;
+
+  if (status === 401) {
+    return {
+      kind: "unauthorized",
+      title: "Session expirée",
+      message: "Vous n'êtes plus connecté. Reconnectez-vous pour continuer.",
+    };
+  }
+  if (status === 403) {
+    return {
+      kind: "forbidden",
+      title: "Action non autorisée",
+      message: "Vous n'avez pas le droit d'effectuer cette action. Voyez votre responsable.",
+    };
+  }
+  if (status === 404) {
+    return {
+      kind: "not_found",
+      title: "Élément introuvable",
+      message: "Cet élément n'existe plus ou a été supprimé.",
+    };
+  }
+  if (status === 409) {
+    return {
+      kind: "conflict",
+      title: "Conflit",
+      message: "Une autre saisie a modifié ces informations. Actualisez et réessayez.",
+    };
+  }
+  if (status === 422 || status === 400) {
+    return {
+      kind: "validation",
+      title: "Informations manquantes",
+      message: "Vérifiez les informations saisies et réessayez.",
+    };
+  }
+  if (typeof status === "number" && status >= 500) {
+    return {
+      kind: "server",
+      title: "Service indisponible",
+      message: "Le service n'a pas répondu. Réessayez dans quelques instants.",
+    };
+  }
+  if (code === "NETWORK_ERROR" || code === "ECONNABORTED" || code === "ETIMEDOUT") {
+    return {
+      kind: "network",
+      title: "Service indisponible",
+      message: "Le service n'a pas répondu. Réessayez dans quelques instants.",
+    };
+  }
+  return {
+    kind: "unknown",
+    title: "Une erreur est survenue",
+    message: "Réessayez. Si le problème persiste, prévenez votre responsable.",
+  };
+}
+
+/** Tente d'extraire les indices (status, code) d'une erreur. */
+function extractHint(err: unknown): ApiErrorHint {
+  if (!err) return {};
+  if (typeof err === "object") {
+    const anyErr = err as Record<string, unknown>;
+    return {
+      status: typeof anyErr.status === "number" ? anyErr.status : undefined,
+      code: typeof anyErr.code === "string" ? anyErr.code : undefined,
+      message: typeof anyErr.message === "string" ? anyErr.message : undefined,
+      kind: typeof anyErr.kind === "string" ? anyErr.kind : undefined,
+    };
+  }
+  return { message: String(err) };
+}
+
+export function describeApiError(err: unknown, actionContext?: string): {
+  kind: ApiErrorKind;
+  title: string;
+  message: string;
+} {
+  const hint = extractHint(err);
+  const classification = classify(hint);
+  if (actionContext) {
+    return {
+      ...classification,
+      message: `${classification.message} (action : ${actionContext})`,
+    };
+  }
+  return classification;
+}
+
+/**
+ * `friendlyMessage(err)` retourne le message déjà localisé.
+ * Variante courte prête à être affichée.
+ */
+export function friendlyApiMessage(err: unknown, actionContext?: string): string {
+  return describeApiError(err, actionContext).message;
+}
+
+export function useApiError() {
+  const { error } = useToast();
+
+  const showError = useCallback(
+    (err: unknown, actionContext?: string) => {
+      const friendly = describeApiError(err, actionContext);
+      error(friendly.message, friendly.title);
+    },
+    [error],
+  );
+
+  const describeError = useCallback(
+    (err: unknown, actionContext?: string) => describeApiError(err, actionContext),
+    [],
+  );
+
+  const friendlyMessage = useCallback(
+    (err: unknown, actionContext?: string) => friendlyApiMessage(err, actionContext),
+    [],
+  );
+
+  return { showError, describeError, friendlyMessage };
+}

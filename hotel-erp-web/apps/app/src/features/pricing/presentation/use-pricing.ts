@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   CreatePromoCodeInput,
   CreateRatePeriodInput,
@@ -74,7 +75,7 @@ export function useCreateRatePlan() {
       qc.invalidateQueries({ queryKey: ["rate-plans", "list"] });
       toast.success(`Plan tarifaire ${data.name} créé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -93,7 +94,7 @@ export function useUpdateRatePlan() {
       qc.invalidateQueries({ queryKey: ["rate-plans", "detail", data.id] });
       toast.success(`Plan ${data.name} mis à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -110,7 +111,7 @@ export function useDeleteRatePlan() {
       qc.invalidateQueries({ queryKey: ["rate-plans", "list"] });
       toast.success("Plan tarifaire supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -144,7 +145,7 @@ export function useCreateRatePeriod() {
       qc.invalidateQueries({ queryKey: ["rate-periods", "list"] });
       toast.success("Période tarifaire créée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -161,7 +162,7 @@ export function useDeleteRatePeriod() {
       qc.invalidateQueries({ queryKey: ["rate-periods", "list"] });
       toast.success("Période supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -195,7 +196,7 @@ export function useCreateTax() {
       qc.invalidateQueries({ queryKey: ["taxes", "list"] });
       toast.success("Taxe créée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -212,7 +213,7 @@ export function useDeleteTax() {
       qc.invalidateQueries({ queryKey: ["taxes", "list"] });
       toast.success("Taxe supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -246,7 +247,7 @@ export function useCreatePromoCode() {
       qc.invalidateQueries({ queryKey: ["promo-codes", "list"] });
       toast.success(`Code promo ${data.code} créé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -263,7 +264,7 @@ export function useDeletePromoCode() {
       qc.invalidateQueries({ queryKey: ["promo-codes", "list"] });
       toast.success("Code promo supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -297,7 +298,7 @@ export function useCreateYieldRule() {
       qc.invalidateQueries({ queryKey: ["yield-rules", "list"] });
       toast.success("Règle de yield créée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -314,6 +315,6 @@ export function useDeleteYieldRule() {
       qc.invalidateQueries({ queryKey: ["yield-rules", "list"] });
       toast.success("Règle supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

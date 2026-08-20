@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   CreateGroupBrandInput,
   GroupBrand,
@@ -39,7 +40,7 @@ export function useCreateGroupBrand() {
       qc.invalidateQueries({ queryKey: groupBrandKeys.all });
       toast.success(`Marque ${data.name} créée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -63,7 +64,7 @@ export function useUpdateGroupBrand() {
       qc.invalidateQueries({ queryKey: groupBrandKeys.detail(data.id) });
       toast.success(`Marque ${data.name} mise à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -81,6 +82,6 @@ export function useDeleteGroupBrand() {
       qc.invalidateQueries({ queryKey: groupBrandKeys.all });
       toast.success("Marque supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

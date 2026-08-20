@@ -20,8 +20,13 @@
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ImagePlus, Loader2, Upload } from "lucide-react";
-import { Button, Modal, Input } from "@/presentation/primitives";
+import { ImagePlus, Upload } from "lucide-react";
+import {
+  Button,
+  Modal,
+  Input,
+  Spinner
+} from "@/presentation/primitives";
 import { useHasPermission } from "@/application/rbac/usePermission";
 import { useUploadMedia } from "../hooks";
 import {
@@ -198,7 +203,7 @@ export function MediaUploader({
             disabled={upload.isPending || !fileValue}
             leftIcon={
               upload.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner size={14} className="shrink-0" />
               ) : (
                 <Upload className="h-4 w-4" />
               )

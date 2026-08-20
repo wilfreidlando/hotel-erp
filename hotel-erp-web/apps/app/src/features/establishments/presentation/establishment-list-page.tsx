@@ -24,7 +24,12 @@ import {
   Badge,
   Modal,
   Field,
+  PageError,
+  ConfirmDialog,
+  DataTable,
 } from "@/presentation/primitives";
+import { friendlyApiMessage, useApiError } from "@/presentation/use-api-error";
+import { ESTABLISHMENT_STATUS_LABELS } from "@/presentation/status/status-labels";
 import {
   useEstablishmentList,
   useCreateEstablishment,
@@ -36,7 +41,6 @@ import {
 import { useCurrentSubscription } from "@/features/subscription/hooks";
 import { AddHotelSheet } from "./add-hotel-sheet";
 import {
-  ESTABLISHMENT_STATUS_LABELS as STATUS_LABEL,
   ESTABLISHMENT_STATUS_VARIANTS as STATUS_VARIANTS,
 } from "../status-variants";
 import type {
@@ -45,6 +49,8 @@ import type {
   EstablishmentStatus,
 } from "@hotel-erp/domain-types";
 import type { StatusVariant } from "@/presentation/primitives";
+
+const STATUS_LABEL: Record<string, string> = ESTABLISHMENT_STATUS_LABELS;
 
 const STATUSES: EstablishmentStatus[] = [
   "draft",
@@ -85,6 +91,8 @@ export function EstablishmentListPage() {
   });
   const currentSub = useCurrentSubscription();
   const del = useDeleteEstablishment();
+  const { showError } = useApiError();
+  const [archiving, setArchiving] = React.useState<Establishment | null>(null);
 
   const items = data?.data ?? [];
   const activeCount = items.filter(
@@ -213,10 +221,7 @@ export function EstablishmentListPage() {
 
       {isLoading && <PageSpinner label="Chargement des établissements…" />}
       {error && (
-        <EmptyState
-          title="Erreur de chargement"
-          description={error.message}
-        />
+        <PageError kind="load" description={friendlyApiMessage(error.message)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
@@ -280,6 +285,14 @@ export function EstablishmentListPage() {
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center justify-end gap-2">
+                      <Link
+                        href={`/establishments/${e.id}`}
+                        aria-label={`Voir le détail de ${e.name}`}
+                      >
+                        <Button variant="outline" size="sm">
+                          Voir
+                        </Button>
+                      </Link>
                       {(e.status === "draft" || e.status === "paused") ? (
                         <Link
                           href={`/establishments/${e.id}/setup`}
@@ -304,9 +317,7 @@ export function EstablishmentListPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                          if (confirm(`Archiver ${e.name} ?`)) del.mutate(e.id);
-                        }}
+                        onClick={() => setArchiving(e)}
                       >
                         Archiver
                       </Button>
@@ -337,6 +348,20 @@ export function EstablishmentListPage() {
           onClose={() => setEditing(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={!!archiving}
+        title="Archiver cet établissement ?"
+        description={`« ${archiving?.name ?? ""} » sera archivé. Les séjours en cours ne sont pas affectés.`}
+        confirmLabel="Archiver"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (archiving) del.mutate(archiving.id);
+          setArchiving(null);
+        }}
+        onClose={() => setArchiving(null)}
+      />
     </div>
   );
 }

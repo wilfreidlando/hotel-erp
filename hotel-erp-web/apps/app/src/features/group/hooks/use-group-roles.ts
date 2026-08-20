@@ -9,6 +9,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   GroupRole,
@@ -85,7 +86,7 @@ export function useGroupRoles() {
       qc.invalidateQueries({ queryKey: queryKeys.rbac.group.roles() });
       toast.success("Rôle créé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 
   const togglePermission = useMutation({
@@ -105,7 +106,7 @@ export function useGroupRoles() {
       qc.invalidateQueries({ queryKey: queryKeys.rbac.group.assignments() });
       toast.success("Composition mise à jour.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 
   const deleteRole = useMutation({
@@ -117,7 +118,7 @@ export function useGroupRoles() {
       qc.invalidateQueries({ queryKey: queryKeys.rbac.group.roles() });
       toast.success("Rôle supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 
   // Le composant `<RoleComposer>` attend une `EstablishmentRolePermission`

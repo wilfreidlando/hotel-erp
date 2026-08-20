@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { groupEstablishmentsKeys } from "./use-group-establishments";
 import type {
   CreateGroupEstablishmentInput,
@@ -53,7 +54,7 @@ export function useCreateGroupEstablishment() {
       toast.success(`L'établissement ${data.name} a été créé.`);
     },
     onError: (err) => {
-      toast.error(err.message);
+      toast.error(friendlyApiMessage(err));
     },
   });
 }
@@ -79,7 +80,7 @@ export function useUpdateGroupEstablishment() {
       toast.success(`L'établissement ${data.name} a été mis à jour.`);
     },
     onError: (err) => {
-      toast.error(err.message);
+      toast.error(friendlyApiMessage(err));
     },
   });
 }
@@ -100,7 +101,7 @@ export function useDeleteGroupEstablishment() {
       toast.success(`L'établissement ${vars.name} a été supprimé.`);
     },
     onError: (err) => {
-      toast.error(err.message);
+      toast.error(friendlyApiMessage(err));
     },
   });
 }

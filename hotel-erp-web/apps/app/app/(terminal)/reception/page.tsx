@@ -28,7 +28,9 @@ import {
   PageSpinner,
   EmptyState,
   useToast,
+  Alert,
 } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
   Wifi,
   WifiOff,
@@ -71,7 +73,10 @@ export default function ReceptionPage() {
         const first = (result.data ?? [])[0];
         if (!cancelled) setTerminalId(first?.id ?? null);
       } catch (err) {
-        toast.error("Aucun terminal actif — vérifiez l'enrollment.");
+        toast.error(
+          friendlyApiMessage(err, "la récupération du terminal actif") ??
+            "Aucun terminal actif. Vérifiez l'inscription du poste.",
+        );
       }
     })();
     return () => {
@@ -180,7 +185,7 @@ export default function ReceptionPage() {
               </CardTitle>
               <CardDescription className="mt-2">
                 {data
-                  ? `${data.establishment.id.slice(0, 8)} · ${totalRooms} chambres · ${data.today.arrivals_count} arrivées`
+                  ? `${totalRooms} chambres · ${data.today.arrivals_count} arrivées · ${data.today.departures_count} départs`
                   : "Terminal non configuré"}
               </CardDescription>
             </div>
@@ -290,10 +295,11 @@ export default function ReceptionPage() {
       </section>
 
       {stateQuery.error && (
-        <p className="text-sm text-ruby-700 bg-ruby-50 border border-ruby-200 rounded-md px-3 py-2">
-          Mode dégradé — l&apos;API n&apos;a pas répondu. Affichage des
-          dernières données connues.
-        </p>
+        <Alert
+          tone="warning"
+          title="Affichage des dernières données connues"
+          description="Le service n'a pas répondu. Les informations affichées peuvent dater de quelques minutes. Réessayez dans un instant."
+        />
       )}
     </div>
   );

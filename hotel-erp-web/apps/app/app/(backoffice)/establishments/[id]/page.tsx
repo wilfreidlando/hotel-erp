@@ -42,6 +42,7 @@ import {
   Users,
   Smartphone,
   Wallet,
+  Settings,
   Layers,
   ListChecks,
 } from "lucide-react";
@@ -90,9 +91,18 @@ export default function EstablishmentDetailPage() {
         title={est.legal_name ?? est.name}
         description={`${est.address?.city ?? "—"}, ${est.address?.country ?? "—"} · ${est.star_rating ?? "—"} ★`}
         actions={
-          <Badge variant={status.variant} dot>
-            {status.label}
-          </Badge>
+          <div className="flex items-center gap-2">
+            {(est.status === "draft" || est.status === "paused") && (
+              <Link href={`/establishments/${est.id}/setup`}>
+                <Button variant="gold" size="sm" leftIcon={<Settings className="h-3.5 w-3.5" />}>
+                  Mettre en exploitation
+                </Button>
+              </Link>
+            )}
+            <Badge variant={status.variant} dot>
+              {status.label}
+            </Badge>
+          </div>
         }
       />
 
@@ -197,6 +207,18 @@ export default function EstablishmentDetailPage() {
             <div>
               <div className="text-sm font-medium text-ink-900">Toutes les chambres</div>
               <div className="text-xs text-ink-500">Liste, filtres, photos</div>
+            </div>
+          </div>
+        </Link>
+        <Link
+          href="/configuration?tab=taxes"
+          className="rounded-md border border-ink-200 bg-canvas p-4 hover:border-gold-500 hover:shadow-elevated transition-all"
+        >
+          <div className="flex items-center gap-3">
+            <Wallet className="h-5 w-5 text-gold-600" />
+            <div>
+              <div className="text-sm font-medium text-ink-900">Devise, taxes, langues</div>
+              <div className="text-xs text-ink-500">Configuration tarifaire</div>
             </div>
           </div>
         </Link>

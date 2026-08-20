@@ -5,24 +5,16 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Building2,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Globe2,
-  Loader2,
-  Lock,
-  Mail,
-  User as UserIcon,
-  Sparkles,
-  Wrench,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Building2, CheckCircle2, Eye, EyeOff, Globe2, Lock, Mail, User as UserIcon, Sparkles, Wrench } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
-import { Button, Input, Field, Card, Badge } from "@/presentation/primitives";
+import {
+  Button,
+  Input,
+  Field,
+  Card,
+  Badge,
+  Spinner
+} from "@/presentation/primitives";
 import { useSignup } from "../use-signup";
 import type { PublicPlan } from "@/application/marketing/public-plan";
 import { formatPrice } from "@/application/marketing/public-plan";
@@ -436,7 +428,7 @@ function PlanStep({
           size="md"
           onClick={() => onSubmit(selected)}
           isLoading={isPending}
-          rightIcon={isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+          rightIcon={isPending ? <Spinner size={14} className="shrink-0" /> : <CheckCircle2 className="h-4 w-4" />}
         >
           {isPending ? "Création en cours…" : "Créer mon établissement"}
         </Button>

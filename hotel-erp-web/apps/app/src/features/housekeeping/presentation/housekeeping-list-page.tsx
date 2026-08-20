@@ -28,6 +28,7 @@ import {
   Field,
   Textarea,
   useToast,
+  PageError,
 } from "@/presentation/primitives";
 import { useEstablishmentId } from "@hotel-erp/state";
 import {
@@ -43,6 +44,7 @@ import {
   useGenerateDailyHousekeepingPlan,
 } from "../hooks";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   HousekeepingTask,
   HousekeepingTaskPriority,
@@ -198,8 +200,8 @@ export function HousekeepingListPage() {
             ))}
           </Select>
           {establishmentId ? (
-            <span className="font-mono text-[10px] text-ink-400">
-              {establishmentId.slice(0, 8)}…
+            <span className="text-xs text-ink-500">
+              Établissement courant
             </span>
           ) : (
             <em className="text-xs text-ruby-600">
@@ -226,10 +228,7 @@ export function HousekeepingListPage() {
 
       {isLoading && <PageSpinner label="Chargement du planning…" />}
       {error && (
-        <EmptyState
-          title="Erreur de chargement"
-          description={error.message}
-        />
+        <PageError kind="load" description={friendlyApiMessage(error.message)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
@@ -309,7 +308,7 @@ function TaskRow({
         {task.scheduled_window_end ? ` → ${task.scheduled_window_end}` : ""}
       </td>
       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-700">
-        {task.room_id.slice(0, 8)}…
+        {task.room_number ?? `Chambre #${task.room_id.slice(0, 6)}`}
       </td>
       <td className="px-4 py-3 text-sm text-ink-700">
         {task.type_label}
@@ -320,7 +319,7 @@ function TaskRow({
         </Badge>
       </td>
       <td className="px-4 py-3 font-mono text-xs text-ink-500">
-        {task.assigned_to_user_id ? task.assigned_to_user_id.slice(0, 8) : "—"}
+        {task.assigned_to_user_name ?? (task.assigned_to_user_id ? "À assigner" : "Non assigné")}
       </td>
       <td className="px-4 py-3 text-right">
         <Button variant="ghost" size="sm">
@@ -602,7 +601,7 @@ function TaskDetailSheet({
         <div className="grid grid-cols-2 gap-4 text-xs">
           <Meta
             label="Chambre"
-            value={task.room_id.slice(0, 8) + "…"}
+            value={task.room_number ?? `Chambre #${task.room_id.slice(0, 6)}`}
           />
           <Meta
             label="Date prévue"
@@ -619,9 +618,8 @@ function TaskDetailSheet({
           <Meta
             label="Assigné à"
             value={
-              task.assigned_to_user_id
-                ? task.assigned_to_user_id.slice(0, 8) + "…"
-                : "Non assigné"
+              task.assigned_to_user_name ??
+              (task.assigned_to_user_id ? "À assigner" : "Non assigné")
             }
           />
           {task.actual_minutes !== null && (
@@ -663,7 +661,7 @@ function TaskDetailSheet({
           <div className="rounded-md border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-900">
             ⚠ Anomalie signalée vers la Maintenance (ticket{" "}
             <span className="font-mono">
-              {task.maintenance_ticket_id.slice(0, 8)}…
+              {task.maintenance_ticket_reference ?? `T-${task.maintenance_ticket_id.slice(0, 6)}`}
             </span>
             ).
           </div>

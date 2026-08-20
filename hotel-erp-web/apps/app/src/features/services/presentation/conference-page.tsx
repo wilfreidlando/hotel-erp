@@ -12,6 +12,7 @@ import {
 import { BrandMark } from "@/presentation/branding/brand-mark";
 import { CalendarDays, Plus, MapPin, Clock, Users } from "lucide-react";
 import { formatDate, formatCurrency } from "@/presentation/formatters";
+import { CONFERENCE_BOOKING_STATUS_LABELS } from "@/presentation/status/status-labels";
 
 interface ConferenceBooking {
   id: string;
@@ -25,14 +26,6 @@ interface ConferenceBooking {
   total: string;
   currency: string;
 }
-
-const STATUS_LABELS: Record<string, string> = {
-  provisional: "Provisoire",
-  confirmed: "Confirmée",
-  in_progress: "En cours",
-  completed: "Terminée",
-  cancelled: "Annulée",
-};
 
 export function ConferencePage() {
   const { session } = useSessionContext();
@@ -114,8 +107,8 @@ export function ConferencePage() {
                         ? "success"
                         : "warning"
                     }
-                  >
-                    {STATUS_LABELS[row.status] ?? row.status}
+>
+                    {CONFERENCE_BOOKING_STATUS_LABELS[row.status] ?? row.status}
                   </Badge>
                 ),
               },

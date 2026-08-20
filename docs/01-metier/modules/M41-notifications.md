@@ -39,6 +39,7 @@
 | **M41-7** | Chaque utilisateur configure son canal de réception **par type d'alerte** | Specs V1 M41, confirmé |
 | **M41-8** | Une **alerte critique** — sécurité, VIP, facture impayée — ne peut pas être désactivée par l'utilisateur. Seul son canal de réception est modifiable | Specs V1 M41, confirmé |
 | **M41-9** | Les modèles de communication et les canaux disponibles sont paramétrés en M6, par établissement et par langue | Specs V1 M6, confirmé |
+| **M41-17** | Une notification destinée à un rôle **groupe** (ex. validation/refus d'un établissement) vit dans un canal distinct de `notifications`, scopé établissement. Le mécanisme établissement ne peut pas servir un destinataire qui navigue en contexte groupe — même RLS, même `BelongsToTenant`, aucune donnée d'exploitation établissement ne doit devenir visible au niveau groupe | Tranché — [ADR-0035](../../decisions/0035-group-notification-channel.md) |
 
 ### Quotas
 

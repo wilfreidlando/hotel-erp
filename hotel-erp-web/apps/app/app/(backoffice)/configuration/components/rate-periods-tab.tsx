@@ -13,6 +13,8 @@ import {
   EmptyState,
   Modal,
   Field,
+  PageError,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import {
   useRatePeriodList,
@@ -20,6 +22,7 @@ import {
   useDeleteRatePeriod,
 } from "@/features/configuration/hooks";
 import type { RatePeriod, RatePeriodSeason } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 const SEASONS: RatePeriodSeason[] = [
   "high",
@@ -53,6 +56,7 @@ export function RatePeriodsTab() {
   const del = useDeleteRatePeriod();
   const [editing, setEditing] = React.useState<RatePeriod | null>(null);
   const [open, setOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState<RatePeriod | null>(null);
 
   const items = data?.data ?? [];
 
@@ -85,7 +89,7 @@ export function RatePeriodsTab() {
 
         {isLoading && <PageSpinner />}
         {error && (
-          <EmptyState title="Erreur de chargement" description={error.message} />
+          <PageError kind="load" description={friendlyApiMessage(error.message)} />
         )}
         {!isLoading && items.length === 0 && (
           <EmptyState
@@ -148,12 +152,7 @@ export function RatePeriodsTab() {
                         variant="ghost"
                         size="sm"
                         leftIcon={<Trash2 className="h-3 w-3" />}
-                        onClick={() => {
-                          if (confirm(`Supprimer ${p.name} ?`)) {
-                            del.mutate(p.id);
-                          }
-                        }}
-                        isLoading={del.isPending}
+                        onClick={() => setDeleting(p)}
                       >
                         Supprimer
                       </Button>
@@ -170,6 +169,20 @@ export function RatePeriodsTab() {
         open={open}
         editing={editing}
         onClose={() => setOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer cette saison ?"
+        description={`« ${deleting?.name ?? ""} » sera retirée. Les tarifs restent calculables sur les autres périodes.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
       />
     </Card>
   );

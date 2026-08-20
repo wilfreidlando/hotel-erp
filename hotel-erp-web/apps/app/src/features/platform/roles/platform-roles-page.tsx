@@ -13,6 +13,8 @@ import {
   Field,
   Input,
   Button,
+  PageError,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import {
   usePlatformRoles,
@@ -23,6 +25,7 @@ import {
   useDeletePlatformRole,
 } from "@/features/platform/use-platform";
 import type { PlatformRole, RbacPermission } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 /**
  * Rôles & permissions — périmètre plateforme (D-046, ADR-0037).
@@ -41,6 +44,7 @@ export function PlatformRolesPage() {
   const del = useDeletePlatformRole();
   const [openCreate, setOpenCreate] = React.useState(false);
   const [editingRole, setEditingRole] = React.useState<PlatformRole | null>(null);
+  const [deleting, setDeleting] = React.useState<PlatformRole | null>(null);
 
   const items = rolesRes ?? [];
   const grouped = permsRes?.grouped ?? {};
@@ -61,7 +65,7 @@ export function PlatformRolesPage() {
 
       {isLoading && <PageSpinner label="Chargement des rôles…" />}
       {rolesError && (
-        <EmptyState title="Erreur de chargement" description={rolesError.message} />
+        <PageError kind="load" description={friendlyApiMessage(rolesError.message)} />
       )}
       {!isLoading && !rolesError && items.length === 0 && (
         <EmptyState
@@ -130,12 +134,7 @@ export function PlatformRolesPage() {
                         variant="ghost"
                         size="sm"
                         leftIcon={<Trash2 className="h-3 w-3" />}
-                        onClick={() => {
-                          if (confirm(`Supprimer le rôle personnalisé « ${r.name} » ?`)) {
-                            del.mutate(r.id);
-                          }
-                        }}
-                        isLoading={del.isPending && del.variables === r.id}
+                        onClick={() => setDeleting(r)}
                       >
                         Supprimer
                       </Button>
@@ -162,6 +161,20 @@ export function PlatformRolesPage() {
           onClose={() => setEditingRole(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer ce rôle personnalisé ?"
+        description={`« ${deleting?.name ?? ""} » sera retiré. Les utilisateurs qui le portent perdront ses permissions.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending && del.variables === deleting?.id}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 }

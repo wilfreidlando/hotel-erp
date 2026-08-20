@@ -20,6 +20,7 @@ import {
 import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
   ApiError,
 } from "@hotel-erp/api-client";
@@ -82,7 +83,7 @@ export function useUploadMedia() {
       });
       toast.success("Média ajouté.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -105,7 +106,7 @@ export function useDeleteMedia() {
       });
       toast.success("Média supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -131,7 +132,7 @@ export function useReorderMedia() {
         queryKey: mediaQueryKeys.forSubject(vars.subjectType, vars.subjectId, vars.kind),
       });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -158,6 +159,6 @@ export function useAnonymiseMedia() {
       });
       toast.success("Média anonymisé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

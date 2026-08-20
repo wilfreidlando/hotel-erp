@@ -13,6 +13,8 @@ use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use App\Domain\RoomCategory\Models\RoomCategory;
+use App\Domain\Subscription\Models\Plan;
+use App\Domain\Subscription\Models\Subscription;
 use App\Support\Ids\UuidV7;
 use App\Support\Lamport\LamportClock;
 use Illuminate\Contracts\Redis\Connection as RedisConnection;
@@ -69,6 +71,35 @@ final class ReservationApiTest extends TestCase
             'role' => 'admin',
             'active' => true,
             'joined_at' => now(),
+        ]);
+
+        // `EnsureEstablishmentActive` exige désormais un abonnement
+        // actif sur le groupe de l'établissement — sans ça, tout
+        // appel établissement renvoie 402 SUBSCRIPTION_INACTIVE, y
+        // compris avec `tenancy.disabled`. Même patron que
+        // `MaintenanceSyncTest`.
+        $plan = Plan::create([
+            'code' => 'test-plan-' . substr((string) $this->establishment->id, 0, 8),
+            'name' => 'Plan de test',
+            'status' => Plan::STATUS_ACTIVE,
+            'billing_period' => Plan::PERIOD_MONTHLY,
+            'price' => 65_000,
+            'currency' => 'XAF',
+            'included_notifications_per_period' => 0,
+            'included_storage_bytes' => 0,
+            'included_users' => 10,
+            'included_establishments' => 10,
+            'overage_policy' => Plan::OVERAGE_BLOCK,
+            'overage_unit_price' => 0,
+            'features' => [],
+            'trial_days' => 0,
+        ]);
+        Subscription::withoutGroupScope()->create([
+            'plan_id' => $plan->id,
+            'group_id' => $this->establishment->group_id,
+            'status' => Subscription::STATUS_ACTIVE,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
         ]);
     }
 
@@ -138,10 +169,19 @@ final class ReservationApiTest extends TestCase
     #[Test]
     public function store_validates_required_fields(): void
     {
-        $this->actingAs($this->user)
+        // Ce contrat d'erreur est un tableau `errors[]` de
+        // `{code, message, field}` (chantier 5, ADR-0050 §2.4), pas
+        // la forme standard Laravel `errors: {field: [...]}}` que
+        // `assertJsonValidationErrors` attend — d'où l'assertion
+        // manuelle sur les champs plutôt que l'aide native.
+        $response = $this->actingAs($this->user)
             ->postJson('/api/v1/establishment/reservations', [])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['reference', 'guest_full_name', 'check_in_date', 'check_out_date']);
+            ->assertUnprocessable();
+
+        $fields = collect($response->json('errors'))->pluck('field')->all();
+        foreach (['reference', 'guest_full_name', 'check_in_date', 'check_out_date'] as $expected) {
+            $this->assertContains($expected, $fields);
+        }
     }
 
     #[Test]

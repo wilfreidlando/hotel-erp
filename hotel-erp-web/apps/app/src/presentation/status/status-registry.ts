@@ -133,13 +133,13 @@ export const ROOM_STATUS_SHORT: Record<RoomStatus, string> = {
 export const FOLIO_STATUS_LABEL: Record<FolioStatus, string> = {
   OPEN: "Ouvert",
   CLOSED: "Clôturé",
-  SUSPENDED: "Suspendu",
+  CANCELLED: "Annulé",
 };
 
 export const FOLIO_STATUS_VARIANT: Record<FolioStatus, Variant> = {
   OPEN: "info",
   CLOSED: "success",
-  SUSPENDED: "warning",
+  CANCELLED: "muted",
 };
 
 // ============================================================================

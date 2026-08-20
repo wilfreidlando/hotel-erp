@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useEstablishmentId } from "@hotel-erp/state";
 import type {
   CreateDepartmentInput,
@@ -61,7 +62,7 @@ export function useCreateDepartment() {
       qc.invalidateQueries({ queryKey: departmentKeys.all });
       toast.success(`Département « ${dept.name} » créé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -83,7 +84,7 @@ export function useUpdateDepartment() {
       qc.invalidateQueries({ queryKey: departmentKeys.all });
       toast.success(`Département « ${dept.name} » mis à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -100,6 +101,6 @@ export function useDeleteDepartment() {
       qc.invalidateQueries({ queryKey: departmentKeys.all });
       toast.success("Département archivé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

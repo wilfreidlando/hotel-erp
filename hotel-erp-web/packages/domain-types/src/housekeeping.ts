@@ -26,8 +26,12 @@ export type HousekeepingTaskPriority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
 export interface HousekeepingTask {
   id: UUID;
   room_id: UUID;
+  /** Numéro de chambre (M2 — wire enrichi côté API) pour l'affichage. */
+  room_number?: string | null;
   establishment_id: UUID;
   assigned_to_user_id: UUID | null;
+  /** Nom complet de l'agent assigné (enrichi côté API). */
+  assigned_to_user_name?: string | null;
   assigned_by_user_id: UUID | null;
   status: HousekeepingTaskStatus;
   status_label: string;
@@ -56,6 +60,8 @@ export interface HousekeepingTask {
   products_used: Record<string, unknown> | null;
   /** Linked Module 16 ticket when the agent flagged an anomaly. */
   maintenance_ticket_id: UUID | null;
+  /** Référence humaine du ticket maintenance (M16) pour l'affichage. */
+  maintenance_ticket_reference?: string | null;
   is_terminal: boolean;
   is_anomaly_signaled: boolean;
   created_at: ISODateString;

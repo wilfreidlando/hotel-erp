@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Building2, CheckCircle2, Loader2 } from "lucide-react";
+import { Building2, CheckCircle2 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import {
   Modal,
   Button,
   Input,
   Field,
+  Spinner
 } from "@/presentation/primitives";
 import { useT } from "@/i18n/i18n";
 import {
@@ -208,7 +209,7 @@ export function EstablishmentFormSheet({
             isLoading={mut.isPending}
             leftIcon={
               mut.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner size={14} className="shrink-0" />
               ) : (
                 <CheckCircle2 className="h-4 w-4" />
               )

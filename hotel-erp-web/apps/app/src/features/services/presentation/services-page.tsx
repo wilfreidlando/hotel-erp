@@ -29,6 +29,11 @@ import type {
   ServiceOrder,
   SpaBooking,
 } from "@hotel-erp/domain-types";
+import {
+  SPA_BOOKING_STATUS_LABELS,
+  CONFERENCE_BOOKING_STATUS_LABELS,
+  EVENT_KIND_LABELS,
+} from "@/presentation/status/status-labels";
 
 export function ServicesPage() {
   const establishmentId = useEstablishmentId();
@@ -304,7 +309,7 @@ function SpaTab({ establishmentId }: { establishmentId: string }) {
                     <p className="text-xs text-ink-500">{new Date(b.scheduled_at).toLocaleString("fr-FR")}</p>
                   </div>
                   <Badge variant={b.status === "completed" ? "success" : b.status === "cancelled" ? "muted" : "info"}>
-                    {b.status}
+                    {SPA_BOOKING_STATUS_LABELS[b.status] ?? b.status}
                   </Badge>
                 </div>
                 <p className="mt-1 font-mono text-sm tabular-nums text-gold-700">
@@ -363,7 +368,7 @@ function ConferenceTab({ establishmentId }: { establishmentId: string }) {
                   </div>
                   <div className="text-right">
                     <Badge variant={b.status === "completed" ? "success" : b.status === "confirmed" ? "info" : "muted"}>
-                      {b.status}
+                      {CONFERENCE_BOOKING_STATUS_LABELS[b.status] ?? b.status}
                     </Badge>
                     <p className="mt-1 font-mono text-sm tabular-nums text-gold-700">{b.total} {b.currency}</p>
                   </div>
@@ -414,7 +419,7 @@ function EventsTab({ establishmentId }: { establishmentId: string }) {
               <div key={e.id} className="rounded-md border border-ink-100 bg-canvas p-3">
                 <div className="flex items-baseline justify-between">
                   <p className="font-display text-base text-ink-900">{e.name}</p>
-                  <Badge variant={e.status === "completed" ? "success" : "info"}>{e.kind}</Badge>
+                  <Badge variant={e.status === "completed" ? "success" : "info"}>{EVENT_KIND_LABELS[e.kind] ?? e.kind}</Badge>
                 </div>
                 <p className="mt-1 text-xs text-ink-500">
                   {new Date(e.starts_at).toLocaleString("fr-FR")} → {new Date(e.ends_at).toLocaleString("fr-FR")}

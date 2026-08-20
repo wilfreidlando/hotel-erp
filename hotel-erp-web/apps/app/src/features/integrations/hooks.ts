@@ -10,6 +10,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   CreateIntegrationInput,
   IncidentSeverity,
@@ -76,7 +77,7 @@ export function useCreateIntegration() {
       qc.invalidateQueries({ queryKey: ["integrations", "detail", data.id] });
       toast.success(`Connecteur ${data.name} créé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -99,7 +100,7 @@ export function useUpdateIntegration() {
       qc.invalidateQueries({ queryKey: ["integrations", "detail", data.id] });
       toast.success(`${data.name} mis à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -117,7 +118,7 @@ export function useDeleteIntegration() {
       qc.invalidateQueries({ queryKey: ["integrations", "list"] });
       toast.success("Connecteur supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -134,7 +135,7 @@ export function useTestIntegration() {
       if (result.success) toast.success(`Test OK : ${result.message}`);
       else toast.error(`Échec : ${result.message}`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 

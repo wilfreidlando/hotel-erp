@@ -10,9 +10,11 @@ import {
   EmptyState,
   Badge,
   DataTable,
+  PageError,
 } from "@/presentation/primitives";
 import { usePlatformTenants } from "@/features/platform/use-platform";
 import type { PlatformTenant } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 const STATUS_VARIANT = {
   active: "success",
@@ -69,10 +71,7 @@ export default function PlatformTenantsPage() {
 
       {isLoading && <PageSpinner label="Chargement des établissements…" />}
       {error && (
-        <EmptyState
-          title="Erreur de chargement"
-          description={error.message}
-        />
+        <PageError kind="load" description={friendlyApiMessage(error.message)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState

@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   PaginatedResult,
   ReplySupportTicketInput,
@@ -72,7 +73,7 @@ export function useVendorReply(id: UUID) {
       qc.invalidateQueries({ queryKey: platformSupportKeys.all });
       toast.success("Réponse envoyée au client.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -91,6 +92,6 @@ export function useVendorChangeStatus(id: UUID) {
       qc.invalidateQueries({ queryKey: platformSupportKeys.detail(id) });
       toast.success(`Statut → ${ticket.status}`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

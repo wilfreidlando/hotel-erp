@@ -13,10 +13,12 @@ import {
   EmptyState,
   PageSpinner,
   Badge,
+  PageError,
 } from "@/presentation/primitives";
 import { usePlatformKpis } from "../use-platform";
 import { formatCurrency, formatPercent } from "@/presentation/formatters";
 import type { PlatformAnalyticsPeriod, PlatformRevenueTrendPoint } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 const PERIOD_LABEL: Record<PlatformAnalyticsPeriod, string> = {
   "30d": "30 derniers jours",
@@ -91,7 +93,7 @@ export default function PlatformDashboardPage() {
       </div>
 
       {isLoading && <PageSpinner label="Chargement des indicateurs…" />}
-      {error && <EmptyState title="Erreur de chargement" description={error.message} />}
+      {error && <PageError kind="load" description={friendlyApiMessage(error.message)} />}
 
       {!isLoading && !error && data && (
         <>

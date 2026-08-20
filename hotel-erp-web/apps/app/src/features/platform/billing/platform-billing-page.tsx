@@ -14,6 +14,7 @@ import {
   Input,
   Select,
   Button,
+  PageError,
 } from "@/presentation/primitives";
 import {
   useSubscriptionInvoices,
@@ -24,6 +25,7 @@ import {
 } from "@/features/platform/use-platform";
 import { formatCurrency, formatDate } from "@/presentation/formatters";
 import type { SubscriptionInvoice, SubscriptionInvoiceStatus } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 const STATUS_VARIANT: Record<SubscriptionInvoiceStatus, "success" | "warning" | "danger" | "muted"> = {
   pending: "warning",
@@ -85,7 +87,7 @@ export function PlatformBillingPage() {
       </div>
 
       {isLoading && <PageSpinner label="Chargement des factures…" />}
-      {error && <EmptyState title="Erreur de chargement" description={error.message} />}
+      {error && <PageError kind="load" description={friendlyApiMessage(error.message)} />}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
           icon={<Receipt className="h-6 w-6" />}

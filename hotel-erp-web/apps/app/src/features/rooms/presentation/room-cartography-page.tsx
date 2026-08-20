@@ -14,9 +14,9 @@
  */
 
 import * as React from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useSessionContext } from "@/application/session/session-provider";
+import { useEstablishmentId } from "@hotel-erp/state";
 import { createApiClient } from "@hotel-erp/auth";
 import {
   PageHeader,
@@ -26,7 +26,7 @@ import {
   EmptyState,
   Select,
 } from "@/presentation/primitives";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   type CartographyEntry,
   type RoomStatus,
@@ -46,19 +46,18 @@ const STATUS_BG: Record<RoomStatus, string> = {
 };
 
 export function RoomCartographyPage() {
-  const params = useParams<{ id: string }>();
-  const establishmentId = params?.id as string | undefined;
   const router = useRouter();
   const { session } = useSessionContext();
+  const establishmentId = useEstablishmentId();
   const [buildingFilter, setBuildingFilter] = React.useState("");
 
   const { data, isLoading } = useQuery<CartographyEntry[]>({
     queryKey: ["rooms-cartography", establishmentId, buildingFilter],
     queryFn: async () => {
-      if (!session) return [];
+      if (!session || !establishmentId) return [];
       const client = createApiClient({ session });
       return (await client.rooms.cartography({
-        establishment_id: establishmentId!,
+        establishment_id: establishmentId,
         building: buildingFilter || undefined,
       })) as unknown as CartographyEntry[];
     },

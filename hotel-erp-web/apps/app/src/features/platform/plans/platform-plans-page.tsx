@@ -13,6 +13,7 @@ import {
   EmptyState,
   Modal,
   Field,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import {
   usePlatformPlans,
@@ -54,6 +55,7 @@ export function PlatformPlansPage() {
   const del = useDeletePlatformPlan();
   const [editing, setEditing] = React.useState<SaasPlan | null>(null);
   const [openCreate, setOpenCreate] = React.useState(false);
+  const [deleting, setDeleting] = React.useState<SaasPlan | null>(null);
 
   const items = (data?.data ?? []) as SaasPlan[];
 
@@ -193,10 +195,7 @@ export function PlatformPlansPage() {
                     variant="ghost"
                     size="sm"
                     leftIcon={<Trash2 className="h-3 w-3" />}
-                    onClick={() => {
-                      if (confirm(`Supprimer ${p.name} ?`)) del.mutate(p.id);
-                    }}
-                    isLoading={del.isPending && del.variables === p.id}
+                    onClick={() => setDeleting(p)}
                   >
                     Supprimer
                   </Button>
@@ -217,6 +216,20 @@ export function PlatformPlansPage() {
           onClose={() => setEditing(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer ce plan ?"
+        description={`« ${deleting?.name ?? ""} » sera retiré. Les abonnements existants ne sont pas modifiés.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending && del.variables === deleting?.id}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 }

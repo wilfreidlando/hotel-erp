@@ -12,9 +12,13 @@
  * aux valeurs de l'enum PHP). Cette ré-export locale préserve la
  * compatibilité avec les consommateurs qui font `import { RoomStatus }
  * from "@/features/room/domain/room"`.
+ *
+ * Les libellés parlables vivent dans `@/presentation/status/status-labels`
+ * (registre unique, règle « l'interface ne parle que le métier »).
  */
 
 import type { RoomStatus } from "@hotel-erp/domain-types";
+import { ROOM_STATUS_LABELS } from "@/presentation/status/status-labels";
 
 export type { RoomStatus };
 
@@ -30,17 +34,8 @@ export const ROOM_STATUSES = [
   "blocked",
 ] as const satisfies readonly RoomStatus[];
 
-export const ROOM_STATUS_LABEL: Record<RoomStatus, string> = {
-  vacant_clean: "Vacant / propre",
-  vacant_dirty: "Vacant / sale",
-  cleaning_in_progress: "Ménage en cours",
-  occupied_clean: "Occupé / propre",
-  occupied_dirty: "Occupé / sale",
-  inspected: "Vacant / inspecté",
-  out_of_service: "Hors service",
-  out_of_order: "Hors d'usage",
-  blocked: "Bloqué",
-};
+/** Libellé affichable d'un statut de chambre. Source unique = registre central. */
+export const ROOM_STATUS_LABEL = ROOM_STATUS_LABELS;
 
 export const ROOM_STATUS_VARIANT: Record<
   RoomStatus,

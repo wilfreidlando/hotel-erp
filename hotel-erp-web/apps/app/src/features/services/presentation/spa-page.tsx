@@ -12,6 +12,7 @@ import {
 import { BrandMark } from "@/presentation/branding/brand-mark";
 import { Droplets, Plus, Sparkles, Calendar, Clock, Users } from "lucide-react";
 import { formatDate, formatDateTime, formatCurrency } from "@/presentation/formatters";
+import { SPA_BOOKING_STATUS_LABELS } from "@/presentation/status/status-labels";
 
 interface SpaBooking {
   id: string;
@@ -26,15 +27,6 @@ interface SpaBooking {
   currency: string;
   notes: string | null;
 }
-
-const STATUS_LABELS: Record<string, string> = {
-  scheduled: "Planifié",
-  confirmed: "Confirmé",
-  in_progress: "En cours",
-  completed: "Terminé",
-  cancelled: "Annulé",
-  no_show: "Non présenté",
-};
 
 export function SpaPage() {
   const { session } = useSessionContext();
@@ -180,7 +172,7 @@ export function SpaPage() {
                         : "warning"
                     }
                   >
-                    {STATUS_LABELS[row.status] ?? row.status}
+                    {SPA_BOOKING_STATUS_LABELS[row.status] ?? row.status}
                   </Badge>
                 ),
               },

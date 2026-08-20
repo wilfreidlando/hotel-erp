@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
   Plus,
   Trash2,
@@ -24,7 +25,10 @@ import {
   EmptyState,
   Modal,
   Field,
+  PageError,
+  ConfirmDialog,
 } from "@/presentation/primitives";
+import { INTEGRATION_STATUS_LABELS } from "@/presentation/status/status-labels";
 import {
   useIntegrationList,
   useCreateIntegration,
@@ -54,6 +58,7 @@ export function IntegrationsListPage() {
   const [openCreate, setOpenCreate] = React.useState(false);
   const [editing, setEditing] = React.useState<Integration | null>(null);
   const [detail, setDetail] = React.useState<Integration | null>(null);
+  const [deleting, setDeleting] = React.useState<Integration | null>(null);
 
   const { data, isLoading, error } = useIntegrationList(
     status ? { status } : undefined,
@@ -89,7 +94,7 @@ export function IntegrationsListPage() {
             <option value="">Tous les statuts</option>
             {INTEGRATION_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {INTEGRATION_STATUS_LABELS[s]}
               </option>
             ))}
           </Select>
@@ -113,7 +118,7 @@ export function IntegrationsListPage() {
 
       {isLoading && <PageSpinner label="Chargement des connecteurs…" />}
       {error && (
-        <EmptyState title="Erreur de chargement" description={error.message} />
+        <PageError kind="load" description={friendlyApiMessage(error.message)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
@@ -130,13 +135,25 @@ export function IntegrationsListPage() {
               integration={it}
               onOpen={() => setDetail(it)}
               onEdit={() => setEditing(it)}
-              onDelete={() => {
-                if (confirm(`Supprimer ${it.name} ?`)) del.mutate(it.id);
-              }}
+              onDelete={() => setDeleting(it)}
             />
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer ce connecteur ?"
+        description={`« ${deleting?.name ?? ""} » sera retiré. Les échanges en cours avec ce connecteur échoueront.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
+      />
 
       {openCreate && (
         <IntegrationSheet onClose={() => setOpenCreate(false)} />
@@ -180,7 +197,9 @@ function IntegrationCard({
               {integration.type_label} · {integration.type_category}
             </CardDescription>
           </div>
-          <Badge variant={variant}>{integration.status}</Badge>
+          <Badge variant={variant}>
+            {INTEGRATION_STATUS_LABELS[integration.status]}
+          </Badge>
         </div>
         {integration.description && (
           <p className="mt-4 line-clamp-2 text-xs text-ink-500">

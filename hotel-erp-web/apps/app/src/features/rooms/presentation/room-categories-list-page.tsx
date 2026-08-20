@@ -18,7 +18,11 @@ import {
   EmptyState,
   Modal,
   Field,
+  PageError,
+  ConfirmDialog,
 } from "@/presentation/primitives";
+import { CATEGORY_STATUS_LABELS } from "@/presentation/status/status-labels";
+import { friendlyApiMessage, useApiError } from "@/presentation/use-api-error";
 import type {
   CreateRoomCategoryInput,
   PaginatedResult,
@@ -59,6 +63,8 @@ export function RoomCategoriesListPage() {
   const qc = useQueryClient();
   const { session } = useSessionContext();
   const toast = useToast();
+  const { showError } = useApiError();
+  const [deletingId, setDeletingId] = React.useState<UUID | null>(null);
 
   const { data, isLoading, error } = useQuery<PaginatedResult<RoomCategory>>({
     queryKey: ["room-categories", "list", status],
@@ -84,7 +90,7 @@ export function RoomCategoriesListPage() {
       qc.invalidateQueries({ queryKey: ["room-categories"] });
       toast.success("Catégorie supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => showError(err, "la suppression de la catégorie"),
   });
 
   const items = data?.data ?? [];
@@ -118,7 +124,7 @@ export function RoomCategoriesListPage() {
           <option value="">Tous les statuts</option>
             {CATEGORY_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {CATEGORY_STATUS_LABELS[s]}
               </option>
             ))}
           </Select>
@@ -141,12 +147,20 @@ export function RoomCategoriesListPage() {
 
       {isLoading && <PageSpinner label="Chargement des catégories…" />}
       {error && (
-        <EmptyState title="Erreur de chargement" description={error.message} />
+        <PageError
+          kind="load"
+          description={friendlyApiMessage(error, "le chargement des catégories")}
+        />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState
           title="Aucune catégorie"
           description="Créez votre première catégorie pour typer vos chambres."
+          action={
+            <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setOpenCreate(true)}>
+              Créer une catégorie
+            </Button>
+          }
         />
       )}
 
@@ -159,13 +173,25 @@ export function RoomCategoriesListPage() {
               onEdit={() => setEditing(c)}
               onEquipment={() => setEquipmentFor(c)}
               onPhotos={() => setPhotosFor(c)}
-              onDelete={() => {
-                if (confirm(`Supprimer ${c.name} ?`)) deleteMut.mutate(c.id);
-              }}
+              onDelete={() => setDeletingId(c.id)}
             />
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!deletingId}
+        title="Supprimer cette catégorie ?"
+        description={`« ${items.find((c) => c.id === deletingId)?.name ?? ""} » sera retirée de la vente. Les chambres existantes ne sont pas modifiées.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={deleteMut.isPending}
+        onConfirm={() => {
+          if (deletingId) deleteMut.mutate(deletingId);
+          setDeletingId(null);
+        }}
+        onClose={() => setDeletingId(null)}
+      />
 
       {openCreate && (
         <CategorySheet onClose={() => setOpenCreate(false)} />
@@ -222,7 +248,10 @@ function CategoryCard({
               {" "}jusqu'à {category.max_occupancy} pers.
             </CardDescription>
           </div>
-          <Badge variant={variant}>{category.status}</Badge>
+          <Badge variant={variant}>
+            {CATEGORY_STATUS_LABELS[category.status as keyof typeof CATEGORY_STATUS_LABELS] ??
+              category.status}
+          </Badge>
         </div>
         <dl className="mt-5 grid grid-cols-2 gap-3 text-xs">
           <Meta label="Tarif base" value={category.base_rate} />
@@ -272,6 +301,7 @@ function CategorySheet({
   const { session } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
+  const { showError } = useApiError();
 
   const createMut = useMutation<RoomCategory, ApiError, CreateRoomCategoryInput>({
     mutationFn: async (input) => {
@@ -284,7 +314,7 @@ function CategorySheet({
       toast.success("Catégorie créée.");
       onClose();
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => showError(err, "la création de la catégorie"),
   });
   const updateMut = useMutation<
     RoomCategory,
@@ -301,7 +331,7 @@ function CategorySheet({
       toast.success("Catégorie mise à jour.");
       onClose();
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => showError(err, "la mise à jour de la catégorie"),
   });
 
   const [code, setCode] = React.useState(initial?.code ?? "");
@@ -430,7 +460,7 @@ function CategorySheet({
           <Select value={status} onChange={(e) => setStatus(e.target.value)}>
             {CATEGORY_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {CATEGORY_STATUS_LABELS[s]}
               </option>
             ))}
           </Select>
@@ -462,6 +492,7 @@ function EquipmentSheet({
   const { session } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
+  const { showError } = useApiError();
 
   const { data, isLoading } = useQuery<RoomCategoryEquipment[]>({
     queryKey: ["room-categories", "equipment", category.id],
@@ -483,7 +514,7 @@ function EquipmentSheet({
       qc.invalidateQueries({ queryKey: ["room-categories", "equipment"] });
       toast.success("Équipements synchronisés.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => showError(err, "la synchronisation des équipements"),
   });
 
   const [items, setItems] = React.useState<Array<{ name: string; quantity: number }>>(
@@ -507,7 +538,7 @@ function EquipmentSheet({
       open
       onClose={onClose}
       title={`Équipements — ${category.name}`}
-      description="POST /room-categories/{id}/equipment remplace l'inventaire complet."
+      description="L'enregistrement remplace l'inventaire complet."
     >
       <div className="flex flex-col gap-4 px-6 pb-8 pt-6">
         {items.length === 0 && (

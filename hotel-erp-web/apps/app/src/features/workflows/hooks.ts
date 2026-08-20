@@ -12,6 +12,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import { ApiError } from "@hotel-erp/api-client";
 import type {
@@ -90,7 +91,7 @@ export function useApproveWorkflowStep() {
       qc.invalidateQueries({ queryKey: WORKFLOW_EXECUTIONS_KEY });
       toast.success("Étape approuvée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -109,6 +110,6 @@ export function useRejectWorkflowStep() {
       qc.invalidateQueries({ queryKey: WORKFLOW_EXECUTIONS_KEY });
       toast.success("Étape rejetée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

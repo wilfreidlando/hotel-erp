@@ -2,16 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  LifeBuoy,
-  ArrowRight,
-  Send,
-  Loader2,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  AlertOctagon,
-} from "lucide-react";
+import { LifeBuoy, ArrowRight, Send, AlertTriangle, CheckCircle2, Clock, AlertOctagon } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import {
   PageHeader,
@@ -24,6 +15,7 @@ import {
   Input,
   Textarea,
   useToast,
+  Spinner
 } from "@/presentation/primitives";
 import {
   usePlatformSupportList,
@@ -412,7 +404,7 @@ function TicketConversation({ ticketId }: { ticketId: string }) {
               isLoading={reply.isPending}
               leftIcon={
                 reply.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Spinner size={14} className="shrink-0" />
                 ) : (
                   <Send className="h-3.5 w-3.5" />
                 )

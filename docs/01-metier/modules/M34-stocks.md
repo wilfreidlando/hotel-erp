@@ -109,6 +109,8 @@ C'est le modèle à reprendre partout où une ressource partagée est consommée
 | M34 → M41 | Notifications | Seuil bas · rupture · écart à justifier |
 | M34 → M40 | BI | Valeur de stock, rotation, taux de perte |
 
+**Mécanisme des liaisons entrantes** : jamais une écriture directe dans les tables du domaine. Un module consommateur publie un événement (ex. `PosSaleSettled`) écouté par `Inventory`, ou invoque `RecordStockMovementAction` — jamais l'inverse. Le bounded context (`app/Domain/Inventory/`, isolation multi-magasins, décrémentation par station) est posé par [ADR-0027](../../decisions/0027-inventory-bounded-context.md) ; le moment de la décrémentation (à l'encaissement, pas à la création de la ligne ni à l'envoi en cuisine) par [ADR-0029](../../decisions/0029-stock-coupling-pos-minibar-maintenance.md).
+
 ---
 
 ## Comportement hors-ligne

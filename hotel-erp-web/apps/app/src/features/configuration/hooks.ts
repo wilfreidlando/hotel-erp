@@ -45,6 +45,7 @@ import type {
   UpdateTaxInput,
 } from "@hotel-erp/domain-types";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 /**
  * Module 6 — Configuration hooks.
@@ -97,7 +98,7 @@ export function useUpsertPolicy() {
       qc.invalidateQueries({ queryKey: ["configuration", "policies", vars.type] });
       toast.success(vars.id ? "Politique mise à jour" : "Politique créée");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -116,7 +117,7 @@ export function useDeletePolicy() {
       qc.invalidateQueries({ queryKey: ["configuration", "policies", vars.type] });
       toast.success("Politique supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -156,7 +157,7 @@ export function useUpsertDocumentSequence() {
       qc.invalidateQueries({ queryKey: ["configuration", "document-sequences"] });
       toast.success("Numérotation mise à jour.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -176,7 +177,7 @@ export function useDeleteDocumentSequence() {
       qc.invalidateQueries({ queryKey: ["configuration", "document-sequences"] });
       toast.success("Numérotation supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -216,7 +217,7 @@ export function useUpsertTax() {
       qc.invalidateQueries({ queryKey: ["configuration", "taxes"] });
       toast.success("Taxe enregistrée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -235,7 +236,7 @@ export function useDeleteTax() {
       qc.invalidateQueries({ queryKey: ["configuration", "taxes"] });
       toast.success("Taxe supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -275,7 +276,7 @@ export function useUpsertPaymentMethod() {
       qc.invalidateQueries({ queryKey: ["configuration", "payment-methods"] });
       toast.success("Moyen de paiement enregistré.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -294,7 +295,7 @@ export function useDeletePaymentMethod() {
       qc.invalidateQueries({ queryKey: ["configuration", "payment-methods"] });
       toast.success("Moyen de paiement supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -333,7 +334,7 @@ export function useUpsertCurrency() {
       qc.invalidateQueries({ queryKey: ["configuration", "currencies"] });
       toast.success("Devise enregistrée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -350,7 +351,7 @@ export function useDeleteCurrency() {
       qc.invalidateQueries({ queryKey: ["configuration", "currencies"] });
       toast.success("Devise supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -389,7 +390,7 @@ export function useUpsertRatePeriod() {
       qc.invalidateQueries({ queryKey: ["configuration", "rate-periods"] });
       toast.success("Période enregistrée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -406,7 +407,7 @@ export function useDeleteRatePeriod() {
       qc.invalidateQueries({ queryKey: ["configuration", "rate-periods"] });
       toast.success("Période supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -448,7 +449,7 @@ export function useUpsertDocumentTemplate() {
       qc.invalidateQueries({ queryKey: ["configuration", "document-templates"] });
       toast.success("Modèle enregistré.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -465,7 +466,7 @@ export function useDeleteDocumentTemplate() {
       qc.invalidateQueries({ queryKey: ["configuration", "document-templates"] });
       toast.success("Modèle supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -507,7 +508,7 @@ export function useUpsertRoleThreshold() {
       qc.invalidateQueries({ queryKey: ["configuration", "role-thresholds"] });
       toast.success("Seuil enregistré.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -524,7 +525,7 @@ export function useDeleteRoleThreshold() {
       qc.invalidateQueries({ queryKey: ["configuration", "role-thresholds"] });
       toast.success("Seuil supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -566,7 +567,7 @@ export function useUpsertEmailTemplate() {
       qc.invalidateQueries({ queryKey: ["configuration", "email-templates"] });
       toast.success("Modèle email enregistré.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -583,7 +584,7 @@ export function useDeleteEmailTemplate() {
       qc.invalidateQueries({ queryKey: ["configuration", "email-templates"] });
       toast.success("Modèle email supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 

@@ -5,21 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  ArrowRight,
-  KeyRound,
-  Loader2,
-  LogOut,
-  Mail,
-  ShieldCheck,
-  User as UserIcon,
-  Lock,
-  Eye,
-  EyeOff,
-  Globe,
-  CheckCircle2,
-  XCircle,
-} from "lucide-react";
+import { ArrowRight, KeyRound, LogOut, Mail, ShieldCheck, User as UserIcon, Lock, Eye, EyeOff, Globe, CheckCircle2, XCircle } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import {
   PageHeader,
@@ -35,7 +21,9 @@ import {
   Select,
   PageSpinner,
   useToast,
+  Spinner
 } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
@@ -325,7 +313,7 @@ function ChangePasswordBlock({ userId }: { userId: string }) {
       toast.success("Mot de passe modifié.");
     },
     onError: (err: ApiError) => {
-      toast.error(err.message);
+      toast.error(friendlyApiMessage(err));
     },
   });
 
@@ -811,7 +799,7 @@ function DialogActions({
         variant={variant}
         size="sm"
         isLoading={submitPending}
-        leftIcon={submitPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : submitIcon}
+        leftIcon={submitPending ? <Spinner size={14} className="shrink-0" /> : submitIcon}
       >
         {submitLabel}
       </Button>

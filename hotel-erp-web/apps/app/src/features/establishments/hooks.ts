@@ -10,6 +10,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   Brand,
@@ -87,7 +88,7 @@ export function useCreateGroup() {
       qc.invalidateQueries({ queryKey: queryKeys.establishments.all });
       toast.success(`Groupe ${data.name} créé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -106,7 +107,7 @@ export function useUpdateGroup() {
       qc.invalidateQueries({ queryKey: queryKeys.establishments.detail(data.id) });
       toast.success(`Groupe ${data.name} mis à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -123,7 +124,7 @@ export function useDeleteGroup() {
       qc.invalidateQueries({ queryKey: queryKeys.establishments.all });
       toast.success("Groupe supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -175,7 +176,7 @@ export function useCreateBrand() {
       qc.invalidateQueries({ queryKey: queryKeys.establishments.all });
       toast.success(`Enseigne ${data.name} créée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -194,7 +195,7 @@ export function useUpdateBrand() {
       qc.invalidateQueries({ queryKey: queryKeys.establishments.detail(data.id) });
       toast.success(`Enseigne ${data.name} mise à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -211,7 +212,7 @@ export function useDeleteBrand() {
       qc.invalidateQueries({ queryKey: queryKeys.establishments.all });
       toast.success("Enseigne supprimée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -269,7 +270,7 @@ export function useCreateEstablishment() {
       qc.invalidateQueries({ queryKey: queryKeys.establishments.all });
       toast.success(`${data.name} créé avec succès.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -324,7 +325,7 @@ export function useAddHotelToGroup() {
         );
         return;
       }
-      toast.error(err.message);
+      toast.error(friendlyApiMessage(err));
     },
   });
 }
@@ -348,7 +349,7 @@ export function useUpdateEstablishment() {
       qc.invalidateQueries({ queryKey: queryKeys.establishments.detail(data.id) });
       toast.success(`${data.name} mis à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -365,6 +366,6 @@ export function useDeleteEstablishment() {
       qc.invalidateQueries({ queryKey: queryKeys.establishments.all });
       toast.success("Établissement supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

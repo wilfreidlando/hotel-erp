@@ -26,6 +26,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { groupMembersKeys } from "./use-group-members";
 import type { AttachGroupMemberInput, GroupMember, UUID } from "@hotel-erp/domain-types";
 
@@ -45,7 +46,7 @@ export function useAttachGroupMember() {
       // parce que les libellés métier vivent dans le dictionnaire i18n.
       toast.success("Collaborateur rattaché.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -66,7 +67,7 @@ export function useDetachGroupMember() {
     onError: (err) => {
       // G3 (SELF_REVOKE_FORBIDDEN) — sécurité cosmétique uniquement :
       // le backend est l'autorité. On remonte le message tel quel.
-      toast.error(err.message);
+      toast.error(friendlyApiMessage(err));
     },
   });
 }

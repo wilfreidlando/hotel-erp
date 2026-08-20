@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSessionContext } from "@/application/session/session-provider";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
 import {
   Card, CardContent, PageHeader, Breadcrumbs, Button, Input,
@@ -36,6 +36,19 @@ export function NewSalePage() {
   const [covers, setCovers] = React.useState(2);
   const [guestName, setGuestName] = React.useState("");
   const [channel, setChannel] = React.useState<Channel>(initialChannel);
+
+  const tableInfo = useQuery({
+    queryKey: ["pos-table", tableId, session?.establishmentId],
+    enabled: !!tableId && !!session,
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      const res = await client.pos.listTables({ establishment_id: session!.establishmentId! });
+      return res.data?.find((t) => t.id === tableId) ?? null;
+    },
+  });
+  const tableName = tableInfo.data
+    ? `${tableInfo.data.section ? `${tableInfo.data.section} — ` : ""}Table ${tableInfo.data.number} (${tableInfo.data.seats} places)`
+    : null;
 
   const open = useMutation({
     mutationFn: async () => {
@@ -82,9 +95,9 @@ export function NewSalePage() {
       <Card>
         <CardContent>
           <div className="space-y-5">
-            {tableId && (
+            {tableName && (
               <div className="rounded-md bg-canvas-subtle p-3 text-sm text-ink-700">
-                Table assignée : <strong className="font-mono">{tableId.slice(0, 8)}</strong>
+                Table assignée : <strong>{tableName}</strong>
               </div>
             )}
 

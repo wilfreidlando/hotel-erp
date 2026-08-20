@@ -233,7 +233,7 @@
   "success": {
     "saved": "Modifications enregistrées",
     "created": "Élément créé",
-    "deleted": "Élément suppriméré",
+    "deleted": "Élément supprimé",
     "updated": "Élément mis à jour"
   },
   "language": {
@@ -448,7 +448,7 @@
         "no": "Non"
       },
       "status": {
-        "active": "Active",
+        "active": "Actif",
         "trialing": "En essai",
         "suspended": "Suspendue",
         "cancelled": "Résiliée"

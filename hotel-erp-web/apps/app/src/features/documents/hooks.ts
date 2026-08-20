@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   ApiError,
@@ -76,7 +77,7 @@ export function useUploadIdentityDocument() {
       qc.invalidateQueries({ queryKey: queryKeys.documents.all });
       toast.success("Pièce d'identité enregistrée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -97,7 +98,7 @@ export function useViewIdentityDocument() {
       const client = createApiClient({ session });
       return client.documents.view(input);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -134,7 +135,7 @@ export function useUploadSupplierInvoice() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.supplierInvoices() });
       toast.success("Facture fournisseur uploadée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -156,6 +157,6 @@ export function useAnonymiseDocument() {
       qc.invalidateQueries({ queryKey: queryKeys.documents.all });
       toast.success("Document anonymisé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

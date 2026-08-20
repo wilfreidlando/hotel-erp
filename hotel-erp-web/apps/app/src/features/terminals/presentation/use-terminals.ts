@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type { PaginatedResult, Terminal, UUID } from "@hotel-erp/domain-types";
 
@@ -41,7 +42,7 @@ export function useRevokeTerminal() {
       qc.invalidateQueries({ queryKey: queryKeys.terminals.all });
       toast.success("Terminal révoqué.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -59,7 +60,7 @@ export function useDecommissionTerminal() {
       qc.invalidateQueries({ queryKey: queryKeys.terminals.all });
       toast.success("Terminal mis hors service.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -79,6 +80,6 @@ export function useIssueTerminalPowerSyncToken() {
     onSuccess: (data) => {
       toast.success("Token PowerSync généré (expire le " + new Date(data.expires_at).toLocaleString() + ").");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

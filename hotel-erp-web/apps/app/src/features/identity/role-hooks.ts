@@ -9,6 +9,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   AssignRoleInput,
@@ -123,7 +124,7 @@ export function useEstablishmentRoles() {
       qc.invalidateQueries({ queryKey: queryKeys.rbac.establishment.roles() });
       toast.success("Rôle créé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 
   const togglePermission = useMutation({
@@ -143,7 +144,7 @@ export function useEstablishmentRoles() {
       qc.invalidateQueries({ queryKey: queryKeys.rbac.establishment.assignments() });
       toast.success("Composition mise à jour.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 
   const deleteRole = useMutation({
@@ -155,7 +156,7 @@ export function useEstablishmentRoles() {
       qc.invalidateQueries({ queryKey: queryKeys.rbac.establishment.roles() });
       toast.success("Rôle supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 
   return {
@@ -187,7 +188,7 @@ export function useAssignRole() {
       qc.invalidateQueries({ queryKey: queryKeys.auth.users() });
       toast.success("Rôle attribué.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -212,7 +213,7 @@ export function useRevokeRole() {
       qc.invalidateQueries({ queryKey: queryKeys.auth.users() });
       toast.success("Rôle retiré.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 

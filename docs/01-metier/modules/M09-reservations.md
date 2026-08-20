@@ -125,11 +125,11 @@
 | Étape | Comportement |
 |---|---|
 | Prise de réservation hors-ligne | Acceptée, sur la disponibilité connue localement |
-| Remontée | **Revalidation obligatoire** de la disponibilité |
-| Conflit détecté | **Rejet possible**, avec proposition de relogement |
-| Au-delà de 48 h hors-ligne | Confirmation explicite de l'utilisateur, informé que la disponibilité est périmée ([O6](../../02-architecture/offline-powersync.md#ce-qui-se-passe-au-delà)) |
+| Remontée | **Revalidation obligatoire** de la disponibilité — implémentée (chantier 5, lot 7) |
+| Conflit détecté | **Rejet possible** (`POST establishment/sync/reservations` → `reason_code: BUSINESS_REJECTION`), proposition de relogement **non construite** — `alternative` reste `null` dans la réponse |
+| Au-delà de 48 h hors-ligne | Confirmation explicite de l'utilisateur, informé que la disponibilité est périmée ([O6](../../02-architecture/offline-powersync.md#ce-qui-se-passe-au-delà)) — **non construit** |
 
-**Le sujet produit, pas technique** : le client est déjà dans l'hôtel quand le rejet arrive, parfois plusieurs heures après. L'interface doit savoir présenter ce rejet à un réceptionniste, et le processus de relogement — proposition automatique, escalade au chef de réception, geste commercial — doit être défini. Voir Q1.
+**Le sujet produit, pas technique** : le client est déjà dans l'hôtel quand le rejet arrive, parfois plusieurs heures après. L'interface doit savoir présenter ce rejet à un réceptionniste, et le processus de relogement — proposition automatique, escalade au chef de réception, geste commercial — doit être défini. Voir Q1. Le lot 7 s'est limité au contrat technique (revalidation + rejet typé) ; le relogement lui-même reste hors périmètre, explicitement.
 
 ---
 
@@ -163,11 +163,12 @@ Le module est **partiellement construit** — le cycle de base existe, les méca
 | **M9-É5** | **Le transfert inter-établissements n'existe pas.** Seul le changement de chambre interne est implémenté | **Élevée** | Tranché — M9-16 |
 | **M9-É6** | Les montants sont stockés avec **deux décimales figées** et une devise par défaut européenne — incompatible avec le franc CFA et son arrondi au multiple de 25 | **Élevée** | Tranché — [D-027](../../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun), [D-032](../../00-vision/journal-decisions.md#d-032--arrondi-monétaire-au-multiple-de-25-en-franc-cfa) |
 | **M9-É7** | Une chambre **occupée** est considérée comme attribuable par le module Chambres. Risque de double attribution | **Critique** | Tranché — [M2-É1](M02-chambres.md#écarts-avec-le-code-actuel) |
-| **M9-É8** | Aucune **revalidation métier à la remontée** d'une réservation prise hors-ligne. Elle serait acceptée sans vérification de disponibilité | **Élevée** | Tranché — [O-É4](../../02-architecture/offline-powersync.md#8-écarts-identifiés-avec-le-code-actuel) |
+| ~~**M9-É8**~~ | ~~Aucune **revalidation métier à la remontée** d'une réservation prise hors-ligne. Elle serait acceptée sans vérification de disponibilité~~ — **corrigé** (chantier 5, lot 7, 2026-08-20) : `CheckReservationAvailabilityAction` (créneau = chambres de la catégorie − chambres bloquées/hors-service/hors-d'usage sur la période − réservations qui tiennent déjà le créneau) est appelée par `CreateReservationAction` et par `UpsertReservationAction` (remontée) avant toute création ou tout déplacement de séjour. Un rejet produit `reason_code: BUSINESS_REJECTION`, jamais une acceptation silencieuse | ~~Élevée~~ | Résolu — [O-É4](../../02-architecture/offline-powersync.md#8-écarts-identifiés-avec-le-code-actuel) |
+| **M9-É11** | **M9-6/M9-7 n'étaient vérifiées nulle part, y compris en ligne** — découvert en corrigeant M9-É8 : aucune requête de disponibilité n'existait avant `CheckReservationAvailabilityAction`, offline ou online. Une réservation en ligne pouvait donc, elle aussi, être créée sur une catégorie déjà entièrement vendue. Corrigé dans le même lot : le guichet en ligne (`ReservationController::store` → `CreateReservationAction`) applique désormais le même contrôle que la remontée hors-ligne — une seule Action fait autorité | **Critique** | Résolu (chantier 5, lot 7, 2026-08-20) |
 | **M9-É9** | La prolongation de séjour ne **recalcule pas le prix** | **Élevée** | Tranché — M9-15 |
 | **M9-É10** | Aucune libération automatique d'une réservation non garantie passé le délai | **Moyenne** | Tranché — M9-4 |
 
-**Ce qui est conforme** : cycle d'états avec transitions contrôlées · réservation mère et filles pour les groupes · devis, confirmation, annulation, no-show, prolongation, changement de chambre, prise de garantie · **exception dédiée au client en liste noire** · exception de garantie requise · détection de dérive de prix · champs hors-ligne et horloge logique · imputation de la nuitée.
+**Ce qui est conforme** : cycle d'états avec transitions contrôlées · réservation mère et filles pour les groupes · devis, confirmation, annulation, no-show, prolongation, changement de chambre, prise de garantie · **exception dédiée au client en liste noire** · exception de garantie requise · détection de dérive de prix · champs hors-ligne et horloge logique · imputation de la nuitée · **disponibilité vérifiée en temps réel, en ligne et hors-ligne (M9-6/M9-7)**.
 
 ---
 

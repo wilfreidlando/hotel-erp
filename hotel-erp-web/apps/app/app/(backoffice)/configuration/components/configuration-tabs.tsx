@@ -20,6 +20,7 @@ import {
   Card,
   PageSpinner,
   EmptyState,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import {
   POLICY_TYPES,
@@ -136,7 +137,7 @@ function PolicySection({
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant={p.is_active ? "success" : "muted"}>
-                  {p.is_active ? "Active" : "Inactive"}
+                  {p.is_active ? "En vigueur" : "Inactive"}
                 </Badge>
                 <Button
                   variant="ghost"
@@ -158,20 +159,31 @@ function PolicySection({
 
 function PolicyDeleteButton({ policy }: { policy: Policy }) {
   const del = useDeletePolicy();
+  const [open, setOpen] = React.useState(false);
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      leftIcon={<Trash2 className="h-3 w-3" />}
-      onClick={() => {
-        if (confirm(`Supprimer ${policy.name} ?`)) {
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        leftIcon={<Trash2 className="h-3 w-3" />}
+        onClick={() => setOpen(true)}
+      >
+        Supprimer
+      </Button>
+      <ConfirmDialog
+        open={open}
+        title="Supprimer cette politique ?"
+        description={`« ${policy.name} » (${policy.type}) sera retirée. Les contrats existants ne sont pas affectés.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
           del.mutate({ type: policy.type, id: policy.id });
-        }
-      }}
-      isLoading={del.isPending}
-    >
-      Supprimer
-    </Button>
+          setOpen(false);
+        }}
+        onClose={() => setOpen(false)}
+      />
+    </>
   );
 }
 
@@ -263,7 +275,7 @@ function PolicySheet({
         <Field
           label="Champs spécifiques (JSON)"
           optional
-          hint="Champs propres à ce type de politique (penalty_type, free_cancellation_hours, etc.). ADR-0023 — deviendra un DTO typé par sous-ressource."
+          hint="Champs propres à ce type de politique (selon le type choisi)."
         >
           <Textarea
             value={extrasJson}
@@ -379,7 +391,9 @@ function DocumentSequenceRow({
   onEdit: () => void;
 }) {
   const del = useDeleteDocumentSequence();
+  const [deleting, setDeleting] = React.useState(false);
   return (
+    <>
     <tr>
       <td className="px-3 py-3 text-sm text-ink-900">
         {DOCUMENT_TYPE_LABEL[sequence.document_type]}
@@ -401,17 +415,28 @@ function DocumentSequenceRow({
             variant="ghost"
             size="sm"
             leftIcon={<Trash2 className="h-3 w-3" />}
-            onClick={() => {
-              if (confirm(`Supprimer la séquence ${sequence.prefix} ?`)) {
-                del.mutate(sequence.id);
-              }
-            }}
+            onClick={() => setDeleting(true)}
           >
             Supprimer
           </Button>
         </div>
       </td>
     </tr>
+
+      <ConfirmDialog
+        open={deleting}
+        title="Supprimer cette séquence ?"
+        description={`Préfixe « ${sequence.prefix} » retiré. Les documents déjà émis ne sont pas affectés.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          del.mutate(sequence.id);
+          setDeleting(false);
+        }}
+        onClose={() => setDeleting(false)}
+      />
+    </>
   );
 }
 
@@ -484,7 +509,7 @@ function DocumentSequenceSheet({
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Padding" hint="Nombre de chiffres (ex. 000123)">
+          <Field label="Nombre de chiffres" hint="Nombre de chiffres de la séquence (ex. 000123)">
             <Input
               type="number"
               min={2}
@@ -582,8 +607,10 @@ export function TaxesTab() {
 
 function TaxRow({ tax, onEdit }: { tax: Tax; onEdit: () => void }) {
   const del = useDeleteTax();
+  const [deleting, setDeleting] = React.useState(false);
   const rate = Number(tax.rate);
   return (
+    <>
     <tr>
       <td className="px-3 py-3 font-mono text-xs uppercase text-ink-700">
         {tax.code}
@@ -604,15 +631,28 @@ function TaxRow({ tax, onEdit }: { tax: Tax; onEdit: () => void }) {
             variant="ghost"
             size="sm"
             leftIcon={<Trash2 className="h-3 w-3" />}
-            onClick={() => {
-              if (confirm(`Supprimer ${tax.name} ?`)) del.mutate(tax.id);
-            }}
+            onClick={() => setDeleting(true)}
           >
             Supprimer
           </Button>
         </div>
       </td>
     </tr>
+
+      <ConfirmDialog
+        open={deleting}
+        title="Supprimer cette taxe ?"
+        description={`« ${tax.name} » (${tax.rate}) sera retirée. Les factures existantes ne sont pas recalculées.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          del.mutate(tax.id);
+          setDeleting(false);
+        }}
+        onClose={() => setDeleting(false)}
+      />
+    </>
   );
 }
 
@@ -702,7 +742,7 @@ function TaxSheet({
             </Select>
           </Field>
         </div>
-        <Field label="Taux (décimal)" required hint="Stocké en decimal(4) — ex. 0.2000 pour 20% TVA">
+        <Field label="Taux" required hint="Saisir le taux avec au plus 4 décimales (ex. 0,2000 pour 20 % de TVA)">
           <Input
             type="number"
             step="0.0001"
@@ -808,7 +848,9 @@ function PaymentMethodRow({
   onEdit: () => void;
 }) {
   const del = useDeletePaymentMethod();
+  const [deleting, setDeleting] = React.useState(false);
   return (
+    <>
     <tr>
       <td className="px-3 py-3 font-mono text-xs uppercase text-ink-700">
         {method.code}
@@ -831,15 +873,28 @@ function PaymentMethodRow({
             variant="ghost"
             size="sm"
             leftIcon={<Trash2 className="h-3 w-3" />}
-            onClick={() => {
-              if (confirm(`Supprimer ${method.name} ?`)) del.mutate(method.id);
-            }}
+            onClick={() => setDeleting(true)}
           >
             Supprimer
           </Button>
         </div>
       </td>
     </tr>
+
+      <ConfirmDialog
+        open={deleting}
+        title="Supprimer ce moyen de paiement ?"
+        description={`« ${method.name} » (${method.code}) sera retiré. Les paiements existants ne sont pas modifiés.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          del.mutate(method.id);
+          setDeleting(false);
+        }}
+        onClose={() => setDeleting(false)}
+      />
+    </>
   );
 }
 

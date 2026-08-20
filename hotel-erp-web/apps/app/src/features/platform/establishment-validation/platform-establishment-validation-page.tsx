@@ -13,6 +13,7 @@ import {
   ModalBody,
   ModalFooter,
   DataTable,
+  PageError,
 } from "@/presentation/primitives";
 import {
   usePendingValidationEstablishments,
@@ -20,6 +21,7 @@ import {
   useRejectEstablishment,
 } from "@/features/platform/use-platform";
 import type { PlatformTenant } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 /**
  * SA-É2 (SA-10, SA-11) — file de validation des établissements.
@@ -45,7 +47,7 @@ export default function PlatformEstablishmentValidationPage() {
 
       {isLoading && <PageSpinner label="Chargement de la file de validation…" />}
       {error && (
-        <EmptyState title="Erreur de chargement" description={error.message} />
+        <PageError kind="load" description={friendlyApiMessage(error.message)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState

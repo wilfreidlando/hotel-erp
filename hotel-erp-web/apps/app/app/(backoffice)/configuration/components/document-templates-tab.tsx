@@ -21,6 +21,8 @@ import {
   Modal,
   Field,
   Switch,
+  PageError,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import {
   useDocumentTemplateList,
@@ -28,6 +30,7 @@ import {
   useDeleteDocumentTemplate,
 } from "@/features/configuration/hooks";
 import type { DocumentTemplate, DocumentTemplateFormat } from "@hotel-erp/domain-types";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 const FORMATS: DocumentTemplateFormat[] = ["html", "markdown", "blade"];
 
@@ -42,6 +45,7 @@ export function DocumentTemplatesTab() {
   const del = useDeleteDocumentTemplate();
   const [editing, setEditing] = React.useState<DocumentTemplate | null>(null);
   const [open, setOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState<DocumentTemplate | null>(null);
 
   const items = data?.data ?? [];
 
@@ -73,10 +77,7 @@ export function DocumentTemplatesTab() {
 
         {isLoading && <PageSpinner />}
         {error && (
-          <EmptyState
-            title="Erreur de chargement"
-            description={error.message}
-          />
+          <PageError kind="load" description={friendlyApiMessage(error.message)} />
         )}
         {!isLoading && items.length === 0 && (
           <EmptyState
@@ -146,12 +147,7 @@ export function DocumentTemplatesTab() {
                         variant="ghost"
                         size="sm"
                         leftIcon={<Trash2 className="h-3 w-3" />}
-                        onClick={() => {
-                          if (confirm(`Supprimer ${t.name} ?`)) {
-                            del.mutate(t.id);
-                          }
-                        }}
-                        isLoading={del.isPending}
+                        onClick={() => setDeleting(t)}
                       >
                         Supprimer
                       </Button>
@@ -168,6 +164,20 @@ export function DocumentTemplatesTab() {
         open={open}
         editing={editing}
         onClose={() => setOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer ce modèle de document ?"
+        description={`« ${deleting?.name ?? ""} » sera retiré. Les documents déjà générés ne sont pas affectés.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
       />
     </Card>
   );

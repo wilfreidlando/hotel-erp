@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   InviteVendorStaffArgs,
   PaginatedResult,
@@ -52,7 +53,7 @@ export function useInviteVendorStaff() {
       qc.invalidateQueries({ queryKey: vendorTeamKeys.all });
       toast.success(`${member.name} ajouté à l'équipe (${member.vendor_role}).`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -74,7 +75,7 @@ export function useUpdateVendorRole() {
       qc.invalidateQueries({ queryKey: vendorTeamKeys.all });
       toast.success(`Rôle de ${member.name} mis à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -91,6 +92,6 @@ export function useRevokeVendorStaff() {
       qc.invalidateQueries({ queryKey: vendorTeamKeys.all });
       toast.success("Membre retiré de l'équipe plateforme.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

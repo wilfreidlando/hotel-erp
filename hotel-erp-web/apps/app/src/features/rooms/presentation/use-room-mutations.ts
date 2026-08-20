@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type { Room, RoomStatus } from "@hotel-erp/domain-types";
 
@@ -31,7 +32,7 @@ export function useChangeRoomStatus() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.detail(data.id) });
       toast.success(`Chambre ${data.number} mise à jour (${data.status_label ?? data.status}).`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -53,7 +54,7 @@ export function useBlockRoom() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success(`Chambre ${data.number} bloquée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -71,7 +72,7 @@ export function useUnblockRoom() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success(`Chambre ${data.number} débloquée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -90,6 +91,6 @@ export function useMarkHousekeepingDone() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.detail(data.id) });
       toast.success(`Chambre ${data.number} marquée propre.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

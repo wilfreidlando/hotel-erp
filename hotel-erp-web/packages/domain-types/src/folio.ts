@@ -20,7 +20,7 @@
 
 import type { ISODateString, UUID } from "./common";
 
-export type FolioStatus = "OPEN" | "CLOSED" | "SUSPENDED";
+export type FolioStatus = "OPEN" | "CLOSED" | "CANCELLED";
 
 /**
  * Sprint M3 — Multi-folios per reservation (DCD Vol.1 §Module 14).

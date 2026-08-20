@@ -13,6 +13,7 @@ import {
   PageSpinner,
   EmptyState,
   StatCard,
+  PageError,
 } from "@/presentation/primitives";
 import { useMaintenanceList } from "./use-maintenance-list";
 import {
@@ -23,6 +24,7 @@ import {
 } from "../domain/maintenance";
 import { OpenTicketDialog } from "./open-ticket-dialog";
 import { TicketDetailSheet } from "./ticket-detail-sheet";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   MaintenancePriority,
   MaintenanceTicket,
@@ -90,10 +92,7 @@ export function MaintenanceListPage() {
 
   if (error) {
     return (
-      <EmptyState
-        title="Erreur de chargement"
-        description={error.message}
-      />
+      <PageError kind="load" description={friendlyApiMessage(error.message)} />
     );
   }
 

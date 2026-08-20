@@ -7,21 +7,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  ArrowRight,
-  ArrowLeft,
-  BedDouble,
-  Check,
-  CheckCircle2,
-  Hotel as HotelIcon,
-  Loader2,
-  Mail,
-  Plus,
-  Sparkles,
-  Tag,
-  Users as UsersIcon,
-  Wrench,
-} from "lucide-react";
+import { ArrowRight, ArrowLeft, BedDouble, Check, CheckCircle2, Hotel as HotelIcon, Mail, Plus, Sparkles, Tag, Users as UsersIcon, Wrench } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import {
   Button,
@@ -32,6 +18,7 @@ import {
   PageHeader,
   Select,
   useToast,
+  Spinner
 } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useEstablishmentId } from "@hotel-erp/state";
@@ -371,7 +358,7 @@ function Step1Rooms({
                 isLoading={createRoom.isPending}
                 leftIcon={
                   createRoom.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Spinner size={14} className="shrink-0" />
                   ) : (
                     <BedDouble className="h-4 w-4" />
                   )
@@ -502,7 +489,7 @@ function Step2Rate({
               isLoading={createPlan.isPending}
               leftIcon={
                 createPlan.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Spinner size={14} className="shrink-0" />
                 ) : (
                   <Tag className="h-4 w-4" />
                 )
@@ -638,7 +625,7 @@ function Step3Team({
               isLoading={inviteUser.isPending}
               leftIcon={
                 inviteUser.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Spinner size={14} className="shrink-0" />
                 ) : (
                   <Mail className="h-4 w-4" />
                 )

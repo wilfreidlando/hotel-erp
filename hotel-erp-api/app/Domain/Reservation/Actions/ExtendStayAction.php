@@ -72,15 +72,19 @@ final class ExtendStayAction extends BaseAction
             // rate engine sees the new dates and recomputes the
             // nightly breakdown (including any seasonal uplift on the
             // extension nights).
-            $quote = $this->quote->execute(new QuoteRequestInput(
-                rate_plan_id: $reservation->rate_plan_id,
-                room_category_id: $reservation->room_category_id,
-                check_in_date: $reservation->check_in_date,
-                check_out_date: $newCheckout,
-                adults: $reservation->adults,
-                children: $reservation->children,
-            ));
-            $this->persistPricing->apply($reservation->fresh(), $quote);
+            // Chantier 5, Lot 7 — sans `rate_plan_id` (devis libre),
+            // rien à rechiffrer ; même logique que la création.
+            if ($reservation->rate_plan_id !== null) {
+                $quote = $this->quote->execute(new QuoteRequestInput(
+                    rate_plan_id: $reservation->rate_plan_id,
+                    room_category_id: $reservation->room_category_id,
+                    check_in_date: CarbonImmutable::instance($reservation->check_in_date),
+                    check_out_date: $newCheckout,
+                    adults: $reservation->adults,
+                    children: $reservation->children,
+                ));
+                $this->persistPricing->apply($reservation->fresh(), $quote);
+            }
 
             $fresh = $reservation->fresh('lines');
 

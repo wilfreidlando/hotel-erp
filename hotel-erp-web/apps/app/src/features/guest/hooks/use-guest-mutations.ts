@@ -14,6 +14,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   Guest,
   CreateGuestInput,
@@ -42,7 +43,7 @@ export function useCreateGuest() {
       qc.invalidateQueries({ queryKey: [...GUESTS_KEY] });
       toast.success("Client créé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -64,6 +65,6 @@ export function useUpdateGuest() {
       qc.invalidateQueries({ queryKey: [...GUESTS_KEY, "detail", id] });
       toast.success("Client mis à jour.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

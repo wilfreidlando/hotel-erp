@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   CreateGoodsReceiptInput,
@@ -57,7 +58,7 @@ export function useCreateSupplier() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.suppliers() });
       toast.success("Fournisseur créé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -91,7 +92,7 @@ export function useCreatePurchaseRequest() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.purchaseRequests() });
       toast.success("Demande d'achat créée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -109,7 +110,7 @@ export function useApprovePurchaseRequest() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.purchaseRequests() });
       toast.success("Demande approuvée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -128,7 +129,7 @@ export function useConvertPurchaseRequestToPo() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.purchaseOrders() });
       toast.success("Bon de commande créé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -162,7 +163,7 @@ export function useCreatePurchaseOrder() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.purchaseOrders() });
       toast.success("Bon de commande créé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -180,7 +181,7 @@ export function useApprovePurchaseOrder() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.purchaseOrders() });
       toast.success("BC approuvé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -198,7 +199,7 @@ export function useSendPurchaseOrder() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.purchaseOrders() });
       toast.success("BC envoyé au fournisseur.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -233,7 +234,7 @@ export function useCreateGoodsReceipt() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.purchaseOrders() });
       toast.success("Réception validée. Stock mis à jour.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -267,7 +268,7 @@ export function useCreateSupplierInvoice() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.supplierInvoices() });
       toast.success("Facture fournisseur créée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -287,7 +288,7 @@ export function useRunThreeWayMatch() {
     },
     onError: (err) => {
       // THREE_WAY_MATCH_FAILED => 409, message is human-readable
-      toast.error(err.message);
+      toast.error(friendlyApiMessage(err));
     },
   });
 }
@@ -306,7 +307,7 @@ export function useApproveSupplierInvoice() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.supplierInvoices() });
       toast.success("Facture approuvée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -324,7 +325,7 @@ export function usePaySupplierInvoice() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.supplierInvoices() });
       toast.success("Facture marquée payée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -375,7 +376,7 @@ export function useCreateSupplierMutation() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.suppliers() });
       toast.success("Fournisseur créé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -405,6 +406,6 @@ export function useUpdateSupplierMutation() {
       qc.invalidateQueries({ queryKey: queryKeys.purchasing.suppliers() });
       toast.success("Fournisseur mis à jour.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

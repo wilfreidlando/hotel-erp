@@ -50,23 +50,28 @@ final class ConfirmReservationAction extends BaseAction
 
             // Sprint B2 — re-quote and compare. If the new price
             // drifted beyond the tolerance, refuse the confirmation.
-            $currentQuote = $this->quote->execute(new QuoteRequestInput(
-                rate_plan_id: $reservation->rate_plan_id,
-                room_category_id: $reservation->room_category_id,
-                check_in_date: $reservation->check_in_date,
-                check_out_date: $reservation->check_out_date,
-                adults: $reservation->adults,
-                children: $reservation->children,
-            ));
-            $currentTotalCents = (int) round(((float) $currentQuote['grand_total']) * 100);
-            $storedTotalCents = (int) $reservation->total_amount;
-            $tolerance = (int) ($storedTotalCents * (self::DEFAULT_PRICE_DRIFT_TOLERANCE_PCT / 100));
-            if (abs($currentTotalCents - $storedTotalCents) > $tolerance) {
-                throw ReservationPriceDriftException::forReservation(
-                    $reservation->id,
-                    $storedTotalCents,
-                    $currentTotalCents,
-                );
+            // Chantier 5, Lot 7 — sans `rate_plan_id` (devis libre),
+            // il n'y a aucun prix de référence à faire dériver ; même
+            // logique que la création (`CreateReservationAction`).
+            if ($reservation->rate_plan_id !== null) {
+                $currentQuote = $this->quote->execute(new QuoteRequestInput(
+                    rate_plan_id: $reservation->rate_plan_id,
+                    room_category_id: $reservation->room_category_id,
+                    check_in_date: \Carbon\CarbonImmutable::instance($reservation->check_in_date),
+                    check_out_date: \Carbon\CarbonImmutable::instance($reservation->check_out_date),
+                    adults: $reservation->adults,
+                    children: $reservation->children,
+                ));
+                $currentTotalCents = (int) round(((float) $currentQuote['grand_total']) * 100);
+                $storedTotalCents = (int) $reservation->total_amount;
+                $tolerance = (int) ($storedTotalCents * (self::DEFAULT_PRICE_DRIFT_TOLERANCE_PCT / 100));
+                if (abs($currentTotalCents - $storedTotalCents) > $tolerance) {
+                    throw ReservationPriceDriftException::forReservation(
+                        $reservation->id,
+                        $storedTotalCents,
+                        $currentTotalCents,
+                    );
+                }
             }
 
             $reservation->update([

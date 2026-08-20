@@ -1,25 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  Users,
-  Mail,
-  UserPlus,
-  ShieldCheck,
-  Loader2,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  X,
-  AlertCircle,
-  KeyRound,
-  Lock,
-  Crown,
-  Briefcase,
-  LifeBuoy,
-  Banknote,
-  Wrench,
-} from "lucide-react";
+import { Users, Mail, UserPlus, ShieldCheck, CheckCircle2, Eye, EyeOff, X, AlertCircle, KeyRound, Lock, Crown, Briefcase, LifeBuoy, Banknote, Wrench } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -37,6 +19,8 @@ import {
   Input,
   Select,
   useToast,
+  Spinner,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
 import {
@@ -209,6 +193,7 @@ function TeamMemberRow({
   const update = useUpdateVendorRole();
   const revoke = useRevokeVendorStaff();
   const [editing, setEditing] = React.useState(false);
+  const [revoking, setRevoking] = React.useState(false);
   const [pendingRole, setPendingRole] =
     React.useState<VendorRoleValue>(member.vendor_role);
 
@@ -223,10 +208,7 @@ function TeamMemberRow({
     );
   };
 
-  const handleRevoke = () => {
-    if (!confirm(`Retirer ${member.name} de l'équipe plateforme ?`)) return;
-    revoke.mutate(member.id);
-  };
+  const handleRevoke = () => setRevoking(true);
 
   const roleIcon =
     member.vendor_role === "super_admin"
@@ -289,7 +271,7 @@ function TeamMemberRow({
               isLoading={update.isPending}
               leftIcon={
                 update.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Spinner size={14} className="shrink-0" />
                 ) : (
                   <CheckCircle2 className="h-3.5 w-3.5" />
                 )
@@ -345,6 +327,20 @@ function TeamMemberRow({
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={revoking}
+        title="Retirer ce membre de l'équipe ?"
+        description={`${member.name} perdra ses accès à la plateforme. Cette action ne supprime pas l'historique d'audit.`}
+        confirmLabel="Retirer"
+        variant="destructive"
+        loading={revoke.isPending}
+        onConfirm={() => {
+          revoke.mutate(member.id);
+          setRevoking(false);
+        }}
+        onClose={() => setRevoking(false)}
+      />
     </li>
   );
 }
@@ -558,7 +554,7 @@ function InviteStaffSheet({
             isLoading={invite.isPending}
             leftIcon={
               invite.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner size={14} className="shrink-0" />
               ) : (
                 <KeyRound className="h-4 w-4" />
               )

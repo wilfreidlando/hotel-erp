@@ -4,16 +4,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  Plus,
-  Pencil,
-  Archive,
-  Loader2,
-  Users as UsersIcon,
-  Building2,
-  Check,
-  X,
-} from "lucide-react";
+import { Plus, Pencil, Archive, Users as UsersIcon, Building2, Check, X } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import {
   PageHeader,
@@ -27,6 +18,8 @@ import {
   Field,
   Input,
   useToast,
+  Spinner,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import { useEstablishmentId } from "@hotel-erp/state";
 import {
@@ -50,8 +43,10 @@ import type { Department } from "@hotel-erp/domain-types";
 export default function DepartmentsPage() {
   const establishmentId = useEstablishmentId();
   const { data, isLoading, error } = useDepartmentList();
+  const del = useDeleteDepartment();
   const [editing, setEditing] = React.useState<Department | null>(null);
   const [openCreate, setOpenCreate] = React.useState(false);
+  const [archiving, setArchiving] = React.useState<Department | null>(null);
 
   if (!establishmentId) {
     return (
@@ -122,6 +117,7 @@ export default function DepartmentsPage() {
                     key={d.id}
                     department={d}
                     onEdit={() => setEditing(d)}
+                    onArchive={() => setArchiving(d)}
                   />
                 ))}
               </tbody>
@@ -145,6 +141,20 @@ export default function DepartmentsPage() {
           onClose={() => setEditing(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={!!archiving}
+        title="Archiver ce département ?"
+        description={`« ${archiving?.name ?? ""} » sera archivé. Les saisies futures ne pourront plus lui être rattachées. Les saisies existantes ne sont pas modifiées.`}
+        confirmLabel="Archiver"
+        variant="destructive"
+        loading={del?.isPending}
+        onConfirm={() => {
+          if (archiving) del.mutate(archiving.id);
+          setArchiving(null);
+        }}
+        onClose={() => setArchiving(null)}
+      />
     </div>
   );
 }
@@ -192,16 +202,12 @@ function Stat({
 function DepartmentRow({
   department: d,
   onEdit,
+  onArchive,
 }: {
   department: Department;
   onEdit: () => void;
+  onArchive: () => void;
 }) {
-  const del = useDeleteDepartment();
-  const handleArchive = () => {
-    if (confirm(`Archiver le département « ${d.name} » ?`)) {
-      del.mutate(d.id);
-    }
-  };
   return (
     <tr>
       <td className="px-6 py-3">
@@ -237,8 +243,7 @@ function DepartmentRow({
             variant="ghost"
             size="sm"
             leftIcon={<Archive className="h-3.5 w-3.5" />}
-            onClick={handleArchive}
-            isLoading={del.isPending}
+            onClick={onArchive}
           >
             Archiver
           </Button>
@@ -414,7 +419,7 @@ function DepartmentSheet({
             variant="gold"
             size="md"
             isLoading={pending}
-            leftIcon={pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            leftIcon={pending ? <Spinner size={14} className="shrink-0" /> : null}
           >
             {isEdit ? "Enregistrer" : "Créer le département"}
           </Button>

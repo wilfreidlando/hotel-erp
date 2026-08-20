@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   CityLedgerAccount,
@@ -67,7 +68,7 @@ export function useCreateInvoice() {
       qc.invalidateQueries({ queryKey: ["billing", "invoice", data.id] });
       toast.success(`Facture ${data.number} créée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -86,7 +87,7 @@ export function useIssueInvoice() {
       qc.invalidateQueries({ queryKey: ["billing", "invoice", data.id] });
       toast.success(`Facture ${data.number} émise.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -105,7 +106,7 @@ export function useCancelInvoice() {
       qc.invalidateQueries({ queryKey: ["billing", "invoice", data.id] });
       toast.success(`Facture ${data.number} annulée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -127,7 +128,7 @@ export function useCreateCreditNote() {
       qc.invalidateQueries({ queryKey: queryKeys.billing.invoices() });
       toast.success("Avoir émis.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -167,7 +168,7 @@ export function useCreatePayment() {
       }
       toast.success(`Paiement de ${data.amount} ${data.currency} enregistré.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -185,7 +186,7 @@ export function useRefundPayment() {
       qc.invalidateQueries({ queryKey: queryKeys.billing.payments() });
       toast.success("Remboursement effectué.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -219,7 +220,7 @@ export function useSendReminder() {
       qc.invalidateQueries({ queryKey: queryKeys.billing.receivables() });
       toast.success("Relance envoyée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -237,7 +238,7 @@ export function useWriteOff() {
       qc.invalidateQueries({ queryKey: queryKeys.billing.receivables() });
       toast.success("Créance passée en perte.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 

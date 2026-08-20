@@ -9,9 +9,11 @@ import {
   EmptyState,
   Badge,
   DataTable,
+  PageError,
 } from "@/presentation/primitives";
 import { usePlatformGroups } from "@/features/platform/use-platform";
 import { formatCurrency, formatDate } from "@/presentation/formatters";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 interface PlatformGroupRow {
   id: string;
@@ -57,10 +59,7 @@ export function PlatformGroupsPage() {
 
       {isLoading && <PageSpinner label="Chargement des groupes…" />}
       {error && (
-        <EmptyState
-          title="Erreur de chargement"
-          description={error.message}
-        />
+        <PageError kind="load" description={friendlyApiMessage(error.message)} />
       )}
       {!isLoading && !error && items.length === 0 && (
         <EmptyState

@@ -16,16 +16,11 @@
  */
 
 import * as React from "react";
+import { Image as ImageIcon, Star, Trash2, EyeOff, ChevronUp, ChevronDown } from "lucide-react";
 import {
-  Image as ImageIcon,
-  Star,
-  Trash2,
-  EyeOff,
-  ChevronUp,
-  ChevronDown,
-  Loader2,
-} from "lucide-react";
-import { Button } from "@/presentation/primitives";
+  Button,
+  Spinner
+} from "@/presentation/primitives";
 import { useHasPermission } from "@/application/rbac/usePermission";
 import {
   useDeleteMedia,
@@ -65,7 +60,7 @@ export function MediaGallery({
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 text-sm text-ink-500">
-        <Loader2 className="h-4 w-4 animate-spin" />
+        <Spinner size={14} className="shrink-0" />
         Chargement des médias…
       </div>
     );

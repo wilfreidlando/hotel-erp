@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   CloseMaintenanceTicketInput,
@@ -41,7 +42,7 @@ export function useOpenMaintenanceTicket() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success(`Ticket ouvert : ${ticket.title}`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -75,7 +76,7 @@ export function useCloseMaintenanceTicket() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success(`Ticket résolu : ${ticket.title}`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -101,7 +102,7 @@ export function useStartMaintenanceTicket() {
       qc.invalidateQueries({ queryKey: queryKeys.maintenance.all });
       toast.success("Prise en charge enregistrée (IN_PROGRESS).");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -131,7 +132,7 @@ export function useResolveMaintenanceTicket() {
       qc.invalidateQueries({ queryKey: queryKeys.maintenance.all });
       toast.success("Ticket résolu (RESOLVED).");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -160,6 +161,6 @@ export function useCancelMaintenanceTicket() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success(`Ticket annulé : ${ticket.title}`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

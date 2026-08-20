@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import { queryKeys } from "@hotel-erp/query";
 import type {
@@ -56,7 +57,7 @@ export function useCreatePosTable() {
       qc.invalidateQueries({ queryKey: queryKeys.pos.tables() });
       toast.success("Table créée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -90,7 +91,7 @@ export function useCreatePosItem() {
       qc.invalidateQueries({ queryKey: queryKeys.pos.items() });
       toast.success(`Article ${data.name} ajouté au catalogue.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -126,7 +127,7 @@ export function useOpenPosSale() {
       qc.invalidateQueries({ queryKey: queryKeys.pos.tables() });
       toast.success(`Vente ${data.number} ouverte.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -144,7 +145,7 @@ export function useAddPosLine() {
       qc.invalidateQueries({ queryKey: queryKeys.pos.sales() });
       toast.success("Article ajouté à la vente.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -162,7 +163,7 @@ export function useUpdatePosLine() {
       qc.invalidateQueries({ queryKey: queryKeys.pos.sales() });
       toast.success("Article modifié.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -180,7 +181,7 @@ export function useVoidPosLine() {
       qc.invalidateQueries({ queryKey: queryKeys.pos.sales() });
       toast.success("Article annulé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -199,7 +200,7 @@ export function useSendPosLineToKitchen() {
       qc.invalidateQueries({ queryKey: queryKeys.pos.kitchen });
       toast.success("Commande envoyée en cuisine.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -219,7 +220,7 @@ export function useMarkLineServed() {
     },
     onError: (err) => {
       const toast = useToast();
-      toast.error(err.message);
+      toast.error(friendlyApiMessage(err));
     },
   });
 }
@@ -239,7 +240,7 @@ export function useSettlePosSale() {
       qc.invalidateQueries({ queryKey: queryKeys.pos.tables() });
       toast.success(`Vente ${data.number} encaissée (${data.total} ${data.currency}).`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -259,7 +260,7 @@ export function useTransferPosSaleToFolio() {
       qc.invalidateQueries({ queryKey: queryKeys.billing.payments() });
       toast.success("Vente reportée sur le folio du client.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -310,6 +311,6 @@ export function useMarkTicketReady() {
       qc.invalidateQueries({ queryKey: queryKeys.pos.kitchen });
       toast.success("Ticket marqué prêt.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

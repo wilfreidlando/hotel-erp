@@ -29,7 +29,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useHasPermission } from "@/application/rbac/usePermission";
 
-import { BedDouble, AlertCircle, Lock, Sparkles, ArrowUpRight, Loader2 } from "lucide-react";
+import { BedDouble, Lock, Sparkles, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 
@@ -52,7 +52,9 @@ import {
   PageHeader,
   Select,
   Modal,
+  PageError,
 } from "@/presentation/primitives";
+import { friendlyApiMessage, useApiError } from "@/presentation/use-api-error";
 
 
 // ─── Color code (Vol.1 §Module 2 — M2-18) ──────────────────────────────
@@ -141,9 +143,9 @@ export function RoomRackPage() {
 
   if (error) {
     return (
-      <EmptyState
-        title="Erreur de chargement du rack"
-        description={(error).message}
+      <PageError
+        kind="load"
+        description={friendlyApiMessage(error, "le chargement du plan des chambres")}
       />
     );
   }
@@ -160,6 +162,7 @@ export function RoomRackPage() {
               variant="outline"
               size="sm"
               leftIcon={<BedDouble className="h-4 w-4" />}
+              asChild
             >
               <Link href="/rooms">Liste</Link>
             </Button>
@@ -167,6 +170,7 @@ export function RoomRackPage() {
               variant="outline"
               size="sm"
               leftIcon={<Sparkles className="h-4 w-4" />}
+              asChild
             >
               <Link href="/rooms/cleaning">Ménage</Link>
             </Button>
@@ -354,6 +358,7 @@ function RoomDetailDialog({
   const { session } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
+  const { showError } = useApiError();
   const changeCategory = useChangeRoomCategory();
   const [upgradeOpen, setUpgradeOpen] = React.useState(false);
   const [targetCategoryId, setTargetCategoryId] = React.useState<string>("");
@@ -428,6 +433,7 @@ function RoomDetailDialog({
               <Button
                 variant="outline"
                 size="sm"
+                isLoading={changeStatus.isPending}
                 onClick={() => {
                   changeStatus.mutate(
                     { id: room.room_id, status: "vacant_clean" },
@@ -436,15 +442,12 @@ function RoomDetailDialog({
                         toast.success("Chambre marquée propre.");
                         onClose();
                       },
-                      onError: (err: Error) => toast.error(err.message),
+                      onError: (err) => showError(err, "le changement de statut"),
                     },
                   );
                 }}
                 disabled={changeStatus.isPending}
               >
-                {changeStatus.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : null}
                 Marquer propre
               </Button>
             )}
@@ -474,9 +477,8 @@ function RoomDetailDialog({
             )}
             {!canChangeStatus && !canBlock && !canUpgrade && (
               <div className="col-span-2 rounded-md border border-ink-200 bg-canvas-subtle p-3 text-xs text-ink-600">
-                <AlertCircle className="mr-1 inline h-3.5 w-3.5" />
                 Vous n&apos;avez aucune action directe sur les chambres. Demandez à
-                votre administrateur si une permission vous manque.
+                votre responsable si une permission vous manque.
               </div>
             )}
           </div>
@@ -488,8 +490,7 @@ function RoomDetailDialog({
           <div className="space-y-4">
             <p className="text-sm text-ink-700">
               Chambre <strong>{room.number}</strong> ({room.category_name ?? "sans catégorie"}).
-              Le tarif convenu des réservations existantes n&apos;est pas modifié
-              (M3-11).
+              Le tarif convenu des réservations existantes n&apos;est pas modifié.
             </p>
             <Select
               value={targetCategoryId}
@@ -537,12 +538,12 @@ function RoomDetailDialog({
                         void qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
                         onClose();
                       },
-                      onError: (err: Error) => toast.error(err.message),
+                      onError: (err) => showError(err, "le changement de catégorie"),
                     },
                   );
                 }}
               >
-                {changeCategory.isPending ? "En cours…" : "Confirmer"}
+                Confirmer
               </Button>
             </div>
           </div>

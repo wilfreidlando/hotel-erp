@@ -16,4 +16,6 @@ export * from "./status-badge";
 export * from "./breadcrumbs";
 export * from "./skeleton";
 export * from "./confirm-dialog";
+export * from "./alert";
+export * from "./page-error";
 export * from "./types";

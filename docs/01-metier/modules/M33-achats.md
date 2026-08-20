@@ -89,6 +89,8 @@ C'est un module de **contrôle interne** avant d'être un module d'approvisionne
 | M33 → M41 | Notifications | Demande à approuver · litige · seuil bas |
 | M33 → M40 | BI | Dépenses par famille, par fournisseur, délais |
 
+**Bounded context** (`app/Domain/Purchasing/`, aucune écriture directe hors du module, intégrations par Actions ou événements) posé par [ADR-0028](../../decisions/0028-purchasing-bounded-context.md), même patron que M34 ([ADR-0027](../../decisions/0027-inventory-bounded-context.md)).
+
 ---
 
 ## Comportement hors-ligne

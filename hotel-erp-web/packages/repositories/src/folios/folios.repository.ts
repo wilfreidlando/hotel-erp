@@ -64,6 +64,6 @@ export function availableFolioStatusActions(status: FolioStatus): {
     postCharge: status === "OPEN",
     recordPayment: status === "OPEN",
     close: status === "OPEN",
-    reopen: status === "CLOSED" || status === "SUSPENDED",
+    reopen: status === "CLOSED" || status === "CANCELLED",
   };
 }

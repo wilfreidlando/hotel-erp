@@ -15,6 +15,7 @@ import {
   type UpdateUserArgs,
 } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   PaginatedResult,
   Session,
@@ -71,7 +72,7 @@ export function useCreateUser() {
       qc.invalidateQueries({ queryKey: ["identity", "users"] });
       toast.success(`Utilisateur ${u.name} créé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -90,7 +91,7 @@ export function useUpdateUser() {
       qc.invalidateQueries({ queryKey: ["identity", "users", "me"] });
       toast.success(`Profil mis à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -104,7 +105,7 @@ export function useChangeUserPassword() {
       return res.data;
     },
     onSuccess: () => toast.success("Mot de passe modifié."),
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -121,7 +122,7 @@ export function useDeleteUser() {
       qc.invalidateQueries({ queryKey: ["identity", "users"] });
       toast.success("Utilisateur supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -150,7 +151,7 @@ export function useRevokeSession() {
       qc.invalidateQueries({ queryKey: ["identity", "sessions"] });
       toast.success("Session révoquée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -168,7 +169,7 @@ export function useRevokeOtherSessions() {
       qc.invalidateQueries({ queryKey: ["identity", "sessions"] });
       toast.success(`${result.revoked} session(s) révoquée(s).`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 

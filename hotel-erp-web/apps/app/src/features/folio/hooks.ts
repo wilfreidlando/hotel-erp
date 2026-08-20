@@ -19,6 +19,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { mintIdempotencyKey } from "@hotel-erp/offline";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import { ApiError } from "@hotel-erp/api-client";
 import type {
@@ -93,7 +94,7 @@ export function usePostFolioCharge(folioId: UUID) {
       qc.invalidateQueries({ queryKey: queryKeys.billing.receivables() });
       toast.success(`Charge ${data.description ?? data.label} ajoutée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -125,7 +126,7 @@ export function useRecordFolioPayment(folioId: UUID) {
         `Paiement enregistré. Nouveau solde : ${(data.balance_cents / 100).toFixed(2)} ${input.currency}.`,
       );
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -147,7 +148,7 @@ export function useCloseFolio() {
       if (err.code === "FOLIO_NOT_BALANCED") {
         toast.error("Le folio n'est pas soldé. Encaissez les paiements restants d'abord.");
       } else {
-        toast.error(err.message);
+        toast.error(friendlyApiMessage(err));
       }
     },
   });

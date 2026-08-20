@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   CreateInventoryCountInput,
@@ -57,7 +58,7 @@ export function useCreateStockWarehouse() {
       qc.invalidateQueries({ queryKey: queryKeys.inventory.warehouses() });
       toast.success("Entrepôt créé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -115,7 +116,7 @@ export function useCreateStockItem() {
       qc.invalidateQueries({ queryKey: queryKeys.inventory.items() });
       toast.success(`Article ${data.name} ajouté au catalogue.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -138,7 +139,7 @@ export function useRecordStockMovement() {
       qc.invalidateQueries({ queryKey: queryKeys.inventory.items() });
       toast.success("Mouvement de stock enregistré.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -173,7 +174,7 @@ export function useCreateStockTransfer() {
       qc.invalidateQueries({ queryKey: queryKeys.inventory.items() });
       toast.success("Transfert effectué.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -207,7 +208,7 @@ export function useCreateInventoryCount() {
       qc.invalidateQueries({ queryKey: queryKeys.inventory.inventoryCounts() });
       toast.success("Session d'inventaire démarrée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -225,7 +226,7 @@ export function useSaveInventoryCountLines(countId: UUID) {
       qc.invalidateQueries({ queryKey: queryKeys.inventory.inventoryCounts() });
       toast.success("Lignes d'inventaire enregistrées.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -244,7 +245,7 @@ export function useValidateInventoryCount() {
       qc.invalidateQueries({ queryKey: queryKeys.inventory.items() });
       toast.success("Inventaire validé. Stock recalé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 

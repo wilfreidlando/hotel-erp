@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   CreatePlatformRoleInput,
   CreateSaasPlanInput,
@@ -152,7 +153,7 @@ export function useCreatePlatformPlan() {
       qc.invalidateQueries({ queryKey: platformKeys.plans() });
       toast.success(`Plan ${data.name} créé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -171,7 +172,7 @@ export function useUpdatePlatformPlan() {
       qc.invalidateQueries({ queryKey: platformKeys.plan(data.id) });
       toast.success(`Plan ${data.name} mis à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -188,7 +189,7 @@ export function useDeletePlatformPlan() {
       qc.invalidateQueries({ queryKey: platformKeys.plans() });
       toast.success("Plan supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -217,7 +218,7 @@ export function useSuspendSubscription() {
       qc.invalidateQueries({ queryKey: platformKeys.all });
       toast.success("Abonnement suspendu.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -235,7 +236,7 @@ export function useReactivateSubscription() {
       qc.invalidateQueries({ queryKey: platformKeys.all });
       toast.success("Abonnement réactivé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -270,7 +271,7 @@ export function useValidateEstablishment() {
       qc.invalidateQueries({ queryKey: platformKeys.tenants() });
       toast.success(`Établissement « ${data.name} » validé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -289,7 +290,7 @@ export function useRejectEstablishment() {
       qc.invalidateQueries({ queryKey: platformKeys.tenants() });
       toast.success(`Établissement « ${data.name} » refusé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -351,7 +352,7 @@ export function useCreatePlatformRole() {
       void qc.invalidateQueries({ queryKey: platformKeys.rbacRoles() });
       toast.success(`Rôle « ${data.name} » créé.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -369,7 +370,7 @@ export function useUpdatePlatformRolePermissions() {
       void qc.invalidateQueries({ queryKey: platformKeys.rbacRoles() });
       toast.success("Permissions mises à jour.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -386,7 +387,7 @@ export function useDeletePlatformRole() {
       void qc.invalidateQueries({ queryKey: platformKeys.rbacRoles() });
       toast.success("Rôle supprimé.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -433,7 +434,7 @@ export function usePlatformRbac() {
       void qc.invalidateQueries({ queryKey: platformKeys.rbacRoles() });
       toast.success("Rôle créé.");
     },
-    onError: (err: ApiError) => toast.error(err.message),
+    onError: (err: ApiError) => toast.error(friendlyApiMessage(err)),
   });
 
   const updatePerm = useUpdatePlatformRolePermissions();
@@ -523,7 +524,7 @@ export function useDownloadInvoicePdf() {
       window.open(url, "_blank", "noopener,noreferrer");
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -541,7 +542,7 @@ export function useChangeInvoiceStatus() {
       void qc.invalidateQueries({ queryKey: [...platformKeys.all, "billing", "invoices"] });
       toast.success("Statut de la facture mis à jour.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -559,7 +560,7 @@ export function useIssueInvoiceCreditNote() {
       void qc.invalidateQueries({ queryKey: [...platformKeys.all, "billing", "invoices"] });
       toast.success("Avoir émis — la facture est désormais annulée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -576,6 +577,6 @@ export function useGenerateInvoiceForSubscription() {
       void qc.invalidateQueries({ queryKey: [...platformKeys.all, "billing", "invoices"] });
       toast.success("Facture générée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }

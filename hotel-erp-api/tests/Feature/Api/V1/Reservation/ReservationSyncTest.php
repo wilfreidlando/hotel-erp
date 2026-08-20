@@ -10,6 +10,8 @@ use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Room\Models\Room;
 use App\Domain\RoomCategory\Models\RoomCategory;
+use App\Domain\Subscription\Models\Plan;
+use App\Domain\Subscription\Models\Subscription;
 use App\Support\Lamport\LamportClock;
 use Illuminate\Contracts\Redis\Connection as RedisConnection;
 use Illuminate\Database\ConnectionInterface;
@@ -70,6 +72,33 @@ final class ReservationSyncTest extends TestCase
             'active' => true,
             'joined_at' => now(),
         ]);
+
+        // `EnsureEstablishmentActive` exige un abonnement actif sur
+        // le groupe de l'établissement — même patron que
+        // `MaintenanceSyncTest`/`ReservationApiTest`.
+        $plan = Plan::create([
+            'code' => 'test-plan-' . substr((string) $this->establishment->id, 0, 8),
+            'name' => 'Plan de test',
+            'status' => Plan::STATUS_ACTIVE,
+            'billing_period' => Plan::PERIOD_MONTHLY,
+            'price' => 65_000,
+            'currency' => 'XAF',
+            'included_notifications_per_period' => 0,
+            'included_storage_bytes' => 0,
+            'included_users' => 10,
+            'included_establishments' => 10,
+            'overage_policy' => Plan::OVERAGE_BLOCK,
+            'overage_unit_price' => 0,
+            'features' => [],
+            'trial_days' => 0,
+        ]);
+        Subscription::withoutGroupScope()->create([
+            'plan_id' => $plan->id,
+            'group_id' => $this->establishment->group_id,
+            'status' => Subscription::STATUS_ACTIVE,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
     }
 
     protected function tearDown(): void
@@ -81,7 +110,12 @@ final class ReservationSyncTest extends TestCase
     #[Test]
     public function une_remontee_rejouee_avec_le_meme_id_ne_cree_pas_une_seconde_reservation(): void
     {
+        // Le client réel pair toujours `id` et `idempotency_key` sur
+        // une création hors-ligne (ADR-0050 §2.7) : c'est la clé qui
+        // porte l'idempotence, l'id seul ne suffit pas à distinguer
+        // un rejeu d'une modification ultérieure légitime au même id.
         $reservationId = (string) Str::uuid();
+        $idem = (string) Str::uuid();
         $payload = [
             'reservations' => [[
                 'id' => $reservationId,
@@ -92,6 +126,7 @@ final class ReservationSyncTest extends TestCase
                 'adults' => 1,
                 'created_offline' => true,
                 'lamport_seq' => 1,
+                'idempotency_key' => $idem,
             ]],
             'terminal_id' => 'TABLET-01',
         ];

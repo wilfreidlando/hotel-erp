@@ -20,7 +20,7 @@ import type { CleaningBoardEntry, RoomStatus } from "@hotel-erp/domain-types";
 import { queryKeys } from "@hotel-erp/query";
 import { cn } from "@hotel-erp/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, BedDouble, AlertCircle } from "lucide-react";
+import { CheckCircle2, BedDouble } from "lucide-react";
 import * as React from "react";
 
 import { useCleaningBoard } from "../hooks-rack";
@@ -42,7 +42,10 @@ import {
   EmptyState,
   PageHeader,
   useToast,
+  PageError,
+  Spinner,
 } from "@/presentation/primitives";
+import { friendlyApiMessage, useApiError } from "@/presentation/use-api-error";
 
 
 const STATUS_DOT: Record<RoomStatus, string> = {
@@ -70,9 +73,9 @@ export function CleaningBoardPage() {
   if (isLoading) return <PageSpinner label="Chargement du tableau de ménage…" />;
   if (error) {
     return (
-      <EmptyState
-        title="Erreur de chargement"
-        description={(error).message}
+      <PageError
+        kind="load"
+        description={friendlyApiMessage(error, "le chargement du tableau de ménage")}
       />
     );
   }
@@ -192,6 +195,7 @@ function CleaningRow({ room }: { room: CleaningBoardEntry }) {
   const { session } = useSessionContext();
   const qc = useQueryClient();
   const toast = useToast();
+  const { showError } = useApiError();
 
   const markDone = useMutation({
     mutationFn: async () => {
@@ -204,7 +208,7 @@ function CleaningRow({ room }: { room: CleaningBoardEntry }) {
       toast.success(`Chambre ${room.number} marquée propre.`);
       void qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => showError(err, "le marquage de la chambre"),
   });
 
   return (
@@ -216,7 +220,7 @@ function CleaningRow({ room }: { room: CleaningBoardEntry }) {
         )}
       />
       <div className="flex-1">
-        <div className="font-mono text-base font-semibold text-ink-900">
+        <div className="font-mono text-base font-semibold tabular-nums text-ink-900">
           {room.number}
           {room.floor !== null && (
             <span className="ml-2 text-xs text-ink-500">
@@ -242,22 +246,15 @@ function CleaningRow({ room }: { room: CleaningBoardEntry }) {
         <Button
           variant="primary"
           size="sm"
-          leftIcon={
-            markDone.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            )
-          }
+          leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+          isLoading={markDone.isPending}
           onClick={() => markDone.mutate()}
-          disabled={markDone.isPending}
         >
           Marquer fait
         </Button>
       ) : (
         <Badge variant="muted">
-          <AlertCircle className="mr-1 inline h-3 w-3" />
-          Permission ménage
+          Permission ménage requise
         </Badge>
       )}
     </li>

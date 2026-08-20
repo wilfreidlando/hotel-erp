@@ -20,6 +20,7 @@ import {
   Badge,
   DataTable,
   useToast,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import {
   useRatePlanList,
@@ -97,6 +98,7 @@ function RatePlansTab() {
   const { data, isLoading } = useRatePlanList({ establishment_id: establishmentId ?? undefined });
   const del = useDeleteRatePlan();
   const toast = useToast();
+  const [deleting, setDeleting] = React.useState<RatePlan | null>(null);
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Plan tarifaire supprimé.");
@@ -108,6 +110,7 @@ function RatePlansTab() {
   const items = data?.data ?? [];
 
   return (
+    <>
     <DataTable<RatePlan>
       rowKey={(p) => p.id}
       rows={items}
@@ -167,7 +170,7 @@ function RatePlansTab() {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (confirm(`Supprimer ${p.name} ?`)) del.mutate(p.id);
+                setDeleting(p);
               }}
               className="text-xs font-medium text-ruby-700 hover:text-ruby-800"
             >
@@ -185,6 +188,20 @@ function RatePlansTab() {
         />
       }
     />
+    <ConfirmDialog
+      open={!!deleting}
+      title="Supprimer ce plan tarifaire ?"
+      description={`« ${deleting?.name ?? ""} » sera retiré. Les réservations utilisant ce plan ne sont pas modifiées.`}
+      confirmLabel="Supprimer"
+      variant="destructive"
+      loading={del.isPending}
+      onConfirm={() => {
+        if (deleting) del.mutate(deleting.id);
+        setDeleting(null);
+      }}
+      onClose={() => setDeleting(null)}
+    />
+    </>
   );
 }
 
@@ -193,6 +210,7 @@ function RatePeriodsTab() {
   const { data, isLoading } = useRatePeriodList({ establishment_id: establishmentId ?? undefined });
   const del = useDeleteRatePeriod();
   const toast = useToast();
+  const [deleting, setDeleting] = React.useState<{ id: string; label: string } | null>(null);
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Période supprimée.");
@@ -243,7 +261,7 @@ function RatePeriodsTab() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => { if (confirm("Supprimer ?")) del.mutate(p.id); }}
+                    onClick={() => setDeleting({ id: p.id, label: p.name })}
                     className="mt-2 text-xs text-ruby-600 hover:text-ruby-700"
                   >
                     Supprimer
@@ -254,6 +272,19 @@ function RatePeriodsTab() {
           )}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer cette saison ?"
+        description={`« ${deleting?.label ?? ""} » sera retirée. Les tarifs restent calculables sur les autres périodes."}`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 }
@@ -263,6 +294,7 @@ function TaxesTab() {
   const { data, isLoading } = useTaxList({ establishment_id: establishmentId ?? undefined });
   const del = useDeleteTax();
   const toast = useToast();
+  const [deleting, setDeleting] = React.useState<{ id: string; label: string } | null>(null);
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Taxe supprimée.");
@@ -307,7 +339,7 @@ function TaxesTab() {
                   key: "actions", header: "", align: "right", cell: (t) => (
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); if (confirm("Supprimer ?")) del.mutate(t.id); }}
+                      onClick={(e) => { e.stopPropagation(); setDeleting({ id: t.id, label: t.name }); }}
                       className="text-xs text-ruby-600 hover:text-ruby-700"
                     >
                       Supprimer
@@ -319,6 +351,19 @@ function TaxesTab() {
           )}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer cette taxe ?"
+        description={`« ${deleting?.label ?? ""} » sera retirée. Les factures existantes ne sont pas recalculées.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 }
@@ -328,6 +373,7 @@ function PromoCodesTab() {
   const { data, isLoading } = usePromoCodeList({ establishment_id: establishmentId ?? undefined });
   const del = useDeletePromoCode();
   const toast = useToast();
+  const [deleting, setDeleting] = React.useState<{ id: string; label: string } | null>(null);
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Code promo supprimé.");
@@ -380,7 +426,7 @@ function PromoCodesTab() {
                   key: "actions", header: "", align: "right", cell: (p) => (
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); if (confirm(`Supprimer ${p.code} ?`)) del.mutate(p.id); }}
+                      onClick={(e) => { e.stopPropagation(); setDeleting({ id: p.id, label: p.code }); }}
                       className="text-xs text-ruby-600 hover:text-ruby-700"
                     >
                       Supprimer
@@ -392,6 +438,19 @@ function PromoCodesTab() {
           )}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer ce code promo ?"
+        description={`« ${deleting?.label ?? ""} » sera retiré. Les réservations déjà saisies ne sont pas affectées.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 }
@@ -401,9 +460,10 @@ function YieldRulesTab() {
   const { data, isLoading } = useYieldRuleList({ establishment_id: establishmentId ?? undefined });
   const del = useDeleteYieldRule();
   const toast = useToast();
+  const [deleting, setDeleting] = React.useState<{ id: string; label: string } | null>(null);
 
   React.useEffect(() => {
-    if (del.isSuccess) toast.success("Règle de yield supprimée.");
+    if (del.isSuccess) toast.success("Règle supprimée.");
     if (del.isError && del.error) toast.error(del.error.message);
   }, [del.isSuccess, del.isError, del.error, toast]);
 
@@ -442,11 +502,11 @@ function YieldRulesTab() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant={r.is_active ? "success" : "muted"}>
-                      {r.is_active ? "Active" : "Inactive"}
+                      {r.is_active ? "En vigueur" : "Inactive"}
                     </Badge>
                     <button
                       type="button"
-                      onClick={() => { if (confirm("Supprimer ?")) del.mutate(r.id); }}
+                      onClick={() => setDeleting({ id: r.id, label: r.name ?? "cette règle" })}
                       className="text-xs text-ruby-600"
                     >
                       ×
@@ -458,6 +518,19 @@ function YieldRulesTab() {
           )}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={!!deleting}
+        title="Supprimer cette règle ?"
+        description={`« ${deleting?.label ?? ""} » sera retirée. Les ajustements déjà calculés restent appliqués.`}
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={del.isPending}
+        onConfirm={() => {
+          if (deleting) del.mutate(deleting.id);
+          setDeleting(null);
+        }}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 }

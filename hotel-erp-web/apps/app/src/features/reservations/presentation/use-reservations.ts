@@ -5,6 +5,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { queryKeys } from "@hotel-erp/query";
 import type {
   AvailabilityQuery,
@@ -88,7 +89,7 @@ export function useCreateReservation() {
       qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
       toast.success(`Réservation ${data.reference} créée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -107,7 +108,7 @@ export function useUpdateReservation() {
       qc.invalidateQueries({ queryKey: queryKeys.reservations.detail(data.id) });
       toast.success(`Réservation ${data.reference} mise à jour.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -126,7 +127,7 @@ export function useConfirmReservation() {
       qc.invalidateQueries({ queryKey: queryKeys.reservations.detail(data.id) });
       toast.success(`Réservation ${data.reference} confirmée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -145,7 +146,7 @@ export function useCancelReservation() {
       qc.invalidateQueries({ queryKey: queryKeys.reservations.detail(data.id) });
       toast.success(`Réservation ${data.reference} annulée.`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
 
@@ -177,6 +178,6 @@ export function useTransferRoom() {
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
       toast.success("Réservation transférée.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 }
