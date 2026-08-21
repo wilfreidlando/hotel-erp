@@ -14,7 +14,7 @@ use App\Domain\Subscription\Models\Subscription;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Platform\SuspendPlatformSubscriptionRequest;
 use App\Http\Resources\Platform\PlatformGroupResource;
-use App\Http\Resources\Platform\PlatformTenantResource;
+use App\Http\Resources\Platform\PlatformEstablishmentDetailResource;
 use App\Http\Resources\Subscription\SubscriptionResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -84,23 +84,53 @@ final class PlatformController extends Controller
      */
     public function tenants(Request $request): JsonResponse
     {
-        // `subscription` porte un global scope groupe (BelongsToGroup) qui
-        // filtre par `app.current_group_id` — jamais posé sur une route
-        // plateforme cross-groupe. `withoutGroupScope()` explicite requis
-        // dans la contrainte d'eager-load, sinon chaque souscription
-        // remonte `null` silencieusement.
-        $query = Establishment::query()
+        // `subscription` (Group->subscription, HasOne) porte un global
+        // scope groupe (BelongsToGroup) qui filtre par
+        // `app.current_group_id` — jamais posé sur une route plateforme
+        // cross-groupe, donc une eager-load via la relation donnerait
+        // `null` silencieusement.
+        //
+        // Approche senior : on charge les establishments et leurs
+        // groups en une passe, puis on charge les subscriptions hors
+        // scope en une deuxième passe indexée par group_id, et on
+        // attache manuellement via setRelation. Le Resource ne change
+        // pas — il lit toujours `$est->group?->subscription`.
+        $tenants = Establishment::query()
             ->with([
-                'group' => fn ($q) => $q->with([
-                    'subscription' => fn ($q2) => $q2->withoutGroupScope()->with('plan'),
-                ]),
-            ]);
-
-        $tenants = $query
+                'group',
+                // Charge la relation `subscription` du group (HasOne sans
+                // scope groupe) en eager-load pour que le Resource puisse
+                // y accéder sans lazy-load. Group->subscription est
+                // patchée au niveau du modèle pour désactiver le global
+                // scope groupe — voir Group::subscription().
+                'group.subscription' => fn ($q) => $q->with('plan'),
+            ])
             ->orderBy('name')
             ->cursorPaginate(50);
 
-        return PlatformTenantResource::collection($tenants)->response();
+        $groupIds = $tenants->getCollection()
+            ->pluck('group_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $subscriptionsByGroupId = Subscription::withoutGroupScope()
+            ->with('plan')
+            ->whereIn('group_id', $groupIds)
+            ->get()
+            ->keyBy('group_id');
+
+        $tenants->getCollection()->each(function (Establishment $est) use ($subscriptionsByGroupId): void {
+            if ($est->group !== null) {
+                $sub = $subscriptionsByGroupId->get($est->group_id);
+                if ($sub !== null) {
+                    $est->group->setRelation('subscription', $sub);
+                }
+            }
+        });
+
+        return PlatformEstablishmentDetailResource::collection($tenants)->response();
     }
 
     /**

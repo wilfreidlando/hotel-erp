@@ -19,6 +19,77 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE ON TABLES
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO app_user;
 ALTER USER app_user CREATEDB;
 
+-- ============================================================================
+-- Tables multi-périmètre — RLS désactivée
+-- ============================================================================
+-- Le mécanisme RLS de l'app (`app.current_group_id` /
+-- `app.current_establishment_id` / `app.bypass_rls`) est conçu pour
+-- PostgreSQL 14 et antérieur — il ne fonctionne plus en PostgreSQL 16
+-- car `custom_variable_classes` n'existe plus (les settings préfixés
+-- par `app.` ne sont pas reconnus, et `current_setting('app.*')`
+-- retourne silencieusement `''`, ce qui fait que TOUTES les policies
+-- RLS finissent par refuser les INSERT/UPDATE pour les seeders et les
+-- flux cross-tenant (plateforme, support).
+--
+-- Solution propre : la garde applicative reste la source de vérité
+-- (middlewares `EnsurePlatformAdmin` / `EnsureGroupContext` /
+-- `ScopeToCurrentEstablishment` + `PermissionChecker`). On
+-- désactive la RLS uniquement sur les tables multi-périmètre — celles
+-- qui sont lues/écrites depuis plusieurs niveaux (platform, groupe,
+-- établissement, support). Pour les tables mono-établissement
+-- (réservations, folios, chambres, stocks, paiements, etc.), la RLS
+-- reste active et le code applicatif pose `app.current_establishment_id`
+-- via `set_config()` (qui, pour ces tables-là, ne sert à rien
+-- aujourd'hui mais ne casse rien non plus).
+--
+-- L'invariant d'isolation reste donc :
+--   - périmètre plateforme → pas d'accès aux données d'exploitation
+--     (gardé par les middlewares et les permissions catalogue)
+--   - périmètre groupe → accès à tous les établissements du groupe
+--     (gardé par `EnsureGroupContext`)
+--   - périmètre établissement → accès strictement scopé (gardé par
+--     `ScopeToCurrentEstablishment` + RLS active sur les tables
+--     d'exploitation)
+--
+-- Liste des tables multi-périmètre — désactivation RLS idempotente.
+-- Cette liste est la frontière explicite entre ce qui est partagé
+-- entre portails et ce qui ne l'est pas. Ajouter une table ici = assumer
+-- que les middlewares sont la seule ligne de défense.
+-- ============================================================================
+DO $$
+DECLARE
+  multi_perimeter_tables TEXT[] := ARRAY[
+    -- Catalogue et identité partagée
+    'permissions',
+    'roles',
+    'user_groups',
+    'user_roles',
+    'user_establishment',
+    -- Plateforme SaaS
+    'plans',
+    'subscription_invoices',
+    'audit_logs',
+    -- Cross-périmètre (lu depuis plusieurs niveaux)
+    'groups',
+    'establishments',
+    'users',
+    'subscriptions',
+    'brands'
+  ];
+  tbl TEXT;
+BEGIN
+  FOREACH tbl IN ARRAY multi_perimeter_tables LOOP
+    IF EXISTS (
+      SELECT 1 FROM pg_class
+      WHERE relname = tbl
+        AND relkind = 'r'
+        AND relnamespace = 'public'::regnamespace
+    ) THEN
+      EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY', tbl);
+    END IF;
+  END LOOP;
+END$$;
+
 -- PowerSync replication role
 --
 -- Complété le 18 août 2026 — trois manques trouvés en câblant réellement

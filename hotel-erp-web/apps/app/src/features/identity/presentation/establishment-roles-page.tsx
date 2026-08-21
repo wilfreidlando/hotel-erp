@@ -67,7 +67,7 @@ export function EstablishmentRolesPage() {
         isLoading={rbac.isLoading}
         error={rbac.error}
         onCreateRole={rbac.createRole}
-        onTogglePermission={rbac.togglePermission}
+        onReplaceRolePermissions={rbac.togglePermission}
         onDeleteRole={rbac.deleteRole}
       />
     </div>

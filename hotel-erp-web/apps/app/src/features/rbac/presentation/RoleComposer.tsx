@@ -1,7 +1,20 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Plus, Save, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Lock,
+  Plus,
+  Save,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   Badge,
   Button,
@@ -15,31 +28,24 @@ import { cn } from "@hotel-erp/utils";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 /**
- * Étape 1 fondation rôles (chantier 17, 17 août 2026) — composant
- * partagé pour la gestion des rôles et de leurs permissions.
+ * Rôles & permissions — vue matrice pour le super_admin (et tout
+ * rôle portant la permission plateforme de composition libre).
  *
- * Sans paramètre `scope` dans la signature (règle U15 — un composant
- * partagé ne connaît jamais le niveau qui l'utilise). Le **portail**
- * qui monte `<RoleComposer>` lui injecte les données scopées
- * (rôles, permissions, pivot) via les **props** ; le composant
- * `_render_` sans conditionner sur le scope.
+ * Modèle mental : on pense **rôle d'abord** (D-046).
  *
- * Trois usages :
+ *   1. Liste des rôles à gauche (sélectionnable).
+ *   2. Détail du rôle sélectionné à droite : titre, description,
+ *      suppression, et **matrice pleine** des permissions.
+ *   3. Chaque case de la matrice = une permission assignable.
+ *      Cocher = ajouter, décocher = retirer. Les permissions
+ *      sensibles (A7) demandent confirmation.
  *
- *   1. Plateforme — `/platform/roles` appelle :
- *      `const ds = usePlatformRoles();` puis passe
- *      `<RoleComposer roles={ds.roles} {...ds} />`.
+ * La sauvegarde est par lot (toutes les modifs pending sont accumulées
+ * puis envoyées en un PATCH `/platform/roles/{id}/permissions`).
  *
- *   2. Groupe — `/group/roles` appelle :
- *      `const ds = useGroupRoles();` puis passe
- *      `<RoleComposer roles={ds.roles} {...ds} />`.
- *
- *   3. Établissement — `/(backoffice)/identity/roles` appelle :
- *      `const ds = useEstablishmentRoles();` puis passe
- *      `<RoleComposer roles={ds.roles} {...ds} />`.
- *
- * Le composant ne sait pas qui l'appelle. Il sait juste dessiner
- * une matrice, créer, éditer, supprimer.
+ * Le composant ne porte pas le scope (règle U15) : c'est le portail
+ * qui l'appelle qui lui injecte ses données scopées (`usePlatformRbac`,
+ * `useGroupRbac`, `useEstablishmentRbac`).
  */
 
 export interface RolePermission {
@@ -66,35 +72,49 @@ export interface RoleComposerProps {
   permissions: RolePermission[];
   /** Pivot rôle → permission (les IDs sont des paires). */
   assigned: { role_id: string; permission_id: string }[];
-  /** Sets dérivés pour O(1) lookup — `id_role_has[roleId] = Set<permissionId>`. */
   isLoading: boolean;
   error: unknown;
-  /** Création d'un rôle custom — appelée à la soumission du sheet. */
-  onCreateRole: (input: { slug: string; name: string; description?: string | null }) => Promise<void>;
-  /** Édition de la composition : ajout / retrait d'une permission. */
-  onTogglePermission: (input: {
-    roleId: string;
-    permissionId: string;
-    currentlyAssigned: boolean;
+  onCreateRole: (input: {
+    slug: string;
+    name: string;
+    description?: string | null;
   }) => Promise<void>;
-  /** Suppression d'un rôle custom uniquement (les rôles `is_system` ne sont pas supprimables). */
-  onDeleteRole: (input: { roleId: string }) => Promise<void>;
-  /** Libellés FR optionnels (sinon, défauts). */
+  /**
+   * Édition de la composition. Pour respecter le modèle "rôle
+   * d'abord", on envoie **toutes les permissions voulues** en un
+   * seul appel : `add = [permission_ids cochées non assignées]`,
+   * `remove = [permission_ids assignées non cochées]`.
+   */
+  onReplaceRolePermissions: (input: {
+    roleId: string;
+    add: string[];
+    remove: string[];
+  }) => Promise<void>;
+  /** Suppression d'un rôle custom (jamais un rôle système). */
+  onDeleteRole?: (input: { roleId: string }) => Promise<void>;
+  /** Libellé « retour à la liste » (override). */
+  backLabel?: string;
+  /** Libellés FR. */
   labels?: Partial<{
     title: string;
     subtitle: string;
     addRole: string;
     systemRole: string;
     sensitivePermission: string;
+    noSelection: string;
+    selectRoleHint: string;
   }>;
 }
 
 const DEFAULT_LABELS = {
   title: "Rôles & permissions",
-  subtitle: "Composez les rôles de votre périmètre. Sélectionnez une permission pour l'ajouter ou la retirer.",
+  subtitle:
+    "Sélectionnez un rôle pour composer ses permissions. Toutes les modifications sont sauvegardées en lot.",
   addRole: "Nouveau rôle",
   systemRole: "Rôle système",
   sensitivePermission: "Sensible",
+  noSelection: "Aucun rôle sélectionné",
+  selectRoleHint: "Choisissez un rôle dans la liste de gauche pour voir et modifier ses permissions.",
 };
 
 export function RoleComposer({
@@ -104,17 +124,24 @@ export function RoleComposer({
   isLoading,
   error,
   onCreateRole,
-  onTogglePermission,
+  onReplaceRolePermissions,
   onDeleteRole,
+  backLabel,
   labels,
 }: RoleComposerProps) {
   const t = { ...DEFAULT_LABELS, ...labels };
   const toast = useToast();
 
+  const [selectedRoleId, setSelectedRoleId] = React.useState<string | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [newRole, setNewRole] = React.useState({ slug: "", name: "", description: "" });
+  const [search, setSearch] = React.useState("");
+  const [pending, setPending] = React.useState<Map<string, Set<string>>>(new Map());
+  const [pendingSensitive, setPendingSensitive] = React.useState<Set<string>>(new Set());
+  const [saving, setSaving] = React.useState(false);
 
-  const rolePermissionsMap = React.useMemo(() => {
+  // Map role_id -> Set<permission_id> pour O(1) lookup.
+  const assignedMap = React.useMemo(() => {
     const map = new Map<string, Set<string>>();
     for (const row of assigned) {
       if (!map.has(row.role_id)) map.set(row.role_id, new Set());
@@ -123,15 +150,18 @@ export function RoleComposer({
     return map;
   }, [assigned]);
 
-  const permissionBySlug = React.useMemo(() => {
-    const map = new Map<string, RolePermission>();
-    for (const p of permissions) map.set(p.slug, p);
-    return map;
-  }, [permissions]);
-
+  // Index permissions par groupe fonctionnel (la 1ère colonne du tableau).
   const byGroup = React.useMemo(() => {
+    const filtered = search.trim()
+      ? permissions.filter(
+          (p) =>
+            p.slug.toLowerCase().includes(search.toLowerCase()) ||
+            p.name.toLowerCase().includes(search.toLowerCase()) ||
+            (p.description ?? "").toLowerCase().includes(search.toLowerCase()),
+        )
+      : permissions;
     const groups = new Map<string, RolePermission[]>();
-    for (const p of permissions) {
+    for (const p of filtered) {
       if (!groups.has(p.group)) groups.set(p.group, []);
       groups.get(p.group)!.push(p);
     }
@@ -139,7 +169,86 @@ export function RoleComposer({
       list.sort((a, b) => a.slug.localeCompare(b.slug));
     }
     return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [permissions]);
+  }, [permissions, search]);
+
+  // Rôle sélectionné
+  const selectedRole = roles.find((r) => r.id === selectedRoleId) ?? null;
+
+  // Permissions actuellement assignées au rôle sélectionné (snapshot + pending).
+  const currentAssignedIds = React.useMemo(() => {
+    if (!selectedRole) return new Set<string>();
+    return new Set(assignedMap.get(selectedRole.id) ?? []);
+  }, [selectedRole, assignedMap]);
+
+  // Modifs pending : Map<permissionId, true/false>
+  const pendingForSelected = selectedRoleId
+    ? (pending.get(selectedRoleId) ?? new Map<string, boolean>())
+    : new Map<string, boolean>();
+
+  const effectiveAssigned = React.useMemo(() => {
+    const result = new Set(currentAssignedIds);
+    for (const [pid, checked] of pendingForSelected.entries()) {
+      if (checked) result.add(pid);
+      else result.delete(pid);
+    }
+    return result;
+  }, [currentAssignedIds, pendingForSelected]);
+
+  const dirty = selectedRoleId ? pendingForSelected.size > 0 : false;
+  const pendingAdd: string[] = [];
+  const pendingRemove: string[] = [];
+  if (dirty) {
+    for (const [pid, checked] of pendingForSelected.entries()) {
+      if (checked && !currentAssignedIds.has(pid)) pendingAdd.push(pid);
+      else if (!checked && currentAssignedIds.has(pid)) pendingRemove.push(pid);
+    }
+  }
+
+  const togglePermission = (permissionId: string, isSensitive: boolean) => {
+    if (!selectedRoleId) return;
+    if (isSensitive && !pendingForSelected.has(permissionId)) {
+      // Demande confirmation pour les permissions sensibles (A7).
+      const currentlyAssigned = currentAssignedIds.has(permissionId);
+      const wants = !currentlyAssigned; // toggle
+      const ok = window.confirm(
+        wants
+          ? "Cette permission est sensible (engagement argent / données personnelles / sécurité). Confirmer l'ajout ?"
+          : "Retirer cette permission sensible ? L'action prendra effet immédiatement.",
+      );
+      if (!ok) return;
+    }
+    setPending((prev) => {
+      const next = new Map(prev);
+      const rolePending = new Map(next.get(selectedRoleId) ?? new Map());
+      const current = currentAssignedIds.has(permissionId);
+      const nextValue = !current; // toggle from current state
+      rolePending.set(permissionId, nextValue);
+      next.set(selectedRoleId, rolePending);
+      return next;
+    });
+  };
+
+  const handleSave = async () => {
+    if (!selectedRoleId || !dirty) return;
+    setSaving(true);
+    try {
+      await onReplaceRolePermissions({
+        roleId: selectedRoleId,
+        add: pendingAdd,
+        remove: pendingRemove,
+      });
+      setPending((prev) => {
+        const next = new Map(prev);
+        next.delete(selectedRoleId);
+        return next;
+      });
+      toast.success("Permissions mises à jour.");
+    } catch (e) {
+      toast.error(friendlyApiMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleCreate = async () => {
     if (!newRole.slug || !newRole.name) {
@@ -157,6 +266,21 @@ export function RoleComposer({
       toast.success("Rôle créé.");
     } catch (e) {
       toast.error(friendlyApiMessage(e, "la création du rôle"));
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!selectedRoleId || !onDeleteRole) return;
+    const ok = window.confirm(
+      `Supprimer le rôle « ${selectedRole?.name} » ? Cette action est irréversible.`,
+    );
+    if (!ok) return;
+    try {
+      await onDeleteRole({ roleId: selectedRoleId });
+      setSelectedRoleId(null);
+      toast.success("Rôle supprimé.");
+    } catch (e) {
+      toast.error(friendlyApiMessage(e));
     }
   };
 
@@ -184,121 +308,252 @@ export function RoleComposer({
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <CardTitle>{t.title}</CardTitle>
-              <p className="mt-1 text-sm text-ink-500">{t.subtitle}</p>
-            </div>
-            <Button
-              variant="gold"
-              size="sm"
-              leftIcon={<Plus className="h-4 w-4" />}
-              onClick={() => setCreateOpen(true)}
-              data-testid="role-create-button"
-            >
-              {t.addRole}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {/* Tableau des rôles existants */}
-          <div className="overflow-hidden rounded-md border border-ink-200">
-            <table className="w-full">
-              <thead className="bg-canvas-subtle">
-                <tr>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-ink-500">
-                    Rôle
-                  </th>
-                  <th className="px-4 py-2 text-right text-xs font-medium uppercase tracking-wider text-ink-500">
-                    Permissions
-                  </th>
-                  <th className="px-4 py-2 text-right text-xs font-medium uppercase tracking-wider text-ink-500">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink-100">
-                {roles.map((role) => {
-                  const set = rolePermissionsMap.get(role.id) ?? new Set<string>();
-                  return (
-                    <tr key={role.id} data-testid={`role-row-${role.slug}`}>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-ink-900">
-                            {role.name}
-                          </span>
-                          {role.is_system ? (
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <CardTitle>{t.title}</CardTitle>
+          <p className="mt-1 text-sm text-ink-500">{t.subtitle}</p>
+        </div>
+        <Button
+          variant="gold"
+          size="sm"
+          leftIcon={<Plus className="h-4 w-4" />}
+          onClick={() => setCreateOpen(true)}
+          data-testid="role-create-button"
+        >
+          {t.addRole}
+        </Button>
+      </div>
+
+      {/* ─── Layout 2 colonnes : liste rôles (gauche) · détail (droite) ─── */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+        {/* Liste des rôles */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Rôles ({roles.length})</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y divide-ink-100">
+              {roles.map((r) => {
+                const count = assignedMap.get(r.id)?.size ?? 0;
+                const isDirty = pending.get(r.id)?.size ?? 0 > 0;
+                return (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRoleId(r.id)}
+                      data-testid={`role-row-${r.slug}`}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-canvas-subtle/60",
+                        selectedRoleId === r.id && "bg-gold-50/40",
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-2 text-sm font-medium text-ink-900">
+                          {r.name}
+                          {r.is_system && (
                             <Badge variant="muted" data-testid="role-system-badge">
                               {t.systemRole}
                             </Badge>
-                          ) : null}
-                        </div>
-                        {role.description ? (
-                          <p className="mt-0.5 text-xs text-ink-500">
-                            {role.description}
-                          </p>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs text-ink-700 tabular-nums">
-                        {set.size}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {role.is_system ? null : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onDeleteRole({ roleId: role.id })}
-                            data-testid={`role-delete-${role.slug}`}
-                            aria-label={`Supprimer le rôle ${role.name}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          )}
+                        </p>
+                        <p className="font-mono text-[10px] text-ink-400">
+                          {r.slug} · {count} perm.
+                        </p>
+                      </div>
+                      {isDirty && (
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full bg-gold-500"
+                          title="Modifications non sauvegardées"
+                        />
+                      )}
+                      <ArrowRight className="h-4 w-4 shrink-0 text-ink-400" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
 
-          {/* Matrice rôle × permission */}
-          <div className="space-y-6">
-            <h3 className="text-section-title text-ink-900">Matrice des permissions</h3>
-            {byGroup.map(([group, perms]) => (
-              <div key={group} className="space-y-2">
-                <header className="flex items-center gap-2">
-                  <h4 className="text-label font-medium uppercase tracking-wider text-ink-500">
-                    {group}
-                  </h4>
-                  <span className="font-mono text-xs text-ink-400 tabular-nums">
-                    {perms.length}
-                  </span>
-                </header>
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
-                  {perms.map((perm) => (
-                    <PermissionChip
-                      key={perm.slug}
-                      permission={perm}
-                      byRole={(roleId) =>
-                        (rolePermissionsMap.get(roleId) ?? new Set<string>())
-                          .has(perm.id)
-                      }
-                      roles={roles}
-                      onTogglePermission={onTogglePermission}
-                      sensitiveLabel={t.sensitivePermission}
-                    />
-                  ))}
+        {/* Détail du rôle sélectionné */}
+        {selectedRole ? (
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <CardTitle>{selectedRole.name}</CardTitle>
+                    {selectedRole.is_system && <Badge variant="muted">{t.systemRole}</Badge>}
+                  </div>
+                  <p className="mt-1 font-mono text-xs text-ink-500">{selectedRole.slug}</p>
+                  {selectedRole.description && (
+                    <p className="mt-2 text-sm text-ink-700">{selectedRole.description}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {!selectedRole.is_system && onDeleteRole && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<Trash2 className="h-4 w-4" />}
+                      onClick={handleDelete}
+                      data-testid={`role-delete-${selectedRole.slug}`}
+                      aria-label={`Supprimer le rôle ${selectedRole.name}`}
+                    >
+                      Supprimer
+                    </Button>
+                  )}
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    leftIcon={<Save className="h-4 w-4" />}
+                    onClick={handleSave}
+                    disabled={!dirty || saving}
+                    isLoading={saving}
+                    data-testid="role-save-button"
+                  >
+                    {dirty ? `Enregistrer (${pendingAdd.length + pendingRemove.length})` : "Enregistrer"}
+                  </Button>
                 </div>
               </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Recherche dans la matrice */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Rechercher une permission…"
+                  className="h-9 w-full rounded-md border border-ink-200 bg-canvas pl-9 pr-3 text-sm focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/20"
+                />
+              </div>
 
-      {createOpen ? (
+              {/* Matrice de permissions groupées */}
+              {byGroup.length === 0 ? (
+                <p className="py-4 text-sm italic text-ink-400">
+                  Aucune permission ne correspond à votre recherche.
+                </p>
+              ) : (
+                <div className="space-y-5">
+                  {byGroup.map(([groupName, perms]) => (
+                    <div key={groupName} className="space-y-2">
+                      <header className="flex items-center gap-2">
+                        <h4 className="text-label font-medium uppercase tracking-wider text-ink-500">
+                          {groupName}
+                        </h4>
+                        <span className="font-mono text-xs text-ink-400">
+                          {perms.length}
+                        </span>
+                      </header>
+                      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+                        {perms.map((perm) => {
+                          const checked = effectiveAssigned.has(perm.id);
+                          const isPending = pendingForSelected.has(perm.id);
+                          const wasAssigned = currentAssignedIds.has(perm.id);
+                          return (
+                            <label
+                              key={perm.id}
+                              className={cn(
+                                "flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors",
+                                checked
+                                  ? "border-gold-300 bg-gold-50/30"
+                                  : "border-ink-200 bg-canvas hover:bg-canvas-subtle/40",
+                                isPending && "ring-2 ring-gold-500/30",
+                              )}
+                              data-testid={`permission-${perm.slug}`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => togglePermission(perm.id, perm.is_sensitive)}
+                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-300 text-gold-600 focus:ring-gold-500"
+                                data-testid={`permission-${perm.slug}-checkbox`}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-medium text-ink-900">
+                                    {perm.name}
+                                  </span>
+                                  {perm.is_sensitive && (
+                                    <Badge variant="warning" data-testid="permission-sensitive-badge">
+                                      <ShieldAlert className="mr-1 h-3 w-3" />
+                                      {t.sensitivePermission}
+                                    </Badge>
+                                  )}
+                                  {isPending && checked !== wasAssigned && (
+                                    <Badge variant="info">
+                                      {checked ? "+ ajouter" : "− retirer"}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="mt-1 font-mono text-[10px] text-ink-500">
+                                  {perm.slug}
+                                </p>
+                                {perm.description && (
+                                  <p className="mt-1 text-xs leading-relaxed text-ink-600">
+                                    {perm.description}
+                                  </p>
+                                )}
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Footer sticky : état de la modif */}
+              {dirty && (
+                <div className="sticky bottom-0 -mx-6 -mb-6 mt-6 flex items-center justify-between gap-3 border-t border-ink-200 bg-canvas-subtle/40 px-6 py-3">
+                  <p className="text-xs text-ink-500">
+                    {pendingAdd.length} ajout · {pendingRemove.length} retrait
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setPending((prev) => {
+                          const next = new Map(prev);
+                          next.delete(selectedRoleId!);
+                          return next;
+                        });
+                      }}
+                    >
+                      Annuler
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<Save className="h-4 w-4" />}
+                      onClick={handleSave}
+                      disabled={saving}
+                      isLoading={saving}
+                      data-testid="role-save-button-footer"
+                    >
+                      Enregistrer
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <ShieldCheck className="h-10 w-10 text-ink-300" />
+              <p className="text-sm text-ink-500">{t.selectRoleHint}</p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Sheet de création de rôle */}
+      {createOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/40 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-lg border border-ink-200 bg-paper-raised shadow-lg">
             <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3">
@@ -358,86 +613,7 @@ export function RoleComposer({
             </div>
           </div>
         </div>
-      ) : null}
-    </div>
-  );
-}
-
-function PermissionChip({
-  permission,
-  byRole,
-  roles,
-  onTogglePermission,
-  sensitiveLabel,
-}: {
-  permission: RolePermission;
-  byRole: (roleId: string) => boolean;
-  roles: RoleSummary[];
-  onTogglePermission: (input: {
-    roleId: string;
-    permissionId: string;
-    currentlyAssigned: boolean;
-  }) => void;
-  /** Libellé localisé « sensible » — reçu du parent. */
-  sensitiveLabel: string;
-}) {
-  const [open, setOpen] = React.useState(false);
-  return (
-    <div
-      className={cn(
-        "rounded-md border border-ink-200 bg-paper-raised p-3",
-        permission.is_sensitive && "border-amber-200 bg-amber-50/30",
       )}
-      data-testid={`permission-${permission.slug}`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-ink-900">{permission.name}</span>
-            {permission.is_sensitive ? (
-              <Badge variant="warning">{sensitiveLabel}</Badge>
-            ) : null}
-          </div>
-          <p className="mt-1 text-xs text-ink-500">{permission.description}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          className="text-xs font-medium text-gold-600 hover:text-gold-700"
-          aria-expanded={open}
-        >
-          {open ? "Fermer" : "Assigner"}
-        </button>
-      </div>
-      {open ? (
-        <div className="mt-3 space-y-1 border-t border-ink-100 pt-2">
-          {roles.map((role) => {
-            const assigned = byRole(role.id);
-            return (
-              <label
-                key={role.id}
-                className="flex items-center justify-between gap-2 text-xs"
-              >
-                <span className="font-medium text-ink-700">{role.name}</span>
-                <input
-                  type="checkbox"
-                  checked={assigned}
-                  onChange={() =>
-                    onTogglePermission({
-                      roleId: role.id,
-                      permissionId: permission.id,
-                      currentlyAssigned: assigned,
-                    })
-                  }
-                  className="h-4 w-4 rounded border-ink-300 text-gold-600 focus:ring-gold-500"
-                  data-testid={`permission-${permission.slug}-role-${role.slug}`}
-                />
-              </label>
-            );
-          })}
-        </div>
-      ) : null}
     </div>
   );
 }
-

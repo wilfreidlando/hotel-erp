@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\Platform\PlatformRoleController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSubscriptionInvoiceController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSupportController;
 use App\Http\Controllers\Api\V1\Platform\PlatformTeamController;
+use App\Http\Controllers\Api\V1\Platform\PlatformEstablishmentDetailController;
 use App\Http\Controllers\Api\V1\Subscription\PlanController;
 use Illuminate\Support\Facades\Route;
 
@@ -164,12 +165,20 @@ Route::middleware(['auth:sanctum', 'platform.admin'])
     });
 
 // =====================================================================
-// Tenants (établissements) — vue plateforme (cross-tenant, lecture seule)
+// Établissements (vue plateforme, cross-tenant, lecture seule)
 // =====================================================================
+// On garde le préfixe `tenants` pour rester cohérent avec la
+// terminologie SaaS éditeur (un "tenant" du SaaS est un
+// établissement client — cf. `docs/02-architecture/multi-tenant.md`),
+// mais côté code on utilise systématiquement "establishment" pour
+// rester aligné sur la nomenclature du domaine.
 Route::middleware(['auth:sanctum', 'platform.admin'])
     ->prefix('platform/tenants')
     ->group(function (): void {
         Route::get('/', [PlatformController::class, 'tenants']);
+        // Fiche détaillée d'un établissement — utilisée par
+        // `/platform/tenants/[id]` côté front.
+        Route::get('{id}', [PlatformEstablishmentDetailController::class, 'show']);
     });
 
 // =====================================================================

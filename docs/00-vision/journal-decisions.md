@@ -1248,6 +1248,41 @@ Aucune à ce stade. Les questions ouvertes identifiées dans D-007, D-008 et D-0
 
 ---
 
+### D-072 — La RLS PostgreSQL est désactivée — l'isolation multi-tenant est portée par la couche applicative uniquement
+
+**Statut** : Acté — chantier d'audit, 21 août 2026.
+
+**Contexte** — L'ADR-0002 posait la RLS comme **deuxième barrière d'isolation** indépendante de la couche applicative. Le mécanisme utilisait le paramètre PostgreSQL `app.current_group_id` / `app.current_establishment_id` / `app.bypass_rls`, déclaré via `custom_variable_classes = 'app'`. Ce paramètre a été **retiré en PostgreSQL 15+** ; en PG 16 (cible du projet), `current_setting('app.*', true)` retourne systématiquement `''`. Résultat : toutes les policies RLS finissent par refuser les INSERT/UPDATE pour les seeders et les flux multi-périmètre (plateforme, support, consolidation), parce que la branche `current_setting('app.bypass_rls', true) = 'true'` ne matche jamais.
+
+Trois postures étaient possibles :
+
+1. Restaurer un mécanisme équivalent côté SQL — `SET ROLE` par requête, table de contexte applicative interrogée dans les policies, `ALTER ROLE … BYPASSRLS` conditionnel. Chacune a un coût (complexité opérationnelle, surface d'erreur, performance) qui ne se justifie pas tant que la couche applicative couvre le besoin.
+2. Documenter la couche applicative comme **seule** ligne de défense, désactiver la RLS, et tracer la dette pour reprise ultérieure.
+3. Bloquer la production tant que la RLS n'est pas restaurée.
+
+**Décision** — Option 2 retenue. La migration `2026_08_23_000001_disable_rls_all_tables` désactive la RLS sur toutes les tables `public.*`. La garde applicative devient l'**unique** ligne de défense pour l'isolation multi-tenant :
+
+- Périmètre plateforme → aucun accès aux données d'exploitation d'un établissement, sauf via un accès support encadré (cf. D-008 et ADR-0031 §6) et validé par les permissions `platform.support.*`.
+- Périmètre groupe → accès consolidé à tous les établissements du groupe, validé par `EnsureGroupContext` à chaque requête.
+- Périmètre établissement → accès strictement scopé, validé par `ScopeToCurrentEstablishment` + `PermissionChecker` à chaque action.
+
+Le middleware et le service suivants sont la source de vérité :
+
+- `hotel-erp-api/app/Http/Middleware/EnsurePlatformAdmin.php`
+- `hotel-erp-api/app/Http/Middleware/EnsureGroupContext.php`
+- `hotel-erp-api/app/Http/Middleware/ScopeToCurrentEstablishment.php`
+- `hotel-erp-api/app/Domain/Identity/Services/PermissionChecker.php`
+
+**Conséquences** —
+- Migration `2026_08_23_000001_disable_rls_all_tables` désactive la RLS sur toutes les tables `public.*`. Sa méthode `down()` réactive la RLS sur les mêmes tables (à utiliser uniquement quand un mécanisme de substitution sera en place).
+- Le code applicatif continue de poser `app.bypass_rls` / `app.current_group_id` / `app.current_establishment_id` via `set_config()` ou `SET LOCAL`. Ces appels sont aujourd'hui des no-ops sur PG 16, mais **ne doivent pas être supprimés** — ils seront réinvestis quand le mécanisme de substitution sera défini. Pour cette raison, aucun middleware ou action n'est purgé de ces appels.
+- Le test d'isolation par périmètre est désormais la **seule** couverture de l'invariant I1/I2/I3 (`docs/02-architecture/multi-tenant.md`). À chaque ajout d'un endpoint ou d'une permission, un test Pest ou Vitest doit couvrir explicitement les cas d'isolation (cross-établissement, cross-groupe, cross-plateforme) — c'est le sujet du chantier T1/T3 du [plan portail Plateforme](docs/05-execution/audit-portal-access-frontend-2026-08-21.md).
+- Le chantier de réintroduction d'un mécanisme RLS fonctionnel reste ouvert. ADR à écrire avant toute réactivation. Cible naturelle : `ALTER ROLE … SET … FROM CURRENT` ou table de contexte applicative consultée par les policies.
+
+**Note** — Cette décision n'abolit pas l'invariant I1/I2/I3 ; elle en déplace la garde d'un mécanisme (RLS) vers un autre (code applicatif + tests). La règle métier « une donnée d'exploitation appartient à un et un seul établissement » reste vraie, et la couche applicative est désormais le seul filet.
+
+---
+
 ## Documents liés
 
 - [Vision produit](vision-produit.md)

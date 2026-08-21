@@ -8,6 +8,7 @@ use App\Domain\Identity\Models\User;
 use App\Domain\Subscription\Models\Subscription;
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Tenancy\BelongsToTenant;
+use App\Support\Tenancy\GroupScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -58,10 +59,18 @@ class Group extends Model
     /**
      * SA-É1 (D-007, SA-2) — une souscription par groupe (contrainte
      * unique sur `subscriptions.group_id`), jamais par établissement.
+     *
+     * Subscription porte un global scope `group_id = current_group_id`
+     * (cf. `BelongsToGroup`). En contexte plateforme (cross-group),
+     * `current_group_id` est null — il faut désactiver le scope pour
+     * que la relation résolve correctement quel que soit le contexte.
+     * Côté groupe, le scope est OK et filtre correctement, mais le
+     * désactiver ne change rien puisqu'on cherche par `group_id` du
+     * parent.
      */
     public function subscription(): HasOne
     {
-        return $this->hasOne(Subscription::class);
+        return $this->hasOne(Subscription::class)->withoutGlobalScope(GroupScope::class);
     }
 
     public function users(): HasMany

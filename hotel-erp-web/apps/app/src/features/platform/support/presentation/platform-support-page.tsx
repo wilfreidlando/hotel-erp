@@ -231,12 +231,10 @@ function FilterChip({
 }
 
 function TicketRow({ ticket }: { ticket: SupportTicket }) {
-  const [open, setOpen] = React.useState(false);
   return (
     <li>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
+      <Link
+        href={`/platform/support/tickets/${ticket.id}`}
         className="flex w-full items-center gap-4 p-5 text-left transition-colors hover:bg-canvas-subtle/40"
       >
         <div className="flex-1 min-w-0">
@@ -262,18 +260,8 @@ function TicketRow({ ticket }: { ticket: SupportTicket }) {
               : "Pas encore de message"}
           </p>
         </div>
-        <ArrowRight
-          className={cn(
-            "h-4 w-4 shrink-0 text-ink-400 transition-transform",
-            open && "rotate-90",
-          )}
-        />
-      </button>
-      {open && (
-        <div className="border-t border-ink-100 bg-canvas-subtle/20 px-5 py-4">
-          <TicketConversation ticketId={ticket.id} />
-        </div>
-      )}
+        <ArrowRight className="h-4 w-4 shrink-0 text-ink-400" />
+      </Link>
     </li>
   );
 }

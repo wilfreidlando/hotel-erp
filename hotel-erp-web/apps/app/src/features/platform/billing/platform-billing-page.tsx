@@ -105,13 +105,12 @@ export function PlatformBillingPage() {
                 key: "number",
                 header: "Facture",
                 cell: (inv) => (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(inv.id)}
+                  <Link
+                    href={`/platform/billing/invoices/${inv.id}`}
                     className="font-mono text-sm text-gold-700 hover:underline"
                   >
                     {inv.number}
-                  </button>
+                  </Link>
                 ),
               },
               {

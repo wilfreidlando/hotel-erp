@@ -25,10 +25,18 @@ enum AccountType: string
     /**
      * PCG class prefix → type mapping. Used by the seeder to
      * classify the standard French chart of accounts by code.
+     *
+     * Accepte `int|string` : PHP convertit automatiquement les clés
+     * d'array numérique en entier (`'101000'` → `101000`) lors d'un
+     * `foreach`, donc le seeder passe un int alors que la signature
+     * déclarait string. Plutôt que d'imposer un cast manuel à
+     * l'appelant, on accepte les deux — c'est une fonction utilitaire
+     * interne, pas une API publique.
      */
-    public static function fromPcgPrefix(string $code): self
+    public static function fromPcgPrefix(int|string $code): self
     {
-        $prefix = (int) substr(ltrim($code), 0, 1);
+        $first = (string) $code;
+        $prefix = (int) substr(ltrim($first), 0, 1);
         return match (true) {
             $prefix === 1 => self::LIABILITY,  // includes equity at class 1x
             $prefix === 2 => self::ASSET,

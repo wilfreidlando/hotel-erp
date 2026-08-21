@@ -92,14 +92,17 @@ export default function PlatformTenantsPage() {
                 key: "name",
                 header: "Nom",
                 cell: (t) => (
-                  <div>
+                  <Link
+                    href={`/platform/tenants/${t.id}`}
+                    className="block hover:opacity-80"
+                  >
                     <p className="font-medium text-ink-900">{t.name}</p>
                     {t.legal_name && (
                       <p className="mt-0.5 text-xs text-ink-500">
                         {t.legal_name}
                       </p>
                     )}
-                  </div>
+                  </Link>
                 ),
               },
               {

@@ -57,7 +57,7 @@ export function PlatformRolesPage() {
         isLoading={rbac.isLoading}
         error={rbac.error}
         onCreateRole={rbac.createRole}
-        onTogglePermission={rbac.togglePermission}
+        onReplaceRolePermissions={rbac.replaceRolePermissions}
         onDeleteRole={rbac.deleteRole}
       />
     </div>

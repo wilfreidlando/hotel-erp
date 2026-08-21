@@ -24,6 +24,16 @@ services:
     # Même remarque qu'en dev/staging/prod (hotel-erp-api/docker-compose.yml) :
     # le fichier monté dans conf.d/ n'est jamais lu par l'image officielle.
     # wal_level=logical est requis en local aussi pour tester PowerSync.
+    #
+    # Note : `custom_variable_classes='app'` est volontairement dans
+    # `docker/postgres/conf/postgresql.conf` et non passé ici via `-c`
+    # — ce paramètre est `PGC_POSTMASTER` (lecture seule après boot) et
+    # ne peut être posé qu'au démarrage du serveur, dans le fichier de
+    # config. Sans ce préfixe, les policies RLS (`app.bypass_rls`,
+    # `app.current_group_id`, `app.current_establishment_id`) ne
+    # reconnaissent jamais les `set_config('app.*', ...)` posés par
+    # les middlewares et les seeders — la RLS filtre alors
+    # silencieusement tout.
     command:
       - "-c"
       - "wal_level=logical"

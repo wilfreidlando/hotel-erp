@@ -30,7 +30,10 @@ final class PlatformSupportController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $tickets = SupportTicket::query()
+        // SupportTicket utilise BelongsToTenant (global scope
+        // establishment_id). En contexte plateforme cross-tenant,
+        // on bypasse le scope pour voir tous les tickets.
+        $tickets = SupportTicket::withoutTenancy()
             ->with(['createdBy', 'group'])
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->when($request->query('priority'), fn ($q, $p) => $q->where('priority', $p))
@@ -48,7 +51,10 @@ final class PlatformSupportController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        $ticket = SupportTicket::query()
+        // SupportTicket utilise BelongsToTenant (global scope
+        // establishment_id). En contexte plateforme, on est cross-tenant :
+        // on bypasse le scope pour que findOrFail voie le ticket.
+        $ticket = SupportTicket::withoutTenancy()
             ->with(['createdBy', 'group', 'establishment', 'messages' => fn ($q) => $q->orderBy('created_at')])
             ->findOrFail($id);
 

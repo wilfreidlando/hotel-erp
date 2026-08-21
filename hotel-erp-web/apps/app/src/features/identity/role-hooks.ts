@@ -127,16 +127,12 @@ export function useEstablishmentRoles() {
     onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 
-  const togglePermission = useMutation({
-    mutationFn: async (input: {
-      roleId: string;
-      permissionId: string;
-      currentlyAssigned: boolean;
-    }) => {
+  const replaceRolePermissions = useMutation({
+    mutationFn: async (input: { roleId: string; add: string[]; remove: string[] }) => {
       const client = createApiClient({ session });
       const resp = await client.establishments.updateRolePermissions(input.roleId, {
-        add: input.currentlyAssigned ? [] : [input.permissionId],
-        remove: input.currentlyAssigned ? [input.permissionId] : [],
+        add: input.add,
+        remove: input.remove,
       });
       return resp.data;
     },
@@ -169,7 +165,7 @@ export function useEstablishmentRoles() {
       permissions.isLoading || roles.isLoading || assignments.isLoading,
     error: permissions.error ?? roles.error ?? assignments.error,
     createRole: createRole.mutateAsync,
-    togglePermission: togglePermission.mutateAsync,
+    replaceRolePermissions: replaceRolePermissions.mutateAsync,
     deleteRole: (input: { roleId: string }) => deleteRole.mutateAsync(input.roleId),
   };
 }

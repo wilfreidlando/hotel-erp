@@ -261,6 +261,138 @@ export interface UpdatePlatformRolePermissionsInput {
 }
 
 // ---------------------------------------------------------------------------
+// Détail groupe (pour /platform/groups/[id])
+// ---------------------------------------------------------------------------
+
+export interface PlatformGroupMetrics {
+  establishments_count: number;
+  users_count: number;
+  rooms_count: number;
+  open_support_tickets: number;
+  revenue_last_30d: string;
+  mrr: string;
+}
+
+export interface PlatformGroupEstablishmentSummary {
+  id: UUID;
+  name: string;
+  country_code: string | null;
+  status: string;
+  rooms_count: number;
+  star_rating: number | null;
+  category: string | null;
+  validated_at: ISODateString | null;
+}
+
+export interface PlatformGroupMember {
+  user_id: UUID;
+  name: string;
+  email: string;
+  role_slug: string;
+  joined_at: ISODateString | null;
+}
+
+export interface PlatformGroupDetail {
+  id: UUID;
+  name: string;
+  legal_name: string | null;
+  tax_id: string | null;
+  country_code: string | null;
+  status: GroupStatus;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+  current_subscription: SaasSubscription | null;
+  metrics: PlatformGroupMetrics;
+  establishments: PlatformGroupEstablishmentSummary[];
+  members: PlatformGroupMember[];
+  recent_invoices: SubscriptionInvoice[];
+}
+
+// ---------------------------------------------------------------------------
+// Détail établissement (pour /platform/tenants/[id])
+// ---------------------------------------------------------------------------
+
+export interface PlatformEstablishmentMetrics {
+  rooms_total: number;
+  rooms_occupied: number;
+  rooms_vacant_clean: number;
+  rooms_blocked: number;
+  occupancy_pct: number;
+  active_users: number;
+}
+
+export interface PlatformEstablishmentDetail {
+  id: UUID;
+  name: string;
+  legal_name: string | null;
+  country_code: string | null;
+  timezone: string | null;
+  currency: string | null;
+  star_rating: number | null;
+  category: string | null;
+  status: "active" | "draft" | "paused" | "archived" | "pending_validation" | "rejected";
+  validated_at: ISODateString | null;
+  rejected_at: ISODateString | null;
+  rejection_reason: string | null;
+  group_id: UUID | null;
+  group_name: string | null;
+  current_subscription: {
+    id: UUID;
+    status: SaasSubscriptionStatus;
+    mrr: string;
+    currency: string;
+    current_period_starts_at: ISODateString | null;
+    current_period_ends_at: ISODateString | null;
+    days_until_renewal: number | null;
+  } | null;
+  plan: SaasPlan | null;
+  metrics: PlatformEstablishmentMetrics;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+// ---------------------------------------------------------------------------
+// Détail ticket support (pour /platform/support/tickets/[id])
+// ---------------------------------------------------------------------------
+
+export type PlatformSupportTicketCategory = "bug" | "question" | "billing" | "feature_request" | "onboarding" | "other";
+export type PlatformSupportTicketPriority = "low" | "normal" | "high" | "urgent";
+export type PlatformSupportTicketStatus = "open" | "in_progress" | "waiting_customer" | "resolved" | "closed";
+
+export interface SupportTicketMessage {
+  id: UUID;
+  author_user_id: UUID;
+  author_kind: "customer" | "vendor";
+  body: string;
+  is_internal_note: boolean;
+  created_at: ISODateString;
+}
+
+export interface PlatformSupportTicketDetail {
+  id: UUID;
+  group_id: UUID;
+  establishment_id: UUID | null;
+  created_by_user_id: UUID;
+  created_by: { id: UUID; name: string; email: string } | null;
+  assigned_to_user_id: UUID | null;
+  subject: string;
+  category: PlatformSupportTicketCategory | null;
+  category_label: string | null;
+  status: PlatformSupportTicketStatus | null;
+  status_label: string | null;
+  priority: PlatformSupportTicketPriority | null;
+  priority_label: string | null;
+  first_response_at: ISODateString | null;
+  resolved_at: ISODateString | null;
+  closed_at: ISODateString | null;
+  last_message_at: ISODateString | null;
+  first_response_sla_breached: boolean;
+  messages: SupportTicketMessage[];
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+// ---------------------------------------------------------------------------
 // Facturation SaaS — cycle complet (D-046, chantier 15 lot 6)
 // ---------------------------------------------------------------------------
 

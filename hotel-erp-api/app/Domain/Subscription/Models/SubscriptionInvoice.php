@@ -85,7 +85,13 @@ class SubscriptionInvoice extends Model
 
     public function subscription(): BelongsTo
     {
-        return $this->belongsTo(Subscription::class);
+        // Subscription porte un global scope `group_id = current_group_id`
+        // (cf. BelongsToGroup). En contexte plateforme cross-groupe, ce
+        // scope est absent — la relation retourne null silencieusement.
+        // On bypasse le scope pour que l'eager-load via
+        // `with('subscription')` fonctionne partout (liste et détail).
+        return $this->belongsTo(Subscription::class)
+            ->withoutGlobalScope(\App\Support\Tenancy\GroupScope::class);
     }
 
     public function creditNotes(): HasMany

@@ -9,7 +9,7 @@ use App\Domain\Establishment\Actions\ValidateEstablishmentAction;
 use App\Domain\Establishment\Models\Establishment;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Platform\RejectEstablishmentValidationRequest;
-use App\Http\Resources\Platform\PlatformTenantResource;
+use App\Http\Resources\Platform\PlatformEstablishmentDetailResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -32,7 +32,7 @@ final class PlatformEstablishmentValidationController extends Controller
             ->where('status', Establishment::STATUS_PENDING_VALIDATION)
             ->orderBy('created_at');
 
-        return PlatformTenantResource::collection($query->cursorPaginate(50))->response();
+        return PlatformEstablishmentDetailResource::collection($query->cursorPaginate(50))->response();
     }
 
     /**
@@ -43,7 +43,7 @@ final class PlatformEstablishmentValidationController extends Controller
         $establishment = Establishment::query()->findOrFail($id);
         $result = $action->execute($establishment, (string) $request->user()->getAuthIdentifier());
 
-        return (new PlatformTenantResource($result->load('group')))->response();
+        return (new PlatformEstablishmentDetailResource($result->load('group')))->response();
     }
 
     /**
@@ -58,6 +58,6 @@ final class PlatformEstablishmentValidationController extends Controller
             (string) $request->user()->getAuthIdentifier(),
         );
 
-        return (new PlatformTenantResource($result->load('group')))->response();
+        return (new PlatformEstablishmentDetailResource($result->load('group')))->response();
     }
 }

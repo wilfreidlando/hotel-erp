@@ -78,12 +78,17 @@ export function PlatformGroupsPage() {
                 key: "name",
                 header: "Groupe",
                 cell: (g) => (
-                  <div>
-                    <p className="font-medium text-ink-900">{g.name}</p>
+                  <Link
+                    href={`/platform/groups/${g.id}`}
+                    className="block hover:opacity-80"
+                  >
+                    <p className="font-medium text-ink-900 group-hover:underline">
+                      {g.name}
+                    </p>
                     {g.legal_name && (
                       <p className="mt-0.5 text-xs text-ink-500">{g.legal_name}</p>
                     )}
-                  </div>
+                  </Link>
                 ),
               },
               {

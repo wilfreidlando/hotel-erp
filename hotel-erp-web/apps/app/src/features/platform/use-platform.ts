@@ -75,6 +75,21 @@ export function usePlatformTenants(args?: { groupId?: string }) {
   });
 }
 
+export function usePlatformEstablishment(id: string | undefined) {
+  const { session } = useSessionContext();
+  return useQuery({
+    queryKey: [...platformKeys.tenants(), id],
+    queryFn: async () => {
+      if (!id) {
+        throw new Error("Establishment id required");
+      }
+      const client = createApiClient({ session });
+      return client.platform.getEstablishment(id);
+    },
+    enabled: !!session && !!id,
+  });
+}
+
 // =====================================================================
 // Cross-tenant subscriptions (operational visibility across the fleet)
 // =====================================================================
@@ -96,8 +111,8 @@ export function usePlatformSubscriptions(args?: { status?: SaasSubscription["sta
 // =====================================================================
 // Cross-tenant groups (commercial SaaS tenants)
 // =====================================================================
-
-export function usePlatformGroups() {
+export function usePlatformGroups()
+{
   const { session } = useSessionContext();
   return useQuery({
     queryKey: platformKeys.groups(),
@@ -106,6 +121,22 @@ export function usePlatformGroups() {
       return client.platform.listGroups();
     },
     enabled: !!session,
+  });
+}
+
+export function usePlatformGroup(id: string | undefined)
+{
+  const { session } = useSessionContext();
+  return useQuery({
+    queryKey: [...platformKeys.groups(), id],
+    queryFn: async () => {
+      if (!id) {
+        throw new Error("Group id required");
+      }
+      const client = createApiClient({ session });
+      return client.platform.getGroup(id);
+    },
+    enabled: !!session && !!id,
   });
 }
 
@@ -463,12 +494,17 @@ export function usePlatformRbac() {
     createRole: async (input: { slug: string; name: string; description?: string | null }) => {
       await createRole.mutateAsync(input);
     },
-    togglePermission: async (input: { roleId: string; permissionId: string; currentlyAssigned: boolean }) => {
+    /**
+     * Sauvegarde par lot : envoie `add` (permissions à ajouter) et
+     * `remove` (permissions à retirer) en un seul appel PATCH. La
+     * matrice UI calcule ces deltas côté composant `RoleComposer`.
+     */
+    replaceRolePermissions: async (input: { roleId: string; add: string[]; remove: string[] }) => {
       await updatePerm.mutateAsync({
         id: input.roleId,
         input: {
-          add: input.currentlyAssigned ? [] : [input.permissionId],
-          remove: input.currentlyAssigned ? [input.permissionId] : [],
+          add: input.add,
+          remove: input.remove,
         },
       });
     },

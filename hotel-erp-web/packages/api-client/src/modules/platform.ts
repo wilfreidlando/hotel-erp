@@ -20,8 +20,11 @@ import type {
   ListSubscriptionInvoicesArgs,
   PaginatedResult,
   PlatformAnalyticsPeriod,
+  PlatformEstablishmentDetail,
+  PlatformGroupDetail,
   PlatformKpis,
   PlatformRole,
+  PlatformSupportTicketDetail,
   PlatformTenant,
   RbacPermission,
   SaasPlan,
@@ -106,6 +109,14 @@ export class PlatformClient {
     );
   }
 
+  public async getEstablishment(
+    id: UUID,
+  ): Promise<ApiResponse<PlatformEstablishmentDetail>> {
+    return this.http.fetchJson<ApiResponse<PlatformEstablishmentDetail>>(
+      `/platform/tenants/${id}`,
+    );
+  }
+
   public async listGroups(
     args?: ListPlatformGroupsArgs,
   ): Promise<PaginatedResult<Record<string, unknown>>> {
@@ -114,6 +125,10 @@ export class PlatformClient {
       {},
       { params: (args ?? {}) as Record<string, unknown> },
     );
+  }
+
+  public async getGroup(id: UUID): Promise<ApiResponse<PlatformGroupDetail>> {
+    return this.http.fetchJson<ApiResponse<PlatformGroupDetail>>(`/platform/groups/${id}`);
   }
 
   public async listSubscriptions(
@@ -269,6 +284,29 @@ export class PlatformClient {
     return this.http.fetchJson<ApiResponse<SubscriptionInvoice>>(
       `/platform/billing/subscriptions/${subscriptionId}/generate-invoice`,
       { method: "POST" },
+    );
+  }
+
+  // ---- Support client (cross-tenant) ---------------------------------
+
+  /**
+   * Liste des tickets support cross-tenant. Le payload exact est défini
+   * par `SupportTicketResource` côté backend. On garde le type
+   * `Record<string, unknown>` car le client n'a pas besoin de la
+   * forme complète — seul l'écran détail (via `getSupportTicket`)
+   * consomme la structure typée.
+   */
+  public async listSupportTickets(): Promise<PaginatedResult<Record<string, unknown>>> {
+    return this.http.fetchJson<PaginatedResult<Record<string, unknown>>>(
+      "/platform/support/tickets",
+    );
+  }
+
+  public async getSupportTicket(
+    id: UUID,
+  ): Promise<ApiResponse<PlatformSupportTicketDetail>> {
+    return this.http.fetchJson<ApiResponse<PlatformSupportTicketDetail>>(
+      `/platform/support/tickets/${id}`,
     );
   }
 }
