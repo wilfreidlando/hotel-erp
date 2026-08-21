@@ -34,10 +34,6 @@ enum ErrorCode: string
     case TENANT_FORBIDDEN = 'TENANT_FORBIDDEN';
     case SUBSCRIPTION_SUSPENDED = 'SUBSCRIPTION_SUSPENDED';
 
-    // --- Self-service signup ---
-    case SIGNUP_EMAIL_TAKEN = 'SIGNUP_EMAIL_TAKEN';
-    case SIGNUP_PLAN_INVALID = 'SIGNUP_PLAN_INVALID';
-
     // --- Plan limits (chain onboarding) ---
     case PLAN_LIMIT_REACHED = 'PLAN_LIMIT_REACHED';
 
@@ -117,8 +113,6 @@ enum ErrorCode: string
             self::INTEGRATION_CONNECTION_FAILED => 502,
             self::INTEGRATION_NOT_FOUND => 404,
             self::INTEGRATION_TYPE_NOT_SUPPORTED => 422,
-            self::SIGNUP_EMAIL_TAKEN => 409,
-            self::SIGNUP_PLAN_INVALID => 422,
             self::PLAN_LIMIT_REACHED => 402,
             self::VENDOR_STAFF_OPERATION_FAILED => 422,
             self::SUPPORT_TICKET_CLOSED => 409,

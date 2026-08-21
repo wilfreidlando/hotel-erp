@@ -103,15 +103,6 @@ final class AppServiceProvider extends ServiceProvider
 
     private function configureRateLimiters(): void
     {
-        // Self-service signup — generous enough that a hotelier
-        // can retype the form after a typo, strict enough that a
-        // scripted attacker can't farm accounts. 10 attempts / hour
-        // per IP is the sweet spot (the password validator also
-        // rejects weak passwords before we even hit the action).
-        RateLimiter::for('signup', function (Request $request): array {
-            return [Limit::perHour(10)->by($request->ip())];
-        });
-
         // HOTFIX-CHECKLIST.md#c9 — login attempts.
         // Keyed by (email, IP) so a brute-force from one IP can't lock
         // out a legit user from another IP, but a credential-stuffing

@@ -23,10 +23,12 @@ use App\Domain\Support\BaseAction;
  * groupe naît `pending_validation`, en attente d'approbation du Super
  * administrateur (SA-11). Le premier établissement d'un groupe naît
  * exploitable (règle appliquée ici en comptant les établissements
- * existants du groupe — couvre aussi bien `SignupAction`, qui crée le
- * groupe et son premier établissement dans la même transaction et
- * appelle cette action APRÈS avoir créé le groupe, que tout appel
- * ultérieur). Une fois validé, l'établissement retombe sur la règle
+ * existants du groupe — couvrait aussi bien l'ancienne inscription en
+ * libre-service, qui créait le groupe et son premier établissement
+ * dans la même transaction et appelait cette action APRÈS avoir créé
+ * le groupe, que tout appel ultérieur ; ce point d'entrée public est
+ * retiré depuis, D-024 écart 1, et n'a pas encore de remplaçant sur
+ * invitation). Une fois validé, l'établissement retombe sur la règle
  * SA-13 (devise/taxes définies → `active`, sinon `draft`) — la
  * validation éditeur précède la configuration, elle ne la remplace pas.
  *

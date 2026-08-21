@@ -70,18 +70,6 @@ final class AuthRateLimitingTest extends TestCase
         $this->assertSame(5, $limits[0]->maxAttempts);
     }
 
-    public function test_defines_the_signup_rate_limiter_at_10_per_hour_back_compat(): void
-    {
-        $limiter = RateLimiter::limiter('signup');
-        $this->assertNotNull($limiter);
-
-        $request = \Illuminate\Http\Request::create('/api/v1/auth/signup', 'POST');
-        $request->server->set('REMOTE_ADDR', '203.0.113.42');
-
-        $limits = $limiter($request);
-        $this->assertSame(10, $limits[0]->maxAttempts);
-    }
-
     public function test_login_rate_limit_keys_by_email_and_ip(): void
     {
         $limiter = RateLimiter::limiter('login');

@@ -32,8 +32,10 @@ use App\Domain\Support\BaseAction;
  *   1. The caller must own the group (group_admin on the
  *      group) — enforced by the controller's Gate.
  *   2. The group must already have an active or trialing
- *      subscription — every group gets one at signup
- *      ({@see \App\Domain\Identity\Actions\SignupAction}).
+ *      subscription — every group used to get one at self-service
+ *      signup; that entry point is removed (D-024, écart 1) and not
+ *      yet replaced by an invitation-driven equivalent (D-024,
+ *      écart 2 — blocked on the Group-level architecture gap, P-É1).
  *   3. The total number of non-archived establishments in the group
  *      must not exceed the subscription's plan's
  *      `included_establishments`. If the chain has outgrown its

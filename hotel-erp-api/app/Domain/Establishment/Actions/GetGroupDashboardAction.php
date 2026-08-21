@@ -61,8 +61,9 @@ final class GetGroupDashboardAction extends BaseAction
         // middleware/permission qui protège déjà cette route
         // (`group.context` + `require.permission:group.dashboard.view`),
         // pas d'un contournement silencieux. Même pattern que
-        // SignupAction (`SET LOCAL`, scopé à la transaction — se
-        // referme seul, aucun risque de fuite sur une connexion
+        // l'ancienne inscription en libre-service (retirée depuis,
+        // D-024) utilisait déjà (`SET LOCAL`, scopé à la transaction
+        // — se referme seul, aucun risque de fuite sur une connexion
         // réutilisée).
         return DB::transaction(function () use ($groupId): array {
             if (DB::getDriverName() === 'pgsql') {

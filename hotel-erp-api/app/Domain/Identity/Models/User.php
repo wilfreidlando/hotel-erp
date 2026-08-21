@@ -164,7 +164,7 @@ class User extends Authenticatable
         // voit jamais le rattachement de l'utilisateur à lui-même.
         // Un utilisateur doit toujours pouvoir lire SES PROPRES
         // rattachements ; c'est le même principe que le bypass déjà
-        // posé dans SignupAction/EnsureEstablishmentActive pour la
+        // posé dans EnsureEstablishmentActive pour la
         // même raison (pas de contexte tenant avant résolution).
         // Voir M-EX-05 (backlog synthèse 8.5) pour la question plus
         // large : ces trois tables pivot (user_establishment,
