@@ -400,8 +400,10 @@
       },
       "status": {
         "draft": "Brouillon",
+        "pending_validation": "En attente de validation",
         "active": "Actif",
         "paused": "En pause",
+        "rejected": "Refusé",
         "archived": "Archivé",
         "unknown": "État non renseigné"
       },
@@ -414,6 +416,8 @@
         "namePlaceholder": "Hôtel de la Plage",
         "country": "Pays",
         "currency": "Devise",
+        "timezone": "Fuseau horaire",
+        "timezoneHint": "Pré-rempli selon le pays — modifiable si l'établissement ne suit pas le fuseau national.",
         "starRating": "Classement",
         "category": "Catégorie",
         "save": "Enregistrer",
@@ -448,7 +452,15 @@
         },
         "status": {
           "title": "État",
-          "description": "L'état reflète la disponibilité opérationnelle de l'établissement. Un établissement en pause n'accepte pas de nouvelles réservations ; un établissement archivé reste visible dans les consolidations historiques."
+          "description": "L'état reflète la disponibilité opérationnelle de l'établissement. Un établissement en pause n'accepte pas de nouvelles réservations ; un établissement archivé reste visible dans les consolidations historiques.",
+          "pendingValidation": {
+            "title": "Cet établissement n'est pas encore exploitable",
+            "description": "Tout établissement créé au-delà du premier du groupe doit être validé par l'éditeur avant toute mise en exploitation. Personne ne peut s'y connecter ni y travailler tant que cette validation n'a pas eu lieu — c'est une étape obligatoire, pas une anomalie."
+          },
+          "rejected": {
+            "title": "La création de cet établissement a été refusée",
+            "description": "L'éditeur a refusé la mise en exploitation de cet établissement. Adressez-vous à votre interlocuteur commercial pour connaître le motif et les suites possibles."
+          }
         },
         "danger": {
           "title": "Zone sensible",
@@ -480,8 +492,7 @@
       },
       "actions": {
         "title": "Actions de cycle de vie",
-        "disabledHint": "Le changement de plan, la suspension, la réactivation et la résiliation passent par votre interlocuteur commercial pour le moment. Ces actions seront activées directement ici dans un prochain lot.",
-        "disabledBadge": "Indisponible — consolidation en cours",
+        "hint": "Ces actions s'appliquent immédiatement à la souscription du groupe entier.",
         "changePlan": "Changer de plan",
         "suspend": "Suspendre",
         "reactivate": "Réactiver",
@@ -490,6 +501,39 @@
       "action": {
         "refresh": "Actualiser",
         "retry": "Réessayer"
+      },
+      "invoices": {
+        "title": "Factures d'abonnement",
+        "unavailable": "Les factures de votre abonnement ne sont pas encore consultables depuis ce portail. Adressez-vous à votre interlocuteur commercial pour les obtenir."
+      },
+      "dialogs": {
+        "cancelButton": "Annuler",
+        "changePlan": {
+          "title": "Changer de plan",
+          "description": "Le nouveau plan s'applique à la prochaine échéance de facturation.",
+          "selectLabel": "Nouveau plan",
+          "selectPlaceholder": "Choisir un plan",
+          "loadingPlans": "Chargement des plans…",
+          "plansError": "Impossible de charger le catalogue des plans.",
+          "confirm": "Confirmer le changement"
+        },
+        "suspend": {
+          "title": "Suspendre la souscription",
+          "description": "La suspension bloque l'accès au portail établissement pour tout le groupe. Indiquez le motif.",
+          "reasonPlaceholder": "Motif de la suspension (obligatoire)",
+          "confirm": "Suspendre"
+        },
+        "reactivate": {
+          "title": "Réactiver la souscription",
+          "description": "La souscription redevient active immédiatement.",
+          "confirm": "Réactiver"
+        },
+        "cancel": {
+          "title": "Résilier la souscription",
+          "description": "Cette action met fin à la souscription du groupe. Elle est difficilement réversible — assurez-vous d'avoir l'accord du responsable de groupe.",
+          "reasonPlaceholder": "Motif de la résiliation (facultatif)",
+          "confirm": "Résilier définitivement"
+        }
       },
       "empty": {
         "title": "Souscription non encore consolidée",
@@ -597,7 +641,18 @@
         },
         "scope": {
           "title": "Périmètre d'application",
-          "subtitle": "Une marque n'a pas de données d'exploitation — elle s'applique visuellement aux établissements qui s'y rattachent."
+          "subtitle": "Une marque n'a pas de données d'exploitation — elle s'applique visuellement aux établissements qui s'y rattachent.",
+          "cta": "Rattacher un établissement",
+          "emptyList": "Aucun établissement n'est rattaché à cette marque pour l'instant."
+        },
+        "attach": {
+          "title": "Rattacher un établissement",
+          "description": "Choisissez un établissement du groupe. S'il est déjà rattaché à une autre marque, ce rattachement sera remplacé par celui-ci — un établissement appartient à zéro ou une marque.",
+          "selectLabel": "Établissement",
+          "selectPlaceholder": "Choisir un établissement…",
+          "optionOtherBrand": "{name} (déjà rattaché à une autre marque)",
+          "noneEligible": "Tous les établissements du groupe sont déjà rattachés à cette marque.",
+          "submit": "Rattacher"
         }
       }
     },
@@ -652,11 +707,11 @@
         "system": "Système"
       },
       "roles": {
-        "responsable_groupe": "Responsable de groupe",
+        "group_admin": "Responsable de groupe",
         "controleur_gestion_groupe": "Contrôleur de gestion groupe",
         "revenue_manager_groupe": "Revenue manager groupe",
-        "rh_groupe": "RH groupe",
-        "lecteur_groupe": "Lecteur groupe"
+        "responsable_rh_groupe": "Responsable RH groupe",
+        "lecteur_consolide": "Lecteur consolidé"
       },
       "revoke": {
         "cta": "Révoquer",
@@ -670,6 +725,52 @@
         "attached": "Collaborateur rattaché.",
         "detached": "Rattachement révoqué."
       }
+    },
+    "directors": {
+      "kicker": "Vue groupe",
+      "title": "Directeurs d'établissement",
+      "subtitle": "Désignation du directeur de chaque établissement du groupe — seul acte de configuration que le groupe exerce sur un établissement.",
+      "loading": "Chargement des établissements…",
+      "refresh": "Actualiser",
+      "noGroup": {
+        "title": "Aucun groupe n'est rattaché à votre compte",
+        "description": "Pour désigner un directeur, demandez à votre responsable d'établissement de vous attribuer un rôle de périmètre groupe."
+      },
+      "offline": {
+        "title": "Connexion perdue",
+        "description": "Le portail groupe nécessite une connexion pour désigner un directeur.",
+        "retry": "Réessayer"
+      },
+      "denied": {
+        "title": "Accès non autorisé",
+        "description": "Vous n'avez pas les droits nécessaires pour désigner un directeur d'établissement."
+      },
+      "error": {
+        "title": "Liste momentanément indisponible",
+        "description": "Les établissements du groupe n'ont pas pu être chargés.",
+        "retry": "Réessayer"
+      },
+      "empty": {
+        "title": "Aucun établissement rattaché",
+        "description": "Ajoutez un établissement pour pouvoir lui désigner un directeur."
+      },
+      "table": {
+        "establishment": "Établissement",
+        "status": "État",
+        "currentDirector": "Directeur actuel",
+        "currentDirectorHint": "Le portail groupe n'affiche pas encore le directeur actuellement en poste dans cette liste.",
+        "notSet": "Non renseigné"
+      },
+      "designate": {
+        "cta": "Désigner",
+        "title": "Désigner le directeur de {name}",
+        "description": "La personne désignée reçoit le rôle de directeur sur cet établissement. Redésigner la même personne réactive son accès s'il avait été retiré.",
+        "email": "E-mail du directeur",
+        "emailPlaceholder": "prenom.nom@hotel.cm",
+        "cancel": "Annuler",
+        "confirm": "Désigner"
+      },
+      "revocationGap": "La révocation d'un directeur n'est pas encore possible depuis ce portail — aucune route serveur ne l'expose côté groupe aujourd'hui. Écart consigné, en attente d'arbitrage."
     },
     "notifications": {
       "kicker": "Vue groupe",

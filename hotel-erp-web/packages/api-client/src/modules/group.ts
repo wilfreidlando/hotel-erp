@@ -20,10 +20,13 @@
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
+  AddHotelToGroupResult,
   AttachGroupMemberInput,
   CreateGroupBrandInput,
   CreateGroupEstablishmentInput,
   CreateGroupRoleInput,
+  DesignateDirectorInput,
+  DirectorAssignment,
   GroupBrand,
   GroupDashboard,
   GroupEstablishment,
@@ -191,11 +194,41 @@ export class GroupClient {
     );
   }
 
+  /**
+   * @deprecated GR-É12 (21 août 2026) — `POST /group/establishments`
+   * ne vérifie ni le quota d'établissements (GR-3, GR-27) ni le
+   * provisionnement d'essai (M7-3, M7-13). Ne sert plus qu'à
+   * `updateEstablishment`/`deleteEstablishment` en interne (routes
+   * CRUD partagées). Pour créer un établissement depuis le portail
+   * groupe, utiliser {@link addHotel}.
+   */
   public async createEstablishment(
     input: CreateGroupEstablishmentInput,
   ): Promise<ApiResponse<GroupEstablishment>> {
     return this.http.fetchJson<ApiResponse<GroupEstablishment>>(
       "/group/establishments",
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  /**
+   * POST `/api/v1/group/establishments/add-hotel` — auth:sanctum +
+   * group.context + `require.permission:group.establishment.create`.
+   *
+   * **Le seul chemin de création valide depuis le portail groupe**
+   * (GR-3, GR-4) : vérifie le quota d'établissements de la
+   * souscription du groupe (`PlanLimitReachedException` → 422 si
+   * dépassé) et provisionne l'essai. Le groupe ciblé est résolu côté
+   * serveur (`current_group_id`, posé par `group.context`) — jamais
+   * transmis dans `input` (corrigé le 21 août 2026 : la route lisait
+   * auparavant un `group_id` de payload, permettant de viser le
+   * groupe d'un tiers).
+   */
+  public async addHotel(
+    input: CreateGroupEstablishmentInput,
+  ): Promise<ApiResponse<AddHotelToGroupResult>> {
+    return this.http.fetchJson<ApiResponse<AddHotelToGroupResult>>(
+      "/group/establishments/add-hotel",
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -214,6 +247,26 @@ export class GroupClient {
     await this.http.fetchJson<null>(
       `/group/establishments/${encodeURIComponent(id)}`,
       { method: "DELETE" },
+    );
+  }
+
+  /**
+   * POST `/api/v1/group/establishments/{id}/designate-director` —
+   * `require.permission:group.establishment.designate_director`
+   * (GR-4bis, D-020). Idempotent côté serveur : redésigner la même
+   * personne réactive le rattachement s'il avait été révoqué.
+   *
+   * ⚠️ Pas de méthode symétrique de révocation — aucune route
+   * `.../revoke-director` n'existe côté portail groupe aujourd'hui
+   * (cf. commentaire sur `DirectorAssignment`, `@hotel-erp/domain-types`).
+   */
+  public async designateDirector(
+    establishmentId: string,
+    input: DesignateDirectorInput,
+  ): Promise<ApiResponse<DirectorAssignment>> {
+    return this.http.fetchJson<ApiResponse<DirectorAssignment>>(
+      `/group/establishments/${encodeURIComponent(establishmentId)}/designate-director`,
+      { method: "POST", body: JSON.stringify(input) },
     );
   }
 
@@ -341,13 +394,14 @@ export class GroupClient {
   // C-1 (9 août) corrigé le 11 août — SA-É1 a rattaché la souscription
   // au groupe ; `SubscriptionController::show` résout `X-Group-Id`.
   //
-  // `changePlan`/`suspendSubscription`/`reactivateSubscription`/
-  // `cancelSubscription` n'envoient pas `subscription_id` dans le
-  // corps, alors que les mêmes routes côté `SubscriptionController`
-  // l'exigent aujourd'hui — ces 4 actions restent désactivées côté
-  // écran tant que cette résolution n'est pas non plus alignée sur le
-  // contexte groupe (question distincte de la lecture, non traitée
-  // dans ce lot).
+  // GR-É11 (21 août 2026) — les 4 méthodes de cycle de vie exigent
+  // `subscription_id` côté `SubscriptionController` (`suspend`,
+  // `reactivate`, `cancel` : validation stricte ; `changePlan` : via
+  // `ChangePlanInput::fromRequest`, champ `new_plan_id` — la méthode
+  // envoyait auparavant `plan_id`, une clé qui n'existe dans AUCUNE
+  // des deux FormRequest). Corrigé : chaque méthode prend désormais
+  // `subscriptionId` en premier paramètre — l'appelant le lit sur
+  // `GroupSubscription.id` (déjà renvoyé par `getSubscription()`).
 
   public async getSubscription(): Promise<ApiResponse<GroupSubscription>> {
     return this.http.fetchJson<ApiResponse<GroupSubscription>>(
@@ -356,36 +410,53 @@ export class GroupClient {
   }
 
   public async changePlan(
-    planId: string,
+    subscriptionId: string,
+    newPlanId: string,
   ): Promise<ApiResponse<GroupSubscription>> {
     return this.http.fetchJson<ApiResponse<GroupSubscription>>(
       "/group/subscription/change-plan",
-      { method: "POST", body: JSON.stringify({ plan_id: planId }) },
+      {
+        method: "POST",
+        body: JSON.stringify({
+          subscription_id: subscriptionId,
+          new_plan_id: newPlanId,
+        }),
+      },
     );
   }
 
   public async suspendSubscription(
+    subscriptionId: string,
     reason: string,
   ): Promise<ApiResponse<GroupSubscription>> {
     return this.http.fetchJson<ApiResponse<GroupSubscription>>(
       "/group/subscription/suspend",
-      { method: "POST", body: JSON.stringify({ reason }) },
+      {
+        method: "POST",
+        body: JSON.stringify({ subscription_id: subscriptionId, reason }),
+      },
     );
   }
 
-  public async reactivateSubscription(): Promise<ApiResponse<GroupSubscription>> {
+  public async reactivateSubscription(
+    subscriptionId: string,
+  ): Promise<ApiResponse<GroupSubscription>> {
     return this.http.fetchJson<ApiResponse<GroupSubscription>>(
       "/group/subscription/reactivate",
-      { method: "POST" },
+      { method: "POST", body: JSON.stringify({ subscription_id: subscriptionId }) },
     );
   }
 
   public async cancelSubscription(
+    subscriptionId: string,
     reason?: string,
   ): Promise<ApiResponse<GroupSubscription>> {
     return this.http.fetchJson<ApiResponse<GroupSubscription>>(
       "/group/subscription/cancel",
-      { method: "POST", body: JSON.stringify({ reason }) },
+      {
+        method: "POST",
+        body: JSON.stringify({ subscription_id: subscriptionId, reason }),
+      },
     );
   }
 }

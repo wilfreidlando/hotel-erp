@@ -181,6 +181,60 @@ export type CreateGroupEstablishmentInput = {
 
 export type UpdateGroupEstablishmentInput = Partial<CreateGroupEstablishmentInput>;
 
+/**
+ * Forme exacte de la réponse à `POST /api/v1/group/establishments/add-hotel`
+ * (`EstablishmentController::addHotel`, GR-3/GR-4/M7-3/M7-13) — le
+ * SEUL point d'entrée qui vérifie le quota d'établissements de la
+ * souscription du groupe et provisionne l'essai. Ne pas confondre
+ * avec `createEstablishment` (`POST /group/establishments`), qui ne
+ * fait ni l'un ni l'autre et ne doit plus être utilisé pour créer un
+ * établissement depuis le portail groupe (GR-É12, 21 août 2026).
+ */
+export interface AddHotelToGroupResult {
+  establishment: GroupEstablishment;
+  subscription: {
+    id: UUID;
+    status: string;
+    trial_ends_at: ISODateString | null;
+  };
+  plan: {
+    id: UUID;
+    code: string;
+    name: string;
+    trial_days: number;
+    included_establishments: number | null;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Désignation du directeur d'établissement (GR-4bis, D-020)
+// Source : `GroupDirectorController::designate` + `UserRole` (modèle brut,
+// sans Resource — cf. le contrôleur, `response()->json(['data' => $pivot])`).
+//
+// ⚠️ **Pas de méthode de révocation côté portail groupe.** `RevokeRoleAction`
+// existe génériquement (`App\Domain\Identity\Actions`) mais n'est exposée
+// que par `routes/api.establishment.php` (`RoleController::revokeRole`),
+// jamais par `routes/api.group.php`. GR-4bis (§7 de la fiche niveau-groupe)
+// prévoit pourtant « désignation et révocation » — écart réel, consigné en
+// §11, non comblé ici (aucune route inventée sans ADR, cf. consigne reçue
+// le 21 août 2026).
+// ---------------------------------------------------------------------------
+
+export interface DesignateDirectorInput {
+  email: string;
+}
+
+export interface DirectorAssignment {
+  id: UUID;
+  user_id: UUID;
+  role_id: UUID;
+  establishment_id: UUID;
+  granted_at: ISODateString | null;
+  granted_by: UUID | null;
+  revoked_at: ISODateString | null;
+  revoked_by: UUID | null;
+}
+
 // ---------------------------------------------------------------------------
 // Marques du groupe — attribut de regroupement (D-006)
 // ---------------------------------------------------------------------------
@@ -216,12 +270,19 @@ export type UpdateGroupBrandInput = Partial<CreateGroupBrandInput>;
 // Source : `GroupMemberController` + `UserEstablishmentGroup` pivot.
 // ---------------------------------------------------------------------------
 
+// Source d'autorité : `App\Domain\Identity\Enums\GroupRole` (backend).
+// Corrigé le 21 août 2026 (audit sécurité portail groupe, GR-É17) :
+// trois des cinq slugs envoyés par le front ne correspondaient à
+// AUCUNE valeur de l'enum backend (`Rule::enum(GroupRole::class)`
+// rejetait la requête en 422) — `responsable_groupe`, `rh_groupe` et
+// `lecteur_groupe` n'existent pas côté serveur. Le catalogue backend
+// fait foi ; on aligne le front dessus, jamais l'inverse.
 export type GroupRoleSlug =
-  | "responsable_groupe"
+  | "group_admin"
   | "controleur_gestion_groupe"
   | "revenue_manager_groupe"
-  | "rh_groupe"
-  | "lecteur_groupe";
+  | "responsable_rh_groupe"
+  | "lecteur_consolide";
 
 export interface GroupMember {
   id: UUID;

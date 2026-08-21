@@ -135,6 +135,11 @@ final class AddHotelToGroupAction extends BaseAction
             'FR', 'ES', 'DE', 'IT', 'PT', 'NL', 'BE', 'CH', 'LU', 'AT', 'GR', 'IE', 'PL' => 'Europe/Paris',
             'GB' => 'Europe/London',
             'US', 'CA' => 'America/New_York',
+            // Cameroun — premier pays d'exploitation (AGENTS.md).
+            // Absent de cette liste jusqu'au 21 août 2026 : tout
+            // établissement camerounais créé sans fuseau explicite
+            // retombait silencieusement sur 'Europe/Paris'.
+            'CM' => 'Africa/Douala',
             'MA' => 'Africa/Casablanca',
             'TN' => 'Africa/Tunis',
             'SN', 'CI' => 'Africa/Abidjan',

@@ -396,16 +396,34 @@ function EstablishmentRow({
   );
 }
 
+const KNOWN_STATUSES: readonly GroupEstablishment["status"][] = [
+  "draft",
+  "pending_validation",
+  "active",
+  "paused",
+  "rejected",
+  "archived",
+];
+
 function StatusBadge({ status }: { status: GroupEstablishment["status"] }) {
   const t = useT();
   // Palette neutre stricte : on n'utilise pas la couleur comme
-  // signal — c'est le libellé qui porte la sémantique.
-  const variant: "neutral" | "muted" =
-    status === "active" ? "neutral" : "muted";
-  const labelKey =
-    status === "draft" || status === "active" || status === "paused" || status === "archived"
-      ? `group.establishments.status.${status}`
-      : "group.establishments.status.unknown";
+  // signal principal — c'est le libellé qui porte la sémantique.
+  // `pending_validation` et `rejected` restent la seule exception :
+  // GR-4 en fait une étape bloquante (l'établissement est
+  // inexploitable), assez importante pour justifier un accent —
+  // toujours en plus du libellé explicite, jamais à sa place.
+  const variant: "neutral" | "muted" | "warning" | "danger" =
+    status === "active"
+      ? "neutral"
+      : status === "pending_validation"
+        ? "warning"
+        : status === "rejected"
+          ? "danger"
+          : "muted";
+  const labelKey = KNOWN_STATUSES.includes(status)
+    ? `group.establishments.status.${status}`
+    : "group.establishments.status.unknown";
   return <Badge variant={variant}>{t(labelKey)}</Badge>;
 }
 

@@ -243,6 +243,30 @@ export function EstablishmentDetailPage({ id }: { id: string }) {
           <p className="mt-2 max-w-prose text-sm text-ink-500">
             {t("group.establishments.detail.status.description")}
           </p>
+          {/* GR-4 (21 août 2026) — un établissement `pending_validation`
+              ou `rejected` reste inexploitable. Un badge seul ne le dit
+              pas assez fort : l'opérateur doit comprendre POURQUOI son
+              hôtel n'apparaît nulle part côté exploitation. */}
+          {data.status === "pending_validation" && (
+            <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3">
+              <p className="text-sm font-medium text-amber-900">
+                {t("group.establishments.detail.status.pendingValidation.title")}
+              </p>
+              <p className="mt-1 text-sm text-amber-800">
+                {t("group.establishments.detail.status.pendingValidation.description")}
+              </p>
+            </div>
+          )}
+          {data.status === "rejected" && (
+            <div className="mt-4 rounded-md border border-ruby-200 bg-ruby-50 px-4 py-3">
+              <p className="text-sm font-medium text-ruby-900">
+                {t("group.establishments.detail.status.rejected.title")}
+              </p>
+              <p className="mt-1 text-sm text-ruby-800">
+                {t("group.establishments.detail.status.rejected.description")}
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -277,7 +301,7 @@ function Hero({
 }: {
   name: string;
   legalName: string | null;
-  status: "draft" | "active" | "paused" | "archived";
+  status: "draft" | "pending_validation" | "active" | "paused" | "rejected" | "archived";
   isStale: boolean;
   onRefresh: () => void;
   onBack: () => void;
@@ -355,10 +379,17 @@ function Hero({
 function StatusBadge({
   status,
 }: {
-  status: "draft" | "active" | "paused" | "archived";
+  status: "draft" | "pending_validation" | "active" | "paused" | "rejected" | "archived";
 }) {
   const t = useT();
-  const variant: "neutral" | "muted" = status === "active" ? "neutral" : "muted";
+  const variant: "neutral" | "muted" | "warning" | "danger" =
+    status === "active"
+      ? "neutral"
+      : status === "pending_validation"
+        ? "warning"
+        : status === "rejected"
+          ? "danger"
+          : "muted";
   const labelKey = `group.establishments.status.${status}`;
   return <Badge variant={variant}>{t(labelKey)}</Badge>;
 }

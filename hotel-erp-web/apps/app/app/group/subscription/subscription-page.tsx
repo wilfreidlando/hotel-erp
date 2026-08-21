@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   X,
+  FileText,
 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import {
@@ -18,26 +19,34 @@ import {
   Button,
   Badge,
   PageSpinner,
+  ConfirmDialog,
+  Modal,
+  Select,
+  Textarea,
 } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useNetworkStatus } from "@hotel-erp/state";
 import { useGroupSubscription } from "@/features/group-subscription/use-group-subscription";
+import {
+  useChangeGroupPlan,
+  useSuspendGroupSubscription,
+  useReactivateGroupSubscription,
+  useCancelGroupSubscription,
+} from "@/features/group-subscription/use-mutations";
+import { useSubscriptionPlans } from "@/features/subscription/hooks";
 import { useT } from "@/i18n/i18n";
 
 /**
- * /group/subscription — consultation de la souscription du groupe.
+ * /group/subscription — souscription du groupe : consultation et
+ * cycle de vie.
  *
  * Surface `(group)` — distincte du portail établissement (cf. ADR-0031).
  *
  * ## Direction visuelle (D-041 + charte skill)
- * - **Palette neutre stricte** — uniquement `ink-*` + `canvas*`. Aucun
- *   `gold`, `ruby`, `emerald`. C'est l'écran sobre par construction :
- *   un sous-écran « état de la souscription », pas un configurateur.
- * - **Pas de sélecteur de plan, pas de CTA d'achat** — c'est de la
- *   consultation. Les actions de cycle de vie sont désactivées tant
- *   que le câblage backend n'est pas corrigé (audit du 9 août 2026,
- *   §m-1) — chaque bouton porte un libellé explicite « Indisponible —
- *   consolidation en cours ».
+ * - **Palette neutre stricte** — uniquement `ink-*` + `canvas*` pour la
+ *   consultation ; les dialogues de confirmation utilisent la palette
+ *   standard des primitives (`ConfirmDialog`), cohérente avec le reste
+ *   du portail.
  * - **Six états obligatoires** (cf. `.claude/rules/interfaces.md`) —
  *   chargement (PageSpinner), vide motivé (EmptyState), erreur
  *   (EmptyState avec retry), hors-ligne (Notice + retry), droit refusé
@@ -48,10 +57,14 @@ import { useT } from "@/i18n/i18n";
  *
  * ## État nominal
  *
- * SA-É1 (11 août) a corrigé le câblage (C-1, 9 août) : la lecture est
- * active par défaut. L'état vide reste géré (groupe sans souscription
- * — ne devrait pas arriver, `SignupAction` en crée toujours une, mais
- * un écran ne présume jamais qu'un cas défensif est impossible).
+ * SA-É1 (11 août) a corrigé le câblage de la lecture (C-1, 9 août).
+ * GR-É11 (21 août 2026) a câblé les 4 actions de cycle de vie : les
+ * routes existaient déjà côté serveur, ce qui manquait était
+ * `subscription_id` dans le corps de requête (corrigé dans
+ * `packages/api-client/src/modules/group.ts`) et l'écran lui-même.
+ * L'état vide reste géré (groupe sans souscription — ne devrait pas
+ * arriver, `SignupAction` en crée toujours une, mais un écran ne
+ * présume jamais qu'un cas défensif est impossible).
  */
 export default function SubscriptionPage() {
   const t = useT();
@@ -165,11 +178,6 @@ export default function SubscriptionPage() {
     );
   }
 
-  // Les boutons de cycle de vie restent désactivés : les 4 routes
-  // d'action attendent `subscription_id` dans le corps de requête
-  // (SubscriptionController), alors que le client API groupe ne
-  // l'envoie pas — résolution par contexte groupe non alignée pour
-  // l'écriture (contrairement à la lecture, corrigée dans ce lot).
   return (
     <SubscriptionView
       data={data}
@@ -180,7 +188,7 @@ export default function SubscriptionPage() {
 }
 
 // ---------------------------------------------------------------------------
-// Vue souscription — sobre, consultation seule. Actions désactivées.
+// Vue souscription — consultation + actions de cycle de vie.
 // ---------------------------------------------------------------------------
 
 interface SubscriptionViewProps {
@@ -194,6 +202,22 @@ interface SubscriptionViewProps {
 function SubscriptionView({ data, isStale, onRefresh }: SubscriptionViewProps) {
   const t = useT();
   const statusVariant = STATUS_VARIANT[data.status];
+
+  const [dialog, setDialog] = React.useState<
+    "changePlan" | "suspend" | "reactivate" | "cancel" | null
+  >(null);
+  const closeDialog = () => setDialog(null);
+
+  const plansQuery = useSubscriptionPlans();
+  const [selectedPlanId, setSelectedPlanId] = React.useState("");
+  const [suspendReason, setSuspendReason] = React.useState("");
+  const [cancelReason, setCancelReason] = React.useState("");
+
+  const changePlanMut = useChangeGroupPlan();
+  const suspendMut = useSuspendGroupSubscription();
+  const reactivateMut = useReactivateGroupSubscription();
+  const cancelMut = useCancelGroupSubscription();
+
   return (
     <div className="space-y-10">
       {/* Hero — titre sobre, pas de bannière marketing */}
@@ -295,7 +319,7 @@ function SubscriptionView({ data, isStale, onRefresh }: SubscriptionViewProps) {
         </CardContent>
       </Card>
 
-      {/* Actions — désactivées, voir le commentaire au-dessus de SubscriptionPage */}
+      {/* Actions — câblées sur les 4 routes de cycle de vie (GR-É11) */}
       <Card>
         <CardContent className="space-y-4 px-6 py-6">
           <header>
@@ -303,14 +327,14 @@ function SubscriptionView({ data, isStale, onRefresh }: SubscriptionViewProps) {
               {t("group.subscription.actions.title")}
             </h2>
             <p className="mt-1 max-w-prose text-sm text-ink-500">
-              {t("group.subscription.actions.disabledHint")}
+              {t("group.subscription.actions.hint")}
             </p>
           </header>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="sm"
-              disabled
+              onClick={() => setDialog("changePlan")}
               leftIcon={<CreditCard className="h-3.5 w-3.5" />}
             >
               {t("group.subscription.actions.changePlan")}
@@ -318,7 +342,8 @@ function SubscriptionView({ data, isStale, onRefresh }: SubscriptionViewProps) {
             <Button
               variant="outline"
               size="sm"
-              disabled
+              disabled={data.status === "suspended" || data.status === "cancelled"}
+              onClick={() => setDialog("suspend")}
               leftIcon={<Pause className="h-3.5 w-3.5" />}
             >
               {t("group.subscription.actions.suspend")}
@@ -326,7 +351,8 @@ function SubscriptionView({ data, isStale, onRefresh }: SubscriptionViewProps) {
             <Button
               variant="outline"
               size="sm"
-              disabled
+              disabled={data.status !== "suspended"}
+              onClick={() => setDialog("reactivate")}
               leftIcon={<Play className="h-3.5 w-3.5" />}
             >
               {t("group.subscription.actions.reactivate")}
@@ -334,17 +360,191 @@ function SubscriptionView({ data, isStale, onRefresh }: SubscriptionViewProps) {
             <Button
               variant="outline"
               size="sm"
-              disabled
+              disabled={data.status === "cancelled"}
+              onClick={() => setDialog("cancel")}
               leftIcon={<X className="h-3.5 w-3.5" />}
             >
               {t("group.subscription.actions.cancel")}
             </Button>
           </div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-400">
-            {t("group.subscription.actions.disabledBadge")}
-          </p>
         </CardContent>
       </Card>
+
+      {/* Factures SaaS — écart GR-É11 documenté plutôt que comblé par
+          un endpoint inventé : il n'existe aucune route de facturation
+          de la souscription éditeur→groupe côté API aujourd'hui
+          (`/establishment/billing/invoices` est un objet différent —
+          les factures émises par l'hôtel à SES clients). */}
+      <Card>
+        <CardContent className="flex items-start gap-3 px-6 py-6">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-canvas-subtle text-ink-500 ring-1 ring-ink-200">
+            <FileText className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="font-display text-lg font-medium tracking-tight text-ink-900">
+              {t("group.subscription.invoices.title")}
+            </h2>
+            <p className="mt-1 max-w-prose text-sm text-ink-500">
+              {t("group.subscription.invoices.unavailable")}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* --- Dialogues de cycle de vie ------------------------------ */}
+
+      <ConfirmDialog
+        open={dialog === "reactivate"}
+        title={t("group.subscription.dialogs.reactivate.title")}
+        description={t("group.subscription.dialogs.reactivate.description")}
+        confirmLabel={t("group.subscription.dialogs.reactivate.confirm")}
+        cancelLabel={t("group.subscription.dialogs.cancelButton")}
+        loading={reactivateMut.isPending}
+        onClose={closeDialog}
+        onConfirm={async () => {
+          await reactivateMut.mutateAsync({ subscriptionId: data.id });
+          closeDialog();
+        }}
+      />
+
+      <ConfirmDialog
+        open={dialog === "suspend"}
+        variant="destructive"
+        title={t("group.subscription.dialogs.suspend.title")}
+        confirmLabel={t("group.subscription.dialogs.suspend.confirm")}
+        cancelLabel={t("group.subscription.dialogs.cancelButton")}
+        loading={suspendMut.isPending}
+        description={
+          <div className="space-y-2">
+            <p>{t("group.subscription.dialogs.suspend.description")}</p>
+            <Textarea
+              value={suspendReason}
+              onChange={(e) => setSuspendReason(e.target.value)}
+              placeholder={t("group.subscription.dialogs.suspend.reasonPlaceholder")}
+              rows={3}
+              required
+              minLength={4}
+            />
+          </div>
+        }
+        onClose={() => {
+          closeDialog();
+          setSuspendReason("");
+        }}
+        onConfirm={async () => {
+          if (suspendReason.trim().length < 4) return;
+          await suspendMut.mutateAsync({
+            subscriptionId: data.id,
+            reason: suspendReason.trim(),
+          });
+          setSuspendReason("");
+          closeDialog();
+        }}
+      />
+
+      <ConfirmDialog
+        open={dialog === "cancel"}
+        variant="destructive"
+        title={t("group.subscription.dialogs.cancel.title")}
+        confirmLabel={t("group.subscription.dialogs.cancel.confirm")}
+        cancelLabel={t("group.subscription.dialogs.cancelButton")}
+        loading={cancelMut.isPending}
+        description={
+          <div className="space-y-2">
+            <p>{t("group.subscription.dialogs.cancel.description")}</p>
+            <Textarea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder={t("group.subscription.dialogs.cancel.reasonPlaceholder")}
+              rows={3}
+            />
+          </div>
+        }
+        onClose={() => {
+          closeDialog();
+          setCancelReason("");
+        }}
+        onConfirm={async () => {
+          await cancelMut.mutateAsync({
+            subscriptionId: data.id,
+            reason: cancelReason.trim() || undefined,
+          });
+          setCancelReason("");
+          closeDialog();
+        }}
+      />
+
+      {dialog === "changePlan" && (
+        <Modal
+          open
+          size="md"
+          title={t("group.subscription.dialogs.changePlan.title")}
+          onClose={() => {
+            closeDialog();
+            setSelectedPlanId("");
+          }}
+        >
+          <div className="space-y-4 px-6 py-4">
+            <p className="text-sm text-ink-700">
+              {t("group.subscription.dialogs.changePlan.description")}
+            </p>
+            {plansQuery.isLoading ? (
+              <PageSpinner label={t("group.subscription.dialogs.changePlan.loadingPlans")} />
+            ) : plansQuery.error || !plansQuery.data ? (
+              <p className="text-sm text-ruby-600">
+                {t("group.subscription.dialogs.changePlan.plansError")}
+              </p>
+            ) : (
+              <Select
+                value={selectedPlanId}
+                onChange={(e) => setSelectedPlanId(e.target.value)}
+                aria-label={t("group.subscription.dialogs.changePlan.selectLabel")}
+              >
+                <option value="">
+                  {t("group.subscription.dialogs.changePlan.selectPlaceholder")}
+                </option>
+                {plansQuery.data.data
+                  .filter((p) => p.id !== data.plan?.id)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </Select>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  closeDialog();
+                  setSelectedPlanId("");
+                }}
+                disabled={changePlanMut.isPending}
+              >
+                {t("group.subscription.dialogs.cancelButton")}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={!selectedPlanId}
+                isLoading={changePlanMut.isPending}
+                onClick={async () => {
+                  if (!selectedPlanId) return;
+                  await changePlanMut.mutateAsync({
+                    subscriptionId: data.id,
+                    newPlanId: selectedPlanId,
+                  });
+                  setSelectedPlanId("");
+                  closeDialog();
+                }}
+              >
+                {t("group.subscription.dialogs.changePlan.confirm")}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

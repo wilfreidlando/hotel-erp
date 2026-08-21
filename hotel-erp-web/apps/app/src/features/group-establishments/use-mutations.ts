@@ -8,6 +8,7 @@ import { useToast } from "@/presentation/primitives";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { groupEstablishmentsKeys } from "./use-group-establishments";
 import type {
+  AddHotelToGroupResult,
   CreateGroupEstablishmentInput,
   GroupEstablishment,
   UpdateGroupEstablishmentInput,
@@ -17,18 +18,18 @@ import type {
  * Mutations — façade CRUD sur les établissements du groupe.
  *
  * Conso :
- *   - POST   /api/v1/group/establishments        → `create`
- *   - PATCH  /api/v1/group/establishments/{id}   → `update`
- *   - DELETE /api/v1/group/establishments/{id}   → `delete`
+ *   - POST   /api/v1/group/establishments/add-hotel → `addHotel` (création)
+ *   - PATCH  /api/v1/group/establishments/{id}       → `update`
+ *   - DELETE /api/v1/group/establishments/{id}       → `delete`
  *
  * Le backend valide les entrées via FormRequest ; côté front on ne
  * refait aucune validation métier (règle "pas de règle métier dans
  * l'écran"). On se contente d'invalider le cache du listing et de
  * notifier l'utilisateur.
  *
- * Note ADR-0031 : `client.group.createEstablishment(input)` ne reçoit
- * **jamais** d'identifiant de groupe. Le périmètre est résolu côté
- * serveur par `EnsureGroupContext`.
+ * Note ADR-0031 : aucune méthode ne reçoit **jamais** d'identifiant
+ * de groupe. Le périmètre est résolu côté serveur par
+ * `EnsureGroupContext`.
  */
 function invalidate(client: ReturnType<typeof useQueryClient>, id?: string) {
   client.invalidateQueries({ queryKey: groupEstablishmentsKeys.list() });
@@ -37,21 +38,36 @@ function invalidate(client: ReturnType<typeof useQueryClient>, id?: string) {
   }
 }
 
-export function useCreateGroupEstablishment() {
+/**
+ * Création d'un établissement — GR-É12 (21 août 2026).
+ *
+ * Route sur `POST /group/establishments/add-hotel`
+ * (`EstablishmentController::addHotel`), **le seul** point d'entrée
+ * qui vérifie le quota d'établissements de la souscription du
+ * groupe (GR-3, GR-27) et provisionne l'essai (M7-3, M7-13).
+ * L'ancienne route `POST /group/establishments` (CRUD générique) ne
+ * fait ni l'un ni l'autre — elle reste utilisée par `update`/`delete`
+ * uniquement, jamais pour créer.
+ */
+export function useAddHotelToGroup() {
   const { session } = useSessionContext();
   const groupId = session?.groupId ?? null;
   const qc = useQueryClient();
   const toast = useToast();
-  return useMutation<GroupEstablishment, ApiError, CreateGroupEstablishmentInput>({
+  return useMutation<AddHotelToGroupResult, ApiError, CreateGroupEstablishmentInput>({
     mutationFn: async (input) => {
       const client = createApiClient({ session });
       client.setGroup(groupId);
-      const res = await client.group.createEstablishment(input);
+      const res = await client.group.addHotel(input);
       return res.data;
     },
     onSuccess: (data) => {
-      invalidate(qc, data.id);
-      toast.success(`L'établissement ${data.name} a été créé.`);
+      invalidate(qc, data.establishment.id);
+      toast.success(
+        data.establishment.status === "pending_validation"
+          ? `L'établissement ${data.establishment.name} a été créé — en attente de validation par l'éditeur.`
+          : `L'établissement ${data.establishment.name} a été créé.`,
+      );
     },
     onError: (err) => {
       toast.error(friendlyApiMessage(err));

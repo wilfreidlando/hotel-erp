@@ -400,8 +400,10 @@
       },
       "status": {
         "draft": "Draft",
+        "pending_validation": "Pending validation",
         "active": "Active",
         "paused": "Paused",
+        "rejected": "Rejected",
         "archived": "Archived",
         "unknown": "Status not set"
       },
@@ -414,6 +416,8 @@
         "namePlaceholder": "Seaside Hotel",
         "country": "Country",
         "currency": "Currency",
+        "timezone": "Time zone",
+        "timezoneHint": "Pre-filled from the country — editable if the establishment doesn't follow the national time zone.",
         "starRating": "Rating",
         "category": "Category",
         "save": "Save",
@@ -448,7 +452,15 @@
         },
         "status": {
           "title": "Status",
-          "description": "Status reflects the operational availability of the establishment. A paused establishment does not accept new reservations; an archived establishment remains visible in historical consolidations."
+          "description": "Status reflects the operational availability of the establishment. A paused establishment does not accept new reservations; an archived establishment remains visible in historical consolidations.",
+          "pendingValidation": {
+            "title": "This establishment is not operational yet",
+            "description": "Every establishment created beyond the group's first one must be validated by the platform operator before it can go live. No one can sign in or work in it until that validation happens — this is a required step, not an anomaly."
+          },
+          "rejected": {
+            "title": "This establishment's creation was declined",
+            "description": "The platform operator declined putting this establishment into operation. Contact your account manager to find out why and what happens next."
+          }
         },
         "danger": {
           "title": "Sensitive area",
@@ -480,8 +492,7 @@
       },
       "actions": {
         "title": "Lifecycle actions",
-        "disabledHint": "Plan changes, suspension, reactivation and cancellation currently go through your account contact. These actions will be enabled directly here in a future update.",
-        "disabledBadge": "Unavailable — consolidation in progress",
+        "hint": "These actions apply immediately to the whole group's subscription.",
         "changePlan": "Change plan",
         "suspend": "Suspend",
         "reactivate": "Reactivate",
@@ -490,6 +501,39 @@
       "action": {
         "refresh": "Refresh",
         "retry": "Retry"
+      },
+      "invoices": {
+        "title": "Subscription invoices",
+        "unavailable": "Your subscription's invoices are not viewable from this portal yet. Contact your account manager to obtain them."
+      },
+      "dialogs": {
+        "cancelButton": "Cancel",
+        "changePlan": {
+          "title": "Change plan",
+          "description": "The new plan applies at the next billing cycle.",
+          "selectLabel": "New plan",
+          "selectPlaceholder": "Choose a plan",
+          "loadingPlans": "Loading plans…",
+          "plansError": "Could not load the plan catalogue.",
+          "confirm": "Confirm the change"
+        },
+        "suspend": {
+          "title": "Suspend the subscription",
+          "description": "Suspension blocks access to the establishment portal for the whole group. State the reason.",
+          "reasonPlaceholder": "Reason for suspension (required)",
+          "confirm": "Suspend"
+        },
+        "reactivate": {
+          "title": "Reactivate the subscription",
+          "description": "The subscription becomes active again immediately.",
+          "confirm": "Reactivate"
+        },
+        "cancel": {
+          "title": "Cancel the subscription",
+          "description": "This ends the group's subscription. It is difficult to reverse — make sure the group manager agrees.",
+          "reasonPlaceholder": "Reason for cancellation (optional)",
+          "confirm": "Cancel permanently"
+        }
       },
       "empty": {
         "title": "Subscription not yet consolidated",
@@ -597,7 +641,18 @@
         },
         "scope": {
           "title": "Application scope",
-          "subtitle": "A brand carries no operational data — it is applied visually to the establishments that attach to it."
+          "subtitle": "A brand carries no operational data — it is applied visually to the establishments that attach to it.",
+          "cta": "Attach an establishment",
+          "emptyList": "No establishment is attached to this brand yet."
+        },
+        "attach": {
+          "title": "Attach an establishment",
+          "description": "Choose an establishment from the group. If it is already attached to another brand, that attachment will be replaced by this one — an establishment belongs to zero or one brand.",
+          "selectLabel": "Establishment",
+          "selectPlaceholder": "Choose an establishment…",
+          "optionOtherBrand": "{name} (already attached to another brand)",
+          "noneEligible": "Every establishment in the group is already attached to this brand.",
+          "submit": "Attach"
         }
       }
     },
@@ -652,11 +707,11 @@
         "system": "System"
       },
       "roles": {
-        "responsable_groupe": "Group manager",
+        "group_admin": "Group manager",
         "controleur_gestion_groupe": "Group controller",
         "revenue_manager_groupe": "Group revenue manager",
-        "rh_groupe": "Group HR",
-        "lecteur_groupe": "Group reader"
+        "responsable_rh_groupe": "Group HR manager",
+        "lecteur_consolide": "Consolidated reader"
       },
       "revoke": {
         "cta": "Revoke",
@@ -670,6 +725,52 @@
         "attached": "Member attached.",
         "detached": "Membership revoked."
       }
+    },
+    "directors": {
+      "kicker": "Group view",
+      "title": "Establishment directors",
+      "subtitle": "Designate the director of each establishment in the group — the only configuration act the group performs on an establishment.",
+      "loading": "Loading establishments…",
+      "refresh": "Refresh",
+      "noGroup": {
+        "title": "No group is attached to your account",
+        "description": "To designate a director, ask your establishment manager to grant you a group-scoped role."
+      },
+      "offline": {
+        "title": "Connection lost",
+        "description": "The group portal requires a connection to designate a director.",
+        "retry": "Retry"
+      },
+      "denied": {
+        "title": "Access not authorised",
+        "description": "You do not have the rights needed to designate an establishment director."
+      },
+      "error": {
+        "title": "List temporarily unavailable",
+        "description": "The group's establishments could not be loaded.",
+        "retry": "Retry"
+      },
+      "empty": {
+        "title": "No establishment attached",
+        "description": "Add an establishment before designating its director."
+      },
+      "table": {
+        "establishment": "Establishment",
+        "status": "Status",
+        "currentDirector": "Current director",
+        "currentDirectorHint": "The group portal does not display the establishment's current director in this list yet.",
+        "notSet": "Not set"
+      },
+      "designate": {
+        "cta": "Designate",
+        "title": "Designate the director of {name}",
+        "description": "The person designated receives the director role for this establishment. Re-designating the same person restores their access if it had been removed.",
+        "email": "Director's email",
+        "emailPlaceholder": "first.last@hotel.cm",
+        "cancel": "Cancel",
+        "confirm": "Designate"
+      },
+      "revocationGap": "Revoking a director is not possible from this portal yet — no server route exposes it on the group side today. Gap logged, pending a decision."
     },
     "notifications": {
       "kicker": "Group view",

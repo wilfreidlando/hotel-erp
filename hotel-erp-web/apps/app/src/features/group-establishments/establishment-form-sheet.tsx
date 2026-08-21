@@ -13,7 +13,7 @@ import {
 } from "@/presentation/primitives";
 import { useT } from "@/i18n/i18n";
 import {
-  useCreateGroupEstablishment,
+  useAddHotelToGroup,
   useUpdateGroupEstablishment,
 } from "./use-mutations";
 import type { GroupEstablishment } from "@hotel-erp/domain-types";
@@ -32,13 +32,13 @@ import { friendlyApiMessage } from "@/presentation/use-api-error";
  * résolu côté serveur par `EnsureGroupContext`.
  */
 
-const COUNTRIES: { code: string; label: string; currency: string }[] = [
-  { code: "CM", label: "Cameroun", currency: "XAF" },
-  { code: "FR", label: "France", currency: "EUR" },
-  { code: "SN", label: "Sénégal", currency: "XOF" },
-  { code: "CI", label: "Côte d'Ivoire", currency: "XOF" },
-  { code: "MA", label: "Maroc", currency: "MAD" },
-  { code: "TN", label: "Tunisie", currency: "TND" },
+const COUNTRIES: { code: string; label: string; currency: string; timezone: string }[] = [
+  { code: "CM", label: "Cameroun", currency: "XAF", timezone: "Africa/Douala" },
+  { code: "FR", label: "France", currency: "EUR", timezone: "Europe/Paris" },
+  { code: "SN", label: "Sénégal", currency: "XOF", timezone: "Africa/Dakar" },
+  { code: "CI", label: "Côte d'Ivoire", currency: "XOF", timezone: "Africa/Abidjan" },
+  { code: "MA", label: "Maroc", currency: "MAD", timezone: "Africa/Casablanca" },
+  { code: "TN", label: "Tunisie", currency: "TND", timezone: "Africa/Tunis" },
 ];
 
 const CATEGORIES: { code: string; label: string }[] = [
@@ -68,15 +68,18 @@ export function EstablishmentFormSheet({
   const router = useRouter();
   const t = useT();
   const isEdit = !!establishment;
-  const createMut = useCreateGroupEstablishment();
+  const addHotelMut = useAddHotelToGroup();
   const updateMut = useUpdateGroupEstablishment();
-  const mut = isEdit ? updateMut : createMut;
+  const mut = isEdit ? updateMut : addHotelMut;
 
   const [name, setName] = React.useState(establishment?.name ?? "");
   const [country, setCountry] = React.useState(
     establishment?.country_code ?? "CM",
   );
   const [currency, setCurrency] = React.useState(establishment?.currency ?? "XAF");
+  const [timezone, setTimezone] = React.useState(
+    establishment?.timezone ?? "Africa/Douala",
+  );
   const [category, setCategory] = React.useState(
     establishment?.category ?? "hotel",
   );
@@ -86,17 +89,27 @@ export function EstablishmentFormSheet({
     setName(establishment?.name ?? "");
     setCountry(establishment?.country_code ?? "CM");
     setCurrency(establishment?.currency ?? "XAF");
+    setTimezone(establishment?.timezone ?? "Africa/Douala");
     setCategory(establishment?.category ?? "hotel");
   }, [open, establishment]);
 
-  // Quand l'utilisateur change de pays, on propose la devise par
-  // défaut — sans l'imposer : un hôtel camerounais affichant des
-  // tarifs en EUR reste valide (multi-devise supportée par
-  // l'API — c'est le backend qui tranchera via FormRequest).
+  // Quand l'utilisateur change de pays, on propose la devise et le
+  // fuseau par défaut — sans les imposer : un hôtel camerounais
+  // affichant des tarifs en EUR reste valide (multi-devise supportée
+  // par l'API), et le fuseau reste un champ texte libre en dessous
+  // (un même pays peut couvrir plusieurs fuseaux). Coordinateur du
+  // 21 août 2026 : `timezone` est obligatoire côté serveur pour la
+  // route CRUD générique (`CreateEstablishmentRequest`) et, même là
+  // où il est optionnel (`add-hotel`), le défaut serveur ne connaît
+  // pas le Cameroun avant ce lot (retombait sur Europe/Paris) — on
+  // ne dépend donc plus du défaut serveur, on l'envoie toujours.
   React.useEffect(() => {
     if (isEdit) return;
     const c = COUNTRIES.find((x) => x.code === country);
-    if (c) setCurrency(c.currency);
+    if (c) {
+      setCurrency(c.currency);
+      setTimezone(c.timezone);
+    }
   }, [country, isEdit]);
 
   const titleKey = isEdit
@@ -112,19 +125,21 @@ export function EstablishmentFormSheet({
           name: name.trim(),
           country_code: country,
           currency,
+          timezone,
           category,
         },
       });
       onClose();
       return;
     }
-    const created = await createMut.mutateAsync({
+    const created = await addHotelMut.mutateAsync({
       name: name.trim(),
       country_code: country,
       currency,
+      timezone,
       category,
     });
-    onCreated?.(created.id);
+    onCreated?.(created.establishment.id);
     onClose();
     router.refresh();
   };
@@ -178,6 +193,20 @@ export function EstablishmentFormSheet({
             />
           </Field>
         </div>
+
+        <Field
+          label={t("group.establishments.form.timezone")}
+          hint={t("group.establishments.form.timezoneHint")}
+          required
+        >
+          <Input
+            value={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            placeholder="Africa/Douala"
+            className="font-mono"
+            required
+          />
+        </Field>
 
         <Field label={t("group.establishments.form.category")}>
           <select
