@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Ban,
+  Link2,
   LogIn,
   LogOut,
   Palette,
@@ -22,6 +23,9 @@ import {
   EmptyState,
   Field,
   Input,
+  Modal,
+  ModalBody,
+  ModalFooter,
   PageSpinner,
   Textarea,
   Badge,
@@ -34,7 +38,10 @@ import {
   useUpdateGroupBrand,
   useDeleteGroupBrand,
 } from "@/features/group-brands/use-mutations";
+import { useGroupEstablishments } from "@/features/group-establishments/use-group-establishments";
+import { useUpdateGroupEstablishment } from "@/features/group-establishments/use-mutations";
 import { useT } from "@/i18n/i18n";
+import type { GroupEstablishment } from "@hotel-erp/domain-types";
 
 /**
  * `/group/brands/[id]` — fiche Marque (D-006) du portail groupe.
@@ -79,6 +86,15 @@ export function BrandDetailPage({
   const updateMutation = useUpdateGroupBrand();
   const deleteMutation = useDeleteGroupBrand();
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+
+  // Rattachement d'établissements (GR-8/GR-10, §7 « établissements
+  // rattachés »). Le geste inverse (retirer complètement un
+  // établissement de toute marque) n'est pas construit ici — voir
+  // GR-É16 dans la fiche niveau-groupe.
+  const establishmentsQuery = useGroupEstablishments();
+  const attachMutation = useUpdateGroupEstablishment();
+  const [attachOpen, setAttachOpen] = React.useState(false);
+  const [selectedEstablishmentId, setSelectedEstablishmentId] = React.useState("");
 
   // Le formulaire vit dans un état local : on n'écrit dans le store
   // qu'au moment où l'utilisateur appuie sur Enregistrer.
@@ -213,6 +229,37 @@ export function BrandDetailPage({
   const remove = async () => {
     await deleteMutation.mutateAsync(brand.id);
     setConfirmDelete(false);
+  };
+
+  const allEstablishments = establishmentsQuery.data ?? [];
+  const attachedEstablishments = allEstablishments
+    .filter((est) => est.brand_id === brand.id)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  // Éligible au rattachement : pas déjà sur cette marque, et pas un
+  // établissement archivé ou refusé (I-GR4 — on reste sur un geste
+  // administratif de structure, pas une réhabilitation de statut).
+  const eligibleEstablishments = allEstablishments
+    .filter(
+      (est) =>
+        est.brand_id !== brand.id &&
+        est.status !== "archived" &&
+        est.status !== "rejected",
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const openAttach = () => {
+    setSelectedEstablishmentId("");
+    setAttachOpen(true);
+  };
+
+  const attach = async () => {
+    if (!selectedEstablishmentId) return;
+    await attachMutation.mutateAsync({
+      id: selectedEstablishmentId,
+      input: { brand_id: brand.id },
+    });
+    setAttachOpen(false);
+    setSelectedEstablishmentId("");
   };
 
   return (
@@ -402,20 +449,31 @@ export function BrandDetailPage({
         </CardContent>
       </Card>
 
-      {/* Vue établissements rattachés — affichage déclaratif, sans
-          liste (la liste des établissements est portée par l'écran
-          Établissements ; ici, on se contente du compteur officiel). */}
+      {/* Établissements rattachés — liste réelle (§7), avec le geste
+          de rattachement (GR-8/GR-10). */}
       <Card>
         <CardContent className="px-6 py-6">
-          <header className="mb-4">
-            <h2 className="font-display text-lg font-medium tracking-tight text-ink-900">
-              {t("group.brands.detail.scope.title")}
-            </h2>
-            <p className="mt-1 text-xs text-ink-500">
-              {t("group.brands.detail.scope.subtitle")}
-            </p>
+          <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-medium tracking-tight text-ink-900">
+                {t("group.brands.detail.scope.title")}
+              </h2>
+              <p className="mt-1 text-xs text-ink-500">
+                {t("group.brands.detail.scope.subtitle")}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<Link2 className="h-3.5 w-3.5" />}
+              onClick={openAttach}
+            >
+              {t("group.brands.detail.scope.cta")}
+            </Button>
           </header>
-          <div className="flex items-center gap-3 rounded-md border border-ink-100 bg-canvas-subtle/40 px-4 py-3">
+
+          <div className="mb-4 flex items-center gap-3 rounded-md border border-ink-100 bg-canvas-subtle/40 px-4 py-3">
             <Building2 className="h-4 w-4 text-ink-500" aria-hidden />
             <p className="font-display text-2xl tabular-nums text-ink-900">
               {count}
@@ -424,8 +482,49 @@ export function BrandDetailPage({
               {t("group.brands.list.establishments", { count })}
             </p>
           </div>
+
+          {attachedEstablishments.length === 0 ? (
+            <p className="rounded-md border border-dashed border-ink-200 px-4 py-5 text-center text-sm text-ink-500">
+              {t("group.brands.detail.scope.emptyList")}
+            </p>
+          ) : (
+            <ul className="divide-y divide-ink-100 rounded-md border border-ink-100">
+              {attachedEstablishments.map((est) => (
+                <li
+                  key={est.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink-900">
+                      {est.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-500">
+                      {t(`group.establishments.status.${est.status}`)}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/group/establishments/${est.id}`}
+                    className="shrink-0 text-xs font-medium text-ink-500 transition-colors hover:text-ink-900"
+                  >
+                    {t("group.brands.list.open")}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
+
+      <AttachEstablishmentModal
+        open={attachOpen}
+        onClose={() => setAttachOpen(false)}
+        eligible={eligibleEstablishments}
+        loading={establishmentsQuery.isLoading}
+        selectedId={selectedEstablishmentId}
+        onSelect={setSelectedEstablishmentId}
+        onConfirm={() => void attach()}
+        submitting={attachMutation.isPending}
+      />
 
       <ConfirmDialog
         open={confirmDelete}
@@ -439,6 +538,98 @@ export function BrandDetailPage({
         onConfirm={() => void remove()}
       />
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Rattachement d'un établissement — GR-8/GR-10 (§7 « établissements
+// rattachés »). Sélecteur simple : la marque cible est déjà connue
+// (celle de la fiche), l'utilisateur choisit l'établissement.
+// ---------------------------------------------------------------------------
+
+function AttachEstablishmentModal({
+  open,
+  onClose,
+  eligible,
+  loading,
+  selectedId,
+  onSelect,
+  onConfirm,
+  submitting,
+}: {
+  open: boolean;
+  onClose: () => void;
+  eligible: GroupEstablishment[];
+  loading: boolean;
+  selectedId: string;
+  onSelect: (id: string) => void;
+  onConfirm: () => void;
+  submitting: boolean;
+}) {
+  const t = useT();
+
+  if (!open) return null;
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={t("group.brands.detail.attach.title")}
+      description={t("group.brands.detail.attach.description")}
+      size="sm"
+    >
+      <ModalBody className="px-6 py-5">
+        {loading ? (
+          <p className="text-sm text-ink-500">{t("common.loading")}</p>
+        ) : eligible.length === 0 ? (
+          <p className="text-sm text-ink-500">
+            {t("group.brands.detail.attach.noneEligible")}
+          </p>
+        ) : (
+          <Field
+            label={t("group.brands.detail.attach.selectLabel")}
+            htmlFor="attach-establishment"
+          >
+            <select
+              id="attach-establishment"
+              value={selectedId}
+              onChange={(e) => onSelect(e.target.value)}
+              className={cn(
+                "h-10 w-full rounded-md border border-ink-200 bg-canvas px-3.5 text-sm text-ink-900 transition-colors",
+                "hover:border-ink-300 focus:border-ink-300 focus:outline-none focus:ring-2 focus:ring-ink-900 focus:ring-offset-2 focus:ring-offset-canvas",
+              )}
+            >
+              <option value="">
+                {t("group.brands.detail.attach.selectPlaceholder")}
+              </option>
+              {eligible.map((est) => (
+                <option key={est.id} value={est.id}>
+                  {est.brand_id
+                    ? t("group.brands.detail.attach.optionOtherBrand", {
+                        name: est.name,
+                      })
+                    : est.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+      </ModalBody>
+      <ModalFooter>
+        <Button type="button" variant="outline" onClick={onClose}>
+          {t("common.cancel")}
+        </Button>
+        <Button
+          type="button"
+          onClick={onConfirm}
+          disabled={!selectedId || submitting}
+          isLoading={submitting}
+          leftIcon={<Link2 className="h-3.5 w-3.5" />}
+        >
+          {t("group.brands.detail.attach.submit")}
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }
 
