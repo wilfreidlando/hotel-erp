@@ -31,11 +31,23 @@ final class EstablishmentController extends Controller
 {
 public function index(Request $request): JsonResponse
     {
-        Gate::authorize('viewAny', Establishment::class);
+        // Faille cross-tenant corrigée le 21 août 2026 (audit sécurité
+        // portail groupe) : cette route ne vit QUE sous `group.context`
+        // (routes/api.group.php) — elle ne filtrait par
+        // `current_group_id` que si un `group_id` était explicitement
+        // passé en query string ; sans lui, la requête retournait les
+        // établissements de TOUS les groupes de la plateforme. On
+        // filtre désormais TOUJOURS sur le contexte résolu par le
+        // middleware, jamais sur une valeur fournie par le client —
+        // même correctif que celui déjà appliqué à `addHotel()`
+        // ci-dessous (GR-É12).
+        $groupId = $request->attributes->get('current_group_id');
+
+        Gate::authorize('viewAny', [Establishment::class, $groupId]);
 
         $query = Establishment::query()
             ->with(['brand', 'group'])
-            ->when($request->query('group_id'), fn ($q, $gid) => $q->where('group_id', $gid))
+            ->where('group_id', $groupId)
             ->when($request->query('brand_id'), fn ($q, $bid) => $q->where('brand_id', $bid))
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->when($request->query('country_code'), fn ($q, $c) => $q->where('country_code', $c))
@@ -44,10 +56,17 @@ public function index(Request $request): JsonResponse
         return EstablishmentResource::collection($query->cursorPaginate(50))->response();
     }
 
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
+        // Même correctif que `index()` : l'établissement doit
+        // appartenir au groupe du contexte courant, sinon 404 (jamais
+        // 403 — on ne confirme pas l'existence d'un établissement
+        // d'un autre groupe).
+        $groupId = $request->attributes->get('current_group_id');
+
         $establishment = Establishment::with(['brand', 'group', 'departments'])
             ->withCount(['departments', 'terminals', 'members'])
+            ->where('group_id', $groupId)
             ->findOrFail($id);
 
         Gate::authorize('view', $establishment);
@@ -57,7 +76,21 @@ public function index(Request $request): JsonResponse
 
     public function store(CreateEstablishmentRequest $request, CreateEstablishmentAction $action): JsonResponse
     {
-        Gate::authorize('create', Establishment::class);
+        // Corrigé le 21 août 2026 : la policy exigeait `isPlatformAdmin()`
+        // — réservé au staff éditeur, jamais vrai pour un responsable
+        // de groupe réel, qui recevait donc systématiquement un 403 sur
+        // le bouton « Ajouter ». On autorise désormais contre le
+        // contexte groupe résolu par le middleware (`current_group_id`),
+        // avec la permission catalogue `group.establishment.create`.
+        //
+        // Note : ce chemin (`POST /group/establishments`) n'est PAS le
+        // chemin fonctionnel recommandé — voir `addHotel()` ci-dessous,
+        // qui vérifie en plus le quota d'établissements de la
+        // souscription (GR-3, GR-4, M7-3, M7-13). Il reste exposé et
+        // doit donc être correctement gardé.
+        $groupId = $request->attributes->get('current_group_id');
+
+        Gate::authorize('create', [Establishment::class, $groupId]);
 
         $input = CreateEstablishmentInput::fromRequest($request);
         $establishment = $action->execute($input);
@@ -143,7 +176,10 @@ public function index(Request $request): JsonResponse
 
     public function update(UpdateEstablishmentRequest $request, string $id, UpdateEstablishmentAction $action): JsonResponse
     {
-        $establishment = Establishment::findOrFail($id);
+        // Même correctif que `show()` : jamais d'établissement d'un
+        // autre groupe atteignable, même en connaissant son id.
+        $groupId = $request->attributes->get('current_group_id');
+        $establishment = Establishment::where('group_id', $groupId)->findOrFail($id);
 
         Gate::authorize('update', $establishment);
 
@@ -153,9 +189,10 @@ public function index(Request $request): JsonResponse
         return (new EstablishmentResource($updated))->response();
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
-        $establishment = Establishment::findOrFail($id);
+        $groupId = $request->attributes->get('current_group_id');
+        $establishment = Establishment::where('group_id', $groupId)->findOrFail($id);
 
         Gate::authorize('delete', $establishment);
 

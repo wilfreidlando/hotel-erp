@@ -17,6 +17,9 @@
     "test:arch": "vitest run --config vitest.arch.config.ts",
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:watch": "vitest",
+    "test:e2e": "playwright test --config playwright.config.ts",
+    "test:e2e:ui": "playwright test --config playwright.config.ts --ui",
+    "test:e2e:headed": "playwright test --config playwright.config.ts --headed",
     "lint": "tsc -p apps/app/tsconfig.json --noEmit",
     "lint:fix": "echo \"ESLint config not configured yet — see docs/decisions/0018-*\"",
     "install:clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules package-lock.json && npm install"

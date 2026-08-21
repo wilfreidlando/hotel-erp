@@ -19,6 +19,7 @@ final class GuestController extends Controller
     public function search(Request $request): JsonResponse
     {
         $q = Guest::query()
+            ->with('blacklists')
             ->when($request->query('email'), fn ($qb, $e) => $qb->where('email', 'ILIKE', '%' . $e . '%'))
             ->when($request->query('phone'), fn ($qb, $p) => $qb->where('phone', 'LIKE', '%' . $p . '%'))
             ->when($request->query('last_name'), fn ($qb, $l) => $qb->where('last_name', 'ILIKE', $l . '%'))
@@ -29,7 +30,7 @@ final class GuestController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        return (new GuestResource(Guest::findOrFail($id)))->response();
+        return (new GuestResource(Guest::with('blacklists')->findOrFail($id)))->response();
     }
 
     public function create(CreateGuestRequest $request, CreateGuestAction $action): JsonResponse
@@ -51,10 +52,7 @@ final class GuestController extends Controller
     public function liftBlacklist(string $id): JsonResponse
     {
         $g = Guest::findOrFail($id);
-        $g->update([
-            'blacklist_status' => Guest::BLACKLIST_LIFTED,
-            'blacklist_reason' => null,
-        ]);
+        $g->blacklists()->delete();
         return (new GuestResource($g->fresh()))->response();
     }
 }

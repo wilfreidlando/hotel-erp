@@ -27,6 +27,11 @@ use Tests\TestCase;
  *        because no folio is open for direct cash sales.
  * Bug 2: SettleModal enum must include all 7 backend methods.
  * Bug 3: sendLinesToKitchen / markLineServed routes must work.
+ *
+ * Sprint F5 — Fix F5 (écart audit portail 2026-08-21) : le frontend
+ * `/kds` lit `tickets.data.data` (enveloppe paginée ADR-0005). Ces
+ * tests verrouillent la forme de la réponse de `listKitchenTickets`
+ * pour qu'elle ne régresse pas.
  */
 final class PosContractTest extends TestCase
 {
@@ -173,6 +178,90 @@ final class PosContractTest extends TestCase
 
         $line->refresh();
         $this->assertSame(PosSaleLine::STATUS_SENT, $line->status);
+    }
+
+    // ─── F5 — listKitchenTickets wire-format ──────────────────────────────
+    //
+    // L'écran `/kds` (terminal) lit `tickets.data.data` (enveloppe
+    // paginée ADR-0005). Si la réponse redevient un tableau brut, l'écran
+    // plante avec `(tickets.data ?? []).map is not a function`.
+
+    public function test_list_kitchen_tickets_returns_paginated_envelope(): void
+    {
+        $sale = $this->makeOpenSale('R-20260731-K001');
+        $line = $this->makeSaleLine($sale->id, PosSaleLine::STATUS_SENT, 2.0, 20.0);
+        $line->station = 'KITCHEN';
+        $line->sent_at = now()->subSeconds(42);
+        $line->save();
+
+        $response = $this->getJson(
+            '/api/v1/establishment/pos/kitchen/tickets?establishment_id=' . $this->est->id,
+            ['Authorization' => 'Bearer ' . $this->login()],
+        );
+
+        $response->assertOk();
+
+        // Enveloppe, pas tableau brut.
+        $body = $response->json();
+        $this->assertIsArray($body, 'Response must be JSON object, not array.');
+        $this->assertArrayHasKey('data', $body);
+        $this->assertArrayHasKey('meta', $body);
+
+        // `data` est un tableau de lignes.
+        $this->assertIsArray($body['data']);
+        $this->assertCount(1, $body['data']);
+
+        // Chaque ligne expose la forme promise au frontend
+        // (cf. `KitchenTicket` dans `@hotel-erp/domain-types`).
+        $row = $body['data'][0];
+        $this->assertSame($line->id, $row['id']);
+        $this->assertSame($sale->id, $row['sale_id']);
+        $this->assertSame('R-20260731-K001', $row['sale_number']);
+        $this->assertSame('KITCHEN', $row['station']);
+        $this->assertSame($this->item->name, $row['item_name']);
+        $this->assertSame('2', $row['quantity']);
+        $this->assertSame(PosSaleLine::STATUS_SENT, $row['status']);
+        $this->assertIsInt($row['age_seconds']);
+        $this->assertGreaterThanOrEqual(0, $row['age_seconds']);
+    }
+
+    public function test_list_kitchen_tickets_filters_by_station_query_param(): void
+    {
+        $sale = $this->makeOpenSale('R-20260731-K002');
+
+        $kitchenLine = $this->makeSaleLine($sale->id, PosSaleLine::STATUS_SENT, 1.0, 10.0);
+        $kitchenLine->station = 'KITCHEN';
+        $kitchenLine->save();
+
+        $barLine = $this->makeSaleLine($sale->id, PosSaleLine::STATUS_SENT, 1.0, 10.0);
+        $barLine->station = 'BAR';
+        $barLine->save();
+
+        $response = $this->getJson(
+            '/api/v1/establishment/pos/kitchen/tickets?establishment_id=' . $this->est->id . '&station=BAR',
+            ['Authorization' => 'Bearer ' . $this->login()],
+        );
+
+        $response->assertOk();
+        $body = $response->json();
+        $this->assertCount(1, $body['data']);
+        $this->assertSame('BAR', $body['data'][0]['station']);
+    }
+
+    public function test_bump_kitchen_line_advances_status(): void
+    {
+        $sale = $this->makeOpenSale('R-20260731-K003');
+        $line = $this->makeSaleLine($sale->id, PosSaleLine::STATUS_SENT, 1.0, 10.0);
+        $line->station = 'KITCHEN';
+        $line->save();
+
+        $response = $this->postJson("/api/v1/establishment/pos/kitchen/tickets/{$line->id}/bump", [], [
+            'Authorization' => 'Bearer ' . $this->login(),
+        ]);
+
+        $response->assertOk();
+        $line->refresh();
+        $this->assertSame(PosSaleLine::STATUS_IN_PREP, $line->status);
     }
 
     private function makeOpenSale(string $number): PosSale

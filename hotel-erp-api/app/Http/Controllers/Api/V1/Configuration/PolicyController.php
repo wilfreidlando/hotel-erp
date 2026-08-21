@@ -222,7 +222,7 @@ final class PolicyController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('policies.read', $establishmentId);
+        $this->authorizePolicy('policies.read', $establishmentId);
         [$modelClass] = $this->resolveType($type);
         $rows = $modelClass::query()
             ->where('establishment_id', $establishmentId)
@@ -242,7 +242,7 @@ final class PolicyController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('policies.write', $establishmentId, $type);
+        $this->authorizePolicy('policies.write', $establishmentId, $type);
         [$modelClass, $rules] = $this->resolveType($type);
         $data = $request->validate($rules);
         $data['establishment_id'] = $establishmentId;
@@ -260,7 +260,7 @@ final class PolicyController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('policies.read', $establishmentId, $type);
+        $this->authorizePolicy('policies.read', $establishmentId, $type);
         [$modelClass] = $this->resolveType($type);
         $row = $this->findScoped($modelClass, $id, $tenancy);
         return response()->json(['data' => $row]);
@@ -275,7 +275,7 @@ final class PolicyController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('policies.write', $establishmentId, $type);
+        $this->authorizePolicy('policies.write', $establishmentId, $type);
         [$modelClass, $rules] = $this->resolveType($type);
         $row = $this->findScoped($modelClass, $id, $tenancy);
         $data = $request->validate($rules);
@@ -292,7 +292,7 @@ final class PolicyController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('policies.delete', $establishmentId, $type);
+        $this->authorizePolicy('policies.delete', $establishmentId, $type);
         [$modelClass] = $this->resolveType($type);
         $row = $this->findScoped($modelClass, $id, $tenancy);
         $row->delete();
@@ -349,7 +349,7 @@ final class PolicyController extends Controller
      *                                  acted on (e.g. 'cancellation',
      *                                  'pets'). Required for writes.
      */
-    private function authorize(string $ability, string $establishmentId, ?string $policyType = null): void
+    private function authorizePolicy(string $ability, string $establishmentId, ?string $policyType = null): void
     {
         $user = auth()->user();
         if ($user === null) {

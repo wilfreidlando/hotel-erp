@@ -263,12 +263,15 @@ function Hero({
 // Formulaire d'attachement — inline, neutre, sans validation côté front.
 // ---------------------------------------------------------------------------
 
+// Slugs alignés sur le backend (`GroupRole` enum) — corrigé le
+// 21 août 2026 (GR-É17). Les clés i18n `group.members.roles.*`
+// suivent le même renommage.
 const ROLE_OPTIONS: Array<{ value: GroupRoleSlug; key: string }> = [
-  { value: "responsable_groupe", key: "responsable_groupe" },
+  { value: "group_admin", key: "group_admin" },
   { value: "controleur_gestion_groupe", key: "controleur_gestion_groupe" },
   { value: "revenue_manager_groupe", key: "revenue_manager_groupe" },
-  { value: "rh_groupe", key: "rh_groupe" },
-  { value: "lecteur_groupe", key: "lecteur_groupe" },
+  { value: "responsable_rh_groupe", key: "responsable_rh_groupe" },
+  { value: "lecteur_consolide", key: "lecteur_consolide" },
 ];
 
 function AttachCard({
@@ -280,7 +283,7 @@ function AttachCard({
 }) {
   const t = useT();
   const [email, setEmail] = React.useState("");
-  const [roleSlug, setRoleSlug] = React.useState<GroupRoleSlug>("responsable_groupe");
+  const [roleSlug, setRoleSlug] = React.useState<GroupRoleSlug>("group_admin");
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

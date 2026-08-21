@@ -97,8 +97,9 @@ final class EmailDispatchTest extends TestCase
             'body' => 'irrelevant — this is a fake message for the email test',
         ]);
 
-        // We dispatch the same event the SignupAction would dispatch.
-        // The listener must translate it into WelcomeTenantOwnerEmail.
+        // We dispatch the same event a tenant-provisioning action
+        // (creation par invitation, D-024) would dispatch. The
+        // listener must translate it into WelcomeTenantOwnerEmail.
         event(new TenantProvisioned(
             group: $group,
             establishment: $est,

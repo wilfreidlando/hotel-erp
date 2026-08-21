@@ -81,6 +81,29 @@ return Application::configure(basePath: dirname(__DIR__))
     // l'unique source de vérité du routage événementiel.
     ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware): void {
+        // Corrigé le 21 août 2026 (blocage signalé en test navigateur
+        // direct) : Laravel enregistre par défaut
+        // `redirectGuestsTo(fn () => route('login'))` — cf.
+        // `ApplicationBuilder::withMiddleware()`. Cette API est
+        // 100% JSON, sans route nommée `login` : dès qu'une requête
+        // authentifiée échoue (`auth:sanctum`) sans que le client
+        // envoie explicitement `Accept: application/json` (curl brut,
+        // `Authorization` mal formé, token expiré appelé sans en-tête
+        // — cf. `Illuminate\Auth\Middleware\Authenticate::unauthenticated()`,
+        // qui ne consulte `expectsJson()` qu'AVANT de construire la
+        // redirection), le framework tente `route('login')`, qui
+        // n'existe pas, et répond 500 `RouteNotFoundException` au
+        // lieu d'un 401 propre. Reproduit et confirmé via
+        // `storage/logs/laravel-*.log` (`Route [login] not defined.`,
+        // pile dans `Authenticate->redirectTo()`, avant même d'
+        // atteindre un contrôleur — indépendant de toute route
+        // précise). On neutralise la redirection : jamais de
+        // redirection web sur une API JSON-only, l'exception
+        // `AuthenticationException` reste gérée proprement par le
+        // handler `$exceptions->render()` plus bas (401, enveloppe
+        // d'erreur stable).
+        $middleware->redirectGuestsTo(fn () => null);
+
         // ADR-0047 — derrière le reverse proxy externe `nginx-proxy`,
         // sans quoi le schème détecté, l'URL générée et l'IP client
         // (audit, rate limiting) seraient faux. Sûr avec `*` ici car

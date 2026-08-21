@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BedDouble, CalendarCheck, Receipt, ShieldCheck, Sparkles, Globe } from "lucide-react";
-import { Button, Badge } from "@/presentation/primitives";
+import { Badge } from "@/presentation/primitives";
 import { getSession } from "@/application/auth/session-server";
 import { fetchPublicPlans } from "@/application/marketing/fetch-plans";
 import { TopNav } from "@/presentation/marketing/top-nav";
@@ -97,18 +97,19 @@ function SignedInHero({
           </span>
         </div>
         <div className="mt-6 flex flex-col gap-2">
-          <Button
-            asChild
-            variant="primary"
-            size="lg"
-            fullWidth
-            rightIcon={<ArrowRight className="h-4 w-4" />}
+          <Link
+            href={target}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-control bg-gold-gradient px-6 text-sm font-medium tracking-tight text-onGold shadow-elevated transition-all duration-250 ease-elegant hover:brightness-105 active:brightness-95 hover:shadow-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           >
-            <Link href={target}>Continuer vers votre espace</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/">Voir la page marketing</Link>
-          </Button>
+            <span>Continuer vers votre espace</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex h-8 items-center justify-center rounded-control px-3 text-xs font-medium tracking-tight text-ink-700 transition-all duration-250 ease-elegant hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+          >
+            Voir la page marketing
+          </Link>
         </div>
       </div>
     </main>

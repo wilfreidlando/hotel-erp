@@ -113,8 +113,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       permissions: [],
       scope: "establishment",
     });
-    setSession(s);
+
+    // Chantier 19 — S-É6 (audit 2026-08-21) : on doit poser le
+    // cookie `mh_ctx` AVANT de mettre à jour `setSession(s)` —
+    // sinon le `useEffect` de `LoginPage` qui dépend de `session`
+    // déclenche `router.replace('/platform/dashboard')` avant que
+    // la garde middleware n'ait vu le cookie, et l'utilisateur
+    // atterrit sur `/login?next=/platform/dashboard` (cookie
+    // absent → 302 vers `/login`). Le `await` garantit l'ordre :
+    // 1) localStorage rempli, 2) cookie signé posé, 3) état React.
     await syncRoutingCookie(s.token, defaultEst);
+    setSession(s);
 
     // Recharge asynchrone des permissions effectives depuis /auth/me.
     // best-effort : si l'appel échoue, l'app continue avec un

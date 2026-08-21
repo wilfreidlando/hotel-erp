@@ -153,12 +153,47 @@ final class AuthController extends Controller
         $user->loadMissing(['userRoles.role', 'establishments', 'userRoles.role.permissions']);
 
         // Résolution du scope courant.
-        $scope = $user->isPlatformAdmin()
-            ? RoleScope::PLATFORM
-            : RoleScope::ESTABLISHMENT;
-        $perimeterId = $scope === RoleScope::ESTABLISHMENT
-            ? $tenancy->currentEstablishmentId()
-            : null;
+        //
+        // Correction du 21 août 2026 (audit sécurité portail groupe,
+        // GR-É18 — docs/01-metier/niveau-groupe/README.md §11) :
+        // avant cette correction, seuls PLATFORM et ESTABLISHMENT
+        // étaient résolus ici. `GET /auth/me` est pourtant le SEUL
+        // point d'entrée réellement câblé au front pour TOUS les
+        // portails, portail groupe compris — `SessionProvider`
+        // (`apps/app/src/application/session/session-provider.tsx`)
+        // appelle `client.auth.login()`/`client.auth.me()`
+        // (`AuthController`) partout ; `GroupClient.login()/me()`
+        // (`GroupAuthController`, `/group/auth/*`) ne sont référencés
+        // par aucun écran de l'application — vérifié avant correction,
+        // ne pas supposer l'inverse. Conséquence : une session groupe
+        // pure (aucun établissement actif, `X-Establishment-Id`
+        // absent) recevait `scope: "establishment"` avec
+        // `perimeter_id: null`, donc `permissions: []` en permanence,
+        // quel que soit le rôle groupe réellement détenu — aucun
+        // bouton du portail groupe ne pouvait jamais être masqué
+        // selon le rôle réel de l'utilisateur (cf. le commentaire
+        // dans `group-sidebar.tsx`).
+        //
+        // Priorité : plateforme > établissement actif (portail
+        // back-office, signalé par `X-Establishment-Id`) > groupe
+        // (portail groupe, résolu par le rattachement `user_groups`
+        // de l'utilisateur, cf. `User::groupContextId()`) > défaut
+        // établissement (perimeter_id null, fail-closed, comportement
+        // inchangé pour un utilisateur sans le moindre contexte).
+        $establishmentId = $tenancy->currentEstablishmentId();
+        $groupId = $establishmentId === null ? $user->groupContextId() : null;
+
+        $scope = match (true) {
+            $user->isPlatformAdmin() => RoleScope::PLATFORM,
+            $establishmentId !== null => RoleScope::ESTABLISHMENT,
+            $groupId !== null => RoleScope::GROUP,
+            default => RoleScope::ESTABLISHMENT,
+        };
+        $perimeterId = match ($scope) {
+            RoleScope::ESTABLISHMENT => $establishmentId,
+            RoleScope::GROUP => $groupId,
+            default => null,
+        };
 
         $effectivePermissions = $checker->effectivePermissions(
             $user,

@@ -266,7 +266,7 @@
 - ✅ Alerte "Vos saisies ne sont pas encore transmises" — jamais masquée tant que la file n'est pas vide
 
 **Faiblesses** :
-- 🔴 **`/kds` plante** : `(tickets.data ?? []).map is not a function` (M-EX-31 non corrigé). Réponse API probablement paginée, composant attend un tableau brut.
+- ~~🔴 **`/kds` plante** : `(tickets.data ?? []).map is not a function` (M-EX-31 non corrigé). Réponse API probablement paginée, composant attend un tableau brut.~~ ✅ **Fermé** (cf. §7.5 — sprint F5).
 - ⚠️ **Pas de garde rôle/terminal** : un utilisateur établissement peut se connecter et voir `/reception` même sans être un réceptionniste. La permission `establishment.room.read` n'est pas vérifiée côté UI (seulement côté API).
 - ⚠️ **Pas de multi-tenant handling UI** : si un utilisateur a plusieurs établissements, comment choisit-il sur quel établissement travaille le terminal ? L'`EstablishmentSwitcher` n'est pas dans `TerminalLayout`.
 - ⚠️ **Token JWT PowerSync stocké comment ?** — pas vérifié dans cet audit (à confirmer : en mémoire, localStorage, IndexedDB ?). Si localStorage, vulnérable XSS.
@@ -454,13 +454,22 @@ Le seul scénario où un résidu concret subsiste est : signOut réseau-coupé +
 **Sévérité** : 🟡 Moyen
 **Recommandation** : Vérifier la permission `establishment.room.read` ou équivalent.
 
-### 7.5 Écart F5 — `/kds` plante (M-EX-31 non corrigé)
+### 7.5 Écart F5 — `/kds` plante (M-EX-31) ✅ Fermé
 
-**Fichier** : `app/(terminal)/kds/page.tsx` (non lu mais documenté)
-**Constat** : `(tickets.data ?? []).map is not a function` — la réponse API est probablement paginée (objet `{ data: [...], meta: {...} }`) mais le code attend un tableau brut.
+**Fichier** : `hotel-erp-web/apps/app/app/(terminal)/kds/page.tsx`
+**Constat** : `(tickets.data ?? []).map is not a function` — la réponse API est l'enveloppe paginée standard ADR-0005 (`{ data: [...], meta: {...} }`); le client API la retournait pourtant comme un tableau brut (`Promise<KitchenTicket[]>`), et le composant lisait `tickets.data` directement, ce qui lui donnait l'enveloppe entière au lieu du tableau attendu.
 **Impact** : Écran terminal `/kds` cassé en production.
-**Sévérité** : 🔴 Critique (écran bloqué)
-**Recommandation** : Adapter le code à `tickets.data?.data ?? []` ou équivalent.
+**Sévérité** : 🔴 Critique (écran bloqué) → ✅ Fermé.
+**Correctif appliqué (sprint F5)** :
+- `KitchenTicket` (dans `@hotel-erp/domain-types`) réécrit pour refléter la wire-format réelle (une ligne de production par entrée, plus un `items[]` agrégé qui n'existait pas dans la réponse).
+- `client.pos.listKitchenTickets()` retourne désormais `PaginatedResult<KitchenTicket>` ; la convention `data` / `items` est alignée sur tous les autres endpoints paginés.
+- L'écran lit `tickets.data?.data ?? []` (chemin paginé attendu par le consommateur).
+- `useKitchenTickets` (hook partagé `use-pos.ts`) mis au même type.
+- Tests Pest dans `PosContractTest` qui verrouillent la forme de la réponse (`{ data, meta }`) et le filtrage par `station`.
+- Test vitest côté `api-client` qui verrouille le contrat côté client.
+- Boutons de bump adaptés aux statuts wire-format (`sent_to_kitchen` / `in_preparation` / `ready` / `served`), plus les anciens `open` / `in_progress` / `ready` / `served` qui n'existaient pas dans la réponse.
+
+**Hors périmètre de ce fix** : KDS n'est pas encore intégré à PowerSync (cf. `M19-É1` — la preuve hors-ligne serveur existe pour le POS, mais l'écran `/kds` reste 100 % en ligne). L'intégration PowerSync de `pos_sale_lines` reste à faire pour respecter P6.
 
 ### 7.6 Écart F6 — `EstablishmentSwitcher` : pas de message si lien "Vue groupe" absent
 
@@ -600,7 +609,7 @@ Le seul scénario où un résidu concret subsiste est : signOut réseau-coupé +
 | Garde shell | ⚠️ | Session seule (F4) |
 | Status bar | ✅ | Offline indicator + sync |
 | `/reception` | ✅ | Fonctionnel |
-| `/kds` | 🔴 | Plante (F5) |
+| `/kds` | ✅ | Fermé (F5) — aligné sur l'enveloppe paginée |
 | Multi-tenant | ⚠️ | Pas de sélecteur (F15) |
 | Tests UI | ❌ | Aucun |
 
@@ -621,7 +630,7 @@ Le seul scénario où un résidu concret subsiste est : signOut réseau-coupé +
 
 | # | Écart | Impact |
 |---|---|---|
-| F5 | `/kds` plante | Écran terminal bloqué |
+| ~~F5~~ | ~~`/kds` plante~~ ✅ **Fermé** (cf. §7.5) | ~~Écran terminal bloqué~~ |
 | F3/F4 | Pas de garde rôle dans backoffice/terminal | UX dégradée |
 | ~~F9~~ | ~~`clearRoutingCookie` best-effort~~ ✅ Fermé (cf. §7.9) | Vulnérabilité sécurité poste partagé |
 | F13 | Aucun test UI | Régressions silencieuses |
@@ -630,8 +639,8 @@ Le seul scénario où un résidu concret subsiste est : signOut réseau-coupé +
 
 | Priorité | Items | Effort |
 |---|---|---|
-| 🔴 **Critique** | F5 (kds plante) ; ~~F9 (cookie best-effort)~~ ✅ | 1-2h |
-| � **Élevé** | F3 (garde rôle backoffice), F13 (tests UI) | 1-2 jours |
+| 🔴 **Critique** | ~~F5 (kds plante)~~ ✅ · ~~F9 (cookie best-effort)~~ ✅ | — |
+| 🟠 **Élevé** | F3 (garde rôle backoffice), F13 (tests UI) | 1-2 jours |
 | 🟡 **Moyen** | F1, F4, F6, F7, F12, F14, F15 | 2-3 jours |
 | 🟢 **Faible** | F2, F8, F10, F11 | 0.5-1 jour |
 

@@ -62,7 +62,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (candidateEid !== null) {
     extraHeaders["X-Establishment-Id"] = candidateEid;
   }
-  const client = new HotelErpClient({ token, extraHeaders });
+  // `baseUrl` serveur distinct de `NEXT_PUBLIC_API_BASE_URL` :
+  // le Route Handler tourne dans le conteneur web, où `localhost:8000`
+  // ne résout pas vers l'API (le localhost du conteneur = lui-même).
+  // `INTERNAL_API_BASE_URL` est la valeur côté serveur — résolue
+  // via `extra_hosts: ["host.docker.internal:host-gateway"]` côté
+  // docker-compose.local.yml (Linux). Repli sur
+  // `NEXT_PUBLIC_API_BASE_URL` pour la compatibilité ascendante.
+  // Cf. docs/operations/environment-variables.md, `INTERNAL_API_BASE_URL`.
+  const internalBaseUrl =
+    process.env.INTERNAL_API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL;
+  const client = new HotelErpClient({
+    token,
+    extraHeaders,
+    baseUrl: internalBaseUrl,
+  });
   const me = await client.auth.me().catch(() => null);
   if (!me?.data) {
     return NextResponse.json({ error: "invalid_token" }, { status: 401 });

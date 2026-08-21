@@ -284,7 +284,7 @@ export function useKitchenTickets(station?: string) {
       qc.invalidateQueries({ queryKey: ["pos", "kitchen", station ?? "all"] });
     },
   });
-  return useQuery<KitchenTicket[]>({
+  return useQuery<PaginatedResult<KitchenTicket>>({
     queryKey: ["pos", "kitchen", station ?? "all"],
     queryFn: async () => {
       const client = createApiClient({ session });

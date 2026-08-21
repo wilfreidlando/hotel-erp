@@ -198,6 +198,13 @@ export interface CreatePosItemInput {
 }
 
 // ---- Kitchen Display System (KDS) ----------------------------------
+//
+// Le wire-format (cf. `PosController::listKitchenTickets`) représente
+// une carte par ligne de production, pas une vente agrégée : la cuisine
+// prépare un article à la fois, avec ses modificateurs et sa note.
+// L'ancien type déclarait `items[]` (agrégation par ticket) qui ne
+// correspondait pas à la réponse réelle — c'est l'écart F5 (audit
+// portail 2026-08-21).
 
 export interface KitchenTicket {
   id: UUID;
@@ -205,20 +212,15 @@ export interface KitchenTicket {
   sale_number: string;
   table_number: string | null;
   station: string;
-  /** Aggregated lines routed to this station. */
-  items: Array<{
-    line_id: UUID;
-    item_name: string;
-    quantity: number;
-    modifiers: string[];
-    notes: string | null;
-    status: PosLineStatus;
-  }>;
-  /** When the ticket fired. */
-  fired_at: ISODateString;
-  /** Overall status — derived from items' statuses. */
-  status: "open" | "in_progress" | "ready" | "served";
-  /** SLA — seconds since fired_at. */
+  item_name: string;
+  quantity: string;
+  modifiers: string[];
+  notes: string | null;
+  status: PosLineStatus;
+  sent_at: ISODateString | null;
+  prepared_at: ISODateString | null;
+  served_at: ISODateString | null;
+  /** SLA — secondes depuis `sent_at`. */
   age_seconds: number;
 }
 

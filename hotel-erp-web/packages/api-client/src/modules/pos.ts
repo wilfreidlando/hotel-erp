@@ -226,8 +226,15 @@ public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<
   }
 
   // ---- Kitchen Display System ---------------------------------------
-  public async listKitchenTickets(station?: string): Promise<KitchenTicket[]> {
-    return this.http.fetchJson<KitchenTicket[]>(
+  //
+  // Le backend renvoie l'enveloppe paginée standard
+  // `{ data: [...], meta: { request_id, server_time, ... } }` (cf.
+  // ADR-0005 dans le monorepo). L'ancien type `Promise<KitchenTicket[]>`
+  // était faux — le code consommateur lisait `.data` directement et
+  // plantait (`(tickets.data ?? []).map is not a function`). Voir
+  // écart F5 de l'audit portail 2026-08-21.
+  public async listKitchenTickets(station?: string): Promise<PaginatedResult<KitchenTicket>> {
+    return this.http.fetchJson<PaginatedResult<KitchenTicket>>(
       "/establishment/pos/kitchen/tickets",
       {},
       { params: station ? { station, establishment_id: "" /* set by caller */ } : undefined },

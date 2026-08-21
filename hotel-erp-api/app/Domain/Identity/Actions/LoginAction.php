@@ -62,7 +62,7 @@ final class LoginAction extends BaseAction
             // alors aucun établissement par défaut. Un utilisateur
             // doit toujours pouvoir résoudre SES PROPRES
             // rattachements pour se connecter (même principe que
-            // SignupAction). `SET LOCAL` est correct ici : on est
+            // l'action de création de tenant). `SET LOCAL` est correct ici : on est
             // déjà dans la transaction explicite de `$this->transaction()`.
             if (DB::getDriverName() === 'pgsql') {
                 DB::statement("SET LOCAL app.bypass_rls = 'true'");

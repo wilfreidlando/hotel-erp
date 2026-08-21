@@ -33,6 +33,16 @@ services:
       - /app/node_modules
     user: "0:0"
     working_dir: /app/apps/app
+    # `host.docker.internal:host-gateway` permet au conteneur web de
+    # joindre l'API Laravel sur le port de l'hôte (cf. ADR-0034 §6 :
+    # `NEXT_PUBLIC_API_BASE_URL=http://host.docker.internal:8000/api/v1`).
+    # Indispensable sur Linux pour que `/api/session` (Route Handler
+    # Node runtime) puisse appeler `/auth/me` côté backend pendant le
+    # flow de login — sans cette résolution, le cookie de routage
+    # signé n'est jamais posé et le middleware Edge renvoie vers
+    # `/login?next=...`. Cf. `tests/e2e/README.md` (F13).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command:
       - "npx"
       - "next"

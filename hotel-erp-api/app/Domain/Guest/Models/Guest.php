@@ -21,10 +21,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * (CDP pattern). Each establishment maintains its own behavioural
  * profile (`GuestEstablishmentProfile`).
  *
- * Blacklist:
- *   blacklist_status = ACTIVE  → any new reservation triggers a hard
- *                                stop and a manager-validation flow.
- *                                See Vol.1 §Module 24 — Parcours 4.
+ * Blacklist (M24-É2):
+ *   Per-establishment blacklist via `GuestBlacklist` model. An entry
+ *   in `guest_blacklists` triggers a hard stop on every subsequent
+ *   reservation/check-in (enforced by BookingPolicy). See
+ *   Vol.1 §Module 24 — Parcours 4.
  *
  * GDPR:
  *   PII fields are encrypted at rest (`id_document_encrypted`,
@@ -54,8 +55,7 @@ class Guest extends Model
     protected $fillable = [
         'establishment_id', 'external_id', 'first_name', 'last_name',
         'email', 'phone', 'nationality', 'language', 'birth_date',
-        'vip_status', 'blacklist_status', 'blacklist_reason',
-        'blacklist_since', 'blacklist_authorized_by',
+        'vip_status',
         'id_document_encrypted', 'id_document_last4',
         'bank_details_encrypted', 'marketing_consent',
         'data_processing_consent', 'consent_updated_at',
@@ -68,13 +68,8 @@ class Guest extends Model
         return [
             'birth_date' => 'date',
             'consent_updated_at' => 'datetime',
-            'blacklist_since' => 'datetime',
             'marketing_consent' => 'boolean',
             'data_processing_consent' => 'boolean',
-            // HOTFIX-CHECKLIST.md#c9 — GDPR: PII columns are encrypted
-            // at rest via Laravel's `encrypted` cast (AES-256-CBC,
-            // key derived from APP_KEY). Decryption is transparent
-            // when reading via Eloquent.
             'id_document_encrypted' => 'encrypted',
             'bank_details_encrypted' => 'encrypted',
         ];
@@ -110,6 +105,11 @@ class Guest extends Model
         return $this->hasMany(GuestEstablishmentProfile::class);
     }
 
+    public function blacklists(): HasMany
+    {
+        return $this->hasMany(GuestBlacklist::class);
+    }
+
     public function establishment(): BelongsTo
     {
         return $this->belongsTo(\App\Domain\Establishment\Models\Establishment::class, 'establishment_id');
@@ -117,7 +117,7 @@ class Guest extends Model
 
     public function isBlacklisted(): bool
     {
-        return $this->blacklist_status === self::BLACKLIST_ACTIVE;
+        return $this->blacklists()->exists();
     }
 
     public function isVip(): bool

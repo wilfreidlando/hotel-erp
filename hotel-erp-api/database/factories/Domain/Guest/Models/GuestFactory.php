@@ -18,10 +18,6 @@ class GuestFactory extends Factory
     public function definition(): array
     {
         return [
-            // establishment_id est porté par chaque fiche client
-            // (P1 + M24-1). Le test qui appelle ce factory doit
-            // le préciser via ->for($establishment) ou en
-            // paramètre de create().
             'establishment_id' => Establishment::factory(),
             'external_id' => null,
             'first_name' => $this->faker->firstName(),
@@ -31,7 +27,6 @@ class GuestFactory extends Factory
             'nationality' => 'CMR',
             'language' => 'fr',
             'vip_status' => null,
-            'blacklist_status' => null,
         ];
     }
 

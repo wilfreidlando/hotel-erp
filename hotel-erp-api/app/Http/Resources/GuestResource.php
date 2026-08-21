@@ -15,6 +15,8 @@ final class GuestResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $blacklistEntry = $this->resource->blacklists()->first();
+
         return [
             'id' => $this->resource->id,
             'external_id' => $this->resource->external_id,
@@ -28,10 +30,9 @@ final class GuestResource extends JsonResource
             'birth_date' => $this->resource->birth_date?->toDateString(),
             'vip_status' => $this->resource->vip_status,
             'is_vip' => $this->resource->isVip(),
-            'blacklist_status' => $this->resource->blacklist_status,
             'is_blacklisted' => $this->resource->isBlacklisted(),
-            'blacklist_reason' => $this->resource->blacklist_reason,
-            'blacklist_since' => $this->resource->blacklist_since?->toIso8601String(),
+            'blacklist_reason' => $blacklistEntry?->reason,
+            'blacklist_since' => $blacklistEntry?->created_at?->toIso8601String(),
             'marketing_consent' => (bool) $this->resource->marketing_consent,
             'data_processing_consent' => (bool) $this->resource->data_processing_consent,
             'consent_updated_at' => $this->resource->consent_updated_at?->toIso8601String(),

@@ -5,17 +5,15 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
 import {
-  Card, Badge, Button,
+  Card, Badge,
 } from "@/presentation/primitives";
-import { ChefHat, Bell, Clock, CheckCircle2, Flame } from "lucide-react";
-import { formatDuration } from "@/presentation/formatters";
+import { ChefHat, Clock, CheckCircle2, Flame } from "lucide-react";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
-import { queryKeys } from "@hotel-erp/query";
-import type { KitchenTicket } from "@hotel-erp/domain-types";
+import type { KitchenTicket, PaginatedResult } from "@hotel-erp/domain-types";
 
 const STATUS_LABELS: Record<string, string> = {
-  open: "À démarrer",
-  in_progress: "En cours",
+  sent_to_kitchen: "À démarrer",
+  in_preparation: "En cours",
   ready: "Prêt à servir",
   served: "Servi",
 };
@@ -23,6 +21,11 @@ const STATUS_LABELS: Record<string, string> = {
 /**
  * Écran cuisine / bar — affichage pleine page pour les écrans muraux.
  * Auto-refresh 5s. Trier par urgence (âge).
+ *
+ * Wire-format : la réponse API est l'enveloppe paginée standard
+ * (ADR-0005 — `{ data: KitchenTicket[], meta: { request_id, server_time } }`).
+ * Une carte est rendue par ligne de production (la cuisine prépare un
+ * article à la fois), pas par vente.
  */
 export default function KdsPage() {
   return <KitchenDisplayPage />;
@@ -52,9 +55,9 @@ export function KitchenDisplayPage() {
     },
   );
 
-  const tickets = useQuery<KitchenTicket[]>({
+  const tickets = useQuery<PaginatedResult<KitchenTicket>>({
     queryKey: ["kds", establishmentId, station],
-    queryFn: async (): Promise<KitchenTicket[]> => {
+    queryFn: async (): Promise<PaginatedResult<KitchenTicket>> => {
       const client = createApiClient({ session });
       return client.pos.listKitchenTickets(station || undefined);
     },
@@ -73,8 +76,9 @@ export function KitchenDisplayPage() {
     },
   });
 
-  const stations = Array.from(new Set((tickets.data ?? []).map((t) => t.station))).sort();
-  const sorted = (tickets.data ?? []).sort((a, b) => b.age_seconds - a.age_seconds);
+  const lines = tickets.data?.data ?? [];
+  const stations = Array.from(new Set(lines.map((t) => t.station))).sort();
+  const sorted = [...lines].sort((a, b) => b.age_seconds - a.age_seconds);
 
   const stationLabel = (s: string) => {
     if (s === "BAR" || s === "BARISTA") return "Bar";
@@ -165,18 +169,14 @@ export function KitchenDisplayPage() {
                   </div>
                 </div>
 
-                <div className="mb-4 space-y-1">
-                  {t.items.map((line, idx) => (
-                    <div key={`${line.line_id}-${idx}`} className="flex items-baseline justify-between gap-2">
-                      <p className="font-display text-xl text-ink-50">{line.item_name}</p>
-                      <p className="text-sm text-ink-300">× {line.quantity}</p>
-                    </div>
-                  ))}
+                <div className="mb-4 flex items-baseline justify-between gap-2">
+                  <p className="font-display text-xl text-ink-50">{t.item_name}</p>
+                  <p className="text-sm text-ink-300">× {t.quantity}</p>
                 </div>
 
-                {t.items.some((line) => line.modifiers.length > 0) && (
+                {t.modifiers.length > 0 && (
                   <div className="mb-3 flex flex-wrap gap-1">
-                    {t.items.flatMap((line) => line.modifiers).map((m, i) => (
+                    {t.modifiers.map((m, i) => (
                       <span
                         key={`${m}-${i}`}
                         className="rounded-full bg-ink-700 px-2 py-0.5 text-xs text-ink-200"
@@ -187,24 +187,15 @@ export function KitchenDisplayPage() {
                   </div>
                 )}
 
-                {t.items.some((line) => line.notes) && (
-                  <div className="mb-3 space-y-1">
-                    {t.items
-                      .filter((line) => line.notes)
-                      .map((line) => (
-                        <div
-                          key={line.line_id}
-                          className="rounded bg-amber-900/40 p-2 text-amber-200 text-xs"
-                        >
-                          ⚠ {line.notes}
-                        </div>
-                      ))}
+                {t.notes && (
+                  <div className="mb-3 rounded bg-amber-900/40 p-2 text-amber-200 text-xs">
+                    ⚠ {t.notes}
                   </div>
                 )}
 
                 <div className="flex items-center justify-between">
                   <Badge variant={isReady ? "success" : isUrgent ? "danger" : "info"}>
-                    {stationLabel(t.station)} · {STATUS_LABELS[t.status]}
+                    {stationLabel(t.station)} · {STATUS_LABELS[t.status] ?? t.status}
                   </Badge>
                   <button
                     type="button"
@@ -218,8 +209,8 @@ export function KitchenDisplayPage() {
                         : "bg-gold-500 text-ink-900 hover:bg-gold-400"
                     }`}
                   >
-                    {t.status === "open" && "Démarrer"}
-                    {t.status === "in_progress" && "Marquer prêt"}
+                    {t.status === "sent_to_kitchen" && "Démarrer"}
+                    {t.status === "in_preparation" && "Marquer prêt"}
                     {t.status === "ready" && "Servi ✓"}
                   </button>
                 </div>

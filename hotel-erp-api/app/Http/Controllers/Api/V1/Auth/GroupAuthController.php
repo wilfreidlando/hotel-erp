@@ -6,9 +6,10 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Domain\Identity\Actions\LoginAction;
 use App\Domain\Identity\Actions\Inputs\LoginInput;
-use App\Domain\Identity\Enums\GroupRole;
+use App\Domain\Identity\Enums\RoleScope;
 use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserEstablishmentGroup;
+use App\Domain\Identity\Services\PermissionChecker;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Identity\LoginRequest;
 use Illuminate\Http\JsonResponse;
@@ -121,12 +122,12 @@ final class GroupAuthController extends Controller
         return response()->json(['data' => ['logged_out' => true]]);
     }
 
-    public function me(Request $request): JsonResponse
+    public function me(Request $request, PermissionChecker $checker): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
         // Bypass nécessaire : voir M-EX-05.
-        $hasGroupRole = DB::transaction(function () use ($user): bool {
+        $pivot = DB::transaction(function () use ($user): ?UserEstablishmentGroup {
             if (DB::getDriverName() === 'pgsql') {
                 DB::statement("SET LOCAL app.bypass_rls = 'true'");
             }
@@ -136,22 +137,36 @@ final class GroupAuthController extends Controller
                 ->where('active', true)
                 ->whereNull('left_at')
                 ->whereNull('revoked_at')
-                ->exists();
+                ->first();
         });
 
-        if (! $hasGroupRole) {
+        if ($pivot === null) {
             return response()->json([
                 'data' => null,
                 'errors' => [['code' => 'GROUP_ONLY', 'message' => 'Portail groupe requis.']],
             ], 403);
         }
 
+        $groupId = (string) $pivot->group_id;
+
+        // Correction du 21 août 2026 (GR-É18) — cf. le même correctif
+        // dans `AuthController::me()` pour le contexte complet (c'est
+        // ce dernier point d'entrée, réellement câblé au front, qui
+        // porte le correctif principal). Appliqué ici aussi par souci
+        // de cohérence architecturale : ce contrôleur reste la
+        // ressource « portail groupe » canonique côté API même si le
+        // front ne l'utilise pas encore.
+        $effectivePermissions = $checker->effectivePermissions($user, $groupId, RoleScope::GROUP);
+
         return response()->json([
             'data' => [
                 'id' => $user->id,
                 'email' => $user->email,
                 'portal' => 'group',
-                'group_id' => $user->groupContextId(),
+                'group_id' => $groupId,
+                'role_slug' => $pivot->role_slug,
+                'permissions' => $effectivePermissions,
+                'scope' => RoleScope::GROUP->value,
             ],
         ]);
     }
