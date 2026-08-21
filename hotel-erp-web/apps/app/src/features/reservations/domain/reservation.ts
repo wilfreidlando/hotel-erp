@@ -8,11 +8,11 @@
  * `RESERVATION_STATUS_VARIANT` étaient déclarés ici en doublon du
  * registre canonique (`@/presentation/status/status-registry`) — seul
  * consommateur (`reservation-folio-page.tsx`) migré vers le registre.
- * `ARCHIVED` reste dans `RESERVATION_STATUSES` : c'est un statut
- * inventé côté front, jamais émis par le backend (absent de
- * `App\Domain\Reservation\Models\ReservationStatus`) — ni corrigé ni
- * supprimé ici, hors périmètre de cette correction (aucune
- * réservation réelle ne portera jamais ce statut).
+ * `ARCHIVED` et l'action `archive` ont été retirés (arbitrage porteur
+ * produit, 2026-08-21) : ni statut backend (absent de
+ * `App\Domain\Reservation\Models\ReservationStatus`, absent de M9-1),
+ * ni endpoint, ni bouton ne l'appelait — de la maquette morte, pas une
+ * fonctionnalité en attente de câblage.
  */
 
 export const RESERVATION_STATUSES = [
@@ -24,7 +24,6 @@ export const RESERVATION_STATUSES = [
   "CHECKED_OUT",
   "NO_SHOW",
   "CANCELLED",
-  "ARCHIVED",
   // Chantier 22 — 9e statut backend réel (M1-14, D-057) : ajouté ici
   // pour que la state machine miroir reste assignable depuis
   // `@hotel-erp/domain-types` ReservationStatus (qui le porte
@@ -41,8 +40,7 @@ export type ReservationAction =
   | "checkIn"
   | "checkOut"
   | "cancel"
-  | "noShow"
-  | "archive";
+  | "noShow";
 
 const TRANSITIONS: Record<ReservationStatus, ReservationAction[]> = {
   DRAFT: ["confirm", "cancel"],
@@ -50,10 +48,9 @@ const TRANSITIONS: Record<ReservationStatus, ReservationAction[]> = {
   CONFIRMED: ["guarantee", "checkIn", "noShow", "cancel"],
   GUARANTEED: ["checkIn", "noShow", "cancel"],
   CHECKED_IN: ["checkOut", "noShow"],
-  CHECKED_OUT: ["archive"],
-  NO_SHOW: ["archive"],
+  CHECKED_OUT: [],
+  NO_SHOW: [],
   CANCELLED: [],
-  ARCHIVED: [],
   // Chantier 22 (M9-É14) — mirroir exact de
   // `ReservationStatus::canTransitionTo()` pour PENDING_REALLOCATION :
   // CONFIRMED, GUARANTEED, CHECKED_IN, CANCELLED, NO_SHOW. Pas de
