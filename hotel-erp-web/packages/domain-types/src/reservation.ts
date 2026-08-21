@@ -22,6 +22,13 @@ export interface ListReservationsArgs {
   per_page?: number;
 }
 
+/**
+ * Chantier 22 — `PENDING_REALLOCATION` ajouté (M1-14, D-057) : 9e
+ * statut, émis quand l'établissement est mis en pause et qu'une
+ * réservation doit être arbitrée par un opérateur. Mirroir de
+ * `App\Domain\Reservation\Models\ReservationStatus` (PHP), source de
+ * vérité des transitions.
+ */
 export type ReservationStatus =
   | "DRAFT"
   | "PENDING"
@@ -30,19 +37,22 @@ export type ReservationStatus =
   | "CHECKED_IN"
   | "CHECKED_OUT"
   | "CANCELLED"
-  | "NO_SHOW";
+  | "NO_SHOW"
+  | "PENDING_REALLOCATION";
 
-export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
-  DRAFT: "Brouillon",
-  PENDING: "En attente",
-  CONFIRMED: "Confirmée",
-  GUARANTEED: "Garantie",
-  CHECKED_IN: "Arrivée",
-  CHECKED_OUT: "Départ",
-  CANCELLED: "Annulée",
-  NO_SHOW: "No-show",
-};
-
+/**
+ * Chantier 22 — corrigé : `RESERVATION_STATUS_LABEL` et
+ * `RESERVATION_STATUS_VARIANT` étaient déclarés ici en doublon du
+ * registre canonique (`@/presentation/status/status-registry`), avec
+ * un jeu de statuts qui a fini par diverger (absence de
+ * `PENDING_REALLOCATION`). Le seul consommateur
+ * (`reservation-list-page.tsx`) a été migré vers le registre
+ * canonique — voir M9-É14. `RESERVATION_STATUS_COLOR` reste ici : il
+ * n'est actuellement consommé nulle part, mais n'est pas un doublon
+ * du registre (le registre ne porte pas de couleur hex, seulement un
+ * `Variant` du design-system) — conservé tel quel, hors périmètre de
+ * cette correction.
+ */
 export const RESERVATION_STATUS_COLOR: Record<ReservationStatus, string> = {
   DRAFT: "#9CA3AF",
   PENDING: "#F59E0B",
@@ -52,26 +62,7 @@ export const RESERVATION_STATUS_COLOR: Record<ReservationStatus, string> = {
   CHECKED_OUT: "#1F2937",
   CANCELLED: "#DC2626",
   NO_SHOW: "#BE123C",
-};
-
-/**
- * Sprint F5-T5 — UI Badge variant per reservation status. Mirrors the
- * shadcn/ui Badge `variant` prop. Backend-only statuses (e.g. ARCHIVED)
- * would need to be added to both the type and the label/color/variant
- * records below.
- */
-export const RESERVATION_STATUS_VARIANT: Record<
-  ReservationStatus,
-  "muted" | "info" | "warning" | "success" | "neutral" | "danger" | "gold"
-> = {
-  DRAFT: "muted",
-  PENDING: "warning",
-  CONFIRMED: "info",
-  GUARANTEED: "success",
-  CHECKED_IN: "success",
-  CHECKED_OUT: "neutral",
-  CANCELLED: "danger",
-  NO_SHOW: "danger",
+  PENDING_REALLOCATION: "#7C3AED",
 };
 
 export type ReservationSource =

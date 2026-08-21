@@ -112,6 +112,15 @@ export class PowerSyncReservationsRepository implements ReservationsRepository {
       1,
       Math.round((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24)),
     );
+    // Chantier 22 (M9-É14) — corrigé : repli sur "EUR" en dur retiré,
+    // incompatible avec le marché cible (Cameroun/XAF, D-027). Même
+    // mécanisme que `PowerSyncPosRepository.openSale()` : la devise
+    // réelle vient de la table locale `establishments` (répliquée par
+    // PowerSync), jamais d'une constante inventée.
+    const est = await this.db.getOptional<{ currency: string }>(
+      "SELECT currency FROM establishments WHERE id = ?",
+      [this.establishmentId],
+    );
 
     await this.db.execute("BEGIN", []);
     try {
@@ -144,7 +153,7 @@ export class PowerSyncReservationsRepository implements ReservationsRepository {
           input.infants ?? 0,
           input.room_category_id ?? null,
           input.rate_plan_id ?? null,
-          input.currency ?? "EUR",
+          input.currency ?? est?.currency ?? "",
           input.special_requests ?? null,
           JSON.stringify(input.metadata ?? {}),
           idemKey,

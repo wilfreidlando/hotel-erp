@@ -3,9 +3,19 @@
  *
  * Used to enable/disable UI actions on a folio (post charge, record payment,
  * close) based on the current folio status.
+ *
+ * Chantier 22 (M9-É14) — corrigé : `SUSPENDED` retiré. Ce statut
+ * n'existe pas côté backend (`App\Domain\Folio\Enums\FolioStatus` ne
+ * connaît que OPEN, CLOSED, CANCELLED — voir `packages/domain-types/src/folio.ts`,
+ * déjà exact). La dérive avait été identifiée et corrigée dans
+ * `@/presentation/status/status-labels` (commentaire explicite) mais
+ * jamais reportée ici, alors que c'est CE fichier qui pilote
+ * l'affichage des boutons d'action folio
+ * (`reservation-folio-page.tsx`). Aucune donnée réelle ne portera
+ * jamais ce statut : le retirer ne change rien en usage normal.
  */
 
-export const FOLIO_STATUSES = ["OPEN", "CLOSED", "CANCELLED", "SUSPENDED"] as const;
+export const FOLIO_STATUSES = ["OPEN", "CLOSED", "CANCELLED"] as const;
 
 export type FolioStatus = (typeof FOLIO_STATUSES)[number];
 
@@ -13,7 +23,6 @@ export const FOLIO_STATUS_LABEL: Record<FolioStatus, string> = {
   OPEN: "Ouvert",
   CLOSED: "Soldé",
   CANCELLED: "Annulé",
-  SUSPENDED: "Suspendu",
 };
 
 export const FOLIO_STATUS_VARIANT: Record<
@@ -23,7 +32,6 @@ export const FOLIO_STATUS_VARIANT: Record<
   OPEN: "info",
   CLOSED: "success",
   CANCELLED: "danger",
-  SUSPENDED: "warning",
 };
 
 export type FolioAction = "postCharge" | "recordPayment" | "close" | "reopen";
@@ -32,7 +40,6 @@ const TRANSITIONS: Record<FolioStatus, FolioAction[]> = {
   OPEN: ["postCharge", "recordPayment", "close"],
   CLOSED: ["reopen"],
   CANCELLED: [],
-  SUSPENDED: ["reopen", "close"],
 };
 
 export function availableFolioActions(status: FolioStatus): FolioAction[] {

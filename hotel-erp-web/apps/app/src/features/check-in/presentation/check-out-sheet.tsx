@@ -35,6 +35,7 @@ import { PaymentDialog } from "./payment-dialog";
 import { useFolio } from "@/features/folio/hooks";
 import type { UUID } from "@hotel-erp/domain-types";
 import { formatCurrency } from "@/presentation/formatters";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 interface CheckOutSheetProps {
@@ -52,7 +53,7 @@ export function CheckOutSheet({
   reservationId,
   folioId,
   outstandingBalance,
-  currency = "EUR",
+  currency,
   standardCheckoutHour = 11,
   onClose,
   onSuccess,
@@ -68,7 +69,14 @@ export function CheckOutSheet({
   const folioBalanceCents = folioQuery.data?.data?.balance_cents;
   const balanceProp = outstandingBalance !== undefined ? parseFloat(outstandingBalance) : 0;
   const balanceCents = folioBalanceCents ?? Math.round(balanceProp * 100);
-  const effectiveCurrency = folioQuery.data?.data?.currency ?? currency;
+  // Chantier 22 (M9-É14) — corrigé : repli sur "EUR" en dur retiré
+  // (incompatible avec le marché cible Cameroun/XAF, D-027). Même
+  // mécanisme que `billing-page.tsx` : `useCurrencyConversion().base`
+  // (devise de base de l'établissement) en dernier recours, avant que
+  // le folio n'ait chargé sa propre devise et avant même que le
+  // prop `currency` ne soit fourni par l'appelant.
+  const fx = useCurrencyConversion();
+  const effectiveCurrency = folioQuery.data?.data?.currency ?? currency ?? fx.base;
   const hasOutstanding = balanceCents > 0;
 
   // F2-T4 — late check-out fee. M9 (D-071) : le supplément n'existe QUE

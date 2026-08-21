@@ -3,10 +3,14 @@
 import * as React from "react";
 import {
   CalendarCheck,
+  CheckCircle2,
   LogIn,
   LogOut,
   Plus,
+  Repeat,
+  ShieldCheck,
   UserX,
+  XCircle,
 } from "lucide-react";
 import {
   PageHeader,
@@ -18,20 +22,22 @@ import {
   DataTable,
   useToast,
 } from "@/presentation/primitives";
-import { useReservationList } from "./use-reservations";
-import { useMarkNoShow } from "@/features/check-in/presentation/use-check-in-out";
+import { useConfirmReservation, useReservationList } from "./use-reservations";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
 import { useFolioList } from "@/features/folio/hooks";
 import { CheckInSheet } from "@/features/check-in/presentation/check-in-sheet";
 import { CheckOutFlow } from "@/features/check-in/presentation/check-out-flow";
 import { NoShowDialog } from "@/features/check-in/presentation/no-show-dialog";
+import { CancelReservationDialog } from "./cancel-reservation-dialog";
+import { GuaranteeStep } from "./reservation-create/reservation-create-guarantee-step";
+import { RoomMoveDialog } from "@/features/reservation-actions/presentation/room-move-dialog";
 import { ReservationCreateSheet } from "./reservation-create/reservation-create-sheet";
 import type { Reservation, ReservationStatus, Room, RoomStatus } from "@hotel-erp/domain-types";
 import {
   RESERVATION_STATUS_LABEL,
   RESERVATION_STATUS_VARIANT,
-} from "@hotel-erp/domain-types";
+} from "@/presentation/status/status-registry";
 import {
   availableReservationActions,
   type ReservationAction,
@@ -53,13 +59,25 @@ export function ReservationListPage() {
   const [checkInFor, setCheckInFor] = React.useState<Reservation | null>(null);
   const [checkOutFor, setCheckOutFor] = React.useState<Reservation | null>(null);
   const [noShowFor, setNoShowFor] = React.useState<Reservation | null>(null);
+  // Chantier 22 (M9-É14) — même mécanique d'ouverture conditionnelle
+  // par état local que check-in/check-out/no-show, pour les actions
+  // jusqu'ici calculées par availableReservationActions() mais jamais
+  // câblées : annuler (destructif, dialog dédiée avec motif),
+  // prendre une garantie (réutilise la modale de la création),
+  // changer de chambre (RoomMoveDialog, jusqu'ici orpheline).
+  const [cancelFor, setCancelFor] = React.useState<Reservation | null>(null);
+  const [guaranteeFor, setGuaranteeFor] = React.useState<Reservation | null>(null);
+  const [roomMoveFor, setRoomMoveFor] = React.useState<Reservation | null>(null);
   // Chantier 21 (M9-É12) — sheet de création, cohérente avec le
   // pattern déjà utilisé pour check-in/check-out plutôt qu'une
   // nouvelle route dédiée.
   const [showCreate, setShowCreate] = React.useState(false);
 
-  // F2-T3 — Mark no-show mutation hook (shared via useReservationList export)
-  const markNoShow = useMarkNoShowForAction();
+  // Chantier 22 (M9-É14) — confirmer une réservation n'est ni
+  // destructif ni financier (M9-1) : appel direct au clic, comme
+  // check-in/check-out ouvrent leur sheet directement sans étape
+  // intermédiaire. Le toast de succès/erreur est géré par le hook.
+  const confirmReservation = useConfirmReservation();
 
   React.useEffect(() => {
     if (error) toast.error(friendlyApiMessage(error, "le chargement des réservations"));
@@ -214,9 +232,38 @@ export function ReservationListPage() {
                 // jour availableReservationActions() pour que les boutons
                 // suivent automatiquement.
                 const actions = availableReservationActions(r.status);
-                if (actions.length === 0) return null;
+                // Chantier 22 (M9-É14) — le changement de chambre
+                // n'est pas une transition de statut (canTransitionTo
+                // ne le connaît pas), donc absent de
+                // availableReservationActions() : il est piloté ici
+                // par la présence d'une chambre déjà occupée
+                // (backend : TransferRoomAction déplace la ligne d'un
+                // séjour en cours, pas une réservation sans chambre).
+                const canMoveRoom = r.status === "CHECKED_IN" && !!r.room_id;
+                if (actions.length === 0 && !canMoveRoom) return null;
                 return (
                   <div className="flex justify-end gap-1">
+                    {actions.includes("confirm") && (
+                      <button
+                        type="button"
+                        title="Confirmer"
+                        onClick={() => confirmReservation.mutate(r.id)}
+                        disabled={confirmReservation.isPending}
+                        className="rounded-md p-1.5 text-ink-500 transition-colors hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                      </button>
+                    )}
+                    {actions.includes("guarantee") && (
+                      <button
+                        type="button"
+                        title="Prendre une garantie"
+                        onClick={() => setGuaranteeFor(r)}
+                        className="rounded-md p-1.5 text-ink-500 transition-colors hover:bg-emerald-50 hover:text-emerald-700"
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                      </button>
+                    )}
                     {actions.includes("checkIn") && (
                       <button
                         type="button"
@@ -237,6 +284,16 @@ export function ReservationListPage() {
                         <LogOut className="h-4 w-4" />
                       </button>
                     )}
+                    {canMoveRoom && (
+                      <button
+                        type="button"
+                        title="Changer de chambre"
+                        onClick={() => setRoomMoveFor(r)}
+                        className="rounded-md p-1.5 text-ink-500 transition-colors hover:bg-sky-50 hover:text-sky-700"
+                      >
+                        <Repeat className="h-4 w-4" />
+                      </button>
+                    )}
                     {actions.includes("noShow") && (
                       <button
                         type="button"
@@ -245,6 +302,16 @@ export function ReservationListPage() {
                         className="rounded-md p-1.5 text-ink-500 transition-colors hover:bg-ruby-50 hover:text-ruby-700"
                       >
                         <UserX className="h-4 w-4" />
+                      </button>
+                    )}
+                    {actions.includes("cancel") && (
+                      <button
+                        type="button"
+                        title="Annuler la réservation"
+                        onClick={() => setCancelFor(r)}
+                        className="rounded-md p-1.5 text-ink-500 transition-colors hover:bg-ruby-50 hover:text-ruby-700"
+                      >
+                        <XCircle className="h-4 w-4" />
                       </button>
                     )}
                   </div>
@@ -282,6 +349,34 @@ export function ReservationListPage() {
         />
       )}
 
+      {cancelFor && (
+        <CancelReservationDialog
+          reservationId={cancelFor.id}
+          reservationReference={cancelFor.reference}
+          onClose={() => setCancelFor(null)}
+          onSuccess={() => setCancelFor(null)}
+        />
+      )}
+
+      {guaranteeFor && (
+        <GuaranteeStep
+          reservation={guaranteeFor}
+          title={`Prendre une garantie — ${guaranteeFor.reference}`}
+          description="Aucune chambre n'est remise sans garantie valide (M9-13), sauf dérogation tracée du chef de réception."
+          onDone={() => setGuaranteeFor(null)}
+        />
+      )}
+
+      {roomMoveFor && (
+        <RoomMoveDialog
+          reservationId={roomMoveFor.id}
+          currentRoomId={roomMoveFor.room_id}
+          open
+          onClose={() => setRoomMoveFor(null)}
+          onTransferred={() => setRoomMoveFor(null)}
+        />
+      )}
+
       {showCreate && (
         <ReservationCreateSheet
           onClose={() => setShowCreate(false)}
@@ -292,19 +387,4 @@ export function ReservationListPage() {
   );
 }
 
-// =====================================================================
-// Hook wrapper
-// =====================================================================
-
-/**
- * Returns a function that mutates a reservation to NO_SHOW. Defined
- * here as a placeholder so we can wire it to the actual
- * useReservations hook in the next pass.
- */
-function useMarkNoShowForAction(): ReturnType<typeof useMarkNoShow> {
-  return useMarkNoShow("");
-}
-
-// re-export so other consumers can import from this module
-export { useMarkNoShowForAction };
 export type { ReservationAction };

@@ -88,6 +88,42 @@ export function formatConvertedCurrency(
   return `${formatCurrency(amount, from)} ≈ ${formatCurrency(converted, fx.base)}`;
 }
 
+const CURRENCY_DECIMALS = new Map<string, number>();
+
+/**
+ * Nombre de décimales propre à une devise (0 pour XAF, 2 pour
+ * EUR/USD…), dérivé d'`Intl.NumberFormat` — jamais une constante
+ * figée (règle du dépôt, cf. `formatCurrency` ci-dessus). Sert à
+ * calibrer les champs de saisie de montant (`step` d'un `<input
+ * type="number">`) sans supposer deux décimales pour toute devise.
+ */
+export function getCurrencyDecimals(currency = "XAF"): number {
+  const cached = CURRENCY_DECIMALS.get(currency);
+  if (cached !== undefined) return cached;
+  const decimals = resolveCurrencyDecimals(currency);
+  CURRENCY_DECIMALS.set(currency, decimals);
+  return decimals;
+}
+
+function resolveCurrencyDecimals(currency: string): number {
+  try {
+    return (
+      new Intl.NumberFormat("fr-FR", {
+        style: "currency",
+        currency,
+      }).resolvedOptions().maximumFractionDigits ?? 0
+    );
+  } catch {
+    return 0;
+  }
+}
+
+/** `step` HTML pour un `<input type="number">` de saisie de montant. */
+export function getCurrencyStep(currency = "XAF"): string {
+  const decimals = getCurrencyDecimals(currency);
+  return decimals === 0 ? "1" : (1 / 10 ** decimals).toString();
+}
+
 export function formatQuantity(amount: string | number | null | undefined, unit?: string): string {
   if (amount === null || amount === undefined || amount === "") return "—";
   const num = typeof amount === "string" ? Number(amount) : amount;

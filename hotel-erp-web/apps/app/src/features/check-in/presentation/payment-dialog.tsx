@@ -48,7 +48,9 @@ import { useFolio, useRecordFolioPayment } from "@/features/folio/hooks";
 import { usePaymentMethods } from "@/features/configuration/hooks";
 import { recordPaymentSchema } from "@/features/folio/schemas/folio.schema";
 import type { Payment, PaymentMethodType, UUID } from "@hotel-erp/domain-types";
-import { formatCurrency } from "@/presentation/formatters";
+import { formatCurrency, getCurrencyStep } from "@/presentation/formatters";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
+import { PAYMENT_MODE_LABEL } from "@/presentation/status/status-registry";
 
 /**
  * Fallback list used when the tenant has not yet configured any active
@@ -102,9 +104,16 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
     enabled: !!session,
   });
 
+  // Chantier 22 (M9-É14) — corrigé : repli sur "EUR" en dur retiré
+  // (incompatible avec le marché cible Cameroun/XAF, D-027). Même
+  // mécanisme de résolution de la devise de référence que
+  // `billing-page.tsx` — `useCurrencyConversion().base`, la devise de
+  // base configurée pour l'établissement — utilisé uniquement en
+  // dernier recours, avant que le folio n'ait chargé sa propre devise.
+  const fx = useCurrencyConversion();
   const folio = folioQuery.data?.data;
   const balanceCents = folio?.balance_cents ?? 0;
-  const currency = folio?.currency ?? "EUR";
+  const currency = folio?.currency ?? fx.base;
   const previousPayments = paymentsQuery.data?.data ?? [];
 
   // F2-T2 + fix réutilisabilité — derive the available payment
@@ -293,7 +302,7 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
               </span>
               <input
                 type="number"
-                step="0.01"
+                step={getCurrencyStep(currency)}
                 min="0"
                 max={balanceCents / 100}
                 {...register("amount", { valueAsNumber: true })}
@@ -340,7 +349,10 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
                     className="flex items-center justify-between px-3 py-2 text-sm"
                   >
                     <div className="flex items-center gap-2">
-                      <Badge variant="info">{p.method}</Badge>
+                      <Badge variant="info">
+                        {PAYMENT_MODE_LABEL[p.method as keyof typeof PAYMENT_MODE_LABEL] ??
+                          p.method}
+                      </Badge>
                       <span className="text-xs text-ink-500">
                         {new Date(p.received_at).toLocaleString("fr-FR")}
                       </span>

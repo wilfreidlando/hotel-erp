@@ -45,7 +45,7 @@ export function useCurrencyConversion() {
       }>;
       const base = list.find((c) => c.is_base);
       if (!base) {
-        return { base: "EUR", rates: {} } as FxRates;
+        return { base: "XAF", rates: {} } as FxRates;
       }
       const rates: Record<string, number> = {};
       for (const c of list) {
@@ -60,7 +60,7 @@ export function useCurrencyConversion() {
     staleTime: 5 * 60 * 1000, // 5 min — FX rates are stable
   });
 
-  const fx: FxRates = query.data ?? { base: "EUR", rates: {} };
+  const fx: FxRates = query.data ?? { base: "XAF", rates: {} };
 
   return {
     base: fx.base,

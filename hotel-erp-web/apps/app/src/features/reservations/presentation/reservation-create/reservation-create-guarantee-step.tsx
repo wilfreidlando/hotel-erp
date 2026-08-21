@@ -36,9 +36,19 @@ const GUARANTEE_TYPE_KEYS = Object.keys(GUARANTEE_TYPE_LABEL) as GuaranteeType[]
 export interface GuaranteeStepProps {
   reservation: Reservation;
   onDone: () => void;
+  /**
+   * Chantier 22 (M9-É14) — la modale est désormais aussi ouverte
+   * depuis `reservation-list-page.tsx` pour une réservation déjà
+   * existante (action « Prendre une garantie »), où le libellé par
+   * défaut (« … créée ») serait trompeur. Titre/description
+   * personnalisables ; la création garde son texte d'origine par
+   * défaut.
+   */
+  title?: string;
+  description?: React.ReactNode;
 }
 
-export function GuaranteeStep({ reservation, onDone }: GuaranteeStepProps) {
+export function GuaranteeStep({ reservation, onDone, title, description }: GuaranteeStepProps) {
   // Chantier 21, correction post-relecture — le libellé du type de
   // garantie ne vit plus qu'à un seul endroit (`GUARANTEE_TYPE_LABEL`
   // dans le registre, adossé aux clés i18n déjà bilingues) : cet
@@ -71,11 +81,15 @@ export function GuaranteeStep({ reservation, onDone }: GuaranteeStepProps) {
   return (
     <Modal size="md" onClose={onDone}>
       <ModalHeader>
-        <ModalTitle>Réservation {reservation.reference} créée</ModalTitle>
+        <ModalTitle>{title ?? `Réservation ${reservation.reference} créée`}</ModalTitle>
         <ModalDescription>
-          Enregistrer une garantie maintenant, ou plus tard — avant le
-          check-in, aucune chambre n'est remise sans garantie valide
-          (M9-13), sauf dérogation tracée du chef de réception.
+          {description ?? (
+            <>
+              Enregistrer une garantie maintenant, ou plus tard — avant le
+              check-in, aucune chambre n'est remise sans garantie valide
+              (M9-13), sauf dérogation tracée du chef de réception.
+            </>
+          )}
         </ModalDescription>
       </ModalHeader>
 

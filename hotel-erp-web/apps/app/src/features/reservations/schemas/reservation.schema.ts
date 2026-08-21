@@ -51,6 +51,24 @@ export const reservationActionSchema = z.object({
 
 export type ReservationActionFormValues = z.infer<typeof reservationActionSchema>;
 
+/**
+ * Chantier 22 (M9-É14) — schéma dédié à l'annulation depuis la liste
+ * des réservations. Motif obligatoire (même contrainte que
+ * `noShowSchema` : 3 à 500 caractères) — pas parce que le backend
+ * l'exige (`CancelReservationAction::execute()` accepte `?string`),
+ * mais parce qu'une action destructrice sur une réservation doit
+ * laisser une trace exploitable (M9-21 : la pénalité, si due, est
+ * imputée sur le folio et doit être justifiable).
+ */
+export const cancelReservationSchema = z.object({
+  reason: z
+    .string()
+    .min(3, "Motif requis (minimum 3 caractères)")
+    .max(500, "Motif trop long (max 500 caractères)"),
+});
+
+export type CancelReservationFormValues = z.infer<typeof cancelReservationSchema>;
+
 export const quoteRequestSchema = z.object({
   rate_plan_id: uuid,
   room_category_id: uuid.optional(),

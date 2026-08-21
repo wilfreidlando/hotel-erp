@@ -48,9 +48,7 @@ import {
 import { useReservation } from "@/features/reservations/presentation/use-reservations";
 import type { FolioLine, UUID } from "@hotel-erp/domain-types";
 import { FOLIO_TYPE_LABEL } from "@hotel-erp/domain-types";
-import {
-  RESERVATION_STATUS_LABEL,
-} from "@/features/reservations/domain/reservation";
+import { RESERVATION_STATUS_LABEL } from "@/presentation/status/status-registry";
 import { formatCurrency } from "@/presentation/formatters";
 
 interface Props {

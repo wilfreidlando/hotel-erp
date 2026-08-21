@@ -61,6 +61,13 @@ export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
   CHECKED_OUT: "Départ",
   CANCELLED: "Annulée",
   NO_SHOW: "No-show",
+  // Chantier 22 (M9-É14) — 9e statut backend (M1-14, D-057) : émis
+  // quand l'établissement est mis en pause. La réservation attend un
+  // arbitrage (reclassement, confirmation en exception ou
+  // annulation) par un opérateur — jamais de jargon technique
+  // (« pause établissement » resterait un terme d'exploitation, pas
+  // un terme développeur).
+  PENDING_REALLOCATION: "En attente de reclassement",
 };
 
 export const RESERVATION_STATUS_VARIANT: Record<ReservationStatus, Variant> = {
@@ -72,6 +79,7 @@ export const RESERVATION_STATUS_VARIANT: Record<ReservationStatus, Variant> = {
   CHECKED_OUT: "neutral",
   CANCELLED: "danger",
   NO_SHOW: "danger",
+  PENDING_REALLOCATION: "warning",
 };
 
 export const RESERVATION_STATUS_HELPER_TEXT: Record<ReservationStatus, string> = {
@@ -83,6 +91,8 @@ export const RESERVATION_STATUS_HELPER_TEXT: Record<ReservationStatus, string> =
   CHECKED_OUT: "Le client a libéré la chambre et soldé son folio.",
   CANCELLED: "Réservation annulée.",
   NO_SHOW: "Le client ne s'est pas présenté.",
+  PENDING_REALLOCATION:
+    "L'établissement est temporairement en pause : cette réservation attend une décision (reclassement, confirmation ou annulation).",
 };
 
 // ============================================================================
