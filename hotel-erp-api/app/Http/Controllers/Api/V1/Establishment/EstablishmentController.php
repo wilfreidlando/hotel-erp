@@ -89,8 +89,16 @@ public function index(Request $request): JsonResponse
         $user = $request->user();
         $data = $request->validated();
 
+        // Le groupe ciblé est TOUJOURS celui du contexte de la requête
+        // (posé par le middleware `group.context`, cf.
+        // `EnsureGroupContext`) — jamais un identifiant fourni par le
+        // client. Corrigé le 21 août 2026 (GR-É12) : lire `group_id`
+        // depuis le payload permettait à un responsable de groupe
+        // authentifié de viser le groupe d'un tiers.
+        $groupId = (string) $request->attributes->get('current_group_id');
+
         $result = $action->execute(new AddHotelToGroupInput(
-            group_id: $data['group_id'],
+            group_id: $groupId,
             name: $data['name'],
             legal_name: $data['legal_name'] ?? null,
             tax_id: $data['tax_id'] ?? null,

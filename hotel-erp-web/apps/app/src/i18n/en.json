@@ -268,16 +268,19 @@
     "nav": {
       "dashboard": "Dashboard",
       "establishments": "Establishments",
+      "directors": "Establishment directors",
       "brands": "Brands",
       "subscription": "Subscription",
       "members": "Members",
+      "roles": "Roles",
       "notifications": "Notifications"
     },
     "shell": {
-      "brandTitle": "Head office",
+      "brandTitle": "Group",
       "brandSubtitle": "Group space",
       "ariaNav": "Group navigation",
-      "collapse": "Collapse"
+      "collapse": "Collapse",
+      "roleLabel": "Group"
     },
     "dashboard": {
       "title": "Group dashboard",
@@ -349,7 +352,7 @@
     "establishments": {
       "title": "Group establishments",
       "subtitle": "Inventory of the establishments attached to the group. The group owns no operational data: these records describe structure, not day-to-day activity.",
-      "kicker": "Head office",
+      "kicker": "Group",
       "count": "{count} establishment(s) attached",
       "refresh": "Refresh",
       "add": "Add an establishment",

@@ -124,7 +124,16 @@ export interface GroupEstablishment {
   category: string | null;
   brand_id: UUID | null;
   group_id: UUID;
-  status: "draft" | "active" | "paused" | "archived";
+  /**
+   * GR-4 : un établissement créé au-delà du premier d'un groupe naît
+   * `pending_validation` — en attente d'approbation de l'éditeur
+   * avant toute exploitation (I-GR8). `rejected` est le pendant d'un
+   * refus motivé (§10 « Éditeur → Groupe »). Noms alignés sur
+   * `Establishment::STATUS_*` côté backend (GR-É12, 21 août 2026 —
+   * vérifié dans `app/Domain/Establishment/Models/Establishment.php`,
+   * ne pas deviner).
+   */
+  status: "draft" | "pending_validation" | "active" | "paused" | "rejected" | "archived";
   check_in_time: string | null;
   check_out_time: string | null;
   settings: Record<string, unknown> | null;
@@ -135,7 +144,16 @@ export interface GroupEstablishment {
 export interface GroupEstablishmentSummary {
   id: UUID;
   name: string;
-  status: "draft" | "active" | "paused" | "archived";
+  /**
+   * GR-4 : un établissement créé au-delà du premier d'un groupe naît
+   * `pending_validation` — en attente d'approbation de l'éditeur
+   * avant toute exploitation (I-GR8). `rejected` est le pendant d'un
+   * refus motivé (§10 « Éditeur → Groupe »). Noms alignés sur
+   * `Establishment::STATUS_*` côté backend (GR-É12, 21 août 2026 —
+   * vérifié dans `app/Domain/Establishment/Models/Establishment.php`,
+   * ne pas deviner).
+   */
+  status: "draft" | "pending_validation" | "active" | "paused" | "rejected" | "archived";
   country_code: string | null;
   brand_id: UUID | null;
   brand_name: string | null;

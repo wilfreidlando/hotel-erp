@@ -151,7 +151,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
             </button>
             <GroupNotificationBell />
             <ProfileMenu
-              user={{ name: session.user.name, email: session.user.email, role: "Siège" }}
+              user={{ name: session.user.name, email: session.user.email, role: t("group.shell.roleLabel") }}
               onSignOut={async () => {
                 await signOut();
                 router.push("/login");

@@ -22,7 +22,18 @@ final class AddHotelToGroupRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'group_id' => ['required', 'uuid', 'exists:groups,id'],
+            // Pas de `group_id` en entrée : la route vit sous
+            // `group.context` (routes/api.group.php), qui résout le
+            // groupe courant depuis le rattachement de l'utilisateur
+            // authentifié (`current_group_id`, cf.
+            // `EnsureGroupContext`) — jamais depuis le corps de la
+            // requête. Avant cette correction, le contrôleur lisait
+            // `group_id` directement dans le payload client sans le
+            // recouper avec le contexte : un utilisateur autorisé sur
+            // SON groupe pouvait viser n'importe quel autre groupe et
+            // y créer un établissement, contournant son propre quota
+            // (trouvé en câblant GR-É12, 21 août 2026 — même famille
+            // de défaut que corrigée sur `DesignateDirectorInput`).
             'name' => ['required', 'string', 'min:2', 'max:128'],
             'legal_name' => ['nullable', 'string', 'max:256'],
             'tax_id' => ['nullable', 'string', 'max:64'],

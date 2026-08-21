@@ -9,6 +9,9 @@ import {
   Tags,
   CreditCard,
   Users,
+  UserCog,
+  ShieldCheck,
+  Bell,
   ChevronsLeft,
   ChevronsRight,
   Building,
@@ -25,10 +28,25 @@ interface NavItem {
   /**
    * Whether this item should currently be rendered.
    *
-   * Vague A minimale : seul le tableau de bord est livré. Les autres
-   * entrées existent en marqueur (`false`) pour signaler les écrans à
-   * venir dans la Vague A.2 — aucun lien mort dans le DOM (cf. règle
-   * interfaces : « pas de lien qui ne mène nulle part »).
+   * Reste `false` pour un écran dont la route n'existe pas encore
+   * côté app — aucun lien mort dans le DOM (cf. règle interfaces :
+   * « pas de lien qui ne mène nulle part »).
+   *
+   * ⚠️ **Écart connu (GR-É14, 21 août 2026)** : ce tableau ne filtre
+   * PAS par permission réelle de l'utilisateur connecté. Les cinq
+   * rôles groupe (§3 de la fiche niveau-groupe) voient tous la même
+   * liste, y compris des rôles en lecture seule (lecteur consolidé,
+   * revenue manager). Un filtrage par `useHasPermission` ne peut pas
+   * être branché ici tant que le backend ne résout pas les
+   * permissions effectives pour le périmètre GROUP — ni
+   * `GroupAuthController::me`, ni `AuthController::me`
+   * (`PermissionChecker::effectivePermissions`) ne connaissent
+   * `RoleScope::GROUP` aujourd'hui : `session.permissions` reste
+   * toujours `[]` pour une session groupe, quel que soit le rôle. Un
+   * masquage de menu n'est de toute façon qu'une commodité d'UX — la
+   * barrière réelle reste `require.permission:group.*` côté route,
+   * déjà en place. Documenté plutôt qu'improvisé (cf. consigne de la
+   * tâche : pas de mécanisme transversal inventé sans preuve).
    */
   enabled: boolean;
 }
@@ -40,9 +58,19 @@ const NAV_ITEMS: NavItem[] = [
   // reste différé tant que la route `/group/audit-logs` n'existe
   // pas côté backend (cf. audit C-2 du 9 août 2026).
   { href: "/group/establishments", labelKey: "group.nav.establishments", icon: Building2, enabled: true },
+  // GR-4bis (21 août 2026) — désignation et révocation du directeur
+  // d'établissement, seul acte de configuration que le groupe exerce
+  // sur un établissement (I-GR4 : jamais sa configuration métier).
+  { href: "/group/directors", labelKey: "group.nav.directors", icon: UserCog, enabled: true },
   { href: "/group/brands", labelKey: "group.nav.brands", icon: Tags, enabled: true },
   { href: "/group/subscription", labelKey: "group.nav.subscription", icon: CreditCard, enabled: true },
   { href: "/group/members", labelKey: "group.nav.members", icon: Users, enabled: true },
+  // GR-É14 (audit du 20 août 2026, corrigé le 21) : ces deux écrans
+  // existaient déjà côté route mais n'étaient reliés depuis aucune
+  // navigation — `/group/roles` était un lien mort, `/group/notifications`
+  // n'était atteignable que par la cloche du bandeau.
+  { href: "/group/roles", labelKey: "group.nav.roles", icon: ShieldCheck, enabled: true },
+  { href: "/group/notifications", labelKey: "group.nav.notifications", icon: Bell, enabled: true },
 ];
 
 export interface GroupSidebarProps {
@@ -59,8 +87,8 @@ export interface GroupSidebarProps {
  *   - rail espresso constant (D-043 décision 2), comme les deux autres
  *     portails — l'ancienne restriction « pas de teinte or » (D-041 §3,
  *     supersédée) ne s'applique plus ;
- *   - un seul onglet actif en Vague A (les autres sont masqués, pas
- *     affichés désactivés — aucun lien mort dans l'interface) ;
+ *   - un écran non livré reste masqué plutôt qu'affiché désactivé —
+ *     aucun lien mort dans l'interface ;
  *   - marqueur `Building` (siège) plutôt que `Sparkles`.
  */
 export function GroupSidebar({ collapsed, onToggle, user, onSignOut }: GroupSidebarProps) {
@@ -105,7 +133,7 @@ export function GroupSidebar({ collapsed, onToggle, user, onSignOut }: GroupSide
               <li key={href}>
                 <Link
                   href={href}
-                  title={collapsed ? t(`group.${labelKey}`) : undefined}
+                  title={collapsed ? t(labelKey) : undefined}
                   className={cn(
                     "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium tracking-tight transition-colors",
                     active

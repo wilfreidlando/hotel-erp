@@ -268,16 +268,19 @@
     "nav": {
       "dashboard": "Tableau de bord",
       "establishments": "Établissements",
+      "directors": "Directeurs d'établissement",
       "brands": "Enseignes",
       "subscription": "Souscription",
       "members": "Collaborateurs",
+      "roles": "Rôles",
       "notifications": "Notifications"
     },
     "shell": {
-      "brandTitle": "Siège",
+      "brandTitle": "Groupe",
       "brandSubtitle": "Espace groupe",
       "ariaNav": "Navigation groupe",
-      "collapse": "Réduire"
+      "collapse": "Réduire",
+      "roleLabel": "Groupe"
     },
     "dashboard": {
       "title": "Tableau de bord groupe",
@@ -349,7 +352,7 @@
     "establishments": {
       "title": "Établissements du groupe",
       "subtitle": "Inventaire des établissements rattachés au groupe. Le groupe ne possède aucune donnée d'exploitation : ces fiches décrivent la structure, pas l'activité quotidienne.",
-      "kicker": "Siège",
+      "kicker": "Groupe",
       "count": "{count} établissement(s) rattaché(s)",
       "refresh": "Actualiser",
       "add": "Ajouter un établissement",
