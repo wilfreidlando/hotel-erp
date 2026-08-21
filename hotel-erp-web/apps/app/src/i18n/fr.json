@@ -250,6 +250,20 @@
     "en": "English",
     "switch": "Changer de langue"
   },
+  "backoffice": {
+    "loading": "Chargement de l'espace de gestion…",
+    "noEstablishment": {
+      "kicker": "Espace établissement",
+      "title": "Aucun établissement rattaché à votre compte",
+      "description": "Votre session est valide, mais aucun établissement n'est rattaché à votre compte. Pour accéder à l'espace de gestion, demandez à votre administrateur ou à votre responsable de groupe de vous rattacher à un hôtel, puis reconnectez-vous.",
+      "hint": "Sans rattachement actif, les modules d'exploitation (réservations, facturation, stocks…) ne peuvent pas vous être affichés — chaque hôtel est isolé des autres.",
+      "contactAdmin": "Contacter votre administrateur",
+      "goToGroup": "Ouvrir le portail groupe",
+      "goToPlatform": "Ouvrir l'espace plateforme",
+      "signOut": "Se déconnecter",
+      "loading": "Chargement de la session…"
+    }
+  },
   "group": {
     "nav": {
       "dashboard": "Tableau de bord",

@@ -10,6 +10,9 @@ import { BrandProvider } from "@/application/branding/brand-provider";
 import { useSessionContext } from "@/application/session/session-provider";
 import { setActiveEstablishment } from "@hotel-erp/state";
 import { ReverbProvider } from "@/application/realtime/reverb-provider";
+import { NoEstablishmentNotice } from "./backoffice/no-establishment-notice";
+import { hasNoActiveEstablishment } from "@hotel-erp/auth";
+import { useT } from "@/i18n/i18n";
 
 /**
  * Premium backoffice shell.
@@ -40,6 +43,7 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
   const { session, hydrated, signOut } = useSessionContext();
   const router = useRouter();
   const [collapsed, setCollapsed] = React.useState(false);
+  const t = useT();
 
   React.useEffect(() => {
     if (hydrated && !session) {
@@ -69,7 +73,28 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
   // anticipé pour respecter les Rules of Hooks.
 
   if (!hydrated || !session) {
-    return <PageSpinner label="Chargement de la session…" />;
+    return <PageSpinner label={t("backoffice.loading")} />;
+  }
+
+  // Écart F3 (audit portal-access-frontend 2026-08-21) : un cookie
+  // de routage périmé peut poser `eid` sans que `user.establishments`
+  // ne le justifie — la session locale est valide mais l'utilisateur
+  // n'a aucun rattachement. On n'affiche pas l'UI back-office vide :
+  // un encart explique la situation et propose une sortie propre
+  // (portail groupe / plateforme selon les rôles, déconnexion).
+  // Cf. A18 « l'utilisateur acteur de son contexte » — pas de vue
+  // back-office sans établissement actif. Logique centralisée dans
+  // `hasNoActiveEstablishment` (`@hotel-erp/auth`) pour rester
+  // testable sans React.
+  if (hasNoActiveEstablishment(session)) {
+    return (
+      <NoEstablishmentNotice
+        user={{ name: session.user.name, email: session.user.email }}
+        hasGroupRole={!!session.user.group_id}
+        isPlatformAdmin={!!session.user.is_platform_admin}
+        onSignOut={handleSignOut}
+      />
+    );
   }
 
   return (

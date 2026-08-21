@@ -127,3 +127,33 @@ export function hasEstablishmentRole(
       roleSlugs.includes(r.role_slug),
   );
 }
+
+/**
+ * Garde rôle du portail établissement : retourne `true` si l'utilisateur
+ * n'a **aucun** rattachement établissement actif dans sa session.
+ *
+ * Cette situation est anormale (le login redirige normalement vers
+ * `/group/dashboard` pour un utilisateur sans établissement, cf.
+ * `resolvePostLoginPath`) mais peut survenir quand un cookie de
+ * routage périmé place l'utilisateur dans le portail exploitation
+ * sans que la session locale ne le justifie — écart F3 de l'audit
+ * portal-access-frontend du 21 août 2026.
+ *
+ * Côté front, la garde évite d'afficher une UI back-office vide :
+ * `BackofficeShell` rend un encart explicite (action de
+ * déconnexion + bascule vers les portails groupe / plateforme selon
+ * les rôles) plutôt que la sidebar avec un sélecteur vide.
+ *
+ * Côté API, le portail établissement exige déjà le claim `eid`
+ * dans le middleware — la présente fonction est un **garde
+ * redondante côté client** (cf. pattern déjà appliqué par
+ * `GroupShell` et `PlatformShell`).
+ *
+ * Règle : **fail-closed**. Sans session, retourne `false` — on ne
+ * court-circuite pas la garde de session elle-même.
+ */
+export function hasNoActiveEstablishment(session: Session | null | undefined): boolean {
+  if (!session) return false;
+  const list = session.user.establishments ?? [];
+  return list.filter((e) => e.active !== false).length === 0;
+}

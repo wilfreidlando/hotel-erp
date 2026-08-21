@@ -6,6 +6,7 @@ export {
   SESSION_REFRESH_MARGIN_MS,
   hasPermission,
   hasEstablishmentRole,
+  hasNoActiveEstablishment,
   type Session,
   type SessionScope,
 } from "./session";

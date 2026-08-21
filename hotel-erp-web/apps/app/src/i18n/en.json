@@ -250,6 +250,20 @@
     "en": "English",
     "switch": "Switch language"
   },
+  "backoffice": {
+    "loading": "Loading the management space…",
+    "noEstablishment": {
+      "kicker": "Establishment space",
+      "title": "No establishment is attached to your account",
+      "description": "Your session is valid, but no establishment is attached to your account. To access the management space, ask your administrator or group manager to attach you to a hotel, then sign back in.",
+      "hint": "Without an active attachment, the operational modules (reservations, billing, inventory…) cannot be shown to you — each hotel is isolated from the others.",
+      "contactAdmin": "Contact your administrator",
+      "goToGroup": "Open the group portal",
+      "goToPlatform": "Open the platform space",
+      "signOut": "Sign out",
+      "loading": "Loading session…"
+    }
+  },
   "group": {
     "nav": {
       "dashboard": "Dashboard",
