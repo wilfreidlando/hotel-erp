@@ -11,6 +11,7 @@ import {
   type LoginResponse,
 } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
+import { clearRoutingCookie } from "@/application/auth/session-cookie";
 
 /**
  * Synchronise le cookie de routage signé (ADR-0034) avec la session
@@ -35,14 +36,6 @@ async function syncRoutingCookie(
     });
   } catch {
     // best-effort — voir commentaire ci-dessus.
-  }
-}
-
-async function clearRoutingCookie(): Promise<void> {
-  try {
-    await fetch("/api/session", { method: "DELETE" });
-  } catch {
-    // best-effort
   }
 }
 

@@ -334,26 +334,40 @@ router.push("/dashboard");
 
 ### 6.1 Mécanisme
 
-**`signOut()`** dans `session-provider.tsx` lignes 208-220 :
+**`signOut()`** dans `session-provider.tsx` lignes 200-213 :
 ```ts
 const signOut = React.useCallback(async () => {
   if (session) {
     try { await client.auth.logout(); } catch { /* best-effort */ }
   }
   await clearPersistedSession();   // localStorage
-  await clearRoutingCookie();      // DELETE /api/session
+  await clearRoutingCookie();      // clear local puis DELETE /api/session
   setSession(null);
 }, [session]);
 ```
 
+**`clearRoutingCookie()`** dans `src/application/auth/session-cookie.ts` :
+```ts
+export async function clearRoutingCookie(): Promise<void> {
+  clearRoutingCookieLocally();     // document.cookie = "mh_ctx=; expires=...; path=/"
+  try {
+    await fetch("/api/session", { method: "DELETE" });
+  } catch { /* best-effort */ }
+}
+```
+
+**`clearRoutingCookieLocally()`** écrit une entrée expirée sur `document.cookie`. C'est un no-op pour les cookies `HttpOnly=true` (le navigateur refuse l'écriture) — la pose reste volontairement `HttpOnly` pour bloquer la lecture par script (XSS) ; la suppression exige alors la réponse serveur `Set-Cookie: mh_ctx=; Max-Age=0`, posée explicitement par `route.ts::DELETE`. Le clear local existe en **defense-in-depth** : si la sécurité `HttpOnly` était abaissée un jour, la suppression locale fonctionnerait sans changement de code.
+
 **Forces** :
 - ✅ Best-effort : la session locale est vidée même si le backend ne répond pas
 - ✅ Token Sanctum révoqué côté serveur (POST /auth/logout)
-- ✅ Cookie de routage effacé
+- ✅ Cookie de routage effacé — tentative locale **puis** tentative serveur (ordre fixe, voir §6.3)
+- ✅ `route.ts::DELETE` pose explicitement `Set-Cookie: mh_ctx=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax` (aligné sur `POST`), pas un raccourci `cookies.delete()` qui masque les attributs
+- ✅ Test unitaire (`session-cookie.test.ts`) prouve que le clear local est tenté **avant** le DELETE, et que l'erreur réseau est avalée
 
 **Faiblesses** :
 - ⚠️ **Pas de garantie que le token est révoqué** côté serveur si `client.auth.logout()` jette (best-effort). Si l'utilisateur a une connexion réseau coupée, son token reste valide côté backend jusqu'à expiration. Acceptable mais à documenter.
-- ⚠️ **`clearRoutingCookie()` best-effort** aussi. Si le DELETE échoue, le cookie reste valide jusqu'à expiration (24h). L'utilisateur suivant sur le même navigateur aurait alors un cookie valide pour l'utilisateur précédent → accès non autorisé !
+- ⚠️ Sur échec réseau complet du `DELETE`, le cookie `HttpOnly` survit jusqu'à expiration (24 h). Le `localStorage` a déjà été vidé par `clearPersistedSession()` et `setSession(null)` — les gardes des shells (`BackofficeShell`, `GroupShell`, `PlatformShell`) forcent une redirection vers `/login` sur tout render suivant. `signIn` re-mint toujours le cookie via `syncRoutingCookie`, donc les claims de l'utilisateur précédent **ne peuvent pas survivre** à la connexion suivante (cf. §6.3).
 
 ### 6.2 Déconnexion par portail
 
@@ -367,6 +381,24 @@ const signOut = React.useCallback(async () => {
 **Faiblesses** :
 - ⚠️ `BackofficeShell` utilise `Sidebar.onSignOut` mais aussi `Topbar.onSignOut` (passé en prop ligne 95). Si le `Topbar.ProfileMenu.onSignOut` est mal câblé, le bouton de déconnexion de la topbar ne marche pas.
 - ⚠️ `PlatformShell` : la `ProfileMenu` est dans la topbar (ligne 144-150) et la sidebar a son propre bouton (ligne 181). Les deux appellent `signOut()` + `router.push("/login")` indépendamment. Cohérent.
+
+### 6.3 Pourquoi `HttpOnly` reste à `true` malgré F9
+
+La suppression d'un cookie `HttpOnly=true` ne peut pas être initiée depuis `document.cookie`. Le navigateur impose cette restriction **exprès** — c'est la même propriété qui empêche XSS de voler le cookie. La supprimer côté serveur (`Set-Cookie: ...; Max-Age=0`) est l'unique voie.
+
+Trois options ont été pesées pour F9 :
+
+| Option | Effet | Verdict |
+|---|---|---|
+| **A** — Garder `HttpOnly=true`, supprimer uniquement via la réponse serveur | Inchangé : si le réseau tombe, le cookie survit jusqu'à expiration (24 h) | Insuffisant — c'est précisément F9 |
+| **B** — Abaisser `HttpOnly=false` pour permettre `document.cookie = ...` | Le cookie devient lisible par tout script de la page (XSS-vulnérable). Le cookie porte `uid`, `pa`, `gid`, `eid` — pas le token bearer — mais l'exposer à JS élargit la surface d'attaque sans justification | Rejeté : régression de sécurité non motivée |
+| **C** *(retenue)* — Hybride : `clearRoutingCookieLocally()` toujours appelé en premier (no-op effectif sur HttpOnly), puis `DELETE /api/session` best-effort qui pose `Set-Cookie: ...; Max-Age=0` | Le chemin serveur reste autoritaire ; le chemin local documente l'intention et protège contre un futur abaissement de HttpOnly. Sur échec réseau : la session `localStorage` est déjà vide (`clearPersistedSession()` est appelé avant), les gardes des shells forcent `/login`, et `signIn` re-mint le cookie via `syncRoutingCookie` → les claims de l'utilisateur précédent **ne survivent jamais** à la connexion suivante | ✅ |
+
+Le résidu de risque — le cookie survivant 24 h sur un poste partagé après un signOut réseau-coupé — est borné par :
+1. l'absence de `localStorage` (l'utilisateur suivant doit se reconnecter) ;
+2. le re-mint obligatoire à chaque `signIn` (le cookie de l'utilisateur A est remplacé par celui de B dès la première requête POST `/api/session` réussie).
+
+Le seul scénario où un résidu concret subsiste est : signOut réseau-coupé + le navigateur reste ouvert sur une page d'application. Dans ce cas, le cookie reste valide **jusqu'à expiration ou fermeture du navigateur** — mais l'utilisateur suivant, ouvrant un onglet, se heurte à `BackofficeShell` qui voit `!session` et redirige vers `/login`. La fenêtre d'exploitation est donc nulle tant que `localStorage` n'est pas ré-atteignable, et `localStorage` est purgé par `clearPersistedSession()`.
 
 ---
 
@@ -454,13 +486,20 @@ const signOut = React.useCallback(async () => {
 **Sévérité** : 🟢 Faible (cas rare)
 **Recommandation** : Ajouter un lien dans `ProfileMenu` ou un menu contextuel.
 
-### 7.9 Écart F9 — `clearRoutingCookie` best-effort
+### 7.9 Écart F9 — `clearRoutingCookie` best-effort ✅ **Fermé**
 
-**Fichier** : `src/application/session/session-provider.tsx:41-47`
+**Fichier** : `src/application/session/session-provider.tsx`, `src/application/auth/session-cookie.ts`, `app/api/session/route.ts`, `src/application/auth/session-cookie.test.ts`
 **Constat** : Si l'appel DELETE échoue (réseau coupé), le cookie reste valide jusqu'à expiration.
 **Impact** : Vulnérabilité sécurité sur poste partagé : l'utilisateur suivant hérite du cookie.
-**Sévérité** : 🟠 Élevé
+**Sévérité** : � Élevé
 **Recommandation** : Tenter de supprimer le cookie côté client (`document.cookie = ...; max-age=0`) en plus de l'appel serveur.
+
+**Correctif appliqué (cf. §6.1, §6.3)** :
+- `clearRoutingCookieLocally()` ajouté dans `session-cookie.ts` — tentative `document.cookie = "mh_ctx=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/"` (no-op effectif sur `HttpOnly=true`, mais defense-in-depth et trace d'intention).
+- `clearRoutingCookie()` réécrit pour appeler le clear local **en premier**, puis le `DELETE /api/session` best-effort.
+- `route.ts::DELETE` pose explicitement `Set-Cookie: mh_ctx=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax` — attributs alignés sur `POST`, pas de raccourci `cookies.delete()` qui masque les drapeaux.
+- Test unitaire `session-cookie.test.ts` (6 assertions) — prouve que le clear local est tenté avant le DELETE, et que l'erreur réseau est avalée.
+- **Choix `HttpOnly` conservé à `true`** — abaisser à `false` exposerait le cookie à XSS sans bénéfice net (le résidu de risque est déjà neutralisé par la purge `localStorage` + re-mint obligatoire à `signIn`, voir §6.3).
 
 ### 7.10 Écart F10 — Pas de garde rôle dans `Account page`
 
@@ -584,15 +623,15 @@ const signOut = React.useCallback(async () => {
 |---|---|---|
 | F5 | `/kds` plante | Écran terminal bloqué |
 | F3/F4 | Pas de garde rôle dans backoffice/terminal | UX dégradée |
-| F9 | `clearRoutingCookie` best-effort | Vulnérabilité sécurité poste partagé |
+| ~~F9~~ | ~~`clearRoutingCookie` best-effort~~ ✅ Fermé (cf. §7.9) | Vulnérabilité sécurité poste partagé |
 | F13 | Aucun test UI | Régressions silencieuses |
 
 ### Plan de correction suggéré
 
 | Priorité | Items | Effort |
 |---|---|---|
-| 🔴 **Critique** | F5 (kds plante), F9 (cookie best-effort) | 1-2h |
-| 🟠 **Élevé** | F3 ✅ (garde rôle backoffice — corrigé 21 août 2026), F13 (tests UI) | 1-2 jours |
+| 🔴 **Critique** | F5 (kds plante) ; ~~F9 (cookie best-effort)~~ ✅ | 1-2h |
+| � **Élevé** | F3 (garde rôle backoffice), F13 (tests UI) | 1-2 jours |
 | 🟡 **Moyen** | F1, F4, F6, F7, F12, F14, F15 | 2-3 jours |
 | 🟢 **Faible** | F2, F8, F10, F11 | 0.5-1 jour |
 

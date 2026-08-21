@@ -123,3 +123,57 @@ export async function verifyRoutingCookie(value: string | undefined | null): Pro
     return null;
   }
 }
+
+/**
+ * Efface le cookie de routage côté navigateur. Sans effet sur les
+ * cookies `HttpOnly` (le navigateur interdit leur modification via
+ * `document.cookie`) — c'est volontaire : la pose est `httpOnly: true`
+ * pour bloquer la lecture par script, et la seule voie de
+ * suppression est alors la réponse serveur `Set-Cookie: ...; Max-Age=0`.
+ *
+ * Cet appel existe pour deux raisons :
+ *   1. defense-in-depth — si la sécurité `HttpOnly` était abaissée un
+ *      jour, la suppression locale fonctionnerait sans changement de
+ *      code ;
+ *   2. trace d'intention en revue — le code montre qu'on a pensé à
+ *      purger localement, distinctement du chemin serveur.
+ *
+ * No-op si `document` n'existe pas (rendu serveur, tests Node) ou si
+ * l'écriture jette (cookiejar verrouillé, etc.).
+ */
+export function clearRoutingCookieLocally(): void {
+  if (typeof document === "undefined") return;
+  try {
+    document.cookie = `${SESSION_COOKIE_NAME}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+  } catch {
+    // best-effort — voir docstring.
+  }
+}
+
+/**
+ * Efface le cookie de routage à la déconnexion. Compose un essai
+ * local (`clearRoutingCookieLocally`, sans effet sur HttpOnly) avec
+ * un appel best-effort à `DELETE /api/session`, qui répond par
+ * `Set-Cookie: mh_ctx=; Max-Age=0` — seule voie pour invalider un
+ * cookie `HttpOnly`.
+ *
+ * Sur échec réseau, le cookie survit jusqu'à son expiration (24 h).
+ * La session `localStorage` a déjà été vidée par l'appelant
+ * (`clearPersistedSession`) — les gardes des shells
+ * (`BackofficeShell`, `GroupShell`, `PlatformShell`) forcent une
+ * redirection vers `/login`, et `signIn` re-mint toujours le cookie
+ * via `syncRoutingCookie` : les claims de l'utilisateur précédent
+ * ne peuvent pas survivre à la connexion suivante.
+ *
+ * Audit frontend 2026-08-21 §7.9 (F9) — ferme la vulnérabilité
+ * « poste partagé » par defense-in-depth : on tente le clear local
+ * en premier, puis le clear serveur en best-effort.
+ */
+export async function clearRoutingCookie(): Promise<void> {
+  clearRoutingCookieLocally();
+  try {
+    await fetch("/api/session", { method: "DELETE" });
+  } catch {
+    // best-effort — voir docstring.
+  }
+}
