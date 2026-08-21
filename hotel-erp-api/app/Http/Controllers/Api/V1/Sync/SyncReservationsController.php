@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Sync;
 
 use App\Domain\Reservation\Actions\Inputs\SyncReservationInput;
 use App\Domain\Reservation\Actions\UpsertReservationAction;
+use App\Domain\Reservation\Exceptions\BlacklistedGuestException;
 use App\Domain\Reservation\Exceptions\ReservationConflictException;
 use App\Domain\Reservation\Exceptions\ReservationUnavailableException;
 use App\Http\Controllers\Controller;
@@ -79,15 +80,29 @@ final class SyncReservationsController extends Controller
             'reservations.*.synced_at' => ['nullable', 'date'],
             'reservations.*.lamport_seq' => ['nullable', 'integer'],
             'reservations.*.idempotency_key' => ['nullable', 'uuid'],
+            // M9-27/M9-É17 — même champ, même limite (200 caractères)
+            // que `CreateReservationRequest::rules()` côté guichet en
+            // ligne : la dérogation managériale tracée à la liste
+            // noire du client doit pouvoir être fournie dès la prise
+            // hors-ligne, pas seulement régularisée après coup.
+            'reservations.*.blacklist_waiver_reason' => ['nullable', 'string', 'max:200'],
             'terminal_id' => ['nullable', 'string', 'max:64'],
         ]);
 
         $terminalId = $validated['terminal_id'] ?? null;
+        // M9-É17 — l'utilisateur authentifié qui effectue la remontée
+        // (session Sanctum réelle sur ce poste) alimente
+        // `created_by_user_id`, requis pour tracer *qui* accorde une
+        // dérogation liste noire. Même source, même correctif que
+        // `SyncRoomsController::$actorId` (M-EX-13, 9 août 2026) :
+        // sans lui, une chaîne vide finit dans une colonne UUID
+        // (`blacklist_waived_by_user_id`) et échoue en base.
+        $actorId = (string) $request->user()?->getAuthIdentifier();
         $entities = [];
         $rejected = [];
 
         foreach ($validated['reservations'] as $row) {
-            $input = SyncReservationInput::fromPayload($row, $terminalId);
+            $input = SyncReservationInput::fromPayload($row, $terminalId, $actorId);
             try {
                 $entities[] = $this->upsertAction->execute($input);
             } catch (ReservationConflictException $e) {
@@ -103,6 +118,19 @@ final class SyncReservationsController extends Controller
                     'reason_code' => 'BUSINESS_REJECTION',
                     'message' => 'Plus aucune chambre disponible dans cette catégorie pour ce séjour.',
                     'alternative' => null,
+                ];
+            } catch (BlacklistedGuestException $e) {
+                // M9-26/M9-27/M9-É17 — même refus typé que le guichet
+                // en ligne (422 BLACKLISTED_GUEST), sous la forme de
+                // rejet de la remontée plutôt qu'une exception HTTP :
+                // le client est déjà au comptoir, un chef de
+                // réception ou un directeur doit fournir
+                // `blacklist_waiver_reason` pour que la réservation
+                // soit acceptée au prochain essai.
+                $rejected[] = [
+                    'id' => $row['id'] ?? null,
+                    'reason_code' => 'BLACKLISTED_GUEST',
+                    'message' => 'Le client de cette réservation est signalé en liste noire de l\'établissement ; une dérogation managériale tracée (blacklist_waiver_reason, chef de réception ou directeur) est requise pour la créer.',
                 ];
             }
         }

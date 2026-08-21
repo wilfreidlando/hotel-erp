@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Api\V1\Reservation;
 
 use App\Domain\Establishment\Models\Establishment;
+use App\Domain\Guest\Models\Guest;
 use App\Domain\Identity\Models\User;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationStatus;
@@ -105,6 +106,22 @@ final class ReservationSyncTest extends TestCase
     {
         Mockery::close();
         parent::tearDown();
+    }
+
+    /**
+     * Même patron que `ReservationBlacklistTest::makeGuest()`.
+     */
+    private function makeBlacklistedGuest(): Guest
+    {
+        $guest = new Guest();
+        $guest->id = (string) Str::uuid();
+        $guest->establishment_id = $this->establishment->id;
+        $guest->first_name = 'Client';
+        $guest->last_name = 'Signalé';
+        $guest->blacklist_status = Guest::BLACKLIST_ACTIVE;
+        $guest->save();
+
+        return $guest;
     }
 
     #[Test]
@@ -275,5 +292,91 @@ final class ReservationSyncTest extends TestCase
             'room_category_id' => $category->id,
             'created_offline' => true,
         ]);
+    }
+
+    /**
+     * M9-É17 — la remontée hors-ligne porte désormais le même champ
+     * `blacklist_waiver_reason` que le guichet en ligne
+     * (`CreateReservationRequest`). Sans lui, une création pour un
+     * client signalé est refusée par `EnsureGuestNotBlacklistedAction`
+     * (même Action qu'en ligne, appelée par `CreateReservationAction`)
+     * — rejet typé dans `data.rejected[]`, jamais une exception HTTP
+     * brute : le contrat de remontée (Chantier 5, Lot 7) veut que
+     * chaque ligne apparaisse exactement une fois, dans `entities` ou
+     * dans `rejected`.
+     */
+    #[Test]
+    public function une_creation_hors_ligne_pour_un_client_en_liste_noire_sans_raison_est_rejetee(): void
+    {
+        $guest = $this->makeBlacklistedGuest();
+
+        $payload = [
+            'reservations' => [[
+                'reference' => 'RES-OFFLINE-BL-REFUSED',
+                'guest_id' => $guest->id,
+                'guest_full_name' => 'Client Signalé',
+                'check_in_date' => '2026-09-01',
+                'check_out_date' => '2026-09-03',
+                'adults' => 1,
+                'created_offline' => true,
+                'lamport_seq' => 1,
+            ]],
+        ];
+
+        $response = $this->actingAs($this->user)->postJson('/api/v1/establishment/sync/reservations', $payload);
+
+        $response->assertOk()
+            ->assertJsonPath('data.synced', 0)
+            ->assertJsonCount(1, 'data.rejected')
+            ->assertJsonPath('data.rejected.0.reason_code', 'BLACKLISTED_GUEST');
+
+        $this->assertSame(
+            0,
+            Reservation::query()->where('reference', 'RES-OFFLINE-BL-REFUSED')->count(),
+            'Aucune réservation ne doit exister pour un client signalé sans dérogation tracée.',
+        );
+    }
+
+    /**
+     * M9-É17 (suite) — avec `blacklist_waiver_reason` fourni dans la
+     * remontée, la réservation est créée et la dérogation tracée
+     * (`blacklist_waived_by_user_id`/`_reason`/`_at`), exactement
+     * comme `ReservationBlacklistTest::head_receptionist_can_waive_the_blacklist_and_the_waiver_is_traced()`
+     * le prouve côté guichet en ligne. `blacklist_waived_by_user_id`
+     * doit porter l'utilisateur authentifié de la session de
+     * synchronisation, pas une valeur vide (colonne UUID).
+     */
+    #[Test]
+    public function une_creation_hors_ligne_pour_un_client_en_liste_noire_avec_raison_est_acceptee_et_tracee(): void
+    {
+        $guest = $this->makeBlacklistedGuest();
+
+        $payload = [
+            'reservations' => [[
+                'reference' => 'RES-OFFLINE-BL-WAIVED',
+                'guest_id' => $guest->id,
+                'guest_full_name' => 'Client Signalé',
+                'check_in_date' => '2026-09-01',
+                'check_out_date' => '2026-09-03',
+                'adults' => 1,
+                'created_offline' => true,
+                'lamport_seq' => 1,
+                'blacklist_waiver_reason' => 'Dérogation accordée au comptoir pendant la coupure.',
+            ]],
+        ];
+
+        $response = $this->actingAs($this->user)->postJson('/api/v1/establishment/sync/reservations', $payload);
+
+        $response->assertOk()
+            ->assertJsonPath('data.synced', 1)
+            ->assertJsonCount(0, 'data.rejected');
+
+        $reservation = Reservation::query()->where('reference', 'RES-OFFLINE-BL-WAIVED')->firstOrFail();
+        $this->assertSame($this->user->id, $reservation->blacklist_waived_by_user_id);
+        $this->assertSame(
+            'Dérogation accordée au comptoir pendant la coupure.',
+            $reservation->blacklist_waiver_reason,
+        );
+        $this->assertNotNull($reservation->blacklist_waived_at);
     }
 }

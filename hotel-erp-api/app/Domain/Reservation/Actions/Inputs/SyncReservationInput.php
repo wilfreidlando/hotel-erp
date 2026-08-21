@@ -43,12 +43,33 @@ final readonly class SyncReservationInput
         public ?CarbonImmutable $synced_at,
         public int $lamport_seq,
         public ?string $idempotency_key,
+        /**
+         * M9-27/M9-É17 — raison de la dérogation managériale tracée à
+         * la liste noire du client, fournie au moment de la prise
+         * hors-ligne elle-même (même champ, même sémantique que
+         * `CreateReservationRequest::rules()['blacklist_waiver_reason']`
+         * côté guichet en ligne). `null`/vide → si le client rattaché
+         * est signalé, la création est refusée par
+         * `EnsureGuestNotBlacklistedAction` (rejet typé
+         * `BLACKLISTED_GUEST`, jamais une acceptation silencieuse).
+         */
+        public ?string $blacklist_waiver_reason = null,
+        /**
+         * Id de l'utilisateur authentifié qui effectue la remontée
+         * (le poste/terminal opère sous une session Sanctum réelle —
+         * même source que `SyncRoomsController::$actorId`). Porté ici
+         * pour alimenter `CreateReservationInput::created_by_user_id`,
+         * requis par `EnsureGuestNotBlacklistedAction` pour tracer
+         * *qui* a accordé la dérogation (`blacklist_waived_by_user_id`,
+         * colonne UUID sans défaut : une chaîne vide y échouerait).
+         */
+        public ?string $actor_id = null,
     ) {}
 
     /**
      * @param array<string,mixed> $row
      */
-    public static function fromPayload(array $row, ?string $terminalId): self
+    public static function fromPayload(array $row, ?string $terminalId, ?string $actorId = null): self
     {
         return new self(
             id: $row['id'] ?? null,
@@ -77,6 +98,8 @@ final readonly class SyncReservationInput
             synced_at: isset($row['synced_at']) ? CarbonImmutable::parse((string) $row['synced_at']) : null,
             lamport_seq: (int) ($row['lamport_seq'] ?? 0),
             idempotency_key: $row['idempotency_key'] ?? null,
+            blacklist_waiver_reason: $row['blacklist_waiver_reason'] ?? null,
+            actor_id: $actorId,
         );
     }
 }

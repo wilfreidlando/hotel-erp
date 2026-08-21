@@ -89,11 +89,26 @@ final class UpsertReservationAction extends BaseAction
                     currency: $input->currency,
                     special_requests: $input->special_requests,
                     metadata: $input->metadata,
-                    created_by_user_id: null,
+                    // M9-É17 — l'acteur authentifié de la remontée
+                    // (voir `SyncReservationsController::$actorId`),
+                    // plus le littéral `null` d'origine : sans lui,
+                    // `EnsureGuestNotBlacklistedAction` recevait une
+                    // chaîne vide comme `actorId` et une dérogation
+                    // liste noire échouait en base
+                    // (`blacklist_waived_by_user_id` est une colonne
+                    // UUID).
+                    created_by_user_id: $input->actor_id,
                     created_offline: $input->created_offline,
                     terminal_id: $input->terminal_id,
                     idempotency_key: $input->idempotency_key,
                     lamport_seq: $input->lamport_seq,
+                    // M9-27/M9-É17 — même dérogation tracée que le
+                    // guichet en ligne, fournie dès la prise
+                    // hors-ligne : `CreateReservationAction` appelle
+                    // `EnsureGuestNotBlacklistedAction` qui refuse
+                    // (BlacklistedGuestException) sans elle si le
+                    // client est signalé.
+                    blacklist_waiver_reason: $input->blacklist_waiver_reason,
                     id: $input->id,
                     status: ReservationStatus::tryFrom($input->status),
                 ));
