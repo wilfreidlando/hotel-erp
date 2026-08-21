@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Domain\Identity\Exceptions\EmailAlreadyTakenException;
-use App\Domain\Identity\Exceptions\InvalidSignupPlanException;
 use App\Domain\Identity\Exceptions\VendorStaffOperationException;
 use App\Domain\Inventory\Exceptions\InsufficientStockException;
 use App\Domain\Inventory\Exceptions\InventoryCountImmutabilityException;
@@ -17,7 +15,6 @@ use App\Domain\Support\Exceptions\ClosedTicketException;
 use App\Domain\Support\Exceptions\InvalidStatusTransitionException;
 use App\Http\Errors\ErrorCode;
 use App\Http\Middleware\AddSecurityHeaders;
-use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureEstablishmentActive;
 use App\Http\Middleware\EnsureGroupContext;
@@ -122,7 +119,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'establishment.active' => EnsureEstablishmentActive::class,
             'terminal.active' => EnsureTerminalActive::class,
             'role' => CheckRole::class,
-            'permission' => CheckPermission::class,
             'subscription.active' => \App\Http\Middleware\EnsureSubscriptionActive::class,
             'platform.admin' => EnsurePlatformAdmin::class,
             'group.context' => EnsureGroupContext::class,
@@ -146,39 +142,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            // Signup domain exceptions → 409 / 422 with stable codes.
-            if ($e instanceof EmailAlreadyTakenException) {
-                return response()->json([
-                    'data' => null,
-                    'errors' => [[
-                        'code' => ErrorCode::SIGNUP_EMAIL_TAKEN->value,
-                        'message' => $e->getMessage(),
-                        'field' => 'email',
-                    ]],
-                    'meta' => [
-                        'request_id' => $request->headers->get(
-                            'X-Request-Id',
-                            (string) \Illuminate\Support\Str::ulid()
-                        ),
-                    ],
-                ], Response::HTTP_CONFLICT);
-            }
-            if ($e instanceof InvalidSignupPlanException) {
-                return response()->json([
-                    'data' => null,
-                    'errors' => [[
-                        'code' => ErrorCode::SIGNUP_PLAN_INVALID->value,
-                        'message' => $e->getMessage(),
-                        'field' => 'plan_code',
-                    ]],
-                    'meta' => [
-                        'request_id' => $request->headers->get(
-                            'X-Request-Id',
-                            (string) \Illuminate\Support\Str::ulid()
-                        ),
-                    ],
-                ], Response::HTTP_UNPROCESSABLE_ENTITY);
-            }
             if ($e instanceof PlanLimitReachedException) {
                 return response()->json([
                     'data' => null,
