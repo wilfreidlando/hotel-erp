@@ -6,6 +6,7 @@ namespace App\Domain\Reservation\Actions;
 
 use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
 use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
+use App\Domain\Reservation\Events\GuestBlacklistWaived;
 use App\Domain\Reservation\Events\ReservationCreated;
 use App\Domain\Establishment\Support\NightCalculator;
 use App\Domain\Establishment\Support\NightHoursResolver;
@@ -52,6 +53,7 @@ final class CreateReservationAction extends BaseAction
         private readonly PersistReservationPricingAction $persistPricing,
         private readonly CheckReservationAvailabilityAction $checkAvailability,
         private readonly NightHoursResolver $nightHours,
+        private readonly EnsureGuestNotBlacklistedAction $ensureNotBlacklisted,
     ) {}
 
     public function execute(CreateReservationInput $input): Reservation
@@ -85,6 +87,17 @@ final class CreateReservationAction extends BaseAction
                     'Cannot create a reservation without an active TenancyContext establishment_id.'
                 );
             }
+
+            // M9-26/M9-27/M9-É13 — le statut liste noire du client est
+            // vérifié avant toute écriture (row, compteur Lamport).
+            // Sans dérogation managériale tracée, la création est
+            // refusée (422 BLACKLISTED_GUEST) plutôt que de créer une
+            // réservation qui n'aurait jamais dû exister.
+            $blacklistWaiver = $this->ensureNotBlacklisted->execute(
+                guestId: $input->guest_id,
+                actorId: (string) $input->created_by_user_id,
+                waiverReason: $input->blacklist_waiver_reason,
+            );
 
             // M9 — les heures configurées de l'établissement bornent la
             // nuitée (voir NightCalculator) : résolues une seule fois
@@ -167,6 +180,13 @@ final class CreateReservationAction extends BaseAction
                 'special_requests' => $input->special_requests,
                 'metadata' => $input->metadata,
                 'created_by_user_id' => $input->created_by_user_id,
+                // M9-27 — dérogation tracée à la liste noire, si
+                // applicable (voir EnsureGuestNotBlacklistedAction
+                // plus haut). `null` sur les trois champs quand le
+                // client n'est pas concerné.
+                'blacklist_waived_by_user_id' => $blacklistWaiver['waived_by_user_id'] ?? null,
+                'blacklist_waiver_reason' => $blacklistWaiver['reason'] ?? null,
+                'blacklist_waived_at' => $blacklistWaiver['waived_at'] ?? null,
                 'created_offline' => $input->created_offline,
                 'terminal_id' => $input->terminal_id,
                 // Chantier 5, Lot 7 — cette Action ne s'exécute que
@@ -221,6 +241,17 @@ final class CreateReservationAction extends BaseAction
             // Skipped entirely for an unpriced draft (no rate_plan_id).
             if ($quoteResult !== null) {
                 $this->persistPricing->apply($reservation->fresh(), $quoteResult);
+            }
+
+            // M9-27 — la dérogation liste noire n'est tracée par un
+            // événement dédié que si elle a réellement eu lieu (pas
+            // de bruit d'audit pour une réservation non concernée).
+            if ($blacklistWaiver !== null) {
+                $this->emit(new GuestBlacklistWaived(
+                    reservation: $reservation->fresh(),
+                    actorId: $blacklistWaiver['waived_by_user_id'],
+                    reason: $blacklistWaiver['reason'],
+                ));
             }
 
             $this->emit(new ReservationCreated(

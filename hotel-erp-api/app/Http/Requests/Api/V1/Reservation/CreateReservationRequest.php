@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Reservation;
 
+use App\Http\Requests\Concerns\RequiresEstablishmentRole;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -12,12 +13,35 @@ use Illuminate\Foundation\Http\FormRequest;
  * Note: `idempotency_key` is optional but, when present, MUST be a
  * UUID. Server uses it to dedupe duplicate inserts from offline
  * retries (the Action performs a lookup first).
+ *
+ * M9-27 — a reservation for a blacklisted guest is only allowed with
+ * a traced managerial waiver (`blacklist_waiver_reason`). Per
+ * `docs/01-metier/modules/M09-reservations.md §Rôles et
+ * permissions` (« Confirmer malgré une liste noire | Chef de
+ * réception ou directeur — tracé »), supplying a waiver reason
+ * requires the `head_receptionist` or `director` role on the
+ * establishment — same gate as `CheckInRequest::authorize()` for
+ * M9-13. A user without either role who nonetheless submits a reason
+ * is refused (403) rather than silently ignored — otherwise an
+ * unauthorized reason would look accepted client-side while never
+ * reaching {@see \App\Domain\Reservation\Actions\EnsureGuestNotBlacklistedAction}.
  */
 final class CreateReservationRequest extends FormRequest
 {
+    use RequiresEstablishmentRole;
+
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        if ($this->user() === null) {
+            return false;
+        }
+
+        $reason = $this->input('blacklist_waiver_reason');
+        if (is_string($reason) && trim($reason) !== '') {
+            return $this->authorizeWithRoles(['head_receptionist', 'director']);
+        }
+
+        return true;
     }
 
     /**
@@ -61,6 +85,11 @@ final class CreateReservationRequest extends FormRequest
             'lamport_seq' => ['nullable', 'integer', 'min:0'],
             // Chantier 5, Lot 7 — id client (création hors-ligne).
             'id' => ['nullable', 'uuid'],
+            // M9-27 — dérogation managériale tracée à la liste noire
+            // du client. Sans ce champ, une réservation pour un
+            // client en liste noire (`guest_id` fourni) est refusée
+            // (422, BLACKLISTED_GUEST).
+            'blacklist_waiver_reason' => ['nullable', 'string', 'max:200'],
         ];
     }
 }

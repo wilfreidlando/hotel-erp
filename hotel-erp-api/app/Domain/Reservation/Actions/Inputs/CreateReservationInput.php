@@ -46,6 +46,16 @@ final readonly class CreateReservationInput
         public ?string $idempotency_key,
         public int $lamport_seq,
         /**
+         * M9-27 — raison de la dérogation managériale tracée à la
+         * liste noire du client, si `guest_id` référence un client
+         * signalé. `null`/vide → la création est refusée
+         * (`BlacklistedGuestException`) si le client est en liste
+         * noire. Le contrôle du rôle autorisé à fournir cette raison
+         * (chef de réception ou directeur) vit dans
+         * `CreateReservationRequest::authorize()`, jamais ici.
+         */
+        public ?string $blacklist_waiver_reason = null,
+        /**
          * Id généré côté client (UUIDv7) pour une réservation créée
          * hors-ligne — la ligne locale optimiste et la ligne serveur
          * doivent partager le même id (chantier 5, Lot 7, ADR-0050
@@ -87,6 +97,7 @@ final readonly class CreateReservationInput
             terminal_id: $request->validated('terminal_id'),
             idempotency_key: $request->validated('idempotency_key'),
             lamport_seq: (int) $request->validated('lamport_seq', 0),
+            blacklist_waiver_reason: $request->validated('blacklist_waiver_reason'),
             id: $request->validated('id'),
         );
     }

@@ -261,6 +261,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 // Reservation
                 \App\Domain\Reservation\Exceptions\GuaranteeRequiredException::class => ErrorCode::GUARANTEE_REQUIRED,
                 \App\Domain\Reservation\Exceptions\InvalidReservationTransitionException::class => ErrorCode::INVALID_TRANSITION,
+                // M9-27 — client en liste noire, sans dérogation managériale tracée.
+                \App\Domain\Reservation\Exceptions\BlacklistedGuestException::class => ErrorCode::BLACKLISTED_GUEST,
                 // Chantier 5, Lot 7 — `RESERVATION_UNAVAILABLE` (409)
                 // existe dans `ErrorCode` depuis l'introduction de
                 // `ReservationUnavailableException`, mais n'avait

@@ -66,6 +66,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $guarantee_waived_by_user_id
  * @property string|null $guarantee_waiver_reason
  * @property \Illuminate\Support\Carbon|null $guarantee_waived_at
+ * @property string|null $blacklist_waived_by_user_id
+ * @property string|null $blacklist_waiver_reason
+ * @property \Illuminate\Support\Carbon|null $blacklist_waived_at
  * @property string|null $special_requests
  * @property array<string,mixed> $metadata
  * @property string|null $created_by_user_id
@@ -122,6 +125,9 @@ class Reservation extends Model
         'guarantee_waived_by_user_id',
         'guarantee_waiver_reason',
         'guarantee_waived_at',
+        'blacklist_waived_by_user_id',
+        'blacklist_waiver_reason',
+        'blacklist_waived_at',
         'special_requests',
         'metadata',
         'created_by_user_id',
@@ -148,6 +154,7 @@ class Reservation extends Model
         'status' => ReservationStatus::class,
         'guarantee_taken_at' => 'datetime',
         'guarantee_waived_at' => 'datetime',
+        'blacklist_waived_at' => 'datetime',
         'confirmed_at' => 'datetime',
         'cancelled_at' => 'datetime',
         'synced_at' => 'datetime',

@@ -7,14 +7,23 @@ namespace App\Domain\Reservation\Exceptions;
 use RuntimeException;
 
 /**
- * Raised when the reservation cannot be created or modified because
- * the guest is flagged as blacklisted (RGPD-aware: only "do not
- * accommodate" flags trigger this, never raw marketing opt-outs).
+ * Module 9 — M9-26/M9-27 : « Le statut liste noire du client est
+ * vérifié automatiquement à la création de toute réservation [...]
+ * La réservation d'un client en liste noire exige une validation
+ * managériale explicite, tracée ».
  *
- * Module 24 (Guest profile) owns the blacklist flag and is not yet
- * built. For now this exception is reserved for the future
- * integration: a no-op stub here lets callers reference the type
- * without dragging in a TODO on every site.
+ * Raised by {@see \App\Domain\Reservation\Actions\EnsureGuestNotBlacklistedAction}
+ * when the guest attached to the reservation carries
+ * `Guest::isBlacklisted()` and no traced managerial waiver
+ * (`blacklist_waiver_reason`) has been supplied. Maps to HTTP 422
+ * with the stable code `ErrorCode::BLACKLISTED_GUEST` (see
+ * `bootstrap/app.php`'s `$domainErrorMap` — same status as the
+ * symmetric guarantee case, `GuaranteeRequiredException` /
+ * `GUARANTEE_REQUIRED`).
+ *
+ * Module 24 (Guest profile) owns the blacklist flag
+ * (`guests.blacklist_status`), scoped per establishment (M9-28 —
+ * `Guest` uses `BelongsToTenant`, never a platform-wide flag).
  */
 final class BlacklistedGuestException extends RuntimeException
 {
