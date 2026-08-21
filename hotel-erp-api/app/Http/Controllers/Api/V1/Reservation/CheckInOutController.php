@@ -12,6 +12,7 @@ use App\Domain\Configuration\Models\EarlyLatePolicy;
 use App\Domain\Folio\Actions\Inputs\PostChargeInput;
 use App\Domain\Folio\Actions\PostChargeAction;
 use App\Domain\Folio\Enums\FolioChargeSource;
+use App\Domain\Reservation\Actions\EnsureCheckInGuaranteeAction;
 use App\Domain\Reservation\Actions\PostNightlyRoomChargeAction;
 use App\Domain\Reservation\Events\CheckInCompleted;
 use App\Domain\Reservation\Events\CheckOutCompleted;
@@ -67,11 +68,12 @@ final class CheckInOutController extends Controller
         private readonly PostNightlyRoomChargeAction $postNightlyCharge,
         private readonly ConsolidateFolioIntoInvoiceAction $consolidateInvoice,
         private readonly PostChargeAction $postCharge,
+        private readonly EnsureCheckInGuaranteeAction $ensureGuarantee,
     ) {}
 
     /**
      * POST /api/v1/reservations/{id}/check-in
-     * Body: { room_id, expected_check_out_time?, idempotency_key? }
+     * Body: { room_id, expected_check_out_time?, idempotency_key?, guarantee_waiver_reason? }
      */
     public function checkIn(CheckInRequest $request, string $id): JsonResponse
     {
@@ -99,6 +101,18 @@ final class CheckInOutController extends Controller
                     to: ReservationStatus::CHECKED_IN,
                 );
             }
+
+            // M9-13 — no room is handed over without a valid
+            // guarantee, unless a traced managerial waiver is
+            // supplied (role already checked by
+            // CheckInRequest::authorize()). Runs BEFORE any side
+            // effect (folio, room status, line assignment) so a
+            // refusal never leaves a partial check-in behind.
+            $reservation = $this->ensureGuarantee->execute(
+                $reservation,
+                $actorId,
+                $request->input('guarantee_waiver_reason'),
+            );
 
             // Open the folio first (idempotent on idempotency_key +
             // unique (establishment, reservation)). HF1 T11.

@@ -7,6 +7,7 @@ namespace App\Listeners\Establishment;
 use App\Domain\Establishment\Events\EstablishmentPaused;
 use App\Domain\Reservation\Events\ReservationAffectedByEstablishmentPause;
 use App\Domain\Reservation\Models\Reservation;
+use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Support\BaseListener;
 
 /**
@@ -37,17 +38,21 @@ final class NotifyExistingReservationsOnPause extends BaseListener
             \DB::statement("SET LOCAL app.bypass_rls = 'true'");
         }
 
+        // Bug corrigé (chantier M9, 2026-08-20) : ce listener référençait
+        // `Reservation::STATUS_CONFIRMED` / `Reservation::STATUS_PENDING_REALLOCATION`,
+        // deux constantes de classe qui n'ont jamais existé sur le modèle
+        // (le statut est porté par l'enum {@see ReservationStatus}) — fatal
+        // PHP au premier appel. Il filtrait aussi sur une colonne
+        // `arrival_date` inexistante ; la vraie colonne est `check_in_date`
+        // (cf. le commentaire de la migration
+        // 2026_08_17_000006_add_pending_reallocation_status.php).
         Reservation::query()
             ->where('establishment_id', $establishmentId)
-            ->where('status', Reservation::STATUS_CONFIRMED)
-            ->where('arrival_date', '>=', $now->toDateString())
+            ->where('status', ReservationStatus::CONFIRMED->value)
+            ->where('check_in_date', '>=', $now->toDateString())
             ->chunkById(100, function ($reservations) use ($establishmentId): void {
                 foreach ($reservations as $reservation) {
-                    // Le statut `pending_reallocation` est ajouté par
-                    // une migration en Vague 2 — tant qu'elle n'est pas
-                    // appliquée, l'écriture échoue gracieusement et
-                    // l'événement est quand même émis pour la trace.
-                    $reservation->status = Reservation::STATUS_PENDING_REALLOCATION ?? 'pending_reallocation';
+                    $reservation->status = ReservationStatus::PENDING_REALLOCATION;
                     $reservation->save();
 
                     event(new ReservationAffectedByEstablishmentPause(

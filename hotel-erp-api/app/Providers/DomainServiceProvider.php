@@ -319,9 +319,23 @@ class DomainServiceProvider extends ServiceProvider
             \App\Listeners\Notifications\NotifyOnCheckInCompleted::class,
         );
         // Sprint C5 — M26 Loyalty: credit points on check-in.
+        //
+        // Bug corrigé (chantier M9, 2026-08-21) : enregistré ici comme
+        // un listener "nu" (`ListenerClass::class`), Laravel appelle
+        // par convention `handle()` (ou `__invoke()`) sur la classe —
+        // `CreditLoyaltyPointsAction` est une Action au sens
+        // `BaseAction` (une seule méthode publique `execute()`, cf.
+        // sa docblock), pas un Listener. Chaque check-in en production
+        // levait donc `Call to undefined method
+        // CreditLoyaltyPointsAction::__invoke()`, un fatal qui faisait
+        // échouer TOUT check-in (500), découvert en testant M9-13 —
+        // aucun test ne couvrait le chemin heureux du check-in jusqu'ici.
+        // Fixé en pointant explicitement vers `execute()` plutôt qu'en
+        // renommant la méthode de l'Action (qui suivrait alors une
+        // convention Listener au lieu de la convention Action).
         EventFacade::listen(
             \App\Domain\Reservation\Events\GuestCheckedIn::class,
-            \App\Domain\Guest\Actions\CreditLoyaltyPointsAction::class,
+            [\App\Domain\Guest\Actions\CreditLoyaltyPointsAction::class, 'execute'],
         );
         // Sprint C4 — M32 Accounting: invoice issued → double-entry posting.
         EventFacade::listen(

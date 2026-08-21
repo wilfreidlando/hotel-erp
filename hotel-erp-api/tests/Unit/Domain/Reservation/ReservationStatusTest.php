@@ -48,10 +48,18 @@ final class ReservationStatusTest extends TestCase
     }
 
     #[Test]
-    public function checked_in_only_moves_to_checked_out(): void
+    public function checked_in_moves_to_checked_out_and_can_still_be_cancelled(): void
     {
+        // Corrigé (audit chantier M9, 2026-08-20) : cette assertion
+        // affirmait `assertFalse` alors que le code (§canTransitionTo,
+        // « Any pre-terminal state → CANCELLED ») et le docblock de
+        // `CancelReservationAction` (« Cancellable from any non-terminal
+        // state... CHECKED_IN ») concordent tous deux pour autoriser
+        // CHECKED_IN → CANCELLED : un départ précoce annulé après
+        // check-in est un cas réel d'hôtellerie. C'est le test qui
+        // était faux, pas le code.
         $this->assertTrue(ReservationStatus::CHECKED_IN->canTransitionTo(ReservationStatus::CHECKED_OUT));
-        $this->assertFalse(ReservationStatus::CHECKED_IN->canTransitionTo(ReservationStatus::CANCELLED));
+        $this->assertTrue(ReservationStatus::CHECKED_IN->canTransitionTo(ReservationStatus::CANCELLED));
     }
 
     #[Test]

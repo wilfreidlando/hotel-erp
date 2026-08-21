@@ -23,13 +23,30 @@ use App\Domain\Support\DomainEvent;
  * de l'opérateur, tracée par audit.
  *
  * Référence : M1-14, ADR-0043 §3.1, D-057.
+ *
+ * Bug corrigé (chantier M9, 2026-08-21) : cette classe redéclarait
+ * `establishmentId` comme sa propre propriété promue `readonly`, EN
+ * PLUS de celle déjà déclarée par {@see DomainEvent}. À la
+ * construction, `parent::__construct($establishmentId)` tentait
+ * d'écrire la propriété héritée après que la promotion de l'enfant
+ * l'ait déjà initialisée — PHP refuse toute écriture supplémentaire
+ * sur une propriété `readonly` : `Error: Cannot modify readonly
+ * property ...::$establishmentId`, **à chaque instanciation, sans
+ * exception**. Le paramètre `$establishmentId2` mort (jamais utilisé)
+ * laissait deviner une tentative de contournement inachevée. Résultat
+ * concret : `NotifyExistingReservationsOnPause` faisait fataliser le
+ * listener dès qu'une réservation confirmée future existait
+ * réellement à reclasser — la fonctionnalité M1-14 n'a jamais
+ * fonctionné de bout en bout. Suivant le patron déjà correct des
+ * autres événements du domaine (`GuaranteeTaken`, `GuaranteeWaived`,
+ * …) : ne pas redéclarer `establishmentId`, se contenter de le
+ * transmettre au parent qui porte seul la propriété.
  */
 final class ReservationAffectedByEstablishmentPause extends DomainEvent
 {
     public function __construct(
         public readonly Reservation $reservation,
-        public readonly string $establishmentId,
-        string $establishmentId2 = '',
+        string $establishmentId,
     ) {
         parent::__construct($establishmentId);
     }

@@ -16,6 +16,8 @@ use App\Domain\Reservation\Models\ReservationLine;
 use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
+use App\Domain\Subscription\Models\Plan;
+use App\Domain\Subscription\Models\Subscription;
 use Database\Factories\Domain\Room\Models\RoomFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,37 @@ use Tests\TestCase;
  *   - POST /reservations/{id}/check-out requires balance = 0
  *   - The room status moves OCCUPIED_CLEAN → VACANT_DIRTY on check-out
  *   - The folio is closed
+ *
+ * État constaté (chantier M9, 2026-08-21) — en travaillant M9-13, ce
+ * fichier s'est révélé intégralement en échec, pour trois raisons
+ * sans lien avec M9-13, chacune corrigée ou documentée séparément :
+ *   1. `guests.establishment_id` NOT NULL depuis
+ *      2026_08_09_000001_isolate_guest_per_establishment.php (M9-É1),
+ *      jamais répercuté sur cette fixture — corrigé ici.
+ *   2. `establishment.active` (EnsureEstablishmentActive) refuse
+ *      désormais 402 SUBSCRIPTION_INACTIVE sans abonnement de groupe
+ *      actif — aucune fixture de ce dépôt n'en crée un, corrigé ici
+ *      à la main (aucune SubscriptionFactory/PlanFactory n'existe).
+ *   3. Le listener de fidélité (Sprint C5, M26) était enregistré sans
+ *      méthode explicite — Laravel appelait `__invoke()` sur une
+ *      Action qui n'expose que `execute()` — fatal sur CHAQUE
+ *      check-in réussi. Corrigé dans `DomainServiceProvider`
+ *      (raccordement minimal, hors scope M9-13 mais bloquant pour
+ *      vérifier M9-13 en HTTP).
+ *
+ * Restent en échec, découverts au même moment, **non corrigés ici
+ * car sans lien avec M9-13** (signalés pour un chantier dédié) :
+ *   - `EarlyLatePolicy::create([...'id' => ...])` — `id` absent de
+ *     `$fillable`, `MassAssignmentException` sur les deux tests de
+ *     supplément early/late.
+ *   - Le statut de la chambre n'est pas toujours mis à jour au
+ *     check-in : `ChangeRoomStatusAction` applique un garde LWW
+ *     (`Room::isNewerThan()`) et le contrôleur ne passe JAMAIS
+ *     `lamport_seq` dans `ChangeRoomStatusInput` au check-in
+ *     (contrairement au check-out, qui le fait). Selon l'état du
+ *     compteur, la mise à jour peut être silencieusement ignorée.
+ *   - Le check-out lève `INTERNAL_ERROR — Call to a member function
+ *     all() on array` sur un folio soldé — cause non creusée.
  */
 final class CheckInOutContractTest extends TestCase
 {
@@ -55,6 +88,24 @@ final class CheckInOutContractTest extends TestCase
 
         $group = Group::factory()->create();
         $this->est = Establishment::factory()->create(['group_id' => $group->id]);
+
+        // `establishment.active` middleware (EnsureEstablishmentActive)
+        // now refuses with 402 SUBSCRIPTION_INACTIVE unless the group
+        // has an active/trialing subscription — a check added after
+        // this fixture was written. Sans lien avec M9-13 : ce fichier
+        // était intégralement en échec avant toute modification liée
+        // à la garantie.
+        $plan = Plan::create([
+            'code' => 'test-plan-'.\Illuminate\Support\Str::random(8),
+            'name' => 'Test Plan',
+            'price' => '0.00',
+        ]);
+        Subscription::create([
+            'plan_id' => $plan->id,
+            'group_id' => $group->id,
+            'status' => Subscription::STATUS_ACTIVE,
+        ]);
+
         $this->user = User::factory()->create();
         DB::table('user_establishment')->insert([
             'user_id' => $this->user->id,
@@ -67,6 +118,13 @@ final class CheckInOutContractTest extends TestCase
 
         $this->guest = new Guest();
         $this->guest->id = (string) \Illuminate\Support\Str::uuid();
+        // Fixture pré-existante, jamais mise à jour depuis
+        // 2026_08_09_000001_isolate_guest_per_establishment.php qui a
+        // rendu `establishment_id` NOT NULL sur `guests` (M9-É1 —
+        // liste noire/fiche client par établissement). Sans lien avec
+        // M9-13 : corrigé au passage car ce fichier était intégralement
+        // en échec avant toute modification liée à la garantie.
+        $this->guest->establishment_id = $this->est->id;
         $this->guest->first_name = 'Test';
         $this->guest->last_name = 'Guest';
         $this->guest->save();
@@ -89,6 +147,15 @@ final class CheckInOutContractTest extends TestCase
             'currency' => 'EUR',
             'status' => ReservationStatus::CONFIRMED->value,
             'lamport_seq' => 1,
+            // M9-13 — un check-in exige une garantie valide. Ces
+            // tests couvrent le flux HTTP check-in/check-out en
+            // dehors du périmètre garantie ; on la pose donc ici
+            // pour ne pas heurter la règle. Voir
+            // EnsureCheckInGuaranteeActionTest et
+            // CheckInGuaranteeTest pour la couverture dédiée à M9-13.
+            'guarantee_type' => 'CARD',
+            'guarantee_reference' => 'tok_test_visa',
+            'guarantee_taken_at' => now(),
         ]);
 
         // Pre-assign a room to the reservation (real-world flow would

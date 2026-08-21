@@ -153,6 +153,21 @@ final class ReservationController extends Controller
         $additionalNights = $request->input('additional_nights');
         if ($additionalNights === null && $request->has('new_check_out_date')) {
             $newCheckout = \Carbon\CarbonImmutable::parse($request->input('new_check_out_date'));
+            // Sans lien avec `NightCalculator` (audit du 21 août
+            // 2026, chantier M9) : ce diff répond à une question
+            // différente de « combien de nuitées comporte ce séjour »
+            // (la règle heures-aware que porte `NightCalculator`,
+            // déjà appliquée en aval par `ExtendStayAction::execute()`
+            // pour recalculer `nights`/`total_amount` sur le SÉJOUR
+            // COMPLET). Ici on traduit un champ client historique
+            // (`new_check_out_date`, une date cible) vers le champ
+            // canonique (`additional_nights`, un delta de JOURS
+            // calendaires entre l'ancien et le nouveau départ) — un
+            // simple décalage de date, pas une durée de séjour bornée
+            // par des heures d'arrivée/départ. `ExtendStayAction`
+            // applique `NightCalculator` une seule fois, correctement,
+            // sur le résultat de ce décalage.
+            //
             // Carbon's `diffInDays($a, $b)` returns the absolute
             // difference by default; passing `false` makes it
             // signed (positive if $a > $b, negative if $a < $b).
