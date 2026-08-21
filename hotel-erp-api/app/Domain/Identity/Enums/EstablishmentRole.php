@@ -100,6 +100,19 @@ enum EstablishmentRole: string
     /** Incidents de sécurité, accès physiques, objets trouvés. */
     case SECURITY_MANAGER = 'security_manager';
 
+    // ─── Rôles complémentaires (catalogue étendu) ─────────────────
+    /** Chef de réception — slug FR alternatif de HEAD_RECEPTIONIST. */
+    case CHEF_DE_RECEPTION = 'chef_de_reception';
+
+    /** Responsable de point de vente — slug FR alternatif de POS_LEAD. */
+    case RESPONSABLE_POINT_DE_VENTE = 'responsable_point_de_vente';
+
+    /** Directeur financier — slug FR alternatif de FINANCE_DIRECTOR. */
+    case DIRECTEUR_FINANCIER = 'directeur_financier';
+
+    /** Responsable qualité — slug FR alternatif de QUALITY_MANAGER. */
+    case RESPONSABLE_QUALITE = 'responsable_qualite';
+
     /**
      * Catalogue complet des rôles établissement sous forme stable.
      * Utilisé par les seeders et l'UI d'attribution de rôles.
@@ -130,6 +143,10 @@ enum EstablishmentRole: string
             self::HR_MANAGER,
             self::QUALITY_MANAGER,
             self::SECURITY_MANAGER,
+            self::CHEF_DE_RECEPTION,
+            self::RESPONSABLE_POINT_DE_VENTE,
+            self::DIRECTEUR_FINANCIER,
+            self::RESPONSABLE_QUALITE,
         ];
     }
 
@@ -157,6 +174,10 @@ enum EstablishmentRole: string
             self::HR_MANAGER => 'Responsable RH établissement',
             self::QUALITY_MANAGER => 'Responsable qualité',
             self::SECURITY_MANAGER => 'Responsable sécurité',
+            self::CHEF_DE_RECEPTION => 'Chef de réception',
+            self::RESPONSABLE_POINT_DE_VENTE => 'Responsable de point de vente',
+            self::DIRECTEUR_FINANCIER => 'Directeur financier',
+            self::RESPONSABLE_QUALITE => 'Responsable qualité',
         };
     }
 
@@ -184,6 +205,10 @@ enum EstablishmentRole: string
             self::HR_MANAGER => 'Dossiers, plannings, congés, présence, éléments variables de paie.',
             self::QUALITY_MANAGER => 'Réclamations, enquêtes de satisfaction, réputation, gestes commerciaux.',
             self::SECURITY_MANAGER => 'Incidents de sécurité, accès physiques, objets trouvés.',
+            self::CHEF_DE_RECEPTION => 'Réception + arbitrages courants et dérogations dans les limites paramétrées. (slug FR alternatif de HEAD_RECEPTIONIST)',
+            self::RESPONSABLE_POINT_DE_VENTE => 'Point de vente + annulations, remises, cartes et menus. (slug FR alternatif de POS_LEAD)',
+            self::DIRECTEUR_FINANCIER => 'Comptabilité + validations financières sensibles (limites de crédit, passage en perte). (slug FR alternatif de FINANCE_DIRECTOR)',
+            self::RESPONSABLE_QUALITE => 'Réclamations, enquêtes de satisfaction, réputation, gestes commerciaux. (slug FR alternatif de QUALITY_MANAGER)',
         };
     }
 

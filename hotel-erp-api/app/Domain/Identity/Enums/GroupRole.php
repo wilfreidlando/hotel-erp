@@ -41,6 +41,19 @@ enum GroupRole: string
     /** Consultation seule des tableaux de bord groupe. Actionnariat, audit externe, direction non opérationnelle. */
     case GROUP_AUDITOR = 'group_auditor';
 
+    // ─── Rôles complémentaires (catalogue étendu) ─────────────────
+    /** Contrôleur de gestion groupe — slug FR alternatif de GROUP_CONTROLLER. */
+    case CONTROLEUR_GESTION_GROUPE = 'controleur_gestion_groupe';
+
+    /** Revenue manager groupe — slug FR alternatif de GROUP_REVENUE_MANAGER. */
+    case REVENUE_MANAGER_GROUPE = 'revenue_manager_groupe';
+
+    /** Responsable RH groupe — slug FR alternatif de GROUP_HR_MANAGER. */
+    case RESPONSABLE_RH_GROUPE = 'responsable_rh_groupe';
+
+    /** Lecteur consolidé — slug FR alternatif de GROUP_AUDITOR. */
+    case LECTEUR_CONSOLIDE = 'lecteur_consolide';
+
     public function label(): string
     {
         return match ($this) {
@@ -49,6 +62,10 @@ enum GroupRole: string
             self::GROUP_REVENUE_MANAGER => 'Revenue manager groupe',
             self::GROUP_HR_MANAGER => 'Responsable RH groupe',
             self::GROUP_AUDITOR => 'Lecteur consolidé',
+            self::CONTROLEUR_GESTION_GROUPE => 'Contrôleur de gestion groupe',
+            self::REVENUE_MANAGER_GROUPE => 'Revenue manager groupe',
+            self::RESPONSABLE_RH_GROUPE => 'Responsable RH groupe',
+            self::LECTEUR_CONSOLIDE => 'Lecteur consolidé',
         };
     }
 
@@ -60,6 +77,10 @@ enum GroupRole: string
             self::GROUP_REVENUE_MANAGER => 'Consolidation commerciale et tarifaire, comparatifs de performance. Lecture seule des grilles tarifaires.',
             self::GROUP_HR_MANAGER => 'Référentiel RH groupe, collaborateurs mutualisés, consolidation des effectifs.',
             self::GROUP_AUDITOR => 'Consultation seule des tableaux de bord groupe. Descend jusqu\'à l\'établissement (D-019), jamais au nominatif.',
+            self::CONTROLEUR_GESTION_GROUPE => 'Consolidation financière, comparatifs inter-établissements. (slug FR alternatif de GROUP_CONTROLLER)',
+            self::REVENUE_MANAGER_GROUPE => 'Consolidation commerciale et tarifaire, comparatifs de performance. (slug FR alternatif de GROUP_REVENUE_MANAGER)',
+            self::RESPONSABLE_RH_GROUPE => 'Référentiel RH groupe, collaborateurs mutualisés. (slug FR alternatif de GROUP_HR_MANAGER)',
+            self::LECTEUR_CONSOLIDE => 'Consultation seule des tableaux de bord groupe. (slug FR alternatif de GROUP_AUDITOR)',
         };
     }
 
@@ -86,6 +107,10 @@ enum GroupRole: string
             self::GROUP_REVENUE_MANAGER,
             self::GROUP_HR_MANAGER,
             self::GROUP_AUDITOR,
+            self::CONTROLEUR_GESTION_GROUPE,
+            self::REVENUE_MANAGER_GROUPE,
+            self::RESPONSABLE_RH_GROUPE,
+            self::LECTEUR_CONSOLIDE,
         ];
     }
 }
