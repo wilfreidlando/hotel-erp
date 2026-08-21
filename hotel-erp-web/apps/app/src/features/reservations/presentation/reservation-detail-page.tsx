@@ -82,13 +82,10 @@ export function ReservationDetailPage({ reservationId }: Props) {
   }
 
   const r = reservationQuery.data;
-  const nights = r.nights ?? Math.max(
-    1,
-    Math.round(
-      (new Date(r.check_out_date).getTime() - new Date(r.check_in_date).getTime()) /
-        (1000 * 60 * 60 * 24),
-    ),
-  );
+  // `nights` est un champ requis du contrat serveur (jamais recalculé
+  // côté écran, cf. règle 6 — calculé par `NightCalculator`, seule
+  // classe autorisée à faire ce calcul dans le dépôt).
+  const nights = r.nights;
 
   const guestName = r.guest
     ? `${r.guest.first_name} ${r.guest.last_name}`

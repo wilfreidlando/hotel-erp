@@ -108,9 +108,16 @@ export class PowerSyncReservationsRepository implements ReservationsRepository {
     const now = new Date().toISOString();
     const checkIn = new Date(input.check_in_date);
     const checkOut = new Date(input.check_out_date);
+    // Approximation optimiste, seule exception documentée à la règle
+    // « NightCalculator est la seule classe qui calcule une nuitée » :
+    // le calcul heures-aware réel (heures d'arrivée/départ configurées
+    // par l'établissement) vit côté serveur et n'est pas joignable
+    // hors-ligne. `Math.ceil` (pas `Math.round`) pour rester du même
+    // côté d'arrondi que `NightCalculator::calculate()` et minimiser
+    // l'écart avec la revalidation serveur au moment de la remontée.
     const nights = Math.max(
       1,
-      Math.round((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24)),
+      Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24)),
     );
     // Chantier 22 (M9-É14) — corrigé : repli sur "EUR" en dur retiré,
     // incompatible avec le marché cible (Cameroun/XAF, D-027). Même
