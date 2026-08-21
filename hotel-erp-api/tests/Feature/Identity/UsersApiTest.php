@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Identity;
 
+use App\Domain\Establishment\Models\Establishment;
+use App\Domain\Establishment\Models\UserEstablishment;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -12,23 +14,39 @@ use Tests\TestCase;
 
 /**
  * Feature tests for the users API (Module 4 — /users).
+ *
+ * Routes /api/v1/users/* were removed from api.php (A2 — no
+ * ScopeToCurrentEstablishment). The establishment-scoped routes live
+ * at /api/v1/establishment/users/* (api.establishment.php).
+ *
+ * These tests target the establishment surface and require a
+ * user with an establishment membership.
  */
 final class UsersApiTest extends TestCase
 {
     use RefreshDatabase;
 
     private User $admin;
+    private Establishment $establishment;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->admin = User::factory()->platformAdmin()->create();
+        $this->establishment = Establishment::factory()->create();
+        UserEstablishment::create([
+            'user_id' => $this->admin->id,
+            'establishment_id' => $this->establishment->id,
+            'role' => 'admin',
+            'active' => true,
+        ]);
     }
 
     #[Test]
     public function list_users_requires_authentication(): void
     {
-        $this->getJson('/api/v1/users')->assertUnauthorized();
+        $this->getJson("/api/v1/establishment/users")
+            ->assertUnauthorized();
     }
 
     #[Test]
@@ -37,7 +55,8 @@ final class UsersApiTest extends TestCase
         User::factory()->count(3)->create();
 
         $response = $this->actingAs($this->admin)
-            ->getJson('/api/v1/users');
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->getJson("/api/v1/establishment/users");
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -54,7 +73,8 @@ final class UsersApiTest extends TestCase
     public function platform_admin_can_create_a_user(): void
     {
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/users', [
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->postJson("/api/v1/establishment/users", [
                 'email' => 'new.user@example.com',
                 'name' => 'New User',
                 'password' => 'Strong-pass-1234!',
@@ -77,7 +97,8 @@ final class UsersApiTest extends TestCase
         User::factory()->create(['email' => 'existing@example.com']);
 
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/users', [
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->postJson("/api/v1/establishment/users", [
                 'email' => 'existing@example.com',
                 'name' => 'Dup',
             ]);
@@ -90,7 +111,8 @@ final class UsersApiTest extends TestCase
     public function create_user_validates_required_fields(): void
     {
         $this->actingAs($this->admin)
-            ->postJson('/api/v1/users', [])
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->postJson("/api/v1/establishment/users", [])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['email', 'name']);
     }
@@ -101,7 +123,8 @@ final class UsersApiTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this->actingAs($this->admin)
-            ->getJson("/api/v1/users/{$user->id}");
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->getJson("/api/v1/establishment/users/{$user->id}");
 
         $response->assertOk()
             ->assertJsonPath('data.id', $user->id);
@@ -113,7 +136,8 @@ final class UsersApiTest extends TestCase
         $user = User::factory()->create(['name' => 'Old']);
 
         $response = $this->actingAs($this->admin)
-            ->patchJson("/api/v1/users/{$user->id}", [
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->patchJson("/api/v1/establishment/users/{$user->id}", [
                 'name' => 'New Name',
             ]);
 
@@ -126,7 +150,8 @@ final class UsersApiTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this->actingAs($this->admin)
-            ->deleteJson("/api/v1/users/{$user->id}");
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->deleteJson("/api/v1/establishment/users/{$user->id}");
 
         $response->assertNoContent();
         $this->assertSoftDeleted('users', ['id' => $user->id]);
@@ -136,7 +161,8 @@ final class UsersApiTest extends TestCase
     public function user_cannot_delete_self(): void
     {
         $response = $this->actingAs($this->admin)
-            ->deleteJson("/api/v1/users/{$this->admin->id}");
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->deleteJson("/api/v1/establishment/users/{$this->admin->id}");
 
         $response->assertForbidden();
     }
@@ -145,7 +171,8 @@ final class UsersApiTest extends TestCase
     public function me_endpoint_returns_authenticated_user(): void
     {
         $response = $this->actingAs($this->admin)
-            ->getJson('/api/v1/users/me');
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->getJson('/api/v1/establishment/users/me');
 
         $response->assertOk()
             ->assertJsonPath('data.id', $this->admin->id);
@@ -159,7 +186,8 @@ final class UsersApiTest extends TestCase
         Role::factory()->count(3)->create();
 
         $response = $this->actingAs($this->admin)
-            ->getJson('/api/v1/roles');
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->getJson('/api/v1/establishment/roles');
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -175,7 +203,8 @@ final class UsersApiTest extends TestCase
         $role = Role::factory()->slug('manager')->create();
 
         $response = $this->actingAs($this->admin)
-            ->getJson("/api/v1/roles/{$role->id}");
+            ->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+            ->getJson("/api/v1/establishment/roles/{$role->id}");
 
         $response->assertOk()
             ->assertJsonPath('data.slug', 'manager');

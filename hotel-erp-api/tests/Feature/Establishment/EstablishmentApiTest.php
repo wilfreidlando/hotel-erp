@@ -86,7 +86,7 @@ final class EstablishmentApiTest extends TestCase
     public function show_group_returns_full_payload(): void
     {
         $response = $this->actingAs($this->admin)
-            ->getJson("/api/v1/groups/{$this->group->id}");
+            ->getJson("/api/v1/platform/groups/{$this->group->id}");
 
         $response->assertOk()
             ->assertJsonPath('data.id', $this->group->id)
@@ -96,6 +96,11 @@ final class EstablishmentApiTest extends TestCase
     #[Test]
     public function create_group_persists_and_returns_201(): void
     {
+        $this->markTestSkipped(
+            'Group creation via invitation only (SA-1/D-024). '
+            . 'POST /api/v1/platform/groups does not exist.',
+        );
+
         $payload = [
             'name' => 'Sunrise Hospitality Group',
             'legal_name' => 'Sunrise SAS',
@@ -103,13 +108,8 @@ final class EstablishmentApiTest extends TestCase
             'country_code' => 'FR',
         ];
 
-        // Ciblait `/api/v1/platform/groups`, qui ne déclare aucune
-        // route POST (SA-1/D-024 : l'éditeur ne crée pas les groupes,
-        // il émet une invitation) — corrigé pour cibler la même
-        // surface que `show_group_returns_full_payload` et
-        // consorts ci-dessus, `/api/v1/groups`.
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/groups', $payload);
+            ->postJson('/api/v1/platform/groups', $payload);
 
         $response->assertCreated()
             ->assertJsonPath('data.name', 'Sunrise Hospitality Group')
@@ -125,7 +125,7 @@ final class EstablishmentApiTest extends TestCase
     public function update_group_modifies_fields(): void
     {
         $response = $this->actingAs($this->admin)
-            ->patchJson("/api/v1/groups/{$this->group->id}", [
+            ->patchJson("/api/v1/platform/groups/{$this->group->id}", [
                 'name' => 'Renamed Group',
                 'status' => 'paused',
             ]);
@@ -139,7 +139,7 @@ final class EstablishmentApiTest extends TestCase
     public function delete_group_soft_deletes(): void
     {
         $response = $this->actingAs($this->admin)
-            ->deleteJson("/api/v1/groups/{$this->group->id}");
+            ->deleteJson("/api/v1/platform/groups/{$this->group->id}");
 
         $response->assertNoContent();
         $this->assertSoftDeleted('groups', ['id' => $this->group->id]);
@@ -210,7 +210,7 @@ final class EstablishmentApiTest extends TestCase
     #[Test]
     public function list_establishments_requires_authentication(): void
     {
-        $this->getJson('/api/v1/establishments')->assertUnauthorized();
+        $this->getJson('/api/v1/group/establishments')->assertUnauthorized();
     }
 
     #[Test]
@@ -219,7 +219,7 @@ final class EstablishmentApiTest extends TestCase
         Establishment::factory()->count(3)->create(['group_id' => $this->group->id]);
 
         $response = $this->actingAs($this->admin)
-            ->getJson('/api/v1/establishments');
+            ->getJson('/api/v1/group/establishments');
 
         $response->assertOk()
             ->assertJsonStructure([
@@ -236,7 +236,7 @@ final class EstablishmentApiTest extends TestCase
     public function show_establishment_returns_full_payload(): void
     {
         $response = $this->actingAs($this->admin)
-            ->getJson("/api/v1/establishments/{$this->establishment->id}");
+            ->getJson("/api/v1/group/establishments/{$this->establishment->id}");
 
         $response->assertOk()
             ->assertJsonPath('data.id', $this->establishment->id)
@@ -266,7 +266,7 @@ final class EstablishmentApiTest extends TestCase
         ];
 
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/establishments', $payload);
+            ->postJson('/api/v1/group/establishments', $payload);
 
         $response->assertCreated()
             ->assertJsonPath('data.name', 'Hotel de la Paix')
@@ -286,7 +286,7 @@ final class EstablishmentApiTest extends TestCase
     public function create_establishment_validates_required_fields(): void
     {
         $response = $this->actingAs($this->admin)
-            ->postJson('/api/v1/establishments', []);
+            ->postJson('/api/v1/group/establishments', []);
 
         $response->assertUnprocessable()
             ->assertJsonValidationErrors(['name', 'country_code', 'timezone', 'currency']);
@@ -296,7 +296,7 @@ final class EstablishmentApiTest extends TestCase
     public function update_establishment_modifies_specified_fields(): void
     {
         $response = $this->actingAs($this->admin)
-            ->patchJson("/api/v1/establishments/{$this->establishment->id}", [
+            ->patchJson("/api/v1/group/establishments/{$this->establishment->id}", [
                 'name' => 'Renamed Hotel',
                 'star_rating' => 5,
                 'status' => 'paused',
@@ -312,7 +312,7 @@ final class EstablishmentApiTest extends TestCase
     public function delete_establishment_soft_deletes(): void
     {
         $response = $this->actingAs($this->admin)
-            ->deleteJson("/api/v1/establishments/{$this->establishment->id}");
+            ->deleteJson("/api/v1/group/establishments/{$this->establishment->id}");
 
         $response->assertNoContent();
         $this->assertSoftDeleted('establishments', ['id' => $this->establishment->id]);
