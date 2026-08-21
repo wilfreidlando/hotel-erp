@@ -5,6 +5,7 @@ export {
   DEFAULT_SESSION_TTL_MS,
   SESSION_REFRESH_MARGIN_MS,
   hasPermission,
+  hasEstablishmentRole,
   type Session,
   type SessionScope,
 } from "./session";

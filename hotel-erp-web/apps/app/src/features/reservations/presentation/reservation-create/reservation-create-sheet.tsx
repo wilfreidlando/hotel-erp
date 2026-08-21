@@ -120,6 +120,10 @@ function ReservationFormStep({ onClose, onCreated }: ReservationFormStepProps) {
   const [guestFullName, setGuestFullName] = React.useState("");
   const [guestEmail, setGuestEmail] = React.useState("");
   const [guestPhone, setGuestPhone] = React.useState("");
+  // M9-27 — motif de dérogation managériale, uniquement pertinent
+  // (et envoyé) quand le client sélectionné est signalé en liste
+  // noire — voir `submit()` plus bas et `GuestSection`.
+  const [blacklistWaiverReason, setBlacklistWaiverReason] = React.useState("");
   const [checkInDate, setCheckInDate] = React.useState("");
   const [checkOutDate, setCheckOutDate] = React.useState("");
   const [adults, setAdults] = React.useState(1);
@@ -171,6 +175,13 @@ function ReservationFormStep({ onClose, onCreated }: ReservationFormStepProps) {
         room_category_id: roomCategoryId,
         rate_plan_id: ratePlanId || undefined,
         special_requests: specialRequests.trim() || null,
+        // M9-27 — n'envoyer le motif que si le client sélectionné est
+        // réellement signalé : sinon le champ n'existe pas dans le
+        // formulaire et l'envoyer systématiquement (même vide)
+        // polluerait le payload sans raison.
+        ...(selectedGuest?.is_blacklisted
+          ? { blacklist_waiver_reason: blacklistWaiverReason.trim() || null }
+          : {}),
       });
       onCreated(created);
     } catch (err) {
@@ -197,12 +208,17 @@ function ReservationFormStep({ onClose, onCreated }: ReservationFormStepProps) {
             setGuestFullName(g.full_name);
             setGuestEmail(g.email ?? "");
             setGuestPhone(g.phone ?? "");
+            // Un client fraîchement sélectionné ne porte jamais le
+            // motif d'une dérogation précédente (ex. l'opérateur avait
+            // d'abord choisi un autre client signalé puis a changé).
+            setBlacklistWaiverReason("");
           }}
           onClearGuest={() => {
             setSelectedGuest(null);
             setGuestFullName("");
             setGuestEmail("");
             setGuestPhone("");
+            setBlacklistWaiverReason("");
           }}
           guestFullName={guestFullName}
           guestEmail={guestEmail}
@@ -210,6 +226,8 @@ function ReservationFormStep({ onClose, onCreated }: ReservationFormStepProps) {
           onChangeFullName={setGuestFullName}
           onChangeEmail={setGuestEmail}
           onChangePhone={setGuestPhone}
+          blacklistWaiverReason={blacklistWaiverReason}
+          onChangeBlacklistWaiverReason={setBlacklistWaiverReason}
         />
 
         <StaySection

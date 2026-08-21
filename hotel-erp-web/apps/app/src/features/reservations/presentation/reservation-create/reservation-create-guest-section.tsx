@@ -9,11 +9,16 @@
  */
 
 import * as React from "react";
-import { Field, Input, Alert } from "@/presentation/primitives";
+import { Field, Input, Textarea, Alert } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
+import { useHasEstablishmentRole } from "@/application/rbac/useHasEstablishmentRole";
 import { createApiClient } from "@hotel-erp/auth";
 import { useQuery } from "@tanstack/react-query";
 import type { GuestSearchResult } from "@hotel-erp/api-client";
+
+/** M9-27 — rôles habilités à déroger à un signalement liste noire,
+ *  même garde que côté serveur (`CreateReservationRequest::authorize()`). */
+const BLACKLIST_WAIVER_ROLES = ["head_receptionist", "director"] as const;
 
 export interface GuestSectionProps {
   selectedGuest: GuestSearchResult | null;
@@ -25,6 +30,11 @@ export interface GuestSectionProps {
   onChangeFullName: (v: string) => void;
   onChangeEmail: (v: string) => void;
   onChangePhone: (v: string) => void;
+  /** M9-27 — motif de la dérogation managériale au signalement liste
+   *  noire. Ignoré (non affiché, non remonté) tant que `selectedGuest`
+   *  n'est pas signalé. */
+  blacklistWaiverReason: string;
+  onChangeBlacklistWaiverReason: (v: string) => void;
 }
 
 export function GuestSection({
@@ -37,8 +47,11 @@ export function GuestSection({
   onChangeFullName,
   onChangeEmail,
   onChangePhone,
+  blacklistWaiverReason,
+  onChangeBlacklistWaiverReason,
 }: GuestSectionProps) {
   const { session } = useSessionContext();
+  const canWaiveBlacklist = useHasEstablishmentRole(BLACKLIST_WAIVER_ROLES);
   const [guestQuery, setGuestQuery] = React.useState("");
 
   const guestSearchQuery = useQuery<GuestSearchResult[]>({
@@ -114,22 +127,40 @@ export function GuestSection({
       )}
 
       {/*
-        M9-26/M9-27 exigent une alerte BLOQUANTE avec validation
-        managériale tracée avant de confirmer la réservation d'un
-        client en liste noire — mais aucun mécanisme serveur ne
-        l'exécute ni ne la trace (`CreateReservationAction` ne
-        vérifie jamais `Guest::isBlacklisted()` ; `BlacklistedGuestException`
-        existe mais n'est levée nulle part dans le dépôt). Un blocage
-        purement client, sans confirmation tracée côté serveur,
-        serait un faux contrôle — plus trompeur qu'une alerte
-        assumée comme informative. Écart formel : voir M09-reservations.md,
-        écart M9-É13, non tranché — pas décidé silencieusement ici.
+        M9-26/M9-27/M9-É13 — le serveur (`CreateReservationAction` →
+        `EnsureGuestNotBlacklistedAction`) refuse désormais réellement
+        (422 BLACKLISTED_GUEST) la création d'une réservation pour un
+        client signalé, sauf dérogation managériale tracée
+        (`blacklist_waiver_reason`, exigeant le rôle
+        `head_receptionist` ou `director` — sinon 403). Le champ n'est
+        proposé qu'à un utilisateur habilité : un utilisateur non
+        habilité verrait de toute façon sa saisie refusée par le
+        serveur, autant ne jamais la lui proposer.
       */}
-      {selectedGuest?.is_blacklisted && (
+      {selectedGuest?.is_blacklisted && canWaiveBlacklist && (
+        <div className="space-y-2">
+          <Alert
+            tone="warning"
+            title="Client signalé en liste noire de cet établissement"
+            description="Une dérogation motivée est requise pour confirmer ce séjour malgré le signalement. Le motif est tracé et restera consultable dans l'historique de la réservation."
+          />
+          <Field label="Motif de la dérogation" required htmlFor="blacklist_waiver_reason">
+            <Textarea
+              id="blacklist_waiver_reason"
+              rows={2}
+              maxLength={200}
+              placeholder="Ex : accord exceptionnel de la direction, signalement obsolète en attente de levée…"
+              value={blacklistWaiverReason}
+              onChange={(e) => onChangeBlacklistWaiverReason(e.target.value)}
+            />
+          </Field>
+        </div>
+      )}
+      {selectedGuest?.is_blacklisted && !canWaiveBlacklist && (
         <Alert
-          tone="warning"
+          tone="danger"
           title="Client signalé en liste noire de cet établissement"
-          description="Une validation du chef de réception ou du directeur est requise avant de confirmer ce séjour. Cette étape n'est pas encore appliquée automatiquement — prévenez votre responsable avant de poursuivre."
+          description="Seul un chef de réception ou un directeur peut déroger à ce signalement pour confirmer ce séjour. Adressez-vous à votre responsable."
         />
       )}
 

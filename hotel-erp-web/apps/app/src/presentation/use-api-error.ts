@@ -60,6 +60,18 @@ const BUSINESS_ERROR_MESSAGES: Record<string, { kind: ApiErrorKind; title: strin
     title: "Facture déjà émise",
     message: "Cette facture a déjà été émise — une facture émise est définitive.",
   },
+  // M9-26/M9-27 — EnsureGuestNotBlacklistedAction refuse la création
+  // d'une réservation pour un client signalé sans motif de dérogation
+  // (ou avec un motif vide). L'écran propose déjà le champ de motif à
+  // qui de droit (voir GuestSection) — ce message ne sert donc que de
+  // filet (ex. session dont les rôles ont changé entre l'ouverture du
+  // formulaire et l'envoi).
+  BLACKLISTED_GUEST: {
+    kind: "validation",
+    title: "Client signalé en liste noire",
+    message:
+      "Ce client est signalé en liste noire de l'établissement. Une dérogation motivée du chef de réception ou du directeur est nécessaire pour confirmer la réservation.",
+  },
 };
 
 function classify(hint: ApiErrorHint | Error | null | undefined): {

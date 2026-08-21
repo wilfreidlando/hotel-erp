@@ -239,6 +239,17 @@ export interface CreateReservationInput {
   created_offline?: boolean;
   terminal_id?: string;
   lamport_seq?: number;
+  /**
+   * M9-26/M9-27 — dérogation managériale tracée, requise pour créer
+   * une réservation pour un client en liste noire de l'établissement
+   * (`CreateReservationRequest::rules()` côté serveur). Sans ce champ,
+   * ou avec une valeur vide, le serveur refuse la création avec
+   * `422 BLACKLISTED_GUEST`. Fournir ce champ exige le rôle
+   * `head_receptionist` ou `director` sur l'établissement courant,
+   * sinon le serveur refuse avec `403`
+   * (`CreateReservationRequest::authorize()`).
+   */
+  blacklist_waiver_reason?: string | null;
 }
 
 export interface UpdateReservationInput extends Partial<CreateReservationInput> {}

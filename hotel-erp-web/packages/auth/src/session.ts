@@ -95,3 +95,35 @@ export function hasPermission(session: Session | null | undefined, slug: string)
   if (!session?.permissions) return false;
   return session.permissions.includes(slug);
 }
+
+/**
+ * Teste si l'utilisateur courant détient l'un des rôles donnés
+ * (`role_slug`, ex. `head_receptionist`, `director`) sur
+ * l'établissement actif de la session (`session.establishmentId`).
+ *
+ * Distinct de `hasPermission` : certaines portes serveur gatent
+ * directement par rôle plutôt que par permission catalogue —
+ * {@see RequiresEstablishmentRole} côté API (ex. M9-13 dérogation de
+ * garantie au check-in, M9-27 dérogation de liste noire à la création
+ * d'une réservation). Le front doit refléter exactement la même porte
+ * pour ne jamais proposer une action que le serveur refusera de toute
+ * façon (403).
+ *
+ * Règle : **fail-closed**. Sans session, sans établissement actif, ou
+ * sans rattachement de rôle actif correspondant sur cet
+ * établissement, retourne `false`.
+ */
+export function hasEstablishmentRole(
+  session: Session | null | undefined,
+  roleSlugs: readonly string[],
+): boolean {
+  if (!session?.establishmentId) return false;
+  const roles = session.user.roles ?? [];
+  return roles.some(
+    (r) =>
+      r.is_active &&
+      r.establishment_id === session.establishmentId &&
+      r.role_slug !== null &&
+      roleSlugs.includes(r.role_slug),
+  );
+}
