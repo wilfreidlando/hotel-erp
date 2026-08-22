@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\Establishment\EstablishmentController;
 use App\Http\Controllers\Api\V1\Establishment\TerminalController;
 use App\Http\Controllers\Api\V1\Group\GroupDashboardController;
 use App\Http\Controllers\Api\V1\Group\GroupDirectorController;
+use App\Http\Controllers\Api\V1\Group\GuestCorrespondenceController;
 use App\Http\Controllers\Api\V1\Group\GroupIdentityController;
 use App\Http\Controllers\Api\V1\Group\GroupMemberController;
 use App\Http\Controllers\Api\V1\Group\GroupPermissionController;
@@ -76,6 +77,19 @@ Route::middleware(['auth:sanctum', 'group.context'])
         // route (endpoint inatteignable en pratique).
         Route::get('dashboard', [GroupDashboardController::class, 'show'])
             ->middleware('require.permission:group.dashboard.view');
+
+        // Chantier 7 — Module 24, annuaire de correspondance (D-009,
+        // D-035). Permissions déjà réservées au catalogue
+        // (RoleAndPermissionCatalogSeeder) mais jamais consommées par
+        // aucune route avant ce chantier.
+        Route::get('directory', [GuestCorrespondenceController::class, 'index'])
+            ->middleware('require.permission:group.directory.read');
+        Route::post('directory/{id}/validate', [GuestCorrespondenceController::class, 'validateMatch'])
+            ->middleware('require.permission:group.directory.validate_match');
+        Route::post('directory/{id}/reject', [GuestCorrespondenceController::class, 'reject'])
+            ->middleware('require.permission:group.directory.validate_match');
+        Route::post('directory/members/{memberId}/split', [GuestCorrespondenceController::class, 'split'])
+            ->middleware('require.permission:group.directory.validate_match');
 
         // Souscription côté client — le groupe agit sur SA souscription.
         // C-1 (9 août) corrigé le 11 août dans le cadre de SA-É1 : la

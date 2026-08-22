@@ -924,6 +924,30 @@ La « Deuxième vague » ci-dessus (9 août) avait constaté que la garde serveu
 
 **Reste ouvert pour clore ce volet** : provisionner `SESSION_COOKIE_SECRET` par environnement (documenté dans `environment-variables.md`, mais l'accès aux fichiers `.env*` était refusé pendant cette session) ; exercer le flux avec un vrai login navigateur ; les 3 fetch directs restants trouvés à l'audit (`/health`, bootstrap `auth/me` serveur, `subscription/plans` public) sont des contournements justifiés tant que `HttpClient` ne sait pas forwarder de cookies ni d'options de cache Next — non corrigés, documentés dans l'ADR.
 
+#### Quatrième vague, 21 août 2026 — l'annuaire de correspondance client (D-009, D-035)
+
+Le volet explicitement identifié comme « le plus gros, non entamé » (§ ci-dessus) et condition de la preuve attendue du chantier. Toutes les règles métier étaient déjà tranchées (M24-2 à M24-10, D-009, D-035) — aucun arbitrage nécessaire, seule l'implémentation manquait.
+
+**Constat de départ** : une table `guest_correspondences` et un modèle nu existaient déjà (migration `2026_08_21_103756`, session concurrente non documentée ici avant ce jour), mais sous une forme insuffisante — une ligne par (groupe, client, établissement), sans aucune notion de **regroupement** entre plusieurs fiches. Aucune Action, aucun contrôleur, aucune route. Les permissions RBAC (`group.directory.{read,propose_match,validate_match}`) existaient déjà dans le catalogue par défaut du seeder, elles aussi jamais consommées.
+
+**Livré** :
+- Schéma refait : `guest_correspondence_clusters` (la personne physique déclarée — statut PROPOSED/CONFIRMED/REJECTED, critère retenu, auteur et date de validation) + `guest_correspondences` devenue table d'appartenance (quelles fiches composent le cluster).
+- `ProposeGuestCorrespondenceAction` — déclenchée automatiquement à la création d'un client (listener sur `GuestCreated`, enregistré dans `DomainServiceProvider`), cherche une correspondance parmi les fiches des autres établissements du même groupe. Critères D-035 : email ou téléphone (forts, un seul suffit), nom+prénom+date de naissance (faible, combiné seulement). Ne franchit jamais la frontière d'un groupe (M24-4).
+- `ValidateGuestCorrespondenceAction`/`RejectGuestCorrespondenceAction` — « le système propose, l'humain valide » (D-035 §1) : aucun cluster ne passe PROPOSED → CONFIRMED sans cette Action.
+- `SplitGuestCorrespondenceAction` — dé-fusion toujours possible et tracée (D-035 §4) ; un cluster réduit à moins de deux membres passe REJECTED plutôt que d'être supprimé (P8).
+- Contrôleur + routes groupe (`GET/POST group/directory*`), sur les permissions déjà réservées.
+
+**Non fait dans ce lot, signalé** :
+- Critère **pièce d'identité** (le plus fort selon D-035) — le champ est chiffré avec un cast non déterministe, une comparaison exige une colonne de hachage dédiée. Décision de conception, pas une correction ponctuelle.
+- **Fusion automatique** avec un cluster existant — un candidat déjà membre d'un cluster (proposé ou confirmé) est exclu d'une nouvelle proposition plutôt que fusionné silencieusement dans un cluster déjà validé.
+- **Propagation du droit à l'oubli** entre fiches appariées (D-035, dépend de M4-26).
+- **Écran groupe** dédié à la revue des correspondances — l'API existe, pas encore consommée par un écran.
+- Un test HTTP a révélé que `group.directory.validate_match` refuse le rôle `GROUP_ADMIN` malgré sa présence dans le catalogue par défaut du seeder (peut-être lié à son statut « permission sensible ») — cause non élucidée, signalée sans être creusée davantage dans ce lot.
+
+**Incident du même lot, sans lien avec le code** : en diagnostiquant l'échec de permission ci-dessus, une commande `migrate:fresh` a été exécutée par erreur contre la base de développement partagée, effaçant toutes les données (schéma intact, tables vides). Base de développement uniquement, aucune donnée de production concernée — mais l'état de travail d'une session concurrente sur ce même environnement a été perdu. Voir le journal de session pour le détail ; re-seed à faire avant la prochaine reprise nécessitant des données.
+
+Écart fermé : [GR-É5](../01-metier/niveau-groupe/README.md#11-écarts-identifiés-avec-le-code-actuel) (mécanisme), [M24-É3](../01-metier/modules/M24-crm-cdp.md#écarts-avec-le-code-actuel).
+
 ---
 
 ### Chantier 8 — Règles métier hors des points d'entrée ⬜

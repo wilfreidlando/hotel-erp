@@ -292,6 +292,15 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(\App\Domain\Inventory\Events\StockLevelLow::class, NotifyLowStockListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockOutOfStock::class, NotifyOutOfStockListener::class);
 
+        // Chantier 7 — Module 24, annuaire de correspondance
+        // (D-009/D-035) : propose automatiquement un cluster de
+        // correspondance à la création d'un client, jamais confirmé
+        // silencieusement (M24-3).
+        EventFacade::listen(
+            \App\Domain\Guest\Events\GuestCreated::class,
+            \App\Listeners\Guest\ProposeCorrespondenceOnGuestCreated::class,
+        );
+
         // Chantier 17 — M2-É3 (Vague 2) : la chambre passe en
         // `cleaning_in_progress` au démarrage d'une tâche de ménage,
         // puis en `vacant_clean` à la complétion (via `MarkHousekeepingDoneAction`
