@@ -126,7 +126,7 @@
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
 | **M8-É1** | Le rattachement d'une **politique d'annulation et de garantie** à un tarif existe mais reste **facultatif**. Un tarif peut être publié sans politique, en violation directe d'une règle des specs | **Élevée** | Tranché — M8-2 |
-| **M8-É2** | Les montants sont stockés avec **deux décimales figées** et une devise par défaut européenne. Incompatible avec le franc CFA, qui n'a pas de sous-unité | **Élevée** | Tranché — M8-16, [D-027](../../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun) |
+| **M8-É2** | Les montants sont stockés avec **deux décimales figées** et une devise par défaut européenne. Incompatible avec le franc CFA, qui n'a pas de sous-unité | **Élevée** | ✅ **Fermé côté saisie (Chantier 3, 21 août 2026)** — `CreateRatePlanRequest`/`UpdateRatePlanRequest` refusent un `base_rate` qui n'est pas un multiple de l'incrément d'arrondi de la devise (25 en XAF, `Currency::isValidHumanEnteredAmount()`, M8-18). La colonne `rate_plans.base_rate` reste `numeric(12,4)` — un stockage suffisamment précis pour représenter n'importe quelle devise, la contrainte porte sur la **valeur**, pas sur le type de colonne. Preuve : `RatePlanCurrencyRoundingTest` |
 | **M8-É3** | Aucun **prix plancher** n'existe. Rien n'empêche une règle de rendement ou une promotion de descendre sous le seuil de rentabilité | **Élevée** | Tranché — M8-5 |
 | **M8-É4** | Aucune **veille concurrentielle** | **Moyenne** | Tranché — M8-13 |
 | **M8-É5** | Le prix calculé n'est pas systématiquement **figé** sur la réservation : une action de persistance existe, mais l'immutabilité n'est pas garantie | **Élevée** | Tranché — M8-8 |

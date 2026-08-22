@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Rate;
 
+use App\Domain\Configuration\Models\Currency;
+use App\Domain\Rate\Models\RatePlan;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -26,7 +28,29 @@ final class UpdateRatePlanRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'string', 'min:2', 'max:120'],
-            'base_rate' => ['sometimes', 'numeric', 'min:0'],
+            'base_rate' => [
+                'sometimes',
+                'numeric',
+                'min:0',
+                // Chantier 3 — M8-18/D-032 : même garde qu'à la
+                // création (`CreateRatePlanRequest`) — la devise et
+                // l'établissement sont immuables sur un plan
+                // tarifaire, résolus depuis l'enregistrement existant.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $plan = RatePlan::find($this->route('id'));
+                    if ($plan === null) {
+                        return;
+                    }
+                    $currency = Currency::resolveFor($plan->establishment_id, $plan->currency);
+                    if (! $currency->isValidHumanEnteredAmount((float) $value)) {
+                        $fail(sprintf(
+                            'Le tarif doit être un multiple de %s %s.',
+                            rtrim(rtrim(number_format($currency->effectiveRoundingIncrement(), 4), '0'), '.'),
+                            $plan->currency,
+                        ));
+                    }
+                },
+            ],
             'valid_from' => ['sometimes', 'date'],
             'valid_to' => ['sometimes', 'nullable', 'date', 'after_or_equal:valid_from'],
             'min_stay' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:365'],

@@ -76,7 +76,7 @@ class Invoice extends Model
         'number', 'establishment_id', 'customer_id', 'customer_kind',
         'customer_name', 'customer_address', 'customer_tax_id',
         'folio_id', 'reservation_id', 'scope', 'currency',
-        'subtotal', 'tax_total', 'total', 'paid_amount', 'balance',
+        'subtotal', 'tax_total', 'total', 'rounding_adjustment', 'paid_amount', 'balance',
         'status', 'issued_at', 'paid_at', 'due_at',
         'city_ledger_account_id', 'refunds_invoice_id', 'notes',
     ];
@@ -85,6 +85,7 @@ class Invoice extends Model
         'subtotal' => 'decimal:2',
         'tax_total' => 'decimal:2',
         'total' => 'decimal:2',
+        'rounding_adjustment' => 'decimal:2',
         'paid_amount' => 'decimal:2',
         'balance' => 'decimal:2',
         'issued_at' => 'datetime',
@@ -133,19 +134,35 @@ class Invoice extends Model
     }
 
     /** Recompute totals from lines + taxes. */
+    /**
+     * Chantier 3 — M30-14/M30-15 : `$subtotal`/`$tax` sont des sommes
+     * exactes (aucun arrondi intermédiaire — les lignes et taxes sont
+     * déjà correctes chacune pour elle-même). Seul le total à payer
+     * est arrondi, au multiple propre à la devise (`Currency`), avec
+     * l'écart matérialisé par `rounding_adjustment` — jamais absorbé
+     * silencieusement dans le total.
+     */
     public function recomputeTotals(): void
     {
         $subtotal = (float) $this->lines()->sum('amount');
         $tax = (float) $this->taxes()->sum('amount');
-        $total = $subtotal + $tax;
-        $balance = max(0, $total - (float) $this->paid_amount);
+        $exactTotal = $subtotal + $tax;
+
+        $currency = \App\Domain\Configuration\Models\Currency::resolveFor(
+            $this->establishment_id,
+            $this->currency,
+        );
+        $rounding = $currency->roundTotal($exactTotal);
+
+        $balance = max(0, $rounding['rounded'] - (float) $this->paid_amount);
 
         $this->update([
             'subtotal' => $subtotal,
             'tax_total' => $tax,
-            'total' => $total,
+            'total' => $rounding['rounded'],
+            'rounding_adjustment' => $rounding['adjustment'],
             'balance' => $balance,
-            'status' => $balance === 0 && $total > 0 ? self::STATUS_PAID : $this->status,
+            'status' => $balance === 0 && $rounding['rounded'] > 0 ? self::STATUS_PAID : $this->status,
         ]);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Rate;
 
+use App\Domain\Configuration\Models\Currency;
 use App\Domain\Rate\Models\RatePlanType;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -32,7 +33,30 @@ final class CreateRatePlanRequest extends FormRequest
             'code' => ['required', 'string', 'min:2', 'max:40'],
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'type' => ['required', 'string', 'in:' . $types],
-            'base_rate' => ['required', 'numeric', 'min:0'],
+            'base_rate' => [
+                'required',
+                'numeric',
+                'min:0',
+                // Chantier 3 — M8-18/D-032 : un prix saisi par un
+                // humain (tarif, supplément) est un multiple de
+                // l'incrément d'arrondi de la devise (25 en XAF),
+                // contrôlé à la saisie — pas seulement au total.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $establishmentId = (string) $this->attributes->get('current_establishment_id');
+                    $code = (string) $this->input('currency');
+                    if ($establishmentId === '' || $code === '') {
+                        return;
+                    }
+                    $currency = Currency::resolveFor($establishmentId, $code);
+                    if (! $currency->isValidHumanEnteredAmount((float) $value)) {
+                        $fail(sprintf(
+                            'Le tarif doit être un multiple de %s %s.',
+                            rtrim(rtrim(number_format($currency->effectiveRoundingIncrement(), 4), '0'), '.'),
+                            $code,
+                        ));
+                    }
+                },
+            ],
             'currency' => ['required', 'string', 'size:3'],
             'valid_from' => ['required', 'date'],
             'valid_to' => ['nullable', 'date', 'after_or_equal:valid_from'],

@@ -89,6 +89,15 @@ final class CreateInvoiceAction extends BaseAction
                 'notes' => $input->notes,
             ]);
 
+            // Chantier 3 — M30-14/M8-16 : le nombre de décimales d'une
+            // ligne est une propriété de la devise, jamais la
+            // constante 2. Le montant de la ligne elle-même n'est pas
+            // arrondi au multiple d'arrondi de la devise (M8-19 —
+            // l'arrondi n'intervient que sur le total, jamais au
+            // milieu d'un calcul) ; seule sa précision de stockage
+            // (nombre de décimales) suit la devise.
+            $currencyModel = Currency::resolveFor($input->establishment_id, $currency);
+
             // Snapshot line items.
             $lines = $this->resolveLines($input, $invoice);
             $sortOrder = 0;
@@ -97,9 +106,9 @@ final class CreateInvoiceAction extends BaseAction
                 $sortOrder++;
                 $amount = round(
                     $lineData['unit_price'] * $lineData['quantity'],
-                    2,
+                    $currencyModel->decimal_places,
                 );
-                $taxAmount = round($amount * ($lineData['tax_rate'] ?? 0), 2);
+                $taxAmount = round($amount * ($lineData['tax_rate'] ?? 0), $currencyModel->decimal_places);
                 InvoiceLine::create([
                     'invoice_id' => $invoice->id,
                     'source' => $lineData['source'] ?? null,

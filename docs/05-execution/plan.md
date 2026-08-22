@@ -29,7 +29,7 @@
 | **0** | Garde-fous mécaniques | Fondation | 🟨 | — |
 | **1** | Isolation de la fiche client | Sécurité | ✅ | 0 |
 | **2** | Chambre occupée non attribuable | Sécurité | 🟨 | 0 |
-| **3** | Devise, décimales et arrondi | Marché | ⬜ | 0 |
+| **3** | Devise, décimales et arrondi | Marché | 🟨 | 0 |
 | **4** | Folio → facture : la chaîne du revenu | Revenu | ⬜ | 3 |
 | **5** | Circuit de remontée hors-ligne | Hors-ligne | 🟨 | 0 |
 | **6** | Gestion documentaire (M39) | Socle | ⬜ | 0 |
@@ -52,7 +52,7 @@
 | **23** | i18n bilingue et vocabulaire métier à l'écran, transverse aux quatre portails | Interface | ⬜ | 12 |
 | **24** | Cohérence métier du portail Établissement (audit du 21 août 2026) — API et front | Sécurité/Revenu | ✅ | 0 |
 
-**Avancement global** : 4 / 25 faits (preuve attendue satisfaite : 1, 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place) · 8 en cours substantiel (5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 4 / 25 faits (preuve attendue satisfaite : 1, 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place) · 9 en cours substantiel (3, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
 > **Point d'attention — chantier 21, 20 août 2026** : engagé et terminé alors que le Chantier 4 (« Dépend de » ci-dessus) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le chantier 21 n'a touché aucun fichier de `app/Domain/Billing` ni `app/Domain/Reservation` (le périmètre du Chantier 4) — uniquement des `FormRequest`/contrôleurs de validation côté API et `features/{reservations,billing}/presentation` + `packages/{api-client,domain-types}` côté web. L'investigation a par ailleurs confirmé que M30-É1 (TODO de `CreateInvoiceAction::resolveLines()`, le cœur du Chantier 4) ne bloque aucun des deux parcours réellement câblés ici : `ConsolidateFolioIntoInvoiceAction` (facture auto au check-out) et `SplitFolioByServiceAction` (ventilation) construisent tous deux leurs lignes depuis le folio sans passer par ce TODO. Le chemin générique de création manuelle de facture (`useCreateInvoice()`), lui, reste délibérément sans appelant réel tant que le Chantier 4 n'a pas fermé M30-É1 — voir la preuve d'exécution du chantier 21.
 
@@ -427,20 +427,34 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 
 ---
 
-### Chantier 3 — Devise, décimales et arrondi ⬜
+### Chantier 3 — Devise, décimales et arrondi 🟨
 
 > **Objectif** — Faire du nombre de décimales et de la règle d'arrondi des **propriétés de la devise**, et non des constantes du système.
 
 | | |
 |---|---|
-| **Écarts fermés** | M8-É2, M9-É6, M19-É2, M30-É2, M31-É8, M33-É6, M34-É6 |
+| **Écarts fermés** | M8-É2, M30-É2, M6-É7 — **socle et facturation à document unique** |
+| **Écarts non traités dans ce lot** | M9-É6, M19-É2, M31-É8, M33-É6, M34-É6 — voir portée ci-dessous |
 | **Règles cibles** | [M6-8bis, M6-8ter](../01-metier/modules/M06-configuration.md#fiscalité-et-devises), [M30-14 à M30-16](../01-metier/modules/M30-facturation.md#taxes-et-montants) |
 | **Preuve attendue** | Un montant en franc CFA **ne porte aucune décimale** · un total à payer est arrondi au multiple de 25 · une **ligne d'arrondi explicite** apparaît · la somme des lignes reste réconciliable |
 | **Référence** | [D-027](../00-vision/journal-decisions.md#d-027--premier-marché--le-cameroun), [D-032](../00-vision/journal-decisions.md#d-032--arrondi-monétaire-au-multiple-de-25-en-franc-cfa) |
 
 **Pourquoi si tôt** — Ce chantier touche **sept modules**. Chaque module écrit ou modifié avant lui devra être repris. Le coût de report est linéaire dans le temps, contrairement aux autres chantiers.
 
-**Arbitrage encore ouvert** : l'arrondi s'applique-t-il par facture ou par folio quand un folio est ventilé ? Voir [M30-Q2](../01-metier/modules/M30-facturation.md#zones-ouvertes). **À trancher avec un comptable avant de commencer.**
+**Arbitrage — porté au porteur produit, pas à un comptable externe, le 21 août 2026** : le blocage documenté ici (« l'arrondi s'applique-t-il par facture ou par folio ? À trancher avec un comptable ») porte spécifiquement sur le cas où un folio est ventilé en plusieurs factures (M30-Q2). Le porteur produit a arbitré la **portée**, pas la question comptable elle-même (toujours ouverte, voir [M30-Q2](../01-metier/modules/M30-facturation.md#zones-ouvertes)) : construire le socle et l'appliquer à un document unique, laisser la ventilation multi-factures d'un même folio explicitement non branchée.
+
+**Livré (21 août 2026)** :
+- `currencies.rounding_increment` (nouvelle colonne) + `Currency::roundTotal()`/`effectiveRoundingIncrement()`/`isValidHumanEnteredAmount()` — la règle d'arrondi devient une propriété de la devise, interrogeable, avec un repli ISO 4217 en mémoire (XAF/XOF = 0 décimale, incrément 25) quand aucune ligne `currencies` n'existe pour l'établissement (voir [M6-É7](../01-metier/modules/M06-configuration.md#écarts-avec-le-code-actuel) pour la limite résiduelle).
+- `Invoice::recomputeTotals()` : sous-total et taxes exacts (M30-14), total arrondi au multiple de la devise, écart matérialisé dans la nouvelle colonne `invoices.rounding_adjustment` — jamais absorbé silencieusement. Affiché comme ligne distincte sur le PDF (`resources/views/pdf/invoice.blade.php`) et exposé par `InvoiceResource`.
+- Le nombre de décimales affiché (API, PDF, texte de repli du PDF) dérive de `Currency::decimal_places`, plus la constante `2` codée en dur à sept endroits.
+- `CreateRatePlanRequest`/`UpdateRatePlanRequest` : un `base_rate` qui n'est pas un multiple de l'incrément de la devise est refusé à la saisie (M8-18).
+- Corrigé au passage (même famille de défaut que Chantier 24/17) : `CurrencyFactory` (les deux copies, root + namespacée) posait `decimal_places = 2` pour **toutes** les devises de test, y compris XAF, et pigeait `code`/`symbol` dans deux tableaux non corrélés (un `code` EUR pouvait sortir avec le `symbol` XAF).
+- Preuve : `InvoiceRoundingTest` (4 cas), `RatePlanCurrencyRoundingTest` (2 cas, HTTP).
+
+**Non traité dans ce lot, signalé** :
+- **M30-Q2 (folio ventilé en plusieurs factures)** — reste ouvert, arbitrage comptable non obtenu. `SplitFolioByServiceAction` n'est pas branchée sur le nouveau mécanisme d'arrondi : chaque facture qu'elle produit garde le comportement d'avant ce chantier plutôt que de figer une réponse de fait à une question non tranchée.
+- **M9-É6, M19-É2, M31-É8, M33-É6, M34-É6** — les colonnes monétaires de la réservation, du point de vente, de la caisse, des achats et du stock restent `numeric(X,2)` codées en dur. Repli ISO 4217 en mémoire disponible (`Currency::resolveFor()`) pour tout nouveau code qui voudrait s'y brancher, mais retoucher le TYPE des colonnes existantes dans cinq modules est un changement invasif sur des tables financières actives — délibérément hors de ce lot, à reprendre module par module.
+- Les sept occurrences de `number_format(..., 2, ...)` codées en dur ailleurs dans le dépôt (hors facturation) n'ont pas été auditées systématiquement.
 
 ---
 

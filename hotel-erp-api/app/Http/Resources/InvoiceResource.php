@@ -30,6 +30,7 @@ final class InvoiceResource extends JsonResource
             'currency' => $this->resource->currency,
             'subtotal' => (string) $this->resource->subtotal,
             'tax_total' => (string) $this->resource->tax_total,
+            'rounding_adjustment' => (string) $this->resource->rounding_adjustment,
             'total' => (string) $this->resource->total,
             'paid_amount' => (string) $this->resource->paid_amount,
             'balance' => (string) $this->resource->balance,

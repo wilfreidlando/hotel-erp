@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Billing\Actions;
 
 use App\Domain\Billing\Models\Invoice;
+use App\Domain\Configuration\Models\Currency;
 use App\Domain\Support\BaseAction;
 use Spatie\Browsershot\Browsershot;
 
@@ -47,7 +48,11 @@ final class GenerateInvoicePdfAction extends BaseAction
             return $outputPath;
         }
 
-        $html = view('pdf.invoice', ['invoice' => $invoice])->render();
+        // Chantier 3 — M30-16 : le nombre de décimales affiché est
+        // une propriété de la devise, jamais la constante 2.
+        $decimals = Currency::resolveFor($invoice->establishment_id, $invoice->currency)->decimal_places;
+
+        $html = view('pdf.invoice', ['invoice' => $invoice, 'decimals' => $decimals])->render();
 
         try {
             Browsershot::html($html)
@@ -59,14 +64,14 @@ final class GenerateInvoicePdfAction extends BaseAction
             // (Chromium missing). Fall back to a plain-text PDF placeholder
             // so the API contract is honoured end-to-end.
             $placeholder = "PDF generation unavailable: {$e->getMessage()}\n\n"
-                . $this->textFallback($invoice);
+                . $this->textFallback($invoice, $decimals);
             file_put_contents($outputPath, $placeholder);
         }
 
         return $outputPath;
     }
 
-    private function textFallback(Invoice $invoice): string
+    private function textFallback(Invoice $invoice, int $decimals): string
     {
         $lines = '';
         foreach ($invoice->lines ?? [] as $line) {
@@ -74,9 +79,9 @@ final class GenerateInvoicePdfAction extends BaseAction
                 "  - %s x %s @ %s %s  =  %s %s\n",
                 $line->description ?? '?',
                 $line->quantity ?? 1,
-                number_format((float) ($line->unit_price ?? 0), 2, '.', ' '),
+                number_format((float) ($line->unit_price ?? 0), $decimals, '.', ' '),
                 $invoice->currency ?? 'EUR',
-                number_format((float) ($line->amount ?? 0), 2, '.', ' '),
+                number_format((float) ($line->amount ?? 0), $decimals, '.', ' '),
                 $invoice->currency ?? 'EUR',
             );
         }
@@ -87,7 +92,7 @@ final class GenerateInvoicePdfAction extends BaseAction
             $invoice->establishment?->name ?? $invoice->establishment_id ?? '?',
             $invoice->customer_name ?? '?',
             $lines,
-            number_format((float) ($invoice->total ?? 0), 2, '.', ' '),
+            number_format((float) ($invoice->total ?? 0), $decimals, '.', ' '),
             $invoice->currency ?? 'EUR',
         );
     }

@@ -168,8 +168,8 @@
                 <tr>
                     <td>{{ $line->description }}</td>
                     <td class="amount">{{ $line->quantity }}</td>
-                    <td class="amount">{{ number_format((float) $line->unit_price, 2, ',', ' ') }} {{ $invoice->currency }}</td>
-                    <td class="amount">{{ number_format((float) $line->amount, 2, ',', ' ') }} {{ $invoice->currency }}</td>
+                    <td class="amount">{{ number_format((float) $line->unit_price, $decimals, ',', ' ') }} {{ $invoice->currency }}</td>
+                    <td class="amount">{{ number_format((float) $line->amount, $decimals, ',', ' ') }} {{ $invoice->currency }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -178,24 +178,32 @@
     <div class="totals">
         <div class="row">
             <div class="label">Sous-total HT</div>
-            <div class="value">{{ number_format((float) ($invoice->subtotal ?? 0), 2, ',', ' ') }} {{ $invoice->currency }}</div>
+            <div class="value">{{ number_format((float) ($invoice->subtotal ?? 0), $decimals, ',', ' ') }} {{ $invoice->currency }}</div>
         </div>
         <div class="row">
             <div class="label">TVA</div>
-            <div class="value">{{ number_format((float) ($invoice->tax_total ?? 0), 2, ',', ' ') }} {{ $invoice->currency }}</div>
+            <div class="value">{{ number_format((float) ($invoice->tax_total ?? 0), $decimals, ',', ' ') }} {{ $invoice->currency }}</div>
         </div>
+        @if(abs((float) ($invoice->rounding_adjustment ?? 0)) > 0)
+            {{-- Chantier 3 — M30-15/D-032 : ligne d'arrondi explicite,
+                 jamais absorbée silencieusement dans le total. --}}
+            <div class="row">
+                <div class="label">Ajustement d'arrondi</div>
+                <div class="value">{{ ((float) $invoice->rounding_adjustment > 0 ? '+' : '') . number_format((float) $invoice->rounding_adjustment, $decimals, ',', ' ') }} {{ $invoice->currency }}</div>
+            </div>
+        @endif
         <div class="row grand">
             <div class="label">Total TTC</div>
-            <div class="value">{{ number_format((float) ($invoice->total ?? 0), 2, ',', ' ') }} {{ $invoice->currency }}</div>
+            <div class="value">{{ number_format((float) ($invoice->total ?? 0), $decimals, ',', ' ') }} {{ $invoice->currency }}</div>
         </div>
         @if(($invoice->paid_amount ?? 0) > 0)
             <div class="row">
                 <div class="label">Réglé</div>
-                <div class="value">{{ number_format((float) $invoice->paid_amount, 2, ',', ' ') }} {{ $invoice->currency }}</div>
+                <div class="value">{{ number_format((float) $invoice->paid_amount, $decimals, ',', ' ') }} {{ $invoice->currency }}</div>
             </div>
             <div class="row grand">
                 <div class="label">Solde dû</div>
-                <div class="value">{{ number_format((float) $invoice->balance, 2, ',', ' ') }} {{ $invoice->currency }}</div>
+                <div class="value">{{ number_format((float) $invoice->balance, $decimals, ',', ' ') }} {{ $invoice->currency }}</div>
             </div>
         @endif
     </div>
@@ -219,8 +227,8 @@
                         <td>{{ $tax->tax_code }}</td>
                         <td>{{ $tax->tax_label }}</td>
                         <td class="amount">{{ number_format((float) $tax->rate * 100, 2, ',', ' ') }}%</td>
-                        <td class="amount">{{ number_format((float) $tax->base, 2, ',', ' ') }} {{ $invoice->currency }}</td>
-                        <td class="amount">{{ number_format((float) $tax->amount, 2, ',', ' ') }} {{ $invoice->currency }}</td>
+                        <td class="amount">{{ number_format((float) $tax->base, $decimals, ',', ' ') }} {{ $invoice->currency }}</td>
+                        <td class="amount">{{ number_format((float) $tax->amount, $decimals, ',', ' ') }} {{ $invoice->currency }}</td>
                     </tr>
                 @endforeach
             </tbody>

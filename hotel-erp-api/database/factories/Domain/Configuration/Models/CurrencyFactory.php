@@ -17,12 +17,27 @@ class CurrencyFactory extends Factory
 
     public function definition(): array
     {
+        // Chantier 3 — M6-8bis/M6-8ter (D-027/D-032) : decimal_places
+        // et rounding_increment sont des propriétés de la devise, pas
+        // une constante — la définition par défaut portait `2` pour
+        // toutes les devises y compris XAF, et pigeait `code`/`symbol`
+        // dans deux tableaux non corrélés (un `code` EUR pouvait sortir
+        // avec le `symbol` XAF). Corrigé : un seul tirage cohérent.
+        $currency = fake()->randomElement([
+            ['code' => 'EUR', 'name' => 'Euro', 'symbol' => '€', 'decimal_places' => 2, 'rounding_increment' => null],
+            ['code' => 'USD', 'name' => 'US Dollar', 'symbol' => '$', 'decimal_places' => 2, 'rounding_increment' => null],
+            ['code' => 'GBP', 'name' => 'British Pound', 'symbol' => '£', 'decimal_places' => 2, 'rounding_increment' => null],
+            ['code' => 'XAF', 'name' => 'Franc CFA', 'symbol' => 'XAF', 'decimal_places' => 0, 'rounding_increment' => 25],
+            ['code' => 'BRL', 'name' => 'Brazilian Real', 'symbol' => 'R$', 'decimal_places' => 2, 'rounding_increment' => null],
+        ]);
+
         return [
             'establishment_id' => Establishment::factory(),
-            'code' => fake()->randomElement(['EUR', 'USD', 'GBP', 'XAF', 'BRL']),
-            'name' => fake()->randomElement(['Euro', 'US Dollar', 'British Pound', 'Franc CFA', 'Brazilian Real']),
-            'symbol' => fake()->randomElement(['€', '$', '£', 'XAF', 'R$']),
-            'decimal_places' => 2,
+            'code' => $currency['code'],
+            'name' => $currency['name'],
+            'symbol' => $currency['symbol'],
+            'decimal_places' => $currency['decimal_places'],
+            'rounding_increment' => $currency['rounding_increment'],
             'decimal_separator' => ',',
             'thousands_separator' => ' ',
             'symbol_position' => 'before',
@@ -39,6 +54,21 @@ class CurrencyFactory extends Factory
             'code' => 'EUR',
             'name' => 'Euro',
             'symbol' => '€',
+            'decimal_places' => 2,
+            'rounding_increment' => null,
+            'is_base' => true,
+        ]);
+    }
+
+    public function xaf(): static
+    {
+        return $this->state(fn () => [
+            'code' => 'XAF',
+            'name' => 'Franc CFA',
+            'symbol' => 'XAF',
+            'symbol_position' => 'after',
+            'decimal_places' => 0,
+            'rounding_increment' => 25,
             'is_base' => true,
         ]);
     }
