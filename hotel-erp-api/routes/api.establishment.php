@@ -49,7 +49,17 @@ use App\Http\Controllers\Api\V1\Configuration\RoleThresholdController;
 use App\Http\Controllers\Api\V1\Configuration\SmsTemplateController;
 use App\Http\Controllers\Api\V1\Configuration\TaxController;
 use App\Http\Controllers\Api\V1\Configuration\WorkflowController;
-use App\Http\Controllers\Api\V1\Media\MediaAttachmentController;
+// Trouvé hors périmètre (Chantier 2, 22 août 2026), corrigé au passage :
+// cette classe n'a jamais existé sous ce namespace — le contrôleur
+// réel vit dans `App\Domain\Media\Http\` (placement DDD, cohérent avec
+// le reste du domaine Media). L'import qualifiait toujours un
+// alias `MediaAttachmentController` valide côté PHP (les tableaux
+// `[X::class, 'method']` n'exigent pas que la classe existe pour être
+// écrits), donc invisible en usage HTTP normal jusqu'à ce qu'une
+// route `establishment/media/*` soit réellement appelée — mais fatal
+// à `php artisan route:list`/`route:cache`, qui résolvent chaque
+// contrôleur pour construire la table.
+use App\Domain\Media\Http\MediaAttachmentController;
 use App\Http\Controllers\Api\V1\Establishment\EstablishmentPermissionController;
 use App\Http\Controllers\Api\V1\Establishment\EstablishmentPermissionOverrideController;
 use App\Http\Controllers\Api\V1\Establishment\EstablishmentRoleController;
@@ -208,6 +218,21 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
             ->middleware('require.permission:establishment.room.list');
         Route::post('/', [RoomController::class, 'store'])
             ->middleware('require.permission:establishment.room.update');
+        // Chantier 2 (Vague 4, 22 août 2026) — les trois routes
+        // statiques ci-dessous DOIVENT être déclarées avant
+        // `{id}` : Laravel résout par ordre d'enregistrement, et
+        // `GET establishment/rooms/{id}` capturait jusqu'ici
+        // `rack`/`cleaning-board`/`cartography` comme s'ils étaient
+        // un identifiant de chambre — chaque appel à ces trois
+        // écrans échouait en base (`invalid input syntax for type
+        // uuid`), le plan des chambres était inatteignable. Aucun
+        // test HTTP n'existait sur ces routes pour le révéler.
+        Route::get('rack', [RoomController::class, 'rack'])
+            ->middleware('require.permission:establishment.room.list');
+        Route::get('cleaning-board', [RoomController::class, 'cleaningBoard'])
+            ->middleware('require.permission:establishment.room.list');
+        Route::get('cartography', [RoomController::class, 'cartography'])
+            ->middleware('require.permission:establishment.room.list');
         Route::get('{id}', [RoomController::class, 'show'])
             ->middleware('require.permission:establishment.room.read');
         Route::patch('{id}', [RoomController::class, 'update'])
@@ -226,12 +251,6 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
             ->middleware('require.permission:establishment.room.assign');
         Route::post('{id}/housekeeping/done', [RoomController::class, 'markHousekeepingDone'])
             ->middleware('require.permission:establishment.room.change_status');
-        Route::get('rack', [RoomController::class, 'rack'])
-            ->middleware('require.permission:establishment.room.list');
-        Route::get('cleaning-board', [RoomController::class, 'cleaningBoard'])
-            ->middleware('require.permission:establishment.room.list');
-        Route::get('cartography', [RoomController::class, 'cartography'])
-            ->middleware('require.permission:establishment.room.list');
         // Phase 3 — équipement réel + coordonnées plan d'étage
         Route::post('{id}/equipment', [RoomAmenityController::class, 'attachEquipment'])
             ->middleware('require.permission:establishment.room.update');

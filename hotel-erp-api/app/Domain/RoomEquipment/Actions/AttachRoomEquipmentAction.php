@@ -10,13 +10,23 @@ use App\Domain\RoomCategory\Models\Equipment;
 use App\Domain\RoomEquipment\Actions\Inputs\AttachRoomEquipmentInput;
 use App\Domain\RoomEquipment\Models\RoomEquipment;
 use App\Domain\Support\BaseAction;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Phase 3 — Gestion de l'équipement réel d'une chambre.
  *
  * Distinct de `RoomCategory.equipment` (équipement type). L'équipement
  * réel porte un numéro de série, des notes, une quantité.
+ *
+ * Trouvé hors périmètre (Chantier 2, 22 août 2026), corrigé au
+ * passage : cette classe et {@see DetachRoomEquipmentAction} vivaient
+ * toutes les deux dans un même fichier `RoomEquipmentActions.php`
+ * (nom au pluriel, ne correspondant au nom d'aucune des deux classes)
+ * — PSR-4 ne peut pas les autocharger dans cette configuration.
+ * `RoomAmenityController` les importe par leur nom de classe correct
+ * depuis toujours ; toute requête réelle vers
+ * `POST establishment/rooms/{id}/equipment` échouait avec « Target
+ * class does not exist », invisible sans l'exercer. Scindé en deux
+ * fichiers, un par classe — même convention que le reste du dépôt.
  */
 final class AttachRoomEquipmentAction extends BaseAction
 {
@@ -40,19 +50,6 @@ final class AttachRoomEquipmentAction extends BaseAction
                     'notes' => $input->notes,
                 ],
             );
-        });
-    }
-}
-
-final class DetachRoomEquipmentAction extends BaseAction
-{
-    public function execute(string $roomId, string $equipmentId): void
-    {
-        $this->transaction(function () use ($roomId, $equipmentId): void {
-            DB::table('room_equipment')
-                ->where('room_id', $roomId)
-                ->where('equipment_id', $equipmentId)
-                ->delete();
         });
     }
 }

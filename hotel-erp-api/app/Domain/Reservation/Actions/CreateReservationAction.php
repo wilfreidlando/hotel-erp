@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Guest\Actions\CreateGuestAction;
+use App\Domain\Guest\Actions\Inputs\CreateGuestInput;
 use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
 use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
 use App\Domain\Reservation\Events\GuestBlacklistWaived;
@@ -55,6 +57,7 @@ final class CreateReservationAction extends BaseAction
         private readonly CheckReservationAvailabilityAction $checkAvailability,
         private readonly NightHoursResolver $nightHours,
         private readonly EnsureGuestNotBlacklistedAction $ensureNotBlacklisted,
+        private readonly CreateGuestAction $createGuest,
     ) {}
 
     public function execute(CreateReservationInput $input): Reservation
@@ -89,13 +92,48 @@ final class CreateReservationAction extends BaseAction
                 );
             }
 
+            // Chantier 2 (22 août 2026) — un walk-in sans client
+            // recherché/sélectionné (`guest_id` absent, `guest_full_name`
+            // seul renseigné — cas requis par `CreateReservationRequest`)
+            // n'avait jusqu'ici aucune fiche `Guest` créée. Conséquence
+            // vivante : `CheckInOutController::checkIn()` transmet ce
+            // `guest_id` null à `OpenFolioInput`, dont le constructeur
+            // exige une chaîne — chaque check-in d'un walk-in sans
+            // fiche plantait (`TypeError`, 500). Décision du porteur
+            // produit : une fiche minimale est désormais créée
+            // systématiquement pour tout walk-in, au même titre qu'un
+            // client recherché — cohérent avec l'hygiène CRM du
+            // Chantier 24 (rien ne doit passer par la caisse sans
+            // laisser de trace côté fiche client). La correspondance
+            // avec un client existant homonyme reste gérée en aval par
+            // le cluster de correspondance (Chantier 7,
+            // `ProposeCorrespondenceOnGuestCreated`), pas ici.
+            $resolvedGuestId = $input->guest_id;
+            if ($resolvedGuestId === null) {
+                $fullName = trim($input->guest_full_name);
+                $parts = explode(' ', $fullName, 2);
+                $firstName = $parts[0] !== '' ? $parts[0] : $fullName;
+                $lastName = $parts[1] ?? $firstName;
+                $guest = $this->createGuest->execute(new CreateGuestInput(
+                    first_name: $firstName,
+                    last_name: $lastName,
+                    email: $input->guest_email,
+                    phone: $input->guest_phone,
+                    language: $input->guest_locale,
+                ));
+                $resolvedGuestId = $guest->id;
+            }
+
             // M9-26/M9-27/M9-É13 — le statut liste noire du client est
             // vérifié avant toute écriture (row, compteur Lamport).
             // Sans dérogation managériale tracée, la création est
             // refusée (422 BLACKLISTED_GUEST) plutôt que de créer une
-            // réservation qui n'aurait jamais dû exister.
+            // réservation qui n'aurait jamais dû exister. Une fiche
+            // tout juste créée ci-dessus ne peut évidemment pas être
+            // déjà en liste noire — l'appel reste utile pour le cas
+            // `guest_id` fourni (client recherché).
             $blacklistWaiver = $this->ensureNotBlacklisted->execute(
-                guestId: $input->guest_id,
+                guestId: $resolvedGuestId,
                 actorId: (string) $input->created_by_user_id,
                 waiverReason: $input->blacklist_waiver_reason,
             );
@@ -178,7 +216,7 @@ final class CreateReservationAction extends BaseAction
                 'reference' => $input->reference,
                 'source' => $input->source,
                 'channel' => $input->channel,
-                'guest_id' => $input->guest_id,
+                'guest_id' => $resolvedGuestId,
                 'guest_full_name' => $input->guest_full_name,
                 'guest_email' => $input->guest_email,
                 'guest_phone' => $input->guest_phone,

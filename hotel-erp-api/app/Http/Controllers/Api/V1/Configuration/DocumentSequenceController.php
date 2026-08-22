@@ -33,7 +33,7 @@ final class DocumentSequenceController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('document_sequences.read', $establishmentId);
+        $this->authorizeSequenceAction('document_sequences.read', $establishmentId);
         $rows = DocumentSequence::query()
             ->where('establishment_id', $establishmentId)
             ->orderBy('document_type')
@@ -47,7 +47,7 @@ final class DocumentSequenceController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('document_sequences.write', $establishmentId);
+        $this->authorizeSequenceAction('document_sequences.write', $establishmentId);
         $data = $request->validate([
             'document_type' => ['required', 'string', 'in:invoice,credit_note,quote,contract,registration_card'],
             'prefix' => ['required', 'string', 'min:0', 'max:8'],
@@ -65,7 +65,7 @@ final class DocumentSequenceController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('document_sequences.write', $establishmentId);
+        $this->authorizeSequenceAction('document_sequences.write', $establishmentId);
         $row = DocumentSequence::query()
             ->where('id', $id)
             ->where('establishment_id', $establishmentId)
@@ -85,7 +85,7 @@ final class DocumentSequenceController extends Controller
         if ($establishmentId === null) {
             abort(403, 'No establishment bound to the current request.');
         }
-        $this->authorize('document_sequences.read', $establishmentId);
+        $this->authorizeSequenceAction('document_sequences.read', $establishmentId);
         $data = $request->validate([
             'document_type' => ['required', 'string', 'in:invoice,credit_note,quote,contract,registration_card'],
         ]);
@@ -98,7 +98,17 @@ final class DocumentSequenceController extends Controller
         return response()->json(['data' => ['number' => $number]]);
     }
 
-    private function authorize(string $ability, string $establishmentId): void
+    /**
+     * Trouvé hors périmètre (Chantier 2, 22 août 2026), corrigé au
+     * passage : cette méthode s'appelait `authorize()` et masquait
+     * `AuthorizesRequests::authorize()` (public, hérité de `Controller`)
+     * avec une visibilité `private` — violation LSP fatale au chargement
+     * de la classe. Invisible en usage HTTP normal (la classe n'est
+     * chargée que si une de ses routes est dispatchée) mais fatale à
+     * `php artisan route:list`/`route:cache`, qui doivent résoudre
+     * toutes les routes. Renommée, comportement inchangé.
+     */
+    private function authorizeSequenceAction(string $ability, string $establishmentId): void
     {
         $user = auth()->user();
         if ($user === null) {

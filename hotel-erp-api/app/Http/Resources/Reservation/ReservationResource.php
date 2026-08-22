@@ -35,6 +35,18 @@ final class ReservationResource extends ApiResource
             'adults' => $this->adults,
             'children' => $this->children,
             'infants' => $this->infants,
+            // Chantier 2 (22 août 2026) — le type frontend (`Reservation.room_id`,
+            // `packages/domain-types/src/reservation.ts`) déclare ce
+            // champ depuis toujours ; cette Resource ne l'a jamais
+            // renvoyé. Conséquence vivante : `reservation-list-page.tsx`
+            // conditionne le bouton « Changer de chambre » sur
+            // `!!r.room_id`, toujours faux — le bouton n'apparaissait
+            // jamais, pour aucune réservation. Dérivé de la ligne
+            // occupée (une réservation maître a une chambre à la fois
+            // en pratique aujourd'hui — voir `CheckInOutController`).
+            'room_id' => $this->relationLoaded('lines')
+                ? $this->lines->first(fn ($line) => $line->room_id !== null)?->room_id
+                : null,
             'room_category_id' => $this->room_category_id,
             'rate_plan_id' => $this->rate_plan_id,
             'total_amount' => $this->total_amount,

@@ -63,7 +63,14 @@ final class ConfirmReservationAction extends BaseAction
                     children: $reservation->children,
                 ));
                 $currentTotalCents = (int) round(((float) $currentQuote['grand_total']) * 100);
-                $storedTotalCents = (int) $reservation->total_amount;
+                // Chantier 2 (22 août 2026) — `total_amount` est un
+                // decimal(12,2) qui stocke le montant en unité majeure
+                // directement (voir PersistReservationPricingAction) ;
+                // cette ligne le traitait à tort comme déjà en
+                // centimes, ce qui aurait fait échouer la confirmation
+                // de quasiment toute réservation tarifée une fois le
+                // bug d'écriture corrigé (dérive apparente de ~99%).
+                $storedTotalCents = (int) round(((float) $reservation->total_amount) * 100);
                 $tolerance = (int) ($storedTotalCents * (self::DEFAULT_PRICE_DRIFT_TOLERANCE_PCT / 100));
                 if (abs($currentTotalCents - $storedTotalCents) > $tolerance) {
                     throw ReservationPriceDriftException::forReservation(
