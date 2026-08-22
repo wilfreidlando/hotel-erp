@@ -138,6 +138,18 @@ final class UpsertReservationAction extends BaseAction
                 $stayChanged = $input->room_category_id !== $existing->room_category_id
                     || ! $input->check_in_date->equalTo($existing->check_in_date)
                     || ! $input->check_out_date->equalTo($existing->check_out_date);
+
+                if ($stayChanged && $input->room_category_id !== null) {
+                    // Chantier 24 — M9-É18 : même verrou mutex que le
+                    // chemin en ligne (CreateReservationAction), pour
+                    // une garantie symétrique en ligne/hors-ligne.
+                    \App\Domain\Room\Models\Room::query()
+                        ->where('establishment_id', $existing->establishment_id)
+                        ->where('room_category_id', $input->room_category_id)
+                        ->lockForUpdate()
+                        ->get();
+                }
+
                 if ($stayChanged
                     && $input->room_category_id !== null
                     && ! $this->checkAvailability->isAvailable(

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Domain\Reservation\Actions;
 
 use App\Domain\Reservation\Models\Reservation;
-use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use Carbon\CarbonImmutable;
@@ -77,10 +76,13 @@ final class CheckReservationAvailabilityAction
         $overlappingReservations = Reservation::query()
             ->where('establishment_id', $establishmentId)
             ->where('room_category_id', $roomCategoryId)
-            ->whereNotIn('status', [
-                ReservationStatus::CANCELLED->value,
-                ReservationStatus::NO_SHOW->value,
-            ])
+            // Chantier 24 — M9-É19 : source unique des statuts qui
+            // occupent réellement une chambre (holdsRoom()). L'ancien
+            // whereNotIn([CANCELLED, NO_SHOW]) traitait à tort DRAFT,
+            // PENDING et — bug opérationnel réel — CHECKED_OUT comme
+            // occupant la catégorie, bloquant indéfiniment sa
+            // disponibilité après le départ du client.
+            ->holdingRoom()
             // Intervalles semi-ouverts [check_in, check_out) — un
             // départ le jour même d'une arrivée n'est pas un conflit,
             // la chambre tourne.

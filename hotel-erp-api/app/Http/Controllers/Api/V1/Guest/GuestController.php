@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Guest;
 use App\Domain\Guest\Actions\BlacklistGuestAction;
 use App\Domain\Guest\Actions\CreateGuestAction;
 use App\Domain\Guest\Actions\Inputs\CreateGuestInput;
+use App\Domain\Guest\Actions\LiftGuestBlacklistAction;
 use App\Domain\Guest\Models\Guest;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Guest\CreateGuestRequest;
@@ -49,10 +50,13 @@ final class GuestController extends Controller
         return (new GuestResource($guest))->response();
     }
 
-    public function liftBlacklist(string $id): JsonResponse
+    public function liftBlacklist(string $id, Request $request, LiftGuestBlacklistAction $action): JsonResponse
     {
-        $g = Guest::findOrFail($id);
-        $g->blacklists()->delete();
-        return (new GuestResource($g->fresh()))->response();
+        $guest = $action->execute(
+            $id,
+            (string) $request->input('reason'),
+            (string) $request->user()->getAuthIdentifier(),
+        );
+        return (new GuestResource($guest))->response();
     }
 }

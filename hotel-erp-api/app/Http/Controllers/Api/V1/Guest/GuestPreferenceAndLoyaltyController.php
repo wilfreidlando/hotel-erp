@@ -36,8 +36,9 @@ final class GuestPreferenceAndLoyaltyController extends Controller
 
     public function listPreferences(string $guestId): JsonResponse
     {
+        $guest = Guest::findOrFail($guestId);
         $prefs = GuestPreference::query()
-            ->where('guest_id', $guestId)
+            ->where('guest_id', $guest->id)
             ->orderBy('category')
             ->orderBy('key')
             ->get();
@@ -56,9 +57,7 @@ final class GuestPreferenceAndLoyaltyController extends Controller
         $guest = Guest::findOrFail($guestId);
         $pref = $this->recordPref->execute(
             guestId: $guest->id,
-            establishmentId: $guest->establishmentProfiles()->first()?->establishment_id
-                ?? $request->input('establishment_id')
-                ?? '',
+            establishmentId: $guest->establishment_id,
             category: $validated['category'],
             key: $validated['key'],
             value: $validated['value'],
@@ -71,8 +70,9 @@ final class GuestPreferenceAndLoyaltyController extends Controller
 
     public function deletePreference(string $guestId, string $key): JsonResponse
     {
+        $guest = Guest::findOrFail($guestId);
         $deleted = GuestPreference::query()
-            ->where('guest_id', $guestId)
+            ->where('guest_id', $guest->id)
             ->where('key', $key)
             ->delete();
         return response()->json(['data' => ['deleted' => $deleted]]);

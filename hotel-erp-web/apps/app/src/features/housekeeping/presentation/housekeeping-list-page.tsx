@@ -31,6 +31,8 @@ import {
   PageError,
 } from "@/presentation/primitives";
 import { useEstablishmentId } from "@hotel-erp/state";
+import { useSessionContext } from "@/application/session/session-provider";
+import { useUserList } from "@/features/identity/hooks";
 import {
   useHousekeepingTaskList,
   usePlanHousekeepingTask,
@@ -148,9 +150,8 @@ export function HousekeepingListPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="Module 15"
         title="Housekeeping"
-        description="Plan de nettoyage du jour, suivi des agents en cours, inspection qualité. Une chambre en `vacant_dirty` génère une tâche par défaut."
+        description="Plan de nettoyage du jour, suivi des agents en cours, inspection qualité. Une chambre libérée sale génère une tâche par défaut."
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -574,9 +575,17 @@ function TaskDetailSheet({
     }
   };
 
+  const { session } = useSessionContext();
+  const staffList = useUserList();
+
   const canStart = task.status === "PENDING";
   const canComplete = task.status === "IN_PROGRESS";
-  const canInspect = task.status === "COMPLETED";
+  // Chantier 24 — M15-É9 (règle A10) : l'agent qui a nettoyé ne
+  // valide jamais sa propre inspection — même garde que le backend
+  // (InspectHousekeepingTaskAction).
+  const isSelfInspection =
+    task.assigned_to_user_id !== null && task.assigned_to_user_id === session?.user.id;
+  const canInspect = task.status === "COMPLETED" && !isSelfInspection;
   const canReject = task.status === "COMPLETED"; // rework loop (CDC § 5)
   const canSignal = !task.is_terminal; // agent can flag anomaly mid-clean
   const canReassign = !task.is_terminal;
@@ -705,6 +714,12 @@ function TaskDetailSheet({
               Inspecter
             </Button>
           )}
+          {task.status === "COMPLETED" && isSelfInspection && (
+            <p className="text-xs text-ink-500">
+              Vous ne pouvez pas inspecter une chambre que vous avez vous-même nettoyée —
+              demandez à la gouvernante ou à un autre agent.
+            </p>
+          )}
           {canReject && (
             <Button
               variant={activeFlow === "reject" ? "destructive" : "outline"}
@@ -726,7 +741,7 @@ function TaskDetailSheet({
                 setActiveFlow(activeFlow === "anomaly" ? null : "anomaly")
               }
             >
-              Anomalie M16
+              Signaler une anomalie
             </Button>
           )}
           {canReassign && (
@@ -767,7 +782,7 @@ function TaskDetailSheet({
           <Field
             label="Raison du rejet (anomalie à reprendre)"
             required
-            hint="Stamps `inspection_notes` + `rework_count++` et repasse la chambre en `vacant_dirty`."
+            hint="La chambre repasse en attente de nettoyage."
           >
             <Textarea
               value={rejectReason}
@@ -779,14 +794,19 @@ function TaskDetailSheet({
         )}
         {activeFlow === "reassign" && (
           <Field
-            label="Assigné à (UUID)"
-            hint="Coller l'UUID de l'agent. Vide = désassigne."
+            label="Assigné à"
+            hint="Aucune sélection = désassigne la tâche."
           >
-            <Input
+            <Select
               value={reassignTo}
               onChange={(e) => setReassignTo(e.target.value)}
-              placeholder="UUID"
-            />
+              className="w-full"
+            >
+              <option value="">Non assigné</option>
+              {(staffList.data?.data ?? []).map((u) => (
+                <option key={u.id} value={u.id}>{u.name}</option>
+              ))}
+            </Select>
           </Field>
         )}
         {activeFlow === "anomaly" && (
@@ -794,7 +814,7 @@ function TaskDetailSheet({
             <Field
               label="Titre de l'anomalie"
               required
-              hint="Crée un ticket Module 16 NORMAL lié à la chambre."
+              hint="Un ticket de maintenance est créé et lié à cette chambre."
             >
               <Input
                 value={anomalyTitle}
@@ -819,7 +839,7 @@ function TaskDetailSheet({
           <Field
             label="Durée réelle (minutes)"
             required
-            hint="Stamps `actual_minutes` — KPI pour le reporting."
+            hint="Sert au suivi de la charge de travail de l'équipe."
           >
             <Input
               type="number"

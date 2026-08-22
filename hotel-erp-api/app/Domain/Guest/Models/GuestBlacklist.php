@@ -21,12 +21,14 @@ class GuestBlacklist extends Model
 
     protected $fillable = [
         'guest_id', 'establishment_id', 'reason', 'created_by',
+        'lifted_at', 'lifted_by_user_id', 'lift_reason',
     ];
 
     protected function casts(): array
     {
         return [
             'created_at' => 'datetime',
+            'lifted_at' => 'datetime',
         ];
     }
 

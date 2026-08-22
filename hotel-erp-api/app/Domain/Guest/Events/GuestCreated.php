@@ -7,7 +7,10 @@ namespace App\Domain\Guest\Events;
 use App\Domain\Guest\Models\Guest;
 use App\Domain\Support\DomainEvent;
 
-final readonly class GuestCreated implements DomainEvent
+final class GuestCreated extends DomainEvent
 {
-    public function __construct(public Guest $guest) {}
+    public function __construct(public readonly Guest $guest)
+    {
+        parent::__construct($guest->establishment_id);
+    }
 }

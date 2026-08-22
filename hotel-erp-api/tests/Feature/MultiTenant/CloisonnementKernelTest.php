@@ -32,6 +32,7 @@ declare(strict_types=1);
 use App\Domain\Establishment\Models\Group;
 use App\Domain\Folio\Models\Folio;
 use App\Domain\Guest\Models\Guest;
+use App\Domain\Guest\Models\GuestPreference;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Room\Models\Room;
 use App\Domain\RoomCategory\Models\RoomCategory;
@@ -62,6 +63,7 @@ function exploitationModels(): array
         Reservation::class,
         Folio::class,
         Guest::class,
+        GuestPreference::class,
         // M19 — Point de vente, M31 — Caisse, M34 — Stocks, etc.
         // seront ajoutés au fil de l'eau : si l'un manque, le test
         // 0.1.V1-bis le signalera à la revue.

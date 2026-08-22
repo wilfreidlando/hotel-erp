@@ -88,6 +88,10 @@ enum ErrorCode: string
     case ROOM_WITHOUT_STRUCTURE = 'ROOM_WITHOUT_STRUCTURE';
     case RATE_PLAN_MISSING_POLICIES = 'RATE_PLAN_MISSING_POLICIES';
 
+    // --- Chantier 24 — Cohérence métier portail Établissement ---
+    case ROOM_ASSIGNMENT_LINE_UNAVAILABLE = 'ROOM_ASSIGNMENT_LINE_UNAVAILABLE';
+    case HOUSEKEEPING_SELF_INSPECTION_FORBIDDEN = 'HOUSEKEEPING_SELF_INSPECTION_FORBIDDEN';
+
     public function httpStatus(): int
     {
         return match ($this) {
@@ -130,6 +134,8 @@ enum ErrorCode: string
             self::POS_LINE_INVALID_TRANSITION => 409,
             self::ROOM_WITHOUT_STRUCTURE => 422,
             self::RATE_PLAN_MISSING_POLICIES => 422,
+            self::ROOM_ASSIGNMENT_LINE_UNAVAILABLE => 422,
+            self::HOUSEKEEPING_SELF_INSPECTION_FORBIDDEN => 422,
         };
     }
 }

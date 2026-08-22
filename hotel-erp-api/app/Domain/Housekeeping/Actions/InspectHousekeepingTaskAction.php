@@ -6,6 +6,7 @@ namespace App\Domain\Housekeeping\Actions;
 
 use App\Domain\Housekeeping\Events\HousekeepingTaskInspected;
 use App\Domain\Housekeeping\Exceptions\InvalidHousekeepingTransitionException;
+use App\Domain\Housekeeping\Exceptions\SelfInspectionNotAllowedException;
 use App\Domain\Housekeeping\Models\HousekeepingTask;
 use App\Domain\Housekeeping\Models\HousekeepingTaskStatus;
 use App\Domain\Support\BaseAction;
@@ -24,6 +25,14 @@ final class InspectHousekeepingTaskAction extends BaseAction
         ?string $inspectionNotes = null,
     ): HousekeepingTask {
         return $this->transaction(function () use ($task, $actorId, $inspectionNotes): HousekeepingTask {
+            // Chantier 24 — M15-É7 (règle A10) : l'agent qui a nettoyé
+            // ne valide jamais sa propre inspection. Une tâche non
+            // assignée (assigned_to_user_id null) ne déclenche pas ce
+            // rejet — rien à comparer.
+            if ($task->assigned_to_user_id !== null && $task->assigned_to_user_id === $actorId) {
+                throw new SelfInspectionNotAllowedException($task->id, $actorId);
+            }
+
             if (! $task->statusEnum()->canTransitionTo(HousekeepingTaskStatus::INSPECTED)) {
                 throw new InvalidHousekeepingTransitionException(
                     "Cannot inspect task in status '{$task->status}'."

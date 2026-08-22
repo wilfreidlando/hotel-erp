@@ -117,7 +117,7 @@ class Guest extends Model
 
     public function isBlacklisted(): bool
     {
-        return $this->blacklists()->exists();
+        return $this->blacklists()->whereNull('lifted_at')->exists();
     }
 
     public function isVip(): bool

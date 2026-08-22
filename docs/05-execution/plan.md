@@ -5,7 +5,7 @@
 >
 > **Règle absolue** : l'état d'un chantier se met à jour **dans le même lot** que le code. Un avancement mis à jour « plus tard » est faux dès le lendemain — c'est exactement ce qui a périmé le plan précédent.
 
-**Dernière mise à jour** : 20 août 2026 (audit de fondation — socle transversal : RBAC, stockage, abonnement, notifications, cohérence des quatre portails) · **Branche de travail** : `develop`
+**Dernière mise à jour** : 21 août 2026 (Chantier 24 — cohérence métier du portail Établissement, API + front) · **Branche de travail** : `develop`
 
 ---
 
@@ -50,8 +50,9 @@
 | **21** | Raccordement du parcours cœur : création de réservation et émission de facture depuis l'écran | Revenu | ✅ | 4 |
 | **22** | Qualité continue : gates CI/CD bloquants (lint, stan, test, typecheck) | Infrastructure | ⬜ | 18 |
 | **23** | i18n bilingue et vocabulaire métier à l'écran, transverse aux quatre portails | Interface | ⬜ | 12 |
+| **24** | Cohérence métier du portail Établissement (audit du 21 août 2026) — API et front | Sécurité/Revenu | ✅ | 0 |
 
-**Avancement global** : 2 / 24 faits (preuve attendue satisfaite : 19, 21 — 21 avec une réserve, voir sa preuve d'exécution : vérification navigateur non aboutie dans ce lot, revue statique exhaustive à la place) · 8 en cours substantiel (1, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 3 / 25 faits (preuve attendue satisfaite : 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place) · 8 en cours substantiel (1, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
 > **Point d'attention — chantier 21, 20 août 2026** : engagé et terminé alors que le Chantier 4 (« Dépend de » ci-dessus) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le chantier 21 n'a touché aucun fichier de `app/Domain/Billing` ni `app/Domain/Reservation` (le périmètre du Chantier 4) — uniquement des `FormRequest`/contrôleurs de validation côté API et `features/{reservations,billing}/presentation` + `packages/{api-client,domain-types}` côté web. L'investigation a par ailleurs confirmé que M30-É1 (TODO de `CreateInvoiceAction::resolveLines()`, le cœur du Chantier 4) ne bloque aucun des deux parcours réellement câblés ici : `ConsolidateFolioIntoInvoiceAction` (facture auto au check-out) et `SplitFolioByServiceAction` (ventilation) construisent tous deux leurs lignes depuis le folio sans passer par ce TODO. Le chemin générique de création manuelle de facture (`useCreateInvoice()`), lui, reste délibérément sans appelant réel tant que le Chantier 4 n'a pas fermé M30-É1 — voir la preuve d'exécution du chantier 21.
 
@@ -271,7 +272,7 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 
 ---
 
-### Chantier 2 — Chambre occupée non attribuable ⬜
+### Chantier 2 — Chambre occupée non attribuable 🟨
 
 > **Objectif** — Empêcher qu'une chambre habitée soit attribuée à un autre client.
 
@@ -309,8 +310,8 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 
 - **Vague 1** — Correctif M2-É1 (XS) : `RoomStatus::isAssignable()` corrigé + `RoomNotAssignableException` mappée à un code HTTP propre dans `bootstrap/app.php`.
 - **Vague 2** — Correctif M2-É3 (S) : ajout du statut `CLEANING_IN_PROGRESS` à l'enum et à la migration ; nouveau listener sur `HousekeepingTaskStarted` / `HousekeepingTaskCompleted` ; nouveau test Pest ; mise à jour des Resources UI pour exposer le statut.
-- **Vague 3** — Vague 2.3 (M) : règle de transition O-O côté M9 (à coordonner avec le chantier M9 — non engagé à ce jour).
-- **Vague 4** — Documentation finale (M02, M15 cycle d'une tâche), `plan.md` à jour, `liaisons-modules.md` mis à jour (chaîne du séjour §2.1).
+- **Vague 3** ✅ **livrée (21 août 2026)** — règle de transition O-O côté M9, coordination désormais possible (M9 engagé depuis le Chantier 21/24). Constat de départ : `TransferRoomAction` (changement de réservation / rehousing) appelait déjà `Room::isAssignable()` avant tout transfert — la même source que M2-É1 — mais n'avait **jamais été exercée par un test**. En écrivant la preuve, un défaut plus grave que l'absence de test a été trouvé : sans `lamport_seq` explicite, `ChangeRoomStatusAction` traitait l'appel comme "pas plus récent" (LWW) dès que la chambre avait déjà un `lamport_seq` positif — cas normal — et ignorait silencieusement l'écriture du statut. Un transfert semblait réussir (ligne de réservation mise à jour) alors que l'ancienne chambre restait occupée et la nouvelle restait vacante en base — ouvrant exactement le risque de double attribution que cette vague doit fermer. Corrigé : `TransferRoomAction` alloue désormais un `lamport_seq` frais (`LamportClock::next()`) pour les deux changements de statut qu'il déclenche, et verrouille (`lockForUpdate()`) la chambre cible avant de la lire — même patron mutex que M9-É18 (Chantier 24). Preuve : `tests/Unit/Domain/Reservation/TransferRoomActionTest.php` (4/4 — refus chambre occupée-propre, refus chambre occupée-sale, aucune mutation sur refus, transfert réussi avec vérification des deux statuts de chambre). Écart fermé : [M9-É7](../01-metier/modules/M09-reservations.md#écarts-avec-le-code-actuel). Trouvé et corrigé au passage, hors du périmètre strict de cette vague : `ReservationLine::factory()` ne résolvait à aucune classe (seule la copie racine legacy `Database\Factories\ReservationLineFactory` existait, pas la copie namespacée `Domain\Reservation\Models` attendue par convention) — même patron déjà documenté et corrigé pour `Reservation`/`RoomCategory`/`Establishment`/`Group`, complété ici pour `ReservationLine`.
+- **Vague 4** — Documentation finale (M02, M15 cycle d'une tâche), `plan.md` à jour, `liaisons-modules.md` mis à jour (chaîne du séjour §2.1). Reste à faire : vérification par un geste navigateur réel (transfert de chambre depuis l'écran), non menée dans ce lot.
 
 **Indépendance** :
 
@@ -514,9 +515,59 @@ Même discipline que le Chantier 5 : trouvés en câblant un appelant réel sur 
 
 ---
 
-## Phase Hors-ligne
+### Chantier 24 — Cohérence métier du portail Établissement (audit du 21 août 2026) ✅
 
-### Chantier 5 — Circuit de remontée hors-ligne 🟨
+> **Objectif** — Sur demande explicite du porteur produit (« audite et corrige le cœur métier, avec un regard d'expert qui s'assure que le métier est cohérent pour une application de gestion hôtelière »), auditer et corriger le portail Établissement — chambres, réservations, facturation, housekeeping, fiche client — **API et front ensemble**. Chantier volontairement large mais borné à des correctifs narrow et prouvés, sur le modèle du Chantier 19 : chaque défaut trouvé a sa cause précise, son correctif, sa preuve.
+
+| | |
+|---|---|
+| **Écarts fermés** | M24-É10 à É14, É16, É18, É19 · M2-É8 · M9-É18, M9-É19 · M15-É1 (doc rattrapée), M15-É7, M15-É9, M15-É10 |
+| **Écarts front partiellement fermés (état Erreur)** | M09-É20, M30-É12 |
+| **Preuve attendue** | Chaque correctif a son test (unitaire ou HTTP) qui prouve le comportement corrigé · `npm run typecheck`/`test:arch` passent sans nouvelle régression |
+| **Référence** | [M24](../01-metier/modules/M24-crm-cdp.md), [M02](../01-metier/modules/M02-chambres.md), [M09](../01-metier/modules/M09-reservations.md), [M15](../01-metier/modules/M15-housekeeping.md), [M30](../01-metier/modules/M30-facturation.md) |
+
+**Déroulé de l'audit** : quatre agents d'exploration (deux côté API — chaîne chambre→réservation→folio→facture, puis housekeeping/CRM/stocks — et deux côté front, sur le même découpage), chacun avec vérification fichier:ligne, pas de déduction. Un agent de conception a ensuite, en lisant les fichiers exacts à corriger, découvert que **deux des six premiers défauts étaient en réalité des blocages totaux** : `GuestBlacklisted`/`GuestCreated` déclaraient `implements DomainEvent` au lieu d'`extends` (`DomainEvent` est une `abstract class`) — fatal PHP vérifié par exécution réelle dans le conteneur, sur **chaque** pose/levée de liste noire et **chaque** création de client — et `guest_preferences.key` n'a jamais existé en base dans aucune des trois migrations qui touchent la table, cassant à 100 % `.../guests/{id}/preferences`. En écrivant les tests d'isolation, un troisième défaut de la même famille est apparu : `GuestPreference` déclare `use SoftDeletes;` sans que la table ait jamais eu de colonne `deleted_at`.
+
+**Deux arbitrages tranchés par le porteur produit en cours de chantier** : (1) la levée de liste noire passe par un registre durable (colonnes `lifted_at`/`lifted_by_user_id`/`lift_reason`, jamais de suppression physique) plutôt qu'un correctif cosmétique ; (2) le bug fatal de `GuestCreated` (même cause que `GuestBlacklisted`, hors périmètre initial) est corrigé dans le même lot — `POST /guests` cassé est plus grave que le reste de l'audit.
+
+**Recentrage en cours de route** : un premier passage s'est limité à l'API ; le porteur produit a explicitement demandé la vérification de la cohérence vues/backend, d'où l'ajout des Lots 7-10 (front) après coup, dans le même chantier.
+
+#### Ce qui a été construit — API
+
+- **Lot 0 (prérequis bloquants)** : `GuestBlacklisted`/`GuestCreated` corrigés (`extends DomainEvent`, `readonly` déplacé sur les propriétés promues, `parent::__construct` appelé) — vérifié par chargement réel de la classe dans le conteneur (`class_exists()` passe, échouait avant). Migration `2026_08_23_000002_fix_guest_preferences_schema` : colonnes `key` et `deleted_at` ajoutées, `establishment_id` NOT NULL + FK, index unique partiel `(guest_id, category, key) WHERE deleted_at IS NULL`, policy RLS basculée sur un contrôle direct.
+- **Lot 1 (M24-É10/É11)** : `GuestPreference` porte désormais `BelongsToTenant` ; le contrôleur résout `Guest::findOrFail()` (tenant-scopé) avant toute action sur ses préférences, ne fait plus jamais confiance à un `establishment_id` fourni par l'appelant. Preuve : `GuestPreferenceIsolationTest` (4/4), `RecordGuestPreferenceActionTest` (3/3, premier test de cette Action).
+- **Lot 2 (M24-É12/É13/É14)** : registre durable de liste noire — migration `2026_08_23_000003`, `LiftGuestBlacklistAction` (nouvelle, symétrique à `BlacklistGuestAction`), événement `GuestBlacklistLifted`, `Guest::isBlacklisted()` ignore les entrées levées, `BlacklistGuestAction` ne réutilise que l'épisode actif (un nouveau signalement après une levée ouvre un nouvel épisode, ne réécrit jamais l'historique).
+- **Lot 3 (M2-É8)** : `AssignRoomToReservationAction` cherche la ligne de réservation libre **avant** toute mutation de la chambre ; `NoAssignableReservationLineException` (422 `ROOM_ASSIGNMENT_LINE_UNAVAILABLE`) levée sans écriture si aucune ligne disponible — la chambre ne peut plus passer en occupée sans lien réel vers un séjour.
+- **Lot 4 (M9-É18/É19)** : `ReservationStatus::holdingRoomValues()` + scope `Reservation::scopeHoldingRoom()` — source unique de statuts « occupant une chambre », qui existait déjà (`holdsRoom()`) mais n'était utilisée nulle part. `CheckReservationAvailabilityAction` et `ReservationController::availability()` délèguent désormais tous deux à cette source, corrigeant au passage un bug réel (une réservation `CHECKED_OUT` bloquait indéfiniment la disponibilité de sa catégorie). Verrou mutex (`lockForUpdate()` sur les chambres de la catégorie) posé par `CreateReservationAction` et `UpsertReservationAction` avant l'appel à `isAvailable()` — anti double-vente sous contention, même patron que `AssignRoomToReservationAction`.
+- **Lot 5 (M15-É7)** : `InspectHousekeepingTaskAction` rejette (`SelfInspectionNotAllowedException`, 422) si l'inspecteur est l'agent assigné, avant toute mutation.
+
+#### Ce qui a été construit — Front
+
+- **Lot 7 (M24-É16/É18/É19)** : `guests/[id]/page.tsx` — état Erreur dédié sur préférences/fidélité (plus jamais avalé en silence) ; nouveau module `packages/api-client/src/modules/guests.ts` (`show`/`blacklist`/`liftBlacklist` — n'existait pour aucune opération de base sur le client, seul le sous-module préférences/fidélité était câblé) ; action « Signaler en liste noire »/« Réhabiliter le client » avec motif obligatoire (`ConfirmDialog`, pas de `prompt()`) ; titre remplacé par le nom réel du client (était `Client {uuid}…`) ; badges « Module 24 »/« M25+M26 » retirés.
+- **Lot 8 (M15-É9)** : `housekeeping-list-page.tsx` — même garde de séparation des tâches que le backend (`assigned_to_user_id === session.user.id`), avec message explicite plutôt qu'un bouton simplement masqué.
+- **Lot 9 (M15-É10)** : trois `hint` exposant des noms de colonnes/enums internes reformulés en langage métier ; kicker « Module 15 », bouton « Anomalie M16 » retirés ; champ de réassignation en UUID libre remplacé par un sélecteur d'agent par nom (`useUserList()`, hook déjà existant du module Identity — pas de composant réinventé).
+- **Lot 10 (M09-É20/M30-É12, partiel)** : état Erreur dédié sur réservations et les trois onglets de facturation (remplace la confusion avec l'état Vide) ; `prompt()` natif remplacé par un `ConfirmDialog` avec champ motif pour le passage d'une créance en perte.
+
+#### Découverte en cours de route, non construite : absence de garde de permission sur réservations/facturation
+
+En creusant la piste « ajouter `useHasPermission` sur les actions de réservation, même patron que `room-rack-page.tsx` » (prévu initialement dans ce lot), constat : **aucune route `establishment/reservations/*` ni `establishment/billing/*` d'écriture ne porte de middleware `require.permission`**, contrairement aux routes chambres qui, elles, sont gardées depuis le chantier 17. Ajouter une garde côté écran sans garde réelle côté serveur aurait été une sécurité en trompe-l'œil — masquer un bouton ne protège rien si l'endpoint reste ouvert. Non construit : définir le périmètre de permissions sur ces deux domaines est une décision de conception (quels rôles, quelles actions, quel découpage de permissions) qui dépasse une correction de vue — **signalé au porteur produit, à trancher comme son propre chantier**, sur le modèle de ce qui existe déjà pour les chambres. Voir M09-É20 et M30-É12.
+
+#### Dette signalée, non traitée dans ce lot
+
+- Le solde de folio écrit directement (`Folio::applyCharge()`/`applyPayment()`, `+=`/`-=` plutôt que calculé depuis les faits) et `invoice_lines`/`invoice_taxes` sans `establishment_id` : relèvent structurellement du **Chantier 4** (« Folio → facture »), encore ⬜ et non engagé — mélanger ici aurait violé la règle « un seul chantier à la fois ».
+- `GenerateDailyHousekeepingPlanAction` ne génère de tâches que pour les départs, pas les arrivées/recouches — dépend d'une politique de fréquence par hôtel non arbitrée.
+- La désactivation de la RLS PostgreSQL constatée dans le working tree en tout début d'investigation (migration non committée côté portail Plateforme, `2026_08_23_000001_disable_rls_all_tables`, entrée D-072 au journal) : hors du recentrage explicite du porteur produit vers le portail Établissement, non touchée. Sans incidence sur les correctifs de ce chantier, qui posent tous la couche applicative (`BelongsToTenant`) indépendamment du sort de cette migration.
+- M24-É15 (`GuestPreference` absent de `AUDITED_MODELS`), M15-É8 (`InvalidHousekeepingTransitionException` non mappée à un code d'erreur stable), fichier mort `guest.schema.ts` (catégories divergentes, jamais consommé), navigation par `window.location.href` dans `room-rack-page.tsx`, duplication de state machine front/back sur les statuts de réservation.
+- États Hors-ligne et Données périmées absents des six écrans audités : relève d'un patron systématique (composant/hook partagé), à rattacher aux chantiers 5/12/16 déjà ouverts plutôt qu'à six correctifs isolés ici.
+- i18n incomplète sur les six écrans audités (cohérente sur certains, absente sur d'autres) : relève du Chantier 23, dédié et transverse aux quatre portails — non traitée ici pour ne pas le dupliquer.
+
+#### Preuve d'exécution (21 août 2026)
+
+**Vérifié réellement, côté API** : `docker exec hotel-erp-local-api php artisan test` sur les suites touchées (`tests/Unit/Domain/{Reservation,Housekeeping,Guest}`, `tests/Feature/Api/V1/Guest`, `tests/Feature/MultiTenant`) — tous les tests nouveaux/modifiés par ce chantier passent. Les échecs préexistants observés dans ces mêmes suites (`EnsureGuestNotBlacklistedActionTest` — fixture `blacklist_status` legacy jamais migrée vers `guest_blacklists`, `CloisonnementFinancierTest` V22-V26 — Chantier 4, `RoomOccupiedNotAssignableTest` — `actingAs('admin')` avec une chaîne au lieu d'un modèle, etc.) sont vérifiés **antérieurs et sans lien** avec ce chantier — aucun n'implique un fichier touché ici. `CloisonnementKernelTest::V3` échoue de façon reproductible : cause identifiée avec certitude (pas une supposition) — la RLS est effectivement désactivée sur `guests` dans cette base de dev partagée, la migration non committée `2026_08_23_000001_disable_rls_all_tables` ayant été appliquée par une session concurrente. Sans lien avec ce chantier ; démontre au passage que la défense en profondeur fonctionne comme prévu — l'isolation `GuestPreference` (Lot 1) tient malgré cette RLS désactivée, parce qu'elle est portée à la fois par la couche applicative et par la base.
+
+**Vérifié réellement, côté Web** : `npm run typecheck` et `npm run test:arch` (5/5) passent sans nouvelle erreur sur aucun fichier touché par ce chantier — confirmé par grep ciblé sur les fichiers modifiés dans la sortie complète de `tsc`. Les erreurs TypeScript pré-existantes (`group/dashboard`, `platform/billing`, `RoleComposer.tsx`, `packages/api-client/src/modules/establishments.ts`, etc.) proviennent d'un chantier concurrent en cours dans le même dépôt de travail partagé (portail Plateforme, non committé) — vérifié sans rapport avec les fichiers de ce chantier.
+
+**Non vérifié par un geste navigateur réel dans ce lot** — même réserve que le Chantier 21 : revue statique et tests automatisés exhaustifs à la place. À faire à la reprise suivante : `/guests/{id}` (préférences après correction, cycle liste noire complet), housekeeping (blocage auto-inspection, terminologie), `/reservations` et facturation (état Erreur simulé, passage en perte).
 
 > **Objectif** — Rétablir la transmission des écritures locales vers le serveur, et la **rendre visible**.
 

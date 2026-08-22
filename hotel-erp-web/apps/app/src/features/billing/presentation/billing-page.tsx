@@ -9,6 +9,9 @@ import {
   Card,
   PageSpinner,
   EmptyState,
+  PageError,
+  ConfirmDialog,
+  Input,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -52,7 +55,6 @@ export function BillingPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="Module 30"
         title="Facturation"
         description="Factures, paiements, créances et comptes city-ledger. Le cycle financier complet."
         actions={
@@ -86,12 +88,19 @@ export function BillingPage() {
 function InvoicesTab() {
   const establishmentId = useEstablishmentId();
   const router = useRouter();
-  const { data, isLoading } = useInvoiceList({ establishment_id: establishmentId ?? undefined });
+  const { data, isLoading, error, refetch } = useInvoiceList({ establishment_id: establishmentId ?? undefined });
   // F6-T3 — currency conversion: a USD invoice in an EUR-based
   // establishment shows "X USD ≈ Y EUR" below the base amount.
   const fx = useCurrencyConversion();
 
   if (isLoading) return <PageSpinner label="Chargement des factures…" />;
+
+  // Chantier 24 — M30-É12 : état Erreur dédié, distinct de l'état Vide.
+  if (error) {
+    return (
+      <PageError kind="load" title="Nous n'avons pas pu charger les factures" onRetry={() => refetch()} />
+    );
+  }
 
   const items = data?.data ?? [];
 
@@ -189,24 +198,62 @@ function InvoicesTab() {
 
 function ReceivablesTab() {
   const establishmentId = useEstablishmentId();
-  const { data, isLoading } = useReceivableList({ establishment_id: establishmentId ?? undefined });
+  const { data, isLoading, error, refetch } = useReceivableList({ establishment_id: establishmentId ?? undefined });
   const remind = useSendReminder();
   const writeOff = useWriteOff();
   const toast = useToast();
+  const [writeOffFor, setWriteOffFor] = React.useState<Receivable | null>(null);
+  const [writeOffReason, setWriteOffReason] = React.useState("");
 
   React.useEffect(() => {
     if (remind.isSuccess) toast.success("Relance envoyée.");
-    if (writeOff.isSuccess) toast.success("Créance passée en perte.");
+    if (writeOff.isSuccess) {
+      toast.success("Créance passée en perte.");
+      setWriteOffFor(null);
+      setWriteOffReason("");
+    }
     if (remind.isError && remind.error) toast.error(friendlyApiMessage(remind.error, "le rappel de facture"));
     if (writeOff.isError && writeOff.error) toast.error(friendlyApiMessage(writeOff.error, "la passation en perte"));
   }, [remind.isSuccess, remind.isError, remind.error, writeOff.isSuccess, writeOff.isError, writeOff.error, toast]);
 
   if (isLoading) return <PageSpinner label="Chargement des créances…" />;
 
+  // Chantier 24 — M30-É12 : état Erreur dédié.
+  if (error) {
+    return (
+      <PageError kind="load" title="Nous n'avons pas pu charger les créances" onRetry={() => refetch()} />
+    );
+  }
+
   const items = data?.data ?? [];
 
   return (
     <Card>
+      <ConfirmDialog
+        open={writeOffFor !== null}
+        title={writeOffFor ? `Passer la créance de ${writeOffFor.customer_name} en perte ?` : ""}
+        description={
+          <div className="space-y-2">
+            <p>Cette créance ne sera plus relancée. Le motif reste consultable dans l'historique.</p>
+            <Input
+              placeholder="Motif (obligatoire)"
+              value={writeOffReason}
+              onChange={(e) => setWriteOffReason(e.target.value)}
+            />
+          </div>
+        }
+        confirmLabel="Passer en perte"
+        variant="destructive"
+        loading={writeOff.isPending}
+        onConfirm={() => {
+          if (!writeOffFor || !writeOffReason.trim()) return;
+          writeOff.mutate({ id: writeOffFor.id, reason: writeOffReason });
+        }}
+        onClose={() => {
+          setWriteOffFor(null);
+          setWriteOffReason("");
+        }}
+      />
       {items.length === 0 ? (
         <EmptyState
           icon={<AlertCircle className="h-6 w-6" />}
@@ -283,8 +330,7 @@ function ReceivablesTab() {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const reason = prompt("Motif de la perte ?");
-                      if (reason) writeOff.mutate({ id: r.id, reason });
+                      setWriteOffFor(r);
                     }}
                     className="text-xs font-medium text-ruby-700 hover:text-ruby-800"
                   >
@@ -302,9 +348,16 @@ function ReceivablesTab() {
 
 function CityLedgerTab() {
   const establishmentId = useEstablishmentId();
-  const { data, isLoading } = useCityLedgerList({ establishment_id: establishmentId ?? undefined });
+  const { data, isLoading, error, refetch } = useCityLedgerList({ establishment_id: establishmentId ?? undefined });
 
   if (isLoading) return <PageSpinner label="Chargement des comptes city-ledger…" />;
+
+  // Chantier 24 — M30-É12 : état Erreur dédié.
+  if (error) {
+    return (
+      <PageError kind="load" title="Nous n'avons pas pu charger les comptes city-ledger" onRetry={() => refetch()} />
+    );
+  }
 
   const items = data?.data ?? [];
 

@@ -14,11 +14,12 @@ import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
-  PageHeader, Button, Badge, Input, Select, DataTable, PageSpinner, useToast,
+  PageHeader, Button, Badge, Input, Select, DataTable, PageSpinner, PageError,
+  ConfirmDialog, Alert, useToast,
 } from "@/presentation/primitives";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
-  Heart, Trash2, Plus, Award, Sparkles, ChevronRight, AlertCircle,
+  Heart, Trash2, Plus, Award, ShieldAlert, ShieldOff,
 } from "lucide-react";
 import type {
   GuestPreferenceDTO,
@@ -26,6 +27,18 @@ import type {
   LoyaltyTierDTO,
   PreferenceOrigin,
 } from "@hotel-erp/api-client/modules/guest-preferences-loyalty";
+import type { GuestDTO } from "@hotel-erp/api-client/modules/guests";
+
+/**
+ * Chantier 24 — M24-É10/É16/É19 : catégories alignées sur
+ * `GuestPreference::CATEGORY_*` (backend), source unique — ne pas
+ * dupliquer depuis `guest.schema.ts`, dont la liste diverge et n'est
+ * consommée par aucun écran réel.
+ */
+const PREFERENCE_CATEGORIES = [
+  "PILLOW", "BEDDING", "ROOM_TEMPERATURE", "SMOKING", "DIETARY",
+  "ACCESSIBILITY", "FLOOR", "TRANSPORT", "COMMUNICATION", "OTHER",
+] as const;
 
 const TIER_VARIANT: Record<LoyaltyTierDTO["code"], "info" | "warning" | "success" | "gold" | "danger"> = {
   BRONZE: "info",
@@ -50,6 +63,17 @@ export default function GuestDetailPage() {
   const qc = useQueryClient();
   const toast = useToast();
 
+  const guest = useQuery({
+    queryKey: ["guest", guestId],
+    enabled: !!session && !!guestId,
+    queryFn: async (): Promise<GuestDTO | null> => {
+      if (!session) return null;
+      const client = createApiClient({ session });
+      const res = await client.guests.show(guestId);
+      return res.data;
+    },
+  });
+
   const prefs = useQuery({
     queryKey: ["guest-preferences", guestId],
     enabled: !!session && !!guestId,
@@ -70,6 +94,41 @@ export default function GuestDetailPage() {
       const res = await client.guestPreferencesLoyalty.loyaltyProfile(guestId);
       return res.data;
     },
+  });
+
+  const [blacklistDialog, setBlacklistDialog] = React.useState<"blacklist" | "lift" | null>(null);
+  const [blacklistReason, setBlacklistReason] = React.useState("");
+
+  const activeBlacklist = guest.data?.blacklists.find((b) => b.lifted_at === null) ?? null;
+
+  const blacklistGuest = useMutation({
+    mutationFn: async (reason: string) => {
+      if (!session) throw new Error("not authenticated");
+      const client = createApiClient({ session });
+      return client.guests.blacklist(guestId, reason);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["guest", guestId] });
+      toast.success("Client signalé en liste noire de l'établissement.");
+      setBlacklistDialog(null);
+      setBlacklistReason("");
+    },
+    onError: (err: Error) => toast.error(friendlyApiMessage(err, "le signalement du client")),
+  });
+
+  const liftBlacklist = useMutation({
+    mutationFn: async (reason: string) => {
+      if (!session) throw new Error("not authenticated");
+      const client = createApiClient({ session });
+      return client.guests.liftBlacklist(guestId, reason);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["guest", guestId] });
+      toast.success("Client réhabilité — retiré de la liste noire.");
+      setBlacklistDialog(null);
+      setBlacklistReason("");
+    },
+    onError: (err: Error) => toast.error(friendlyApiMessage(err, "la levée de la liste noire")),
   });
 
   const upsertPref = useMutation({
@@ -113,24 +172,97 @@ export default function GuestDetailPage() {
     },
   });
 
-  if (prefs.isLoading || loyalty.isLoading) {
+  if (guest.isLoading || prefs.isLoading || loyalty.isLoading) {
     return <PageSpinner label="Chargement du profil client…" />;
   }
+
+  if (guest.isError || !guest.data) {
+    return (
+      <PageError
+        kind="load"
+        title="Nous n'avons pas pu charger cette fiche client"
+        description="Le service n'a pas répondu. Réessayez dans quelques instants."
+        onRetry={() => guest.refetch()}
+      />
+    );
+  }
+
+  const guestName = `${guest.data.first_name} ${guest.data.last_name}`.trim();
 
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Module 24"
-        title={`Client ${guestId.slice(0, 8)}…`}
-        description="Préférences déclaratives / inférées + programme de fidélité."
+        title={guestName || "Client sans nom renseigné"}
+        description={guest.data.email ?? guest.data.phone ?? "Aucune coordonnée renseignée"}
         actions={
-          <Badge variant="gold">
-            <Sparkles className="mr-1 h-3 w-3" /> M25 + M26
-          </Badge>
+          activeBlacklist ? (
+            <>
+              <Badge variant="danger">
+                <ShieldAlert className="mr-1 h-3 w-3" /> Client en liste noire
+              </Badge>
+              <Button variant="outline" size="sm" onClick={() => setBlacklistDialog("lift")}>
+                <ShieldOff className="mr-1 h-3.5 w-3.5" /> Réhabiliter le client
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setBlacklistDialog("blacklist")}>
+              <ShieldAlert className="mr-1 h-3.5 w-3.5" /> Signaler en liste noire
+            </Button>
+          )
         }
       />
 
+      <ConfirmDialog
+        open={blacklistDialog !== null}
+        title={
+          blacklistDialog === "lift"
+            ? `Réhabiliter ${guestName} ?`
+            : `Signaler ${guestName} en liste noire ?`
+        }
+        description={
+          <div className="space-y-2">
+            <p>
+              {blacklistDialog === "lift"
+                ? "Le client pourra de nouveau être réservé sans dérogation managériale. L'historique du signalement reste consultable."
+                : "Toute nouvelle réservation pour ce client exigera une dérogation managériale tracée, dans cet établissement uniquement."}
+            </p>
+            <Input
+              placeholder="Motif (obligatoire)"
+              value={blacklistReason}
+              onChange={(e) => setBlacklistReason(e.target.value)}
+            />
+          </div>
+        }
+        confirmLabel={blacklistDialog === "lift" ? "Réhabiliter le client" : "Signaler en liste noire"}
+        variant={blacklistDialog === "lift" ? "default" : "destructive"}
+        loading={blacklistGuest.isPending || liftBlacklist.isPending}
+        onConfirm={() => {
+          if (!blacklistReason.trim()) return;
+          if (blacklistDialog === "lift") liftBlacklist.mutate(blacklistReason);
+          else blacklistGuest.mutate(blacklistReason);
+        }}
+        onClose={() => {
+          setBlacklistDialog(null);
+          setBlacklistReason("");
+        }}
+      />
+
+      {activeBlacklist && (
+        <Alert
+          tone="danger"
+          title="Client en liste noire de cet établissement"
+          description={`Motif : ${activeBlacklist.reason}`}
+        />
+      )}
+
       {/* ─── Loyalty ─── */}
+      {loyalty.isError && (
+        <PageError
+          kind="load"
+          title="Nous n'avons pas pu charger le programme de fidélité de ce client"
+          onRetry={() => loyalty.refetch()}
+        />
+      )}
       {loyalty.data && (
         <Card>
           <CardHeader>
@@ -193,10 +325,18 @@ export default function GuestDetailPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <UpsertForm
-            onSubmit={(input) => upsertPref.mutate(input)}
-            pending={upsertPref.isPending}
-          />
+          {prefs.isError ? (
+            <PageError
+              kind="load"
+              title="Nous n'avons pas pu charger les préférences de ce client"
+              onRetry={() => prefs.refetch()}
+            />
+          ) : (
+            <UpsertForm
+              onSubmit={(input) => upsertPref.mutate(input)}
+              pending={upsertPref.isPending}
+            />
+          )}
           {prefs.data && prefs.data.length > 0 && (
             <DataTable
               className="mt-4"
@@ -292,7 +432,7 @@ function UpsertForm({
   onSubmit: (input: { category: string; key: string; value: string; origin: PreferenceOrigin }) => void;
   pending: boolean;
 }) {
-  const [category, setCategory] = React.useState("DIETARY");
+  const [category, setCategory] = React.useState<string>("DIETARY");
   const [key, setKey] = React.useState("");
   const [value, setValue] = React.useState("");
   const [origin, setOrigin] = React.useState<PreferenceOrigin>("DECLARED");
@@ -306,7 +446,7 @@ function UpsertForm({
       className="grid grid-cols-1 gap-3 sm:grid-cols-4"
     >
       <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full">
-        {["DIETARY", "PILLOW", "BEDDING", "ROOM_TEMPERATURE", "SMOKING", "ACCESSIBILITY", "FLOOR", "TRANSPORT", "COMMUNICATION", "OTHER"].map((c) => (
+        {PREFERENCE_CATEGORIES.map((c) => (
           <option key={c} value={c}>{c}</option>
         ))}
       </Select>

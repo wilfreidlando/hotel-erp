@@ -244,6 +244,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 \App\Domain\Folio\Exceptions\FolioAlreadyClosedException::class => ErrorCode::FOLIO_ALREADY_CLOSED,
                 // Room
                 \App\Domain\Room\Exceptions\RoomNotAssignableException::class => ErrorCode::ROOM_NOT_ASSIGNABLE,
+                // Chantier 24 — M2-É8
+                \App\Domain\Room\Exceptions\NoAssignableReservationLineException::class => ErrorCode::ROOM_ASSIGNMENT_LINE_UNAVAILABLE,
+                // Housekeeping — Chantier 24, M15-É7 (règle A10)
+                \App\Domain\Housekeeping\Exceptions\SelfInspectionNotAllowedException::class => ErrorCode::HOUSEKEEPING_SELF_INSPECTION_FORBIDDEN,
                 // Reservation
                 \App\Domain\Reservation\Exceptions\GuaranteeRequiredException::class => ErrorCode::GUARANTEE_REQUIRED,
                 \App\Domain\Reservation\Exceptions\InvalidReservationTransitionException::class => ErrorCode::INVALID_TRANSITION,

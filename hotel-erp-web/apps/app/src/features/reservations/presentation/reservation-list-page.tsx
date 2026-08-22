@@ -18,12 +18,11 @@ import {
   Card,
   PageSpinner,
   EmptyState,
+  PageError,
   Badge,
   DataTable,
-  useToast,
 } from "@/presentation/primitives";
 import { useConfirmReservation, useReservationList } from "./use-reservations";
-import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
 import { useFolioList } from "@/features/folio/hooks";
 import { CheckInSheet } from "@/features/check-in/presentation/check-in-sheet";
@@ -45,12 +44,11 @@ import {
 
 export function ReservationListPage() {
   const [statusFilter, setStatusFilter] = React.useState<string>("");
-  const { data, isLoading, error } = useReservationList({
+  const { data, isLoading, error, refetch } = useReservationList({
     status: (statusFilter as ReservationStatus) || undefined,
     per_page: 50,
   });
   const { data: roomsData } = useRoomList({ per_page: 200 });
-  const toast = useToast();
 
   // Sprint B1 — check-in / check-out sheet state. Only one sheet is
   // open at a time. We hold the selected reservation id separately
@@ -79,11 +77,20 @@ export function ReservationListPage() {
   // intermédiaire. Le toast de succès/erreur est géré par le hook.
   const confirmReservation = useConfirmReservation();
 
-  React.useEffect(() => {
-    if (error) toast.error(friendlyApiMessage(error, "le chargement des réservations"));
-  }, [error, toast]);
-
   if (isLoading) return <PageSpinner label="Chargement des réservations…" />;
+
+  // Chantier 24 — M09-É20 : un échec de chargement retombait
+  // silencieusement sur l'état Vide ("Aucune réservation"),
+  // indiscernable d'une liste réellement vide — état Erreur dédié.
+  if (error) {
+    return (
+      <PageError
+        kind="load"
+        title="Nous n'avons pas pu charger les réservations"
+        onRetry={() => refetch()}
+      />
+    );
+  }
 
   const items = data?.data ?? [];
 
@@ -104,7 +111,6 @@ export function ReservationListPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="Module 9"
         title="Réservations"
         description="Vue consolidée des réservations — channels directs, OTA, groupes et walk-ins."
         actions={

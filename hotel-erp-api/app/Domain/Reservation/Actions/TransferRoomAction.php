@@ -13,6 +13,7 @@ use App\Domain\Room\Actions\Inputs\ChangeRoomStatusInput;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use App\Domain\Support\BaseAction;
+use App\Support\Lamport\LamportClock;
 
 /**
  * Module 9 — Transfer a reservation to a different room (rehousing).
@@ -33,6 +34,7 @@ final class TransferRoomAction extends BaseAction
 {
     public function __construct(
         private readonly ChangeRoomStatusAction $changeRoomStatus,
+        private readonly LamportClock $lamportClock,
     ) {}
 
     public function execute(
@@ -50,8 +52,13 @@ final class TransferRoomAction extends BaseAction
 
             $previousRoomId = $line->room_id;
 
+            // Chantier 17 (M2), Vague 3 — verrou mutex sur la chambre
+            // cible, même patron que AssignRoomToReservationAction :
+            // deux transferts concurrents vers la même chambre ne
+            // doivent jamais tous deux la trouver "assignable" avant
+            // que l'un des deux ne l'ait effectivement occupée.
             /** @var Room $newRoom */
-            $newRoom = Room::findOrFail($newRoomId);
+            $newRoom = Room::query()->where('id', $newRoomId)->lockForUpdate()->firstOrFail();
 
             if ($previousRoomId === $newRoom->id) {
                 // No-op: same room.
@@ -74,6 +81,19 @@ final class TransferRoomAction extends BaseAction
             if ($previousRoomId !== null) {
                 $previousRoom = Room::find($previousRoomId);
                 if ($previousRoom !== null && $previousRoom->status === RoomStatus::OCCUPIED_CLEAN) {
+                    // Chantier 17 (M2), Vague 3 — sans `lamport_seq`
+                    // explicite, `ChangeRoomStatusAction` traite un
+                    // input par défaut (`null` -> 0) comme "pas plus
+                    // récent" dès que la chambre a déjà un
+                    // `lamport_seq` positif (le cas normal), et
+                    // ignore silencieusement l'écriture (LWW —
+                    // `Room::isNewerThan()`). Le transfert semblait
+                    // réussir (la ligne pointait vers la nouvelle
+                    // chambre) alors que l'ancienne chambre restait
+                    // occupée et la nouvelle restait vacante —
+                    // exactement le risque de double attribution que
+                    // la règle O-O doit empêcher. Découvert en
+                    // écrivant la preuve de ce chantier.
                     $this->changeRoomStatus->execute($previousRoom, new ChangeRoomStatusInput(
                         new_status: RoomStatus::VACANT_DIRTY,
                         actor_id: $actorId,
@@ -81,6 +101,7 @@ final class TransferRoomAction extends BaseAction
                             ? "Rehousing: {$reason}"
                             : 'Rehousing to another room',
                         terminal_id: null,
+                        lamport_seq: $this->lamportClock->next($previousRoom->establishment_id, 'rooms'),
                     ));
                 }
             }
@@ -96,6 +117,7 @@ final class TransferRoomAction extends BaseAction
                 actor_id: $actorId,
                 reason: 'Rehousing from room '.$previousRoomId,
                 terminal_id: null,
+                lamport_seq: $this->lamportClock->next($newRoom->establishment_id, 'rooms'),
             ));
 
             $fresh = $reservation->fresh('lines');

@@ -339,13 +339,19 @@ final class ReservationController extends Controller
                 ->count();
 
             // Sold = lines that overlap the date range and whose
-            // reservation holds the room.
+            // reservation holds the room. Chantier 24 — M9-É19 :
+            // déléguée à Reservation::scopeHoldingRoom(), la même
+            // source unique de statuts qu'utilise désormais
+            // CheckReservationAvailabilityAction (qui fait autorité à
+            // la création) — l'ancienne liste en dur ici (manquant
+            // PENDING_REALLOCATION) pouvait afficher une chambre comme
+            // vendable alors que la création l'aurait refusée.
             $sold = ReservationLine::query()
                 ->where('room_category_id', $category->id)
                 ->where('check_in_date', '<', $checkOut)
                 ->where('check_out_date', '>', $checkIn)
                 ->whereHas('reservation', function ($q): void {
-                    $q->whereIn('status', ['CONFIRMED', 'GUARANTEED', 'CHECKED_IN']);
+                    $q->holdingRoom();
                 })
                 ->count();
 

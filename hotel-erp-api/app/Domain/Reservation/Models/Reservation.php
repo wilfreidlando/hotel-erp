@@ -9,6 +9,7 @@ use App\Domain\RoomCategory\Models\RoomCategory;
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Ids\UuidV7;
 use App\Support\Tenancy\BelongsToTenant;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -228,6 +229,15 @@ class Reservation extends Model
     public function roomCategory(): BelongsTo
     {
         return $this->belongsTo(RoomCategory::class, 'room_category_id');
+    }
+
+    /**
+     * Chantier 24 — M9-É19 : les réservations dont le statut occupe
+     * effectivement une chambre (source unique : {@see ReservationStatus::holdsRoom()}).
+     */
+    public function scopeHoldingRoom(Builder $query): Builder
+    {
+        return $query->whereIn('status', ReservationStatus::holdingRoomValues());
     }
 
     /**

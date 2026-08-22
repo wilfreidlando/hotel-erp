@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Guest\Models;
 
 use App\Support\Ids\UuidV7;
+use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class GuestPreference extends Model
 {
+    use BelongsToTenant;
     use HasFactory;
     use HasUuids;
     use SoftDeletes;
@@ -42,8 +44,8 @@ class GuestPreference extends Model
     protected $table = 'guest_preferences';
 
     protected $fillable = [
-        'guest_id', 'establishment_id', 'category', 'value',
-        'origin', 'recorded_by_user_id',
+        'guest_id', 'establishment_id', 'category', 'key', 'value',
+        'origin', 'confidence_score', 'recorded_by_user_id',
     ];
 
     public function uniqueIds(): array

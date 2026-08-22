@@ -7,6 +7,7 @@ namespace App\Domain\Room\Actions;
 use App\Domain\Reservation\Models\ReservationLine;
 use App\Domain\Room\Actions\Inputs\AssignRoomInput;
 use App\Domain\Room\Events\RoomAssignedToReservation;
+use App\Domain\Room\Exceptions\NoAssignableReservationLineException;
 use App\Domain\Room\Exceptions\RoomNotAssignableException;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
@@ -55,6 +56,24 @@ final class AssignRoomToReservationAction extends BaseAction
             // Enforces Vol.1 §Module 2 — throws if status is not assignable.
             $room->assertAssignable();
 
+            // Chantier 24 — M2-É8 : cherche la ligne libre AVANT toute
+            // mutation de la chambre. Sans cette garde, une réservation
+            // sans ligne disponible (aucune, ou toutes déjà assignées)
+            // laissait la chambre passer en OCCUPIED sans qu'aucun lien
+            // ne la rattache à un séjour réel — une chambre "fantôme".
+            // We attach to the first line (group-bookings are out of
+            // scope of this action — multi-room bookings are covered
+            // by Sprint B5+).
+            $line = ReservationLine::query()
+                ->where('reservation_id', $input->reservation_id)
+                ->whereNull('room_id')
+                ->orderBy('check_in_date')
+                ->first();
+
+            if ($line === null) {
+                throw new NoAssignableReservationLineException($room->id, $input->reservation_id);
+            }
+
             // 1. Update the room's Lamport seq + status to OCCUPIED.
             $lamportSeq = $this->lamportClock->next($room->establishment_id, 'rooms');
             $room->update([
@@ -64,21 +83,10 @@ final class AssignRoomToReservationAction extends BaseAction
 
             // 2. Attach the room to the reservation line so housekeeping
             // and front-desk know which physical unit is committed.
-            // We attach to the first line (group-bookings are
-            // out of scope of this action — multi-room bookings are
-            // covered by Sprint B5+).
-            $line = ReservationLine::query()
-                ->where('reservation_id', $input->reservation_id)
-                ->whereNull('room_id')
-                ->orderBy('check_in_date')
-                ->first();
-
-            if ($line !== null) {
-                $line->update([
-                    'room_id' => $room->id,
-                    'status' => 'ASSIGNED',
-                ]);
-            }
+            $line->update([
+                'room_id' => $room->id,
+                'status' => 'ASSIGNED',
+            ]);
 
             $this->emit(new RoomAssignedToReservation(
                 room: $room,

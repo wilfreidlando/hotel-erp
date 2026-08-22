@@ -25,16 +25,26 @@ final class BlacklistGuestAction extends BaseAction
             /** @var Guest $guest */
             $guest = Guest::findOrFail($guestId);
 
-            GuestBlacklist::updateOrCreate(
-                [
+            // Ne réutilise que l'épisode ACTIF (non levé) s'il existe —
+            // un épisode déjà levé garde son historique propre
+            // (reason/lifted_at/lift_reason d'origine) et n'est jamais
+            // réécrit ; un nouveau signalement ouvre un nouvel épisode.
+            $active = GuestBlacklist::query()
+                ->where('guest_id', $guest->id)
+                ->where('establishment_id', $guest->establishment_id)
+                ->whereNull('lifted_at')
+                ->first();
+
+            if ($active !== null) {
+                $active->update(['reason' => $reason, 'created_by' => $authorizingUserId]);
+            } else {
+                GuestBlacklist::create([
                     'guest_id' => $guest->id,
                     'establishment_id' => $guest->establishment_id,
-                ],
-                [
                     'reason' => $reason,
                     'created_by' => $authorizingUserId,
-                ],
-            );
+                ]);
+            }
 
             $this->emit(new GuestBlacklisted($guest, $reason, $authorizingUserId));
 

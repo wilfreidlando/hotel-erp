@@ -39,6 +39,7 @@ import { DocumentsClient } from "./modules/documents";
 import { NotificationsClient } from "./modules/notifications";
 import { GroupNotificationsClient } from "./modules/group-notifications";
 import { GuestPreferenceAndLoyaltyClient } from "./modules/guest-preferences-loyalty";
+import { GuestClient } from "./modules/guests";
 import { StructureClient } from "./modules/structure";
 import { AccountingClient } from "./modules/accounting";
 import { ReputationComplaintBiClient } from "./modules/reputation-complaint-bi";
@@ -85,6 +86,7 @@ export class HotelErpClient {
   public readonly notifications: NotificationsClient;
   public readonly groupNotifications: GroupNotificationsClient;
   public readonly guestPreferencesLoyalty: GuestPreferenceAndLoyaltyClient;
+  public readonly guests: GuestClient;
   public readonly structure: StructureClient;
   public readonly accounting: AccountingClient;
   public readonly reputationComplaintBi: ReputationComplaintBiClient;
@@ -124,6 +126,7 @@ export class HotelErpClient {
     this.notifications = new NotificationsClient(this.http);
     this.groupNotifications = new GroupNotificationsClient(this.http);
     this.guestPreferencesLoyalty = new GuestPreferenceAndLoyaltyClient(this.http);
+    this.guests = new GuestClient(this.http);
     this.structure = new StructureClient(this.http);
     this.accounting = new AccountingClient(this.http);
     this.reputationComplaintBi = new ReputationComplaintBiClient(this.http);

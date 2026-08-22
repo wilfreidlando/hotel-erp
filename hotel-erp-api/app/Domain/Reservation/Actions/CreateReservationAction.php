@@ -14,6 +14,7 @@ use App\Domain\Reservation\Exceptions\ReservationUnavailableException;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationLine;
 use App\Domain\Reservation\Models\ReservationStatus;
+use App\Domain\Room\Models\Room;
 use App\Domain\Support\BaseAction;
 use App\Support\Lamport\LamportClock;
 
@@ -109,6 +110,22 @@ final class CreateReservationAction extends BaseAction
             // d'un guichet en ligne ou d'une remontée hors-ligne
             // (chantier 5, Lot 7). Sans `room_category_id` (devis
             // libre, catégorie non encore choisie), rien à vérifier.
+            if ($input->room_category_id !== null) {
+                // Chantier 24 — M9-É18 : verrou mutex sur les chambres
+                // de la catégorie visée, posé ICI (le chemin
+                // d'écriture) et non dans CheckReservationAvailabilityAction
+                // (partagée avec l'écran de disponibilité en lecture
+                // seule, où un verrou coûterait de la contention pour
+                // rien). Sérialise deux créations concurrentes sur la
+                // dernière chambre libre — même patron mutex que
+                // AssignRoomToReservationAction::lockForUpdate().
+                Room::query()
+                    ->where('establishment_id', $establishmentId)
+                    ->where('room_category_id', $input->room_category_id)
+                    ->lockForUpdate()
+                    ->get();
+            }
+
             if ($input->room_category_id !== null
                 && ! $this->checkAvailability->isAvailable(
                     $establishmentId,

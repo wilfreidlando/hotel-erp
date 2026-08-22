@@ -155,4 +155,22 @@ enum ReservationStatus: string
             default => false,
         };
     }
+
+    /**
+     * Chantier 24 — M9-É19 : source unique des statuts "occupant une
+     * chambre", pour que `CheckReservationAvailabilityAction` (qui
+     * fait autorité à la création) et `ReservationController::availability()`
+     * (l'écran de disponibilité) ne puissent plus diverger — ils
+     * réimplémentaient chacun leur propre liste de statuts en dur,
+     * incohérente entre elles et avec `holdsRoom()`.
+     *
+     * @return list<string>
+     */
+    public static function holdingRoomValues(): array
+    {
+        return array_values(array_map(
+            fn (self $s) => $s->value,
+            array_filter(self::cases(), fn (self $s) => $s->holdsRoom()),
+        ));
+    }
 }
