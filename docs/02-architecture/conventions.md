@@ -141,9 +141,9 @@ Non pas « il faut des tests », mais **quoi** doit être démontré.
 
 | # | Écart de convention | Règle | Gravité |
 |---|---|---|---|
-| **C-É1** | Règles métier dans des contrôleurs volumineux — check-in, check-out, caisse | C7, C8 | **Élevée** |
+| ~~**C-É1**~~ | ~~Règles métier dans des contrôleurs volumineux — check-in, check-out, caisse~~ — **fermé pour la caisse (chantier 5, 19 août 2026 — voir [M31-É2](../01-metier/modules/M31-caisse.md#écarts-avec-le-code-actuel)) et pour check-in/check-out (Chantier 8, 22 août 2026 — voir [M14-É5](../01-metier/modules/M14-check-in-check-out.md#écarts-avec-le-code-actuel))**. `CheckInOutController` reste à 315 lignes (orchestration de plusieurs Actions par opération, pas une règle métier supplémentaire identifiée) — le seuil de lignes n'est pas atteint littéralement, la substance de C7/C8 l'est | C7, C8 | ~~Élevée~~ |
 | **C-É2** | **Deux modèles d'habilitation concurrents** sans règle de préséance | C1, C9 | **Élevée** |
-| **C-É3** | **Deux points d'entrée concurrents** pour la caisse | C9 | **Élevée** |
+| ~~**C-É3**~~ | ~~Deux points d'entrée concurrents pour la caisse~~ — **fermé (chantier 5, 19 août 2026)**, voir [M31-É1](../01-metier/modules/M31-caisse.md#écarts-avec-le-code-actuel) | C9 | ~~Élevée~~ |
 | **C-É4** | Décimales et devise **figées** dans le stockage, contre C16 | C16 | **Élevée** |
 | **C-É5** | Chiffrement des données sensibles **déclaré mais non appliqué** | C18 | **Élevée** |
 | **C-É6** | Un domaine de code sans fiche module correspondante, et inversement | C5 | Moyenne |

@@ -8,11 +8,10 @@ use App\Domain\Folio\Actions\CloseFolioAction;
 use App\Domain\Folio\Actions\OpenFolioAction;
 use App\Domain\Folio\Actions\Inputs\OpenFolioInput;
 use App\Domain\Billing\Actions\ConsolidateFolioIntoInvoiceAction;
-use App\Domain\Configuration\Models\EarlyLatePolicy;
-use App\Domain\Folio\Actions\Inputs\PostChargeInput;
-use App\Domain\Folio\Actions\PostChargeAction;
-use App\Domain\Folio\Enums\FolioChargeSource;
+use App\Domain\Reservation\Actions\AssignReservationLineOnCheckInAction;
 use App\Domain\Reservation\Actions\EnsureCheckInGuaranteeAction;
+use App\Domain\Reservation\Actions\PostEarlyCheckInFeeAction;
+use App\Domain\Reservation\Actions\PostLateCheckOutFeeAction;
 use App\Domain\Reservation\Actions\PostNightlyRoomChargeAction;
 use App\Domain\Reservation\Events\CheckInCompleted;
 use App\Domain\Reservation\Events\CheckOutCompleted;
@@ -67,9 +66,11 @@ final class CheckInOutController extends Controller
         private readonly ChangeRoomStatusAction $changeRoomStatus,
         private readonly PostNightlyRoomChargeAction $postNightlyCharge,
         private readonly ConsolidateFolioIntoInvoiceAction $consolidateInvoice,
-        private readonly PostChargeAction $postCharge,
         private readonly EnsureCheckInGuaranteeAction $ensureGuarantee,
         private readonly \App\Domain\Reservation\Actions\EnsureAllConsumptionImputedAction $ensureAllImputed,
+        private readonly AssignReservationLineOnCheckInAction $assignLine,
+        private readonly PostEarlyCheckInFeeAction $postEarlyCheckInFee,
+        private readonly PostLateCheckOutFeeAction $postLateCheckOutFee,
     ) {}
 
     /**
@@ -126,7 +127,6 @@ final class CheckInOutController extends Controller
                 idempotency_key: $request->input('idempotency_key'),
             ));
 
-            // Move the room to OCCUPIED_CLEAN.
             /** @var Room $room */
             $room = Room::query()
                 ->where('id', $roomId)
@@ -134,24 +134,22 @@ final class CheckInOutController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
             $room->assertAssignable();
+
+            // Chantier 8 — C7/C8/C9 (M14-É5) : la ligne à attacher est
+            // choisie, ET la garde d'absence de ligne libre est levée,
+            // AVANT toute mutation de la chambre — sans quoi une
+            // réservation sans ligne libre laisserait la chambre passer
+            // en occupée sans lien vers un séjour réel (voir la
+            // docblock de l'Action, même défaut que M2-É8 fermait déjà
+            // pour le flux d'attribution manuelle, jamais porté ici).
+            $line = $this->assignLine->execute($reservation->id, $room->id);
+
             $this->changeRoomStatus->execute($room, new ChangeRoomStatusInput(
                 new_status: RoomStatus::OCCUPIED_CLEAN,
                 actor_id: $actorId,
                 terminal_id: $request->header('X-Terminal-Id'),
                 reason: "Check-in reservation {$reservation->id}",
             ));
-
-            // Persist the room_id on the reservation line + flip to ASSIGNED.
-            $line = $reservation->lines()
-                ->whereNull('room_id')
-                ->orderBy('check_in_date')
-                ->first();
-            if ($line !== null) {
-                $line->update([
-                    'room_id' => $room->id,
-                    'status' => 'ASSIGNED',
-                ]);
-            }
 
             // Transition the reservation to CHECKED_IN.
             $reservation->update([
@@ -163,37 +161,17 @@ final class CheckInOutController extends Controller
             // Sprint M2 — Post the FIRST night + tourist tax upfront
             // (M2-T2). Subsequent nights are posted by the night audit
             // job (M2-T1). Idempotent.
-            if ($line !== null) {
-                $this->postNightlyCharge->execute($line, CarbonImmutable::today(), $actorId);
+            $this->postNightlyCharge->execute($line, CarbonImmutable::today(), $actorId);
 
-                // M2-T5 — Early check-in fee, if the guest arrives
-                // before the standard time (modulo grace period).
-                $earlyFee = EarlyLatePolicy::query()
-                    ->where('establishment_id', $reservation->establishment_id)
-                    ->where('is_active', true)
-                    ->first();
-                if ($earlyFee !== null) {
-                    $arrivalHour = (int) now()->format('G');
-                    $nightlyCents = (int) round(((float) $line->nightly_rate) * 100);
-                    $feeCents = $earlyFee->computeEarlyCheckinFeeCents($arrivalHour, $nightlyCents);
-                    if ($feeCents > 0) {
-                        $this->postCharge->execute(new PostChargeInput(
-                            folio_id: $folio->id,
-                            description: sprintf(
-                                'Supplément early check-in (%dh, politique %s)',
-                                $arrivalHour,
-                                $earlyFee->code,
-                            ),
-                            unit_price_cents: $feeCents,
-                            quantity: 1,
-                            source: FolioChargeSource::MANUAL,
-                            source_reference: 'early-checkin',
-                            source_refs: ['reservation_line_id' => $line->id],
-                            posted_by_user_id: $actorId,
-                        ));
-                    }
-                }
-            }
+            // M2-T5 — Early check-in fee, if the guest arrives before
+            // the standard time (modulo grace period).
+            $this->postEarlyCheckInFee->execute(
+                $line,
+                $reservation->establishment_id,
+                $folio->id,
+                $actorId,
+                (int) now()->format('G'),
+            );
 
             // Emit domain events (Sprint C5 loyalty + HF1bis
             // housekeeping/satisfaction listeners subscribe here).
@@ -259,31 +237,14 @@ final class CheckInOutController extends Controller
             $line = $reservation->lines()->whereNotNull('room_id')->first();
             $openFolio = $reservation->folios()->where('status', 'OPEN')->first();
             if ($line !== null && $openFolio !== null) {
-                $latePolicy = EarlyLatePolicy::query()
-                    ->where('establishment_id', $reservation->establishment_id)
-                    ->where('is_active', true)
-                    ->first();
-                if ($latePolicy !== null) {
-                    $feePerHourCents = (int) round(((float) $latePolicy->late_checkout_fee_per_hour) * 100);
-                    $feeCents = $lateHours * $feePerHourCents;
-                    if ($feeCents > 0) {
-                        $this->postCharge->execute(new PostChargeInput(
-                            folio_id: $openFolio->id,
-                            description: sprintf(
-                                'Supplément late check-out (%dh, politique %s)',
-                                $lateHours,
-                                $latePolicy->code,
-                            ),
-                            unit_price_cents: $feePerHourCents,
-                            quantity: $lateHours,
-                            source: FolioChargeSource::MANUAL,
-                            source_reference: 'late-checkout',
-                            source_refs: ['reservation_line_id' => $line->id],
-                            posted_by_user_id: $actorId,
-                            idempotency_key: "late-checkout:{$reservation->id}",
-                        ));
-                    }
-                }
+                $this->postLateCheckOutFee->execute(
+                    $line,
+                    $reservation->establishment_id,
+                    $openFolio->id,
+                    $reservation->id,
+                    $actorId,
+                    $lateHours,
+                );
             }
         }
 

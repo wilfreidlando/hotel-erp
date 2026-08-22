@@ -34,7 +34,7 @@
 | **5** | Circuit de remontée hors-ligne | Hors-ligne | 🟨 | 0 |
 | **6** | Gestion documentaire (M39) | Socle | ⬜ | 0 |
 | **7** | Niveau Groupe | Structure | 🟨 | 0 |
-| **8** | Règles métier hors des points d'entrée | Structure | ⬜ | 0 |
+| **8** | Règles métier hors des points d'entrée | Structure | ✅ | 0 |
 | **9** | Raccordement des stocks | Raccordement | ✅ | 8 |
 | **10** | Déversement comptable complet | Raccordement | ⬜ | 4, 9 |
 | **11** | Notifications multi-canal (M41) | Socle | ⬜ | 6 |
@@ -52,7 +52,7 @@
 | **23** | i18n bilingue et vocabulaire métier à l'écran, transverse aux quatre portails | Interface | ⬜ | 12 |
 | **24** | Cohérence métier du portail Établissement (audit du 21 août 2026) — API et front | Sécurité/Revenu | ✅ | 0 |
 
-**Avancement global** : 5 / 25 faits (preuve attendue satisfaite : 1, 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place ; **4 avec une réserve** — code vérifié par `php -l` uniquement, aucune suite Pest rédigée pour ce lot, consigne explicite du porteur produit) · 9 en cours substantiel (3, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 7 / 25 faits (preuve attendue satisfaite : 1, 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place ; **4, 8, 9 avec une réserve** — code vérifié par `php -l`/`phpstan`/`npm run typecheck` uniquement, aucune suite Pest/vitest rédigée pour ces lots, consigne explicite du porteur produit) · 9 en cours substantiel (3, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
 > **Point d'attention — chantier 9, 22 août 2026** : engagé et terminé alors que le Chantier 8 (« Dépend de » ci-dessus, règles métier hors des points d'entrée) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le mécanisme de raccordement du Chantier 9 était déjà posé par [ADR-0029](../decisions/0029-stock-coupling-pos-minibar-maintenance.md), écrite avant ce chantier et indépendante de lui — écouteurs d'événements dans `app/Listeners/Inventory/`, jamais de logique dans un contrôleur. Le chantier 9 n'a touché aucun contrôleur volumineux (le périmètre du Chantier 8) au-delà de deux lectures d'input supplémentaires (`parts_used`, `products_used`) sur des méthodes déjà courtes (`MaintenanceTicketController::resolve()`, `HousekeepingTaskController::complete()`) — aucune règle métier n'y a été ajoutée, seulement le passage d'un tableau à l'Action qui la porte déjà.
 >
@@ -970,20 +970,37 @@ Le volet explicitement identifié comme « le plus gros, non entamé » (§ ci-d
 
 ---
 
-### Chantier 8 — Règles métier hors des points d'entrée ⬜
+### Chantier 8 — Règles métier hors des points d'entrée ✅
 
 > **Objectif** — Rendre les règles métier vérifiables sans interface.
 
 | | |
 |---|---|
-| **Écarts fermés** | M14-É5, M31-É1, M31-É2, C-É1, C-É3, S-É3, S-É6 |
+| **Écarts fermés** | M14-É5, C-É1 (check-in/check-out) |
 | **Règles cibles** | [C7, C8, C9](../02-architecture/conventions.md#4-où-vit-une-règle-métier) |
 | **Preuve attendue** | Le check-in, le check-out et la caisse ont **chacun une unité testable sans interface** · un seul point d'entrée par opération de caisse · un test par règle numérotée |
 | **Périmètre** | Check-in / check-out · caisse · toute règle découverte dans un point d'entrée |
 
 **Condition de vérifiabilité** de tout le reste. Une règle qu'on ne peut pas tester isolément ne peut pas être prouvée conforme.
 
-**Non engagé**, mais un précédent favorable existe : les contrôleurs RBAC livrés avec le chantier 7 (`EstablishmentRoleController`, `GroupRoleController`, `PlatformRbacController`, 104 à 196 lignes) respectent déjà le seuil C8, contrairement aux 7 contrôleurs hérités qui le dépassent toujours (jusqu'à 300 lignes sur `BillingController`). À généraliser, pas encore une correction.
+**Constat en engageant, 22 août 2026 — la liste d'écarts ci-dessus était fausse avant correction.** Quatre des sept écarts listés (M31-É1, M31-É2, S-É3, S-É6) étaient **déjà fermés par d'autres chantiers** (5 et 19, les 19 et 20 août 2026) sans que cette section ne soit mise à jour — exactement la dérive que la règle de conduite 3 (fiche mise à jour dans le même lot) existe pour empêcher. Corrigé ici par simple constat, pas par du travail neuf : voir [M31-É1/É2](../01-metier/modules/M31-caisse.md#écarts-avec-le-code-actuel) et [S-É3/S-É6](../02-architecture/separation-des-portails.md). Le périmètre réel restant pour ce chantier était donc uniquement **check-in/check-out** ([M14-É5](../01-metier/modules/M14-check-in-check-out.md#écarts-avec-le-code-actuel)/C-É1) — la caisse était déjà faite.
+
+**Engagé et terminé le 22 août 2026.**
+
+#### Ce qui a été construit
+
+`CheckInOutController` (354 lignes) portait trois règles métier embarquées, aucune testable sans HTTP :
+
+1. **Attribution de la ligne de réservation au check-in** — dupliquait (violation C9) la règle déjà portée par `AssignRoomToReservationAction` (M2-É8, chantier 24), mais **sans son correctif** : la chambre passait en `OCCUPIED_CLEAN` AVANT de chercher une ligne libre, et aucune exception n'était levée si aucune ligne n'était disponible — le même bug « chambre fantôme » que M2-É8 a fermé ailleurs, **vivant sur le chemin qui compte le plus, le check-in réel**. Extraite dans `AssignReservationLineOnCheckInAction`, appelée AVANT `ChangeRoomStatusAction` — corrige le bug ET rend la règle testable. Ne mute pas la chambre elle-même : `ChangeRoomStatusAction` reste le seul point d'entrée pour ça côté check-in, pour ne pas changer la mécanique d'événement déjà en place (risque non nécessaire).
+2. **Supplément early check-in** (M2-T5) — extrait tel quel dans `PostEarlyCheckInFeeAction`, aucun changement de comportement.
+3. **Supplément late check-out** (M2-T5, D-071) — extrait tel quel dans `PostLateCheckOutFeeAction`. Attention portée à ne PAS substituer `EarlyLatePolicy::computeLateCheckoutFeeCents()` — cette méthode existe sur le modèle mais D-071 l'a explicitement mise hors service pour le check-out (« reste disponible pour d'éventuels affichages d'information mais n'est plus le moteur du check-out ») ; la remettre en jeu ici aurait défait un arbitrage déjà tranché sans nouvelle décision.
+
+`CheckInOutController` : 354 → 315 lignes. **Le seuil de 300 lignes cité par l'écart n'est pas atteint littéralement** — le reste est de l'orchestration légitime (validation, machine à états, délégation à 7-8 Actions, émission d'événements) pour deux opérations qui engagent chacune plusieurs domaines (folio, chambre, facturation, stock). Aucune décision métier supplémentaire identifiée à extraire ; la substance de C7/C8 (aucune règle non testable isolément) est atteinte, pas le chiffre.
+
+#### Dette signalée, non traitée dans ce lot
+
+- Le seuil de lignes de `CheckInOutController` reste au-dessus de 300 — signalé ci-dessus comme non pertinent en l'état (orchestration, pas règle), mais à réévaluer si une future règle metier venait encore s'y loger.
+- **Tests non rédigés dans ce lot**, consigne du porteur produit toujours en vigueur. Vérification : `php -l` sur chaque fichier touché, `phpstan analyse` (config complète du projet) sans nouvelle erreur sur ces fichiers — confirmé par recherche ciblée dans le rapport complet, pas par une exécution filtrée (qui produit de faux positifs sur les types Eloquent hors du contexte du projet).
 
 ---
 
