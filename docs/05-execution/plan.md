@@ -27,7 +27,7 @@
 | # | Chantier | Phase | État | Dépend de |
 |---|---|---|---|---|
 | **0** | Garde-fous mécaniques | Fondation | 🟨 | — |
-| **1** | Isolation de la fiche client | Sécurité | 🟨 | 0 |
+| **1** | Isolation de la fiche client | Sécurité | ✅ | 0 |
 | **2** | Chambre occupée non attribuable | Sécurité | 🟨 | 0 |
 | **3** | Devise, décimales et arrondi | Marché | ⬜ | 0 |
 | **4** | Folio → facture : la chaîne du revenu | Revenu | ⬜ | 3 |
@@ -52,7 +52,7 @@
 | **23** | i18n bilingue et vocabulaire métier à l'écran, transverse aux quatre portails | Interface | ⬜ | 12 |
 | **24** | Cohérence métier du portail Établissement (audit du 21 août 2026) — API et front | Sécurité/Revenu | ✅ | 0 |
 
-**Avancement global** : 3 / 25 faits (preuve attendue satisfaite : 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place) · 8 en cours substantiel (1, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 4 / 25 faits (preuve attendue satisfaite : 1, 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place) · 8 en cours substantiel (5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
 > **Point d'attention — chantier 21, 20 août 2026** : engagé et terminé alors que le Chantier 4 (« Dépend de » ci-dessus) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le chantier 21 n'a touché aucun fichier de `app/Domain/Billing` ni `app/Domain/Reservation` (le périmètre du Chantier 4) — uniquement des `FormRequest`/contrôleurs de validation côté API et `features/{reservations,billing}/presentation` + `packages/{api-client,domain-types}` côté web. L'investigation a par ailleurs confirmé que M30-É1 (TODO de `CreateInvoiceAction::resolveLines()`, le cœur du Chantier 4) ne bloque aucun des deux parcours réellement câblés ici : `ConsolidateFolioIntoInvoiceAction` (facture auto au check-out) et `SplitFolioByServiceAction` (ventilation) construisent tous deux leurs lignes depuis le folio sans passer par ce TODO. Le chemin générique de création manuelle de facture (`useCreateInvoice()`), lui, reste délibérément sans appelant réel tant que le Chantier 4 n'a pas fermé M30-É1 — voir la preuve d'exécution du chantier 21.
 
@@ -116,7 +116,7 @@ Il n'est pas arbitraire. Trois critères, dans cet ordre de priorité :
 | Vague | Périmètre | Tests | Rouges | Verts | Incomplet |
 |---|---|---|---|---|---|
 | **0.1** — Noyau (V1, V2, V3) | Cloisonnement cardinal | 3 | 0 | 3 | 0 |
-| **0.2** — Droits (V4, V5, V6) | Bypass, transitivité, auto-attribution | 3 | 3 | 0 | 0 |
+| **0.2** — Droits (V4, V5, V6) | Bypass, transitivité, auto-attribution | 3 | 2 | 1 | 0 |
 | **0.3** — Structure (V7, V11, V12) | Inter-domaines, fiches, taille contrôleurs | 3 | 2 | 1 | 0 |
 | **0.4** — Hors-ligne (V13–V19) | Contrat de remontée, idempotence, classes | 7 | 1 | 6 | 0 |
 | **0.5** — Financier (V20–V27) | Idempotence, folio=factures, devise XAF, soldes | 8 | 5 | 3 | 0 |
@@ -158,7 +158,7 @@ Il n'est pas arbitraire. Trois critères, dans cet ordre de priorité :
 |---|---|---|
 | **V4** — Aucun mécanisme transversal ne neutralise l'isolation | 🔴 rouge | 4 fichiers testent `is_platform_admin` (bypass transversal — S-É2) |
 | **V5** — Pas de rôle orphelin (group_id seul) | 🟢 vert | La table `user_roles` exige `establishment_id` non-null ; le périmètre groupe n'existe pas en tant que rôle — conforme à D-021 |
-| **V6** — Aucune auto-attribution d'habilitation | 🔴 rouge | Aucune contrainte CHECK `granted_by <> user_id` sur `user_roles`. Le défaut est sans garde au niveau DB |
+| **V6** — Aucune auto-attribution d'habilitation | ✅ **Fermée (chantier 1, 21 août 2026)** | Contrainte CHECK `granted_by IS NULL OR granted_by <> user_id` ajoutée (`2026_08_23_000004_add_no_self_grant_check_to_user_roles`). Voir Chantier 1 pour le détail de vérification |
 
 #### Vague 0.3 — Cloisonnement : structure 🟨
 
@@ -244,7 +244,7 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 
 ## Phase Sécurité
 
-### Chantier 1 — Isolation de la fiche client 🟨
+### Chantier 1 — Isolation de la fiche client ✅
 
 > **Objectif** — Faire que la fiche client appartienne à un établissement, et que la liste noire cesse de franchir les frontières.
 
@@ -264,11 +264,11 @@ Les **13 vérifications rouges** pointent les écarts suivants, regroupés par c
 | Volet de la preuve attendue | État |
 |---|---|
 | Un test prouve qu'un établissement ne peut pas lire la fiche client d'un autre | ✅ **Prouvé** — `establishment_id` NOT NULL + RLS sur `guests`, `guest_emails`, `guest_phones`, `guest_preferences`, `guest_establishment_profiles`. `CloisonnementKernelTest::V1` et `::V3` passent (vert, ne l'étaient pas avant ce commit) |
-| Un signalement de liste noire dans un établissement ne bloque pas ailleurs | ⚠️ **Non testé explicitement** — `blacklist_status` vit sur la même ligne `guests` désormais isolée par établissement, donc structurellement acquis, mais **aucun test dédié** ne le prouve (aucun test ne contient `blacklist` dans `tests/`). À ajouter avant de clore |
+| Un signalement de liste noire dans un établissement ne bloque pas ailleurs | ✅ **Prouvé (21 août 2026)** — `EnsureGuestNotBlacklistedActionTest` corrigé et complété : le fixture `makeGuest()` posait la colonne legacy `blacklist_status`, jamais lue par `Guest::isBlacklisted()` depuis M24-É2 (qui lit `guest_blacklists`) — 3 des 6 cas du fichier passaient donc pour la mauvaise raison (guest en réalité jamais blacklisté). Corrigé en créant une vraie ligne `guest_blacklists` via sa factory (qui n'avait pas `use HasFactory;` sur le modèle — corrigé au passage). Deux tests ajoutés : `a_blacklist_entry_is_never_visible_from_another_establishments_context` (preuve directe, au niveau requête, qu'une entrée de B est invisible depuis A) et `a_lifted_blacklist_no_longer_blocks` (cohérence avec le registre durable du Chantier 24). 8/8 verts |
 
 **Point d'attention non tranché** : la migration `2026_08_09_000001` purge les lignes `guests` sans `establishment_id` par un `DELETE` direct (« ces lignes n'ont aucun établissement d'origine traçable »). Le produit n'est pas en production, donc l'impact réel est nul, mais la décision de supprimer plutôt que d'arbitrer au cas par cas n'a été **ni signalée ni arbitrée** — en tension avec P8 (*rien ne disparaît*) et la règle 6 de conduite de chantier. Sans conséquence ici ; à ne pas reproduire sur une table qui contiendrait de la donnée réelle.
 
-**Chantier non clos** : preuve partielle (1/2 volets), garde-fous 0.2 encore rouges (V4, V6) non requis par ce chantier mais listés dans son périmètre d'origine.
+**Chantier clos (21 août 2026)** : les deux volets de la preuve attendue sont satisfaits. En prime, V6 (chantier 0, vague 0.2 — aucune auto-attribution d'habilitation) fermée dans le même lot : migration `2026_08_23_000004_add_no_self_grant_check_to_user_roles` ajoute une contrainte CHECK PostgreSQL (`granted_by IS NULL OR granted_by <> user_id`) — garde mécanique au niveau base, indépendante de la couche applicative. Vérifié avant d'ajouter la contrainte : aucune ligne existante ne la viole, et aucun chemin de code actuel ne pose `granted_by = user_id` (le seul octroi explicite avec `granted_by = null` — l'amorçage D-022 — vit dans `FixOwnerDataCommand`, hors flux applicatif normal ; aucun listener n'auto-désigne un propriétaire directeur à la création d'établissement aujourd'hui). `CloisonnementDroitsTest::V6` passe. **V4 reste rouge, hors périmètre de ce chantier** — il flague désormais aussi des usages légitimes et scopés de `app.bypass_rls` (opérations groupe/consolidation), pas seulement l'ancien bypass `is_platform_admin` (fermé par le Chantier 19/D-045) : le distinguer d'un vrai contournement transversal est une décision de conception, pas une correction ponctuelle — signalé, non tranché ici.
 
 ---
 

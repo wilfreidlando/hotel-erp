@@ -7,6 +7,7 @@ namespace Tests\Unit\Domain\Reservation;
 use App\Domain\Establishment\Models\Establishment;
 use App\Domain\Establishment\Models\Group;
 use App\Domain\Guest\Models\Guest;
+use App\Domain\Guest\Models\GuestBlacklist;
 use App\Domain\Reservation\Actions\EnsureGuestNotBlacklistedAction;
 use App\Domain\Reservation\Exceptions\BlacklistedGuestException;
 use App\Support\Tenancy\Contracts\TenancyContext;
@@ -62,11 +63,30 @@ final class EnsureGuestNotBlacklistedActionTest extends TestCase
         parent::tearDown();
     }
 
-    private function makeGuest(?string $blacklistStatus): Guest
+    /**
+     * Chantier 1 — la fiche client était globale à la plateforme et
+     * portait une colonne `blacklist_status` unique. Depuis M24-É1/
+     * M24-É2, le client appartient à un établissement et son statut
+     * liste noire vit dans `guest_blacklists` (isolée par établissement
+     * via `BelongsToTenant`) — `Guest::isBlacklisted()` lit cette table,
+     * plus jamais `blacklist_status`. Ce test créait un guest avec
+     * `blacklist_status` posée : la colonne existe encore en base mais
+     * n'est plus lue par rien, donc 3 des 6 cas de ce fichier passaient
+     * pour la mauvaise raison (le guest n'était en réalité jamais
+     * blacklisté) — corrigé en créant une vraie ligne `guest_blacklists`.
+     */
+    private function makeGuest(bool $blacklisted = false): Guest
     {
-        return Guest::factory()->forEstablishment($this->establishment)->create([
-            'blacklist_status' => $blacklistStatus,
-        ]);
+        $guest = Guest::factory()->forEstablishment($this->establishment)->create();
+
+        if ($blacklisted) {
+            GuestBlacklist::factory()
+                ->forGuest($guest)
+                ->forEstablishment($this->establishment)
+                ->create();
+        }
+
+        return $guest;
     }
 
     #[Test]
@@ -80,7 +100,7 @@ final class EnsureGuestNotBlacklistedActionTest extends TestCase
     #[Test]
     public function guest_not_blacklisted_is_a_no_op(): void
     {
-        $guest = $this->makeGuest(null);
+        $guest = $this->makeGuest();
 
         $result = app(EnsureGuestNotBlacklistedAction::class)->execute($guest->id, self::ACTOR_ID, null);
 
@@ -90,7 +110,7 @@ final class EnsureGuestNotBlacklistedActionTest extends TestCase
     #[Test]
     public function blacklisted_guest_without_waiver_reason_is_refused(): void
     {
-        $guest = $this->makeGuest(Guest::BLACKLIST_ACTIVE);
+        $guest = $this->makeGuest(blacklisted: true);
 
         $this->expectException(BlacklistedGuestException::class);
 
@@ -100,7 +120,7 @@ final class EnsureGuestNotBlacklistedActionTest extends TestCase
     #[Test]
     public function blank_waiver_reason_is_treated_as_no_waiver(): void
     {
-        $guest = $this->makeGuest(Guest::BLACKLIST_ACTIVE);
+        $guest = $this->makeGuest(blacklisted: true);
 
         $this->expectException(BlacklistedGuestException::class);
 
@@ -110,7 +130,7 @@ final class EnsureGuestNotBlacklistedActionTest extends TestCase
     #[Test]
     public function blacklisted_guest_with_waiver_reason_returns_a_traced_derogation(): void
     {
-        $guest = $this->makeGuest(Guest::BLACKLIST_ACTIVE);
+        $guest = $this->makeGuest(blacklisted: true);
 
         $result = app(EnsureGuestNotBlacklistedAction::class)->execute(
             $guest->id,
@@ -129,9 +149,11 @@ final class EnsureGuestNotBlacklistedActionTest extends TestCase
     {
         $otherGroup = Group::factory()->create();
         $otherEstablishment = Establishment::factory()->create(['group_id' => $otherGroup->id]);
-        $foreignGuest = Guest::factory()
+        $foreignGuest = Guest::factory()->forEstablishment($otherEstablishment)->create();
+        GuestBlacklist::factory()
+            ->forGuest($foreignGuest)
             ->forEstablishment($otherEstablishment)
-            ->create(['blacklist_status' => Guest::BLACKLIST_ACTIVE]);
+            ->create();
 
         // `Tests\TestCase::setUp()` binds `tenancy.disabled = true` so
         // ordinary factory-driven tests don't need a TenancyContext at
@@ -145,6 +167,50 @@ final class EnsureGuestNotBlacklistedActionTest extends TestCase
         // a guest_id from a different establishment must never leak
         // its blacklist flag across the tenant boundary (M9-28).
         $result = app(EnsureGuestNotBlacklistedAction::class)->execute($foreignGuest->id, self::ACTOR_ID, null);
+
+        $this->assertNull($result);
+    }
+
+    /**
+     * Chantier 1 — preuve directement demandée par le chantier :
+     * « un signalement de liste noire dans un établissement ne bloque
+     * pas ailleurs ». Complète le cas précédent (guest_id inaccessible
+     * cross-tenant) en prouvant, au niveau de la table elle-même, que
+     * `guest_blacklists` est isolée par établissement : une entrée
+     * active dans l'établissement A n'est jamais visible depuis le
+     * contexte B, même en interrogeant directement le modèle.
+     */
+    #[Test]
+    public function a_blacklist_entry_is_never_visible_from_another_establishments_context(): void
+    {
+        $otherGroup = Group::factory()->create();
+        $otherEstablishment = Establishment::factory()->create(['group_id' => $otherGroup->id]);
+        $foreignGuest = Guest::factory()->forEstablishment($otherEstablishment)->create();
+        GuestBlacklist::factory()
+            ->forGuest($foreignGuest)
+            ->forEstablishment($otherEstablishment)
+            ->create();
+
+        $this->app->instance('tenancy.disabled', false);
+
+        // Contexte courant : $this->establishment (pas $otherEstablishment).
+        $visible = GuestBlacklist::query()->where('guest_id', $foreignGuest->id)->count();
+
+        $this->assertSame(
+            0,
+            $visible,
+            'V3-équivalent M24 : une entrée guest_blacklists de l\'établissement B '
+            . 'est visible depuis le contexte A.',
+        );
+    }
+
+    #[Test]
+    public function a_lifted_blacklist_no_longer_blocks(): void
+    {
+        $guest = $this->makeGuest(blacklisted: true);
+        GuestBlacklist::query()->where('guest_id', $guest->id)->update(['lifted_at' => now()]);
+
+        $result = app(EnsureGuestNotBlacklistedAction::class)->execute($guest->id, self::ACTOR_ID, null);
 
         $this->assertNull($result);
     }
