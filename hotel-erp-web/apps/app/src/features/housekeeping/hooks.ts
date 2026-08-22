@@ -87,6 +87,7 @@ export interface CompleteHousekeepingTaskVars {
   id: UUID;
   actual_minutes: number;
   notes?: string;
+  products_used?: Array<{ stock_item_id: UUID; quantity: number }>;
 }
 
 export function useCompleteHousekeepingTask() {
@@ -94,18 +95,20 @@ export function useCompleteHousekeepingTask() {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation<HousekeepingTask, ApiError, CompleteHousekeepingTaskVars>({
-    mutationFn: async ({ id, actual_minutes, notes }) => {
+    mutationFn: async ({ id, actual_minutes, notes, products_used }) => {
       const client = createApiClient({ session });
       const res = await client.housekeeping.completeTask(
         id,
         actual_minutes,
         notes,
+        products_used,
       );
       return res.data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.housekeeping.all });
       qc.invalidateQueries({ queryKey: queryKeys.rooms.all });
+      qc.invalidateQueries({ queryKey: queryKeys.inventory.all });
       toast.success("Tâche terminée — chambre repassée à propre.");
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),

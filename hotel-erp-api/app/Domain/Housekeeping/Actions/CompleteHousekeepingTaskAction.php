@@ -25,13 +25,22 @@ final class CompleteHousekeepingTaskAction extends BaseAction
         private readonly \App\Domain\Room\Actions\MarkHousekeepingDoneAction $markDone,
     ) {}
 
+    /**
+     * Chantier 9 — M15→M34/X2 : `$productsUsed` (facultatif, liste de
+     * `['stock_item_id' => ..., 'quantity' => ...]`) alimente la
+     * colonne `products_used`, jusqu'ici posée en base et exposée par
+     * l'API mais jamais écrite. `HousekeepingTaskCompleted` déclenche
+     * ensuite le décrément de stock correspondant (ADR-0029 §3,
+     * {@see \App\Listeners\Inventory\DecrementStockFromHousekeepingListener}).
+     */
     public function execute(
         HousekeepingTask $task,
         string $actorId,
         int $actualMinutes,
         ?string $notes = null,
+        ?array $productsUsed = null,
     ): HousekeepingTask {
-        return $this->transaction(function () use ($task, $actorId, $actualMinutes, $notes): HousekeepingTask {
+        return $this->transaction(function () use ($task, $actorId, $actualMinutes, $notes, $productsUsed): HousekeepingTask {
             if (! $task->statusEnum()->canTransitionTo(HousekeepingTaskStatus::COMPLETED)) {
                 throw new InvalidHousekeepingTransitionException(
                     "Cannot complete task in status '{$task->status}'."
@@ -43,6 +52,7 @@ final class CompleteHousekeepingTaskAction extends BaseAction
                 'completed_at' => now(),
                 'actual_minutes' => $actualMinutes,
                 'notes' => $notes ?? $task->notes,
+                'products_used' => $productsUsed ?? $task->products_used,
             ]);
 
             // Drive the room to VACANT_CLEAN via the existing

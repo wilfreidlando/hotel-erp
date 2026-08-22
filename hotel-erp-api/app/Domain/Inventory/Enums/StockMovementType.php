@@ -17,6 +17,7 @@ enum StockMovementType: string
     case SALE_CONSUMPTION = 'SALE_CONSUMPTION';           // OUT (-) from POS settle
     case MINIBAR_CONSUMPTION = 'MINIBAR_CONSUMPTION';     // OUT (-) from minibar
     case MAINTENANCE_CONSUMPTION = 'MAINTENANCE_CONSUMPTION'; // OUT (-) from maintenance
+    case HOUSEKEEPING_CONSUMPTION = 'HOUSEKEEPING_CONSUMPTION'; // OUT (-) from housekeeping supplies
     case ROOM_SERVICE_CONSUMPTION = 'ROOM_SERVICE_CONSUMPTION'; // OUT (-) from room service
     case TRANSFER_OUT = 'TRANSFER_OUT';                   // OUT (-) from source warehouse
     case TRANSFER_IN = 'TRANSFER_IN';                     // IN  (+) to target warehouse

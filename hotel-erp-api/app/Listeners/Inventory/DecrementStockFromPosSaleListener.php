@@ -10,7 +10,6 @@ use App\Domain\Pos\Events\PosSaleSettled;
 use App\Domain\Inventory\Services\StockConsumptionService;
 use App\Domain\Pos\Models\PosSale;
 use App\Domain\Inventory\Actions\RecordStockMovementAction;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -22,11 +21,18 @@ use Illuminate\Support\Facades\Log;
  *
  * If the stock item is not configured (no stock_item_id), the line
  * is silently skipped (cash sale of non-tracked item).
+ *
+ * Chantier 9 — NOT queued, deliberately. ADR-0029 §7: this listener
+ * must run inline with the POS settle transaction ("aucune perte
+ * d'événement acceptable", "la décrémentation doit être synchronisée
+ * avec la transaction POS"). It used to `implement ShouldQueue`, which
+ * on this deployment (`QUEUE_CONNECTION=redis`) made the decrement
+ * genuinely asynchronous — an `InsufficientStockException` thrown here
+ * could no longer roll back the sale it belongs to, and a lost/delayed
+ * job left the sale settled with stock silently never decremented.
  */
-final class DecrementStockFromPosSaleListener implements ShouldQueue
+final class DecrementStockFromPosSaleListener
 {
-    public string $queue = 'stock-decrement';
-
     public function __construct(
         private readonly RecordStockMovementAction $recordMovement,
         private readonly StockConsumptionService $resolver,
@@ -39,7 +45,7 @@ final class DecrementStockFromPosSaleListener implements ShouldQueue
             return;
         }
 
-        $actorId = $event->actorUserId;
+        $actorId = $event->actorId;
         $baseOpId = 'pos-sale-' . $sale->id;
 
         foreach ($sale->lines as $line) {

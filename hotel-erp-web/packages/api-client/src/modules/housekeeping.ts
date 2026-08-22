@@ -57,10 +57,18 @@ export class HousekeepingClient {
     id: UUID,
     actualMinutes: number,
     notes?: string,
+    productsUsed?: Array<{ stock_item_id: UUID; quantity: number }>,
   ): Promise<ApiResponse<HousekeepingTask>> {
     return this.http.fetchJson<ApiResponse<HousekeepingTask>>(
       `/housekeeping-tasks/${id}/complete`,
-      { method: "POST", body: JSON.stringify({ actual_minutes: actualMinutes, notes: notes ?? null }) },
+      {
+        method: "POST",
+        body: JSON.stringify({
+          actual_minutes: actualMinutes,
+          notes: notes ?? null,
+          products_used: productsUsed && productsUsed.length > 0 ? productsUsed : undefined,
+        }),
+      },
     );
   }
 

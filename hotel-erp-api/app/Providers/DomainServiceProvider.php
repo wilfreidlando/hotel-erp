@@ -42,6 +42,7 @@ use App\Domain\Inventory\Models\StockTransfer;
 use App\Domain\Inventory\Models\StockTransferLine;
 use App\Domain\Inventory\Models\StockWarehouse;
 use App\Domain\Maintenance\Models\MaintenanceTicket;
+use App\Domain\Maintenance\Models\MaintenanceTicketPart;
 use App\Domain\Pos\Models\PosItem;
 use App\Domain\Pos\Models\PosSale;
 use App\Domain\Pos\Models\PosSaleAdjustment;
@@ -90,10 +91,14 @@ use App\Domain\Support\Events\SupportMessagePosted;
 use App\Domain\Support\Events\SupportTicketOpened;
 use App\Domain\Pos\Events\PosSaleSettled;
 use App\Domain\Services\Events\MinibarConsumptionDeclared;
+use App\Domain\Maintenance\Events\MaintenanceTicketResolved;
+use App\Domain\Housekeeping\Events\HousekeepingTaskCompleted;
 use App\Listeners\Identity\SendInvitationAcceptedWelcomeEmail;
 use App\Listeners\Identity\SendTenantOwnerWelcomeEmail;
 use App\Listeners\Identity\SendWelcomeEmail;
 use App\Listeners\Identity\NotifyVendorStaffOfInvite;
+use App\Listeners\Inventory\DecrementStockFromHousekeepingListener;
+use App\Listeners\Inventory\DecrementStockFromMaintenanceListener;
 use App\Listeners\Inventory\DecrementStockFromMinibarListener;
 use App\Listeners\Inventory\DecrementStockFromPosSaleListener;
 use App\Listeners\Inventory\NotifyLowStockListener;
@@ -178,6 +183,7 @@ class DomainServiceProvider extends ServiceProvider
         SupplierInvoice::class,
         HousekeepingTask::class,
         MaintenanceTicket::class,
+        MaintenanceTicketPart::class,
         PosItem::class,
         PosSale::class,
         PosSaleAdjustment::class,
@@ -286,9 +292,15 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(SupportTicketOpened::class, SendSupportEmail::class);
         EventFacade::listen(SupportMessagePosted::class, SendSupportEmail::class);
 
-        // Inventory — POS/Minibar stock decrement (ADR-0029).
+        // Inventory — POS/Minibar/Maintenance/Housekeeping stock
+        // decrement (ADR-0029). Chantier 9 — Maintenance and
+        // Housekeeping were undocumented gaps (M34-É1/X2): the
+        // consumption events existed (or the field did, for
+        // Housekeeping's `products_used`) but nothing listened.
         EventFacade::listen(PosSaleSettled::class, DecrementStockFromPosSaleListener::class);
         EventFacade::listen(MinibarConsumptionDeclared::class, DecrementStockFromMinibarListener::class);
+        EventFacade::listen(MaintenanceTicketResolved::class, DecrementStockFromMaintenanceListener::class);
+        EventFacade::listen(HousekeepingTaskCompleted::class, DecrementStockFromHousekeepingListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockLevelLow::class, NotifyLowStockListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockOutOfStock::class, NotifyOutOfStockListener::class);
 

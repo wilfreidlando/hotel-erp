@@ -109,11 +109,13 @@ final class HousekeepingTaskController extends Controller
         $actorId = (string) $request->user()?->getAuthIdentifier();
         $actualMinutes = (int) $request->input('actual_minutes', 0);
         $notes = $request->input('notes');
+        $productsUsed = $request->input('products_used');
         $updated = $action->execute(
             $task,
             $actorId,
             $actualMinutes,
             is_string($notes) ? $notes : null,
+            is_array($productsUsed) ? $productsUsed : null,
         );
 
         return (new HousekeepingTaskResource($updated))->response();

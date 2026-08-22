@@ -105,7 +105,7 @@ Le point délicat n'est pas technique : c'est que la consommation est **constat�
 
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
-| **M17-É1** | Le **seuil bas** et l'alerte de réapprovisionnement ne sont pas reliés au minibar | **Moyenne** | Tranché — M17-10 |
+| ~~**M17-É1**~~ | ~~Le seuil bas et l'alerte de réapprovisionnement ne sont pas reliés au minibar~~ — **fermé (Chantier 9, 22 août 2026), sans code dédié**. Le mécanisme d'alerte (`StockLevelLow`/`StockOutOfStock`, émis par `RecordStockMovementAction`, notifiés par `NotifyLowStockListener`/`NotifyOutOfStockListener` déjà enregistrés) est **générique à tout mouvement de stock**, quelle que soit son origine — il ne s'est jamais déclenché pour le minibar parce que le décrément minibar lui-même n'atteignait jamais `RecordStockMovementAction` : `WarehouseKind::fromStation('MINIBAR')` retombait sur `OTHER` (jamais provisionné), donc chaque tentative échouait en amont avec `StockWarehouseNotConfiguredException`, capturée et journalisée sans jamais remonter. Une fois le décrément minibar réellement fonctionnel (voir [M34-É1](M34-stocks.md#écarts-avec-le-code-actuel)), l'alerte de seuil se déclenche automatiquement, sans changement supplémentaire | ~~Moyenne~~ | Fermé — M17-10 |
 | **M17-É2** | Le **réapprovisionnement** d'une chambre n'est pas traité : pas de remise à niveau de l'inventaire | **Moyenne** | Tranché — M17-11 |
 | **M17-É3** | La facturation **après départ** sous garantie active n'est pas traitée | **Moyenne** | Tranché — M17-7 |
 | **M17-É4** | Le hors-ligne n'est pas opérationnel, alors que c'est là que le module évite une perte de revenu réelle | **Élevée** | Tranché — §Hors-ligne |

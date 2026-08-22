@@ -119,17 +119,23 @@ export function useResolveMaintenanceTicket() {
   return useMutation<
     MaintenanceTicket,
     ApiError,
-    { id: string; resolution_note?: string }
+    {
+      id: string;
+      resolution_note?: string;
+      parts_used?: Array<{ stock_item_id: string; quantity: number }>;
+    }
   >({
-    mutationFn: async ({ id, resolution_note }) => {
+    mutationFn: async ({ id, resolution_note, parts_used }) => {
       const client = createApiClient({ session });
       const res = await client.maintenance.resolveTicket(id, {
         resolution_note: resolution_note ?? null,
+        parts_used,
       });
       return res.data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.maintenance.all });
+      qc.invalidateQueries({ queryKey: queryKeys.inventory.all });
       toast.success("Ticket résolu (RESOLVED).");
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),

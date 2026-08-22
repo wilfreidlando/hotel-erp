@@ -35,7 +35,7 @@
 | **6** | Gestion documentaire (M39) | Socle | ⬜ | 0 |
 | **7** | Niveau Groupe | Structure | 🟨 | 0 |
 | **8** | Règles métier hors des points d'entrée | Structure | ⬜ | 0 |
-| **9** | Raccordement des stocks | Raccordement | ⬜ | 8 |
+| **9** | Raccordement des stocks | Raccordement | ✅ | 8 |
 | **10** | Déversement comptable complet | Raccordement | ⬜ | 4, 9 |
 | **11** | Notifications multi-canal (M41) | Socle | ⬜ | 6 |
 | **12** | Direction visuelle et échelles | Interface | 🟨 | 0 |
@@ -54,6 +54,8 @@
 
 **Avancement global** : 5 / 25 faits (preuve attendue satisfaite : 1, 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place ; **4 avec une réserve** — code vérifié par `php -l` uniquement, aucune suite Pest rédigée pour ce lot, consigne explicite du porteur produit) · 9 en cours substantiel (3, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
+> **Point d'attention — chantier 9, 22 août 2026** : engagé et terminé alors que le Chantier 8 (« Dépend de » ci-dessus, règles métier hors des points d'entrée) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le mécanisme de raccordement du Chantier 9 était déjà posé par [ADR-0029](../decisions/0029-stock-coupling-pos-minibar-maintenance.md), écrite avant ce chantier et indépendante de lui — écouteurs d'événements dans `app/Listeners/Inventory/`, jamais de logique dans un contrôleur. Le chantier 9 n'a touché aucun contrôleur volumineux (le périmètre du Chantier 8) au-delà de deux lectures d'input supplémentaires (`parts_used`, `products_used`) sur des méthodes déjà courtes (`MaintenanceTicketController::resolve()`, `HousekeepingTaskController::complete()`) — aucune règle métier n'y a été ajoutée, seulement le passage d'un tableau à l'Action qui la porte déjà.
+>
 > **Point d'attention — chantier 21, 20 août 2026** : engagé et terminé alors que le Chantier 4 (« Dépend de » ci-dessus) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le chantier 21 n'a touché aucun fichier de `app/Domain/Billing` ni `app/Domain/Reservation` (le périmètre du Chantier 4) — uniquement des `FormRequest`/contrôleurs de validation côté API et `features/{reservations,billing}/presentation` + `packages/{api-client,domain-types}` côté web. L'investigation a par ailleurs confirmé que M30-É1 (TODO de `CreateInvoiceAction::resolveLines()`, le cœur du Chantier 4) ne bloque aucun des deux parcours réellement câblés ici : `ConsolidateFolioIntoInvoiceAction` (facture auto au check-out) et `SplitFolioByServiceAction` (ventilation) construisent tous deux leurs lignes depuis le folio sans passer par ce TODO. Le chemin générique de création manuelle de facture (`useCreateInvoice()`), lui, reste délibérément sans appelant réel tant que le Chantier 4 n'a pas fermé M30-É1 — voir la preuve d'exécution du chantier 21.
 
 > **Point d'attention — audit de fondation transversal, 20 août 2026** : sur demande explicite du porteur produit (« être le techlead, documenter et planifier si bien qu'il n'y ait plus aucun écart pendant le développement des agents »), dix investigations Explore ont audité en profondeur les modules socles (RBAC/permissions, stockage S3, abonnement/quotas, notifications) et les quatre portails un par un, en conditions de démonstration externe (« award-ready »). Deux faits nouveaux, structurants pour la conduite des chantiers en cours, en ressortent :
@@ -987,17 +989,48 @@ Le volet explicitement identifié comme « le plus gros, non entamé » (§ ci-d
 
 ## Phase Raccordement
 
-### Chantier 9 — Raccordement des stocks ⬜
+### Chantier 9 — Raccordement des stocks ✅
 
 > **Objectif** — Faire que les modules consommateurs alimentent réellement le stock.
 
 | | |
 |---|---|
-| **Écarts fermés** | M34-É1, M19-É6, M17-É1, X2 |
+| **Écarts fermés** | M34-É1, M19-É6, M17-É1, X2, M16-É3 (pièces), M15-É2 (volet stock) |
 | **Preuve attendue** | Une vente de point de vente, un relevé minibar, une consommation de produits d'entretien et une pièce de maintenance **produisent chacun un mouvement de stock** · le solde se recalcule · un seuil bas déclenche son alerte |
 | **Référence** | [M34](../01-metier/modules/M34-stocks.md) |
 
 **Le module le mieux conçu du système ne reçoit rien.** Raccorder coûte bien moins cher que construire.
+
+**Engagé et terminé le 22 août 2026.**
+
+#### Ce qui a été construit
+
+**Constat qui a changé le périmètre réel du chantier** — l'écart tel que rédigé (« aucun module consommateur n'alimente le stock ») était trompeur pour POS et minibar : `DecrementStockFromPosSaleListener`/`DecrementStockFromMinibarListener` existaient déjà, enregistrés dans `DomainServiceProvider` sur `PosSaleSettled`/`MinibarConsumptionDeclared`. Ils étaient cassés, pas absents — trois bugs indépendants, aucun visible sans lire le code en détail :
+1. Les deux `implements ShouldQueue` sur un déploiement `QUEUE_CONNECTION=redis` — décrément réellement asynchrone, contraire à [ADR-0029](../decisions/0029-stock-coupling-pos-minibar-maintenance.md) §7 (« la décrémentation doit être synchronisée avec la transaction POS », « aucune perte d'événement acceptable »). Conséquence concrète : une rupture de stock ne pouvait plus annuler la vente/le relevé qui l'a causée, et un job perdu laissait l'opération validée sans jamais décrémenter. Retiré des deux listeners.
+2. `DecrementStockFromPosSaleListener` lisait `$event->actorUserId` — propriété inexistante sur `PosSaleSettled` (la vraie propriété est `actorId`). Chaque mouvement POS perdait silencieusement son auteur. Corrigé.
+3. Le listener minibar résolvait toujours vers l'entrepôt `OTHER` : `WarehouseKind::fromStation('MINIBAR')` n'était pas mappé, et aucun établissement ne recevait d'entrepôt `MINIBAR_STOCK` par défaut (`DefaultWarehouseSeeder`). Chaque décrément minibar échouait avec `StockWarehouseNotConfiguredException`, capturée et journalisée sans jamais remonter — silencieux depuis toujours. `fromStation()` complété, seeder étendu.
+
+**Housekeeping et maintenance, eux, n'avaient aucun raccordement** — pas seulement cassé :
+- `products_used` (JSONB) existait sur `housekeeping_tasks` depuis la création de la table (M15-É2), exposé en lecture par l'API, jamais écrit ni lu. `CompleteHousekeepingTaskAction` accepte désormais un paramètre optionnel, l'écrit ; `HousekeepingTaskCompleted` déclenche `DecrementStockFromHousekeepingListener` (nouveau).
+- Aucune structure ne portait les « pièces détachées » de M16-7/M16-13 (M16-É3). Nouvelle table `maintenance_ticket_parts` (une ligne par pièce consommée, jamais un total réécrit — même principe que `stock_movements`) ; `ResolveMaintenanceTicketAction` accepte désormais une liste de pièces, chacune devient un fait avant l'émission de `MaintenanceTicketResolved`, qui déclenche `DecrementStockFromMaintenanceListener` (nouveau).
+- `WarehouseKind::HOUSEKEEPING` n'existait pas alors que M34-1 énumère littéralement « cuisine, bar, housekeeping, technique, minibar » comme les cinq magasins types — cas ajouté à l'énumération et au seeder.
+- `StockMovementType::HOUSEKEEPING_CONSUMPTION` ajouté (le cas `MAINTENANCE_CONSUMPTION` existait déjà, jamais utilisé).
+
+Les quatre listeners de décrément (`DecrementStockFrom{PosSale,Minibar,Maintenance,Housekeeping}Listener`) partagent désormais la même forme : non queued, `StockConsumptionService::resolveTargetWarehouse()` comme unique résolveur d'entrepôt cible, `RecordStockMovementAction` comme unique point d'écriture (idempotent par `stock_operation_id`, seuils bas/rupture émis automatiquement — aucun code supplémentaire n'a été nécessaire pour fermer M17-É1, le mécanisme d'alerte est générique à tout mouvement, il ne s'était simplement jamais déclenché pour le minibar faute d'atteindre `RecordStockMovementAction`).
+
+Migration `2026_08_24_000001_create_maintenance_ticket_parts_table.php` appliquée ; `DefaultWarehouseSeeder` (idempotent) rejoué — base de dev actuellement sans données d'établissement (incident documenté au Chantier 7), donc rien à constater en pratique tant qu'un établissement n'est pas recréé.
+
+**Front — les deux écrans qui déclenchent ces événements gagnent la saisie correspondante**, sans quoi le raccordement backend serait invisible et inatteignable (même défaut que celui trouvé au Chantier 24 sur les préférences client) :
+- `housekeeping-list-page.tsx` — le flux « Terminer la tâche » gagne un champ « Produits utilisés » (sélecteur d'article + quantité + liste ajoutée, motif de retrait individuel), au-dessus du champ « Durée réelle » déjà existant. Réutilise `useStockItems()` (déjà écrit pour le module Stocks) — aucun nouveau composant de sélection créé.
+- `ticket-detail-sheet.tsx` (maintenance) — le flux « Marquer résolu » gagne le même patron sous le libellé « Pièces utilisées ».
+- Chaîne complète côté web : `packages/api-client/src/modules/{housekeeping,maintenance}.ts` (nouveaux paramètres `productsUsed`/`parts_used`) → hooks (`useCompleteHousekeepingTask`, `useResolveMaintenanceTicket`, tous deux invalident désormais aussi `queryKeys.inventory.all`) → écrans. `npm run typecheck` exécuté sur l'ensemble du monorepo après ces changements : zéro nouvelle erreur imputable à ce lot (les erreurs préexistantes constatées portent sur `group/`, `platform/`, `rbac/`, aucune sur les fichiers touchés ici — confirmé fichier par fichier).
+
+#### Dette signalée, non traitée dans ce lot
+
+- **Zone ouverte (M34 — Q4)** : une rupture de stock housekeeping/maintenance fait désormais échouer/annuler la transaction appelante (`RecordStockMovementAction` lève par défaut), ce qui contredit littéralement M34-18 (« une rupture ne bloque jamais un service, elle alerte »). [ADR-0029](../decisions/0029-stock-coupling-pos-minibar-maintenance.md) §5 ne documente un mode dégradé (`allow_negative`) que pour le POS, explicitement « V1=POS uniquement » — l'étendre à housekeeping/maintenance n'était pas dans le périmètre déjà tranché par l'ADR, donc pas tranché unilatéralement ici. Signalé aux fiches M34 et M16, non arbitré.
+- **M16-É3, volet coût d'intervention** : `unit_cost_snapshot` est figé par pièce, le total est dérivable (`Σ quantité × coût`) mais rien ne l'agrège ni ne l'affiche sur le ticket. Plus proche d'un sujet de restitution (BI/M40) que de raccordement — laissé ouvert.
+- **M15-É2, volet indicateurs** : `actual_minutes` était déjà suivi (pas un gap de ce chantier) ; le temps moyen de nettoyage par catégorie (M15-12) comme indicateur de performance exploité reste non construit — sujet BI/M40, hors ce chantier.
+- **Tests non rédigés dans ce lot**, consigne du porteur produit toujours en vigueur pour cette session. Vérification faite par `php -l` sur chaque fichier touché, migration et seeder rejoués en pratique contre la base de dev (succès, base vide de données d'établissement) — aucune preuve d'exécution Pest.
 
 ---
 

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Module 16 — Maintenance ticket.
@@ -96,6 +97,12 @@ class MaintenanceTicket extends Model
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(\App\Domain\Identity\Models\User::class, 'closed_by_user_id');
+    }
+
+    /** Chantier 9 — M16-7/M16-13 : pièces détachées consommées. */
+    public function parts(): HasMany
+    {
+        return $this->hasMany(MaintenanceTicketPart::class, 'maintenance_ticket_id');
     }
 
     public function statusEnum(): MaintenanceTicketStatus

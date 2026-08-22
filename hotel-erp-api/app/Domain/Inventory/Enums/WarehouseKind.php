@@ -18,13 +18,23 @@ enum WarehouseKind: string
     case ECONOMAT = 'ECONOMAT';
     case TECHNIQUE = 'TECHNIQUE';
     case MINIBAR_STOCK = 'MINIBAR_STOCK';
+    case HOUSEKEEPING = 'HOUSEKEEPING';
     case OTHER = 'OTHER';
 
     /**
      * Map a POS station code to its warehouse kind.
      *
      * ADR-0029 §3 — single source of truth for the station → warehouse
-     * resolution used during POS/Minibar/Maintenance stock decrement.
+     * resolution used during POS/Minibar/Maintenance/Housekeeping stock
+     * decrement.
+     *
+     * Chantier 9 — `MINIBAR`, `TECHNIQUE` et `HOUSEKEEPING` étaient
+     * documentés comme cibles depuis toujours (docblock ci-dessus,
+     * jamais mis à jour) mais jamais mappés : les décréments minibar
+     * résolvaient silencieusement vers `OTHER` (aucun entrepôt de ce
+     * type n'étant provisionné, chaque décrément échouait avec
+     * `StockWarehouseNotConfiguredException`, capturée et journalisée
+     * sans jamais remonter).
      */
     public static function fromStation(string $station): self
     {
@@ -32,6 +42,9 @@ enum WarehouseKind: string
             'BAR', 'BARISTA' => self::BAR,
             'KITCHEN', 'COLD_KITCHEN', 'HOT_KITCHEN' => self::KITCHEN,
             'PASTRY' => self::PASTRY,
+            'MINIBAR' => self::MINIBAR_STOCK,
+            'TECHNIQUE' => self::TECHNIQUE,
+            'HOUSEKEEPING' => self::HOUSEKEEPING,
             default => self::OTHER,
         };
     }

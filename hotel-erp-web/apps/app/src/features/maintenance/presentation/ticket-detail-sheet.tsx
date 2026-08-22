@@ -12,6 +12,7 @@ import {
 import {
   Button,
   Input,
+  Select,
   Field,
   Modal,
   EmptyState,
@@ -24,6 +25,8 @@ import {
   useCloseMaintenanceTicket,
   useCancelMaintenanceTicket,
 } from "./use-maintenance-mutations";
+import { useStockItems } from "@/features/inventory/hooks";
+import { UNIT_LABELS } from "@/presentation/formatters";
 import {
   PRIORITY_LABELS,
   PRIORITY_TONE,
@@ -69,6 +72,12 @@ export function TicketDetailSheet({
   const cancel = useCancelMaintenanceTicket();
   const [note, setNote] = React.useState("");
   const [resolveNote, setResolveNote] = React.useState("");
+  const [partsUsed, setPartsUsed] = React.useState<
+    Array<{ stock_item_id: string; quantity: string }>
+  >([]);
+  const [newPartId, setNewPartId] = React.useState("");
+  const [newPartQty, setNewPartQty] = React.useState("");
+  const stockItems = useStockItems();
   const [cancelReason, setCancelReason] = React.useState("");
   const [localError, setLocalError] = React.useState<string | null>(null);
   const [activeFlow, setActiveFlow] = React.useState<
@@ -79,6 +88,9 @@ export function TicketDetailSheet({
     if (open) {
       setNote("");
       setResolveNote("");
+      setPartsUsed([]);
+      setNewPartId("");
+      setNewPartQty("");
       setCancelReason("");
       setLocalError(null);
       setActiveFlow(null);
@@ -117,6 +129,9 @@ export function TicketDetailSheet({
     const onSuccess = () => {
       setNote("");
       setResolveNote("");
+      setPartsUsed([]);
+      setNewPartId("");
+      setNewPartQty("");
       setCancelReason("");
       setActiveFlow(null);
       onClose();
@@ -125,7 +140,14 @@ export function TicketDetailSheet({
       start.mutate(ticket.id, { onSuccess });
     } else if (activeFlow === "resolve") {
       resolve.mutate(
-        { id: ticket.id, resolution_note: resolveNote.trim() || undefined },
+        {
+          id: ticket.id,
+          resolution_note: resolveNote.trim() || undefined,
+          parts_used: partsUsed.map((p) => ({
+            stock_item_id: p.stock_item_id,
+            quantity: Number(p.quantity),
+          })),
+        },
         { onSuccess },
       );
     } else if (activeFlow === "close") {
@@ -265,18 +287,94 @@ export function TicketDetailSheet({
             </div>
 
             {activeFlow === "resolve" && (
-              <Field
-                label="Note de résolution"
-                optional
-                hint="Pré-rempli si déjà connue — sinon laissez vide pour compléter plus tard."
-              >
-                <Input
-                  value={resolveNote}
-                  onChange={(e) => setResolveNote(e.target.value)}
-                  placeholder="Diagnostic, action menée…"
-                  maxLength={2000}
-                />
-              </Field>
+              <>
+                <Field
+                  label="Note de résolution"
+                  optional
+                  hint="Pré-rempli si déjà connue — sinon laissez vide pour compléter plus tard."
+                >
+                  <Input
+                    value={resolveNote}
+                    onChange={(e) => setResolveNote(e.target.value)}
+                    placeholder="Diagnostic, action menée…"
+                    maxLength={2000}
+                  />
+                </Field>
+                <Field
+                  label="Pièces utilisées"
+                  optional
+                  hint="Décrémente le stock de l'entrepôt technique."
+                >
+                  <div className="flex gap-2">
+                    <Select
+                      value={newPartId}
+                      onChange={(e) => setNewPartId(e.target.value)}
+                      className="flex-1"
+                    >
+                      <option value="">— Pièce —</option>
+                      {stockItems.data?.data?.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </Select>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="any"
+                      placeholder="Qté"
+                      value={newPartQty}
+                      onChange={(e) => setNewPartQty(e.target.value)}
+                      className="w-24"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        if (!newPartId || !newPartQty) return;
+                        setPartsUsed((prev) => [
+                          ...prev,
+                          { stock_item_id: newPartId, quantity: newPartQty },
+                        ]);
+                        setNewPartId("");
+                        setNewPartQty("");
+                      }}
+                    >
+                      Ajouter
+                    </Button>
+                  </div>
+                  {partsUsed.length > 0 && (
+                    <ul className="mt-2 divide-y divide-ink-100 rounded-md border border-ink-100">
+                      {partsUsed.map((p, idx) => {
+                        const item = stockItems.data?.data?.find(
+                          (i) => i.id === p.stock_item_id,
+                        );
+                        return (
+                          <li
+                            key={idx}
+                            className="flex items-center justify-between px-3 py-2 text-sm"
+                          >
+                            <span>
+                              {item?.name ?? "Pièce"} — {p.quantity}
+                              {item ? ` ${UNIT_LABELS[item.unit]}` : ""}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPartsUsed((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="text-xs text-ruby-700 hover:text-ruby-900"
+                            >
+                              Retirer
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </Field>
+              </>
             )}
 
             {activeFlow === "close" && (

@@ -46,6 +46,8 @@ import {
   useGenerateDailyHousekeepingPlan,
 } from "../hooks";
 import { useRoomList } from "@/features/rooms/presentation/use-room-list";
+import { useStockItems } from "@/features/inventory/hooks";
+import { UNIT_LABELS } from "@/presentation/formatters";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
   HousekeepingTask,
@@ -499,6 +501,12 @@ function TaskDetailSheet({
   const signal = useSignalMaintenanceAnomaly();
   const cancel = useCancelHousekeepingTask();
   const [actualMinutes, setActualMinutes] = React.useState("30");
+  const [productsUsed, setProductsUsed] = React.useState<
+    Array<{ stock_item_id: string; quantity: string }>
+  >([]);
+  const [newProductId, setNewProductId] = React.useState("");
+  const [newProductQty, setNewProductQty] = React.useState("");
+  const stockItems = useStockItems();
   const [inspectionNotes, setInspectionNotes] = React.useState("");
   const [cancelReason, setCancelReason] = React.useState("");
   const [rejectReason, setRejectReason] = React.useState("");
@@ -512,6 +520,9 @@ function TaskDetailSheet({
   React.useEffect(() => {
     if (task) {
       setActualMinutes(String(task.actual_minutes ?? 30));
+      setProductsUsed([]);
+      setNewProductId("");
+      setNewProductQty("");
       setInspectionNotes("");
       setCancelReason("");
       setRejectReason("");
@@ -529,6 +540,10 @@ function TaskDetailSheet({
         {
           id: task.id,
           actual_minutes: Number(actualMinutes) || 0,
+          products_used: productsUsed.map((p) => ({
+            stock_item_id: p.stock_item_id,
+            quantity: Number(p.quantity),
+          })),
         },
         { onSuccess: onClose },
       );
@@ -836,19 +851,93 @@ function TaskDetailSheet({
         )}
 
         {activeFlow === "complete" && (
-          <Field
-            label="Durée réelle (minutes)"
-            required
-            hint="Sert au suivi de la charge de travail de l'équipe."
-          >
-            <Input
-              type="number"
-              min={1}
-              max={600}
-              value={actualMinutes}
-              onChange={(e) => setActualMinutes(e.target.value)}
-            />
-          </Field>
+          <>
+            <Field
+              label="Durée réelle (minutes)"
+              required
+              hint="Sert au suivi de la charge de travail de l'équipe."
+            >
+              <Input
+                type="number"
+                min={1}
+                max={600}
+                value={actualMinutes}
+                onChange={(e) => setActualMinutes(e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Produits utilisés"
+              optional
+              hint="Décrémente le stock de l'entrepôt housekeeping."
+            >
+              <div className="flex gap-2">
+                <Select
+                  value={newProductId}
+                  onChange={(e) => setNewProductId(e.target.value)}
+                  className="flex-1"
+                >
+                  <option value="">— Produit —</option>
+                  {stockItems.data?.data?.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </Select>
+                <Input
+                  type="number"
+                  min={0}
+                  step="any"
+                  placeholder="Qté"
+                  value={newProductQty}
+                  onChange={(e) => setNewProductQty(e.target.value)}
+                  className="w-24"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (!newProductId || !newProductQty) return;
+                    setProductsUsed((prev) => [
+                      ...prev,
+                      { stock_item_id: newProductId, quantity: newProductQty },
+                    ]);
+                    setNewProductId("");
+                    setNewProductQty("");
+                  }}
+                >
+                  Ajouter
+                </Button>
+              </div>
+              {productsUsed.length > 0 && (
+                <ul className="mt-2 divide-y divide-ink-100 rounded-md border border-ink-100">
+                  {productsUsed.map((p, idx) => {
+                    const item = stockItems.data?.data?.find((i) => i.id === p.stock_item_id);
+                    return (
+                      <li
+                        key={idx}
+                        className="flex items-center justify-between px-3 py-2 text-sm"
+                      >
+                        <span>
+                          {item?.name ?? "Produit"} — {p.quantity}
+                          {item ? ` ${UNIT_LABELS[item.unit]}` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProductsUsed((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-xs text-ruby-700 hover:text-ruby-900"
+                        >
+                          Retirer
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Field>
+          </>
         )}
         {activeFlow === "inspect" && (
           <Field label="Notes d'inspection" optional>

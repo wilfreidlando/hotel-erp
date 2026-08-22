@@ -28,6 +28,13 @@ class DefaultWarehouseSeeder extends Seeder
             WarehouseKind::BAR,
             WarehouseKind::TECHNIQUE,
             WarehouseKind::ECONOMAT,
+            // Chantier 9 (M34-1 : « cuisine, bar, housekeeping,
+            // technique, minibar ») — ces deux magasins manquaient à
+            // l'appel. Sans eux, `StockConsumptionService::resolveTargetWarehouse()`
+            // ne trouve jamais de cible pour un décrément minibar ou
+            // housekeeping, quel que soit l'état du code appelant.
+            WarehouseKind::MINIBAR_STOCK,
+            WarehouseKind::HOUSEKEEPING,
         ];
 
         // Bypass RLS for the duration of the seeding query.
@@ -72,6 +79,8 @@ class DefaultWarehouseSeeder extends Seeder
                             WarehouseKind::BAR => 'Bar principal',
                             WarehouseKind::TECHNIQUE => 'Stock technique',
                             WarehouseKind::ECONOMAT => 'Économat',
+                            WarehouseKind::MINIBAR_STOCK => 'Stock minibar',
+                            WarehouseKind::HOUSEKEEPING => 'Housekeeping',
                             default => $kind->value,
                         },
                         'kind' => $kind->value,

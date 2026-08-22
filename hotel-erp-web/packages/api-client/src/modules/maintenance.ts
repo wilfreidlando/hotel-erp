@@ -84,7 +84,10 @@ export class MaintenanceClient {
 
   public async resolveTicket(
     id: string,
-    input: { resolution_note?: string | null } = {},
+    input: {
+      resolution_note?: string | null;
+      parts_used?: Array<{ stock_item_id: string; quantity: number }>;
+    } = {},
   ): Promise<ApiResponse<MaintenanceTicket>> {
     return this.http.fetchJson<ApiResponse<MaintenanceTicket>>(
       `/establishment/maintenance-tickets/${id}/resolve`,

@@ -113,7 +113,13 @@ final class MaintenanceTicketController extends Controller
         $ticket = MaintenanceTicket::findOrFail($id);
         $actorId = (string) $request->user()?->getAuthIdentifier();
         $note = $request->input('resolution_note');
-        $updated = $action->execute($ticket, $actorId, is_string($note) ? $note : null);
+        $partsUsed = $request->input('parts_used', []);
+        $updated = $action->execute(
+            $ticket,
+            $actorId,
+            is_string($note) ? $note : null,
+            is_array($partsUsed) ? $partsUsed : [],
+        );
 
         return (new MaintenanceTicketResource($updated))->response();
     }

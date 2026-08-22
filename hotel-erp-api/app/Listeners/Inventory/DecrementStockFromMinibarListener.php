@@ -10,16 +10,18 @@ use App\Domain\Services\Events\MinibarConsumptionDeclared;
 use App\Domain\Inventory\Services\StockConsumptionService;
 use App\Domain\Inventory\Actions\RecordStockMovementAction;
 use App\Domain\Services\Models\MinibarConsumption;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Log;
 
 /**
  * ADR-0029 §1 — Decrement stock on minibar consumption declaration.
+ *
+ * Chantier 9 — NOT queued, deliberately. Same reasoning as
+ * {@see \App\Listeners\Inventory\DecrementStockFromPosSaleListener}
+ * (ADR-0029 §7) : `implements ShouldQueue` made this genuinely
+ * asynchronous on this deployment (`QUEUE_CONNECTION=redis`).
  */
-final class DecrementStockFromMinibarListener implements ShouldQueue
+final class DecrementStockFromMinibarListener
 {
-    public string $queue = 'stock-decrement';
-
     public function __construct(
         private readonly RecordStockMovementAction $recordMovement,
         private readonly StockConsumptionService $resolver,
