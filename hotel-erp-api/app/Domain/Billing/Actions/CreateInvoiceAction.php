@@ -223,6 +223,20 @@ final class CreateInvoiceAction extends BaseAction
     }
 
     /**
+     * Chantier 4 — M30-É1/X1 : « les lignes de facture sont construites
+     * depuis le folio, jamais saisies indépendamment » (M30-7). Sans
+     * ce correctif, un appel à `POST establishment/billing/invoices`
+     * avec seulement `folio_id`/`scope` (sans `lines` explicite)
+     * créait une facture à zéro ligne, silencieusement — la règle
+     * M30-6 (somme des factures ventilées = total du folio) ne
+     * pouvait jamais être garantie pour ce chemin générique.
+     *
+     * `ConsolidateFolioIntoInvoiceAction` (facture de séjour au
+     * check-out) et `SplitFolioByServiceAction` (ventilation)
+     * construisaient déjà correctement leurs lignes en amont, sans
+     * passer par ce TODO — ce correctif ferme le seul chemin qui
+     * l'empruntait réellement : la création manuelle générique.
+     *
      * @return array<int, array<string, mixed>>
      */
     private function resolveLines(CreateInvoiceInput $input, Invoice $invoice): array
@@ -231,8 +245,38 @@ final class CreateInvoiceAction extends BaseAction
             return $input->lines;
         }
 
-        // TODO: pull from the folio based on $input->scope. For V1 the
-        // caller must provide lines explicitly.
-        return [];
+        if ($input->folio_id === null) {
+            return [];
+        }
+
+        $charges = \App\Domain\Folio\Models\FolioCharge::query()
+            ->where('folio_id', $input->folio_id)
+            ->when(
+                $input->scope !== 'GLOBAL',
+                fn ($q) => $q->whereIn(
+                    'source',
+                    array_map(
+                        fn ($c) => $c->value,
+                        array_filter(
+                            \App\Domain\Folio\Enums\FolioChargeSource::cases(),
+                            fn ($c) => $c->invoiceScope() === $input->scope,
+                        ),
+                    ),
+                ),
+            )
+            ->orderBy('occurred_at')
+            ->get();
+
+        return $charges->map(fn ($c): array => [
+            'source' => $c->source?->value,
+            'source_id' => $c->id,
+            'description' => $c->description,
+            'quantity' => (float) $c->quantity,
+            'unit_price' => ((float) $c->unit_price_cents) / 100,
+            'tax_rate' => 0.0,
+            'tax_id' => $c->tax_id,
+            'tax_inclusive' => false,
+            'service_date' => $c->occurred_at?->toDateString(),
+        ])->all();
     }
 }

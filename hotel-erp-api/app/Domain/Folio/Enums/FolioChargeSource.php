@@ -20,4 +20,23 @@ enum FolioChargeSource: string
     case MANUAL = 'MANUAL';
     case TAX = 'TAX';
     case OTHER = 'OTHER';
+
+    /**
+     * Chantier 4 — M30-É1/X1 : source unique de vérité pour la
+     * ventilation d'une charge vers un des trois scopes de facture
+     * (ACCOMMODATION/F_B/EXTRAS/GLOBAL), reprise par
+     * `CreateInvoiceAction::resolveLines()` et
+     * `SplitFolioByServiceAction::bucketByService()` — un seul
+     * endroit décide, jamais deux mappings dupliqués et susceptibles
+     * de diverger.
+     */
+    public function invoiceScope(): string
+    {
+        return match ($this) {
+            self::ROOM_CHARGE, self::TAX => 'ACCOMMODATION',
+            self::POS, self::ROOM_SERVICE => 'F_B',
+            self::MINIBAR, self::SPA, self::LAUNDRY, self::PARKING => 'EXTRAS',
+            self::MANUAL, self::OTHER => 'GLOBAL',
+        };
+    }
 }

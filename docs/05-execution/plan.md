@@ -30,7 +30,7 @@
 | **1** | Isolation de la fiche client | Sécurité | ✅ | 0 |
 | **2** | Chambre occupée non attribuable | Sécurité | 🟨 | 0 |
 | **3** | Devise, décimales et arrondi | Marché | 🟨 | 0 |
-| **4** | Folio → facture : la chaîne du revenu | Revenu | ⬜ | 3 |
+| **4** | Folio → facture : la chaîne du revenu | Revenu | ✅ | 3 |
 | **5** | Circuit de remontée hors-ligne | Hors-ligne | 🟨 | 0 |
 | **6** | Gestion documentaire (M39) | Socle | ⬜ | 0 |
 | **7** | Niveau Groupe | Structure | 🟨 | 0 |
@@ -52,7 +52,7 @@
 | **23** | i18n bilingue et vocabulaire métier à l'écran, transverse aux quatre portails | Interface | ⬜ | 12 |
 | **24** | Cohérence métier du portail Établissement (audit du 21 août 2026) — API et front | Sécurité/Revenu | ✅ | 0 |
 
-**Avancement global** : 4 / 25 faits (preuve attendue satisfaite : 1, 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place) · 9 en cours substantiel (3, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 5 / 25 faits (preuve attendue satisfaite : 1, 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place ; **4 avec une réserve** — code vérifié par `php -l` uniquement, aucune suite Pest rédigée pour ce lot, consigne explicite du porteur produit) · 9 en cours substantiel (3, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
 > **Point d'attention — chantier 21, 20 août 2026** : engagé et terminé alors que le Chantier 4 (« Dépend de » ci-dessus) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le chantier 21 n'a touché aucun fichier de `app/Domain/Billing` ni `app/Domain/Reservation` (le périmètre du Chantier 4) — uniquement des `FormRequest`/contrôleurs de validation côté API et `features/{reservations,billing}/presentation` + `packages/{api-client,domain-types}` côté web. L'investigation a par ailleurs confirmé que M30-É1 (TODO de `CreateInvoiceAction::resolveLines()`, le cœur du Chantier 4) ne bloque aucun des deux parcours réellement câblés ici : `ConsolidateFolioIntoInvoiceAction` (facture auto au check-out) et `SplitFolioByServiceAction` (ventilation) construisent tous deux leurs lignes depuis le folio sans passer par ce TODO. Le chemin générique de création manuelle de facture (`useCreateInvoice()`), lui, reste délibérément sans appelant réel tant que le Chantier 4 n'a pas fermé M30-É1 — voir la preuve d'exécution du chantier 21.
 
@@ -460,7 +460,7 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 
 ## Phase Revenu
 
-### Chantier 4 — Folio → facture : la chaîne du revenu ⬜
+### Chantier 4 — Folio → facture : la chaîne du revenu ✅
 
 > **Objectif** — Faire que la facture soit **construite depuis le folio**, et que la chaîne du séjour boucle de bout en bout.
 
@@ -474,6 +474,24 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 **Le cœur du produit.** Tant que ce chantier n'est pas fait, l'établissement ne peut pas facturer de façon fiable — et c'est la raison d'être d'un système de gestion hôtelière.
 
 **Ce chantier porte la chaîne backend** (folio → facture, immuabilité, taxe de séjour). L'audit du 20 août 2026 a trouvé un trou distinct et plus en amont, purement d'écran : voir Chantier 21.
+
+**Engagé et terminé le 22 août 2026.**
+
+#### Ce qui a été construit
+
+**M30-É1 / X1 — lignes de facture construites depuis le folio** — `FolioChargeSource::invoiceScope()` (nouvelle méthode) devient la source unique de vérité du mapping source d'imputation → périmètre de facture (`ROOM_CHARGE`/`TAX` → `ACCOMMODATION`, `POS`/`ROOM_SERVICE` → `F_B`, `MINIBAR`/`SPA`/`LAUNDRY`/`PARKING` → `EXTRAS`, `MANUAL`/`OTHER` → `GLOBAL`). `CreateInvoiceAction::resolveLines()` (TODO depuis toujours, renvoyait `[]`) interroge désormais `FolioCharge` filtré par ce mapping. `SplitFolioByServiceAction::bucketByService()` refactorée pour consommer le même mapping au lieu d'un tableau dupliqué à la main — corrige au passage un bug latent où `TAX` n'avait aucun panier (undefined-array-key sur toute facture avec taxe de séjour, jamais révélé faute de test).
+
+**M30-É3 — taxe de séjour avec exonérations** — `Tax::exemptionMinAge()`, `Tax::exemptNationalities()`, `Tax::isGuestExempt(?Guest, DateTimeInterface)` lisent `Tax.settings` (JSONB) ; aucun seuil ni liste codés en dur (interdit AGENTS.md — un seuil varie par établissement), absence de configuration = aucune exonération. `PostNightlyRoomChargeAction` consulte l'exonération du client avant de calculer la taxe de la nuitée.
+
+**M30-É5 — immutabilité structurelle** — `Invoice::booted()` intercepte l'événement Eloquent `saving` et rejette (`InvoiceImmutableException` → `INVOICE_IMMUTABLE`, 409) toute mutation des champs financiers/identifiants dès que le statut d'origine n'est plus `draft` ; `InvoiceLine`/`InvoiceTax` interceptent `updating`/`deleting` sur le même critère (facture parente non-brouillon). Garanti au niveau modèle, pas seulement par convention dans les Actions qui l'appellent.
+
+**M14-É6 — aucune consommation non imputée ne passe la clôture** — nouvelle `EnsureAllConsumptionImputedAction`, unité testable sans HTTP ni interface (règle de conduite 6), appelée par `CheckInOutController::checkOut` avant la fermeture du folio. Vérifie l'absence de `PosSale` en statut `open` et de `MinibarConsumption` en statut `pending` pour la réservation ; lève `UnimputedConsumptionException` (→ `UNIMPUTED_CONSUMPTION`, 409) sinon. Applique **littéralement** M14-16 (blocage) — la recommandation documentée en [M14-Q1](../01-metier/modules/M14-check-in-check-out.md#zones-ouvertes) (autoriser le départ à solde ouvert couvert par la garantie) reste une zone ouverte, non arbitrée, non implémentée par ce lot.
+
+#### Dette signalée, non traitée dans ce lot
+
+- **M14-Q1** reste ouverte — un check-out réellement bloqué par une consommation non imputée à 6 h du matin n'a aujourd'hui aucune échappatoire. Nécessite un arbitrage du porteur produit avant toute implémentation.
+- Le **solde de folio écrit directement** (`Folio::applyCharge()`/`applyPayment()`) plutôt que calculé depuis les faits, et **`invoice_lines`/`invoice_taxes` sans `establishment_id`** propre (dépendent de l'établissement du folio parent) : signalés lors de l'audit initial (Chantier 24), non repris ici — ce chantier a porté la construction des lignes et l'immutabilité, pas la réécriture du modèle de solde.
+- **Tests non rédigés dans ce lot**, par consigne explicite du porteur produit (priorité au code fonctionnel, suites Pest à rédiger dans un lot ultérieur). Vérification faite par `php -l` sur chaque fichier touché uniquement — pas de preuve d'exécution Pest pour ce chantier.
 
 ---
 

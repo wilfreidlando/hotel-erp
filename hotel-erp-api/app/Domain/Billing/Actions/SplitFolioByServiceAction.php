@@ -93,17 +93,35 @@ final class SplitFolioByServiceAction extends BaseAction
      */
     private function bucketByService(Folio $folio): array
     {
-        $buckets = [
-            'ROOM_CHARGE' => ['label' => 'Hébergement', 'scope' => 'ACCOMMODATION', 'charges' => []],
-            'POS' => ['label' => 'Restauration & Bar', 'scope' => 'F_B', 'charges' => []],
-            'ROOM_SERVICE' => ['label' => 'Room service', 'scope' => 'F_B', 'charges' => []],
-            'MINIBAR' => ['label' => 'Minibar', 'scope' => 'EXTRAS', 'charges' => []],
-            'SPA' => ['label' => 'Spa & bien-être', 'scope' => 'EXTRAS', 'charges' => []],
-            'LAUNDRY' => ['label' => 'Blanchisserie', 'scope' => 'EXTRAS', 'charges' => []],
-            'PARKING' => ['label' => 'Parking', 'scope' => 'EXTRAS', 'charges' => []],
-            'MANUAL' => ['label' => 'Frais divers', 'scope' => 'GLOBAL', 'charges' => []],
-            'OTHER' => ['label' => 'Autres', 'scope' => 'GLOBAL', 'charges' => []],
+        // Chantier 4 — M30-É1/X1 : labels propres à cette action,
+        // mais le scope de chaque source vient désormais de
+        // `FolioChargeSource::invoiceScope()`, la même source unique
+        // que `CreateInvoiceAction::resolveLines()`. Corrige au
+        // passage un défaut pré-existant : `TAX` n'avait aucune
+        // entrée dans ce tableau — une charge de taxe faisait échouer
+        // `$buckets[$key]` (clé absente) dès qu'un folio en portait une.
+        $labels = [
+            'ROOM_CHARGE' => 'Hébergement',
+            'TAX' => 'Taxes de séjour',
+            'POS' => 'Restauration & Bar',
+            'ROOM_SERVICE' => 'Room service',
+            'MINIBAR' => 'Minibar',
+            'SPA' => 'Spa & bien-être',
+            'LAUNDRY' => 'Blanchisserie',
+            'PARKING' => 'Parking',
+            'MANUAL' => 'Frais divers',
+            'OTHER' => 'Autres',
         ];
+
+        $buckets = [];
+        foreach (FolioChargeSource::cases() as $source) {
+            $buckets[$source->value] = [
+                'label' => $labels[$source->value],
+                'scope' => $source->invoiceScope(),
+                'charges' => [],
+            ];
+        }
+
         foreach ($folio->charges as $charge) {
             $key = $charge->source?->value ?? 'OTHER';
             $buckets[$key]['charges'][] = $charge;

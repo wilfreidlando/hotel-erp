@@ -55,6 +55,27 @@ class InvoiceLine extends Model
         'sort_order' => 'integer',
     ];
 
+    /**
+     * Chantier 4 — M30-8/M30-É5 : le docblock de cette classe promettait
+     * déjà l'immutabilité post-émission, sans aucune garde réelle.
+     * Une ligne d'une facture non-`draft` ne peut plus être modifiée
+     * ni supprimée — seule une nouvelle facture (avoir) corrige.
+     */
+    protected static function booted(): void
+    {
+        $guard = function (self $line): void {
+            $invoice = $line->invoice()->withoutTrashed()->first();
+            if ($invoice === null || $invoice->status === Invoice::STATUS_DRAFT) {
+                return;
+            }
+
+            throw new \App\Domain\Billing\Exceptions\InvoiceImmutableException($invoice->id, $invoice->status);
+        };
+
+        static::updating($guard);
+        static::deleting($guard);
+    }
+
     public function uniqueIds(): array
     {
         return ['id'];

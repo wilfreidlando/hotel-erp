@@ -38,6 +38,26 @@ class InvoiceTax extends Model
         'is_inclusive' => 'boolean',
     ];
 
+    /**
+     * Chantier 4 — M30-8/M30-É5 : même garde que {@see InvoiceLine} —
+     * un snapshot de taxe d'une facture émise ne se modifie ni ne se
+     * supprime, seule une nouvelle facture (avoir) corrige.
+     */
+    protected static function booted(): void
+    {
+        $guard = function (self $tax): void {
+            $invoice = $tax->invoice()->withoutTrashed()->first();
+            if ($invoice === null || $invoice->status === Invoice::STATUS_DRAFT) {
+                return;
+            }
+
+            throw new \App\Domain\Billing\Exceptions\InvoiceImmutableException($invoice->id, $invoice->status);
+        };
+
+        static::updating($guard);
+        static::deleting($guard);
+    }
+
     public function uniqueIds(): array
     {
         return ['id'];

@@ -69,6 +69,7 @@ final class CheckInOutController extends Controller
         private readonly ConsolidateFolioIntoInvoiceAction $consolidateInvoice,
         private readonly PostChargeAction $postCharge,
         private readonly EnsureCheckInGuaranteeAction $ensureGuarantee,
+        private readonly \App\Domain\Reservation\Actions\EnsureAllConsumptionImputedAction $ensureAllImputed,
     ) {}
 
     /**
@@ -292,6 +293,12 @@ final class CheckInOutController extends Controller
                 ->with('lines', 'folios')
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            // 0. Chantier 4 — M14-16/M14-É6 : le check-out ne peut être
+            // finalisé tant qu'une consommation n'a pas été imputée
+            // sur le folio. Avant même de tenter la clôture (qui ne
+            // vérifie que l'équilibre, pas l'exhaustivité).
+            $this->ensureAllImputed->execute($reservation->id);
 
             // 1. Close every open folio. Any non-zero balance throws
             // `FolioNotBalancedException` and rolls back the

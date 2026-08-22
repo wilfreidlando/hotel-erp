@@ -8,6 +8,7 @@ use App\Domain\Configuration\Models\Tax;
 use App\Domain\Folio\Actions\PostChargeAction;
 use App\Domain\Folio\Actions\Inputs\PostChargeInput;
 use App\Domain\Folio\Enums\FolioChargeSource;
+use App\Domain\Guest\Models\Guest;
 use App\Domain\Reservation\Models\ReservationLine;
 use App\Domain\Support\BaseAction;
 use Carbon\CarbonImmutable;
@@ -88,11 +89,22 @@ final class PostNightlyRoomChargeAction extends BaseAction
                 posted_by_user_id: $actorUserId,
             ));
 
-            // Taxe de séjour: only the rate-per-night scope applies here.
+            // Chantier 4 — M30-13/M30-É3 : « la taxe de séjour est
+            // calculée automatiquement selon les règles locales — âge,
+            // statut de résidence — et ne peut être omise ». Le calcul
+            // s'exécute systématiquement (jamais sauté) ; l'exonération
+            // le fait aboutir à zéro pour un client qui y a droit,
+            // selon des seuils posés par l'établissement (`Tax.settings`),
+            // jamais codés en dur (AGENTS.md).
             $touristTax = $this->resolveActiveTouristTax($folio->establishment_id);
             $taxCharge = null;
             if ($touristTax !== null) {
-                $taxCents = (int) round($unitPriceCents * (float) $touristTax->rate);
+                $guest = $line->reservation?->guest_id !== null
+                    ? Guest::find($line->reservation->guest_id)
+                    : null;
+                $exempt = $touristTax->isGuestExempt($guest, $night);
+
+                $taxCents = $exempt ? 0 : (int) round($unitPriceCents * (float) $touristTax->rate);
                 if ($taxCents > 0) {
                     $taxCharge = $this->postCharge->execute(new PostChargeInput(
                         folio_id: $folio->id,

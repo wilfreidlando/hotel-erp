@@ -253,7 +253,7 @@ Cinq modules concentrent l'essentiel des dépendances. Une modification chez eux
 | # | Liaison manquante | Conséquence concrète | Gravité |
 |---|---|---|---|
 | **X0** | **Terminal → serveur** : le circuit de remontée des écritures hors-ligne est **rompu**. La fonction de transmission est vide ; quatre domaines sur six écrivent en local **sans point de remontée serveur** | Une consommation imputée pendant une coupure **reste sur la tablette et n'est jamais facturée**. Perte de revenu silencieuse, sans trace côté serveur | **Critique** |
-| **X1** | **M30 → M30** : les lignes de facture ne sont pas construites depuis le folio | La règle « somme des factures ventilées = total du folio » **ne peut pas être garantie** | **Critique** |
+| ~~**X1**~~ | ~~**M30 → M30** : les lignes de facture ne sont pas construites depuis le folio~~ — **fermé (Chantier 4, 22 août 2026)**, voir [M30-É1](modules/M30-facturation.md#écarts-avec-le-code-actuel) | La règle « somme des factures ventilées = total du folio » peut désormais être garantie sur le chemin générique | ~~Critique~~ |
 | **X2** | **M19, M17, M15, M16 → M34** : aucun module consommateur n'alimente le stock | Le module le mieux conçu du système **ne reçoit rien**. Stocks théoriques faux, alertes de seuil jamais déclenchées | **Critique** |
 | **X3** | **M31, M33, M34 → M32** : seule la facturation déverse en comptabilité | Comptabilité **incomplète** — plus dangereux qu'absente, elle donne une fausse assurance | **Critique** |
 | **X4** | **M24 → tous** : la fiche client est globale à la plateforme | Tout établissement voit les clients de tous les autres, concurrents compris | **Critique** |

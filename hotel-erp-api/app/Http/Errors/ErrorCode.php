@@ -92,6 +92,10 @@ enum ErrorCode: string
     case ROOM_ASSIGNMENT_LINE_UNAVAILABLE = 'ROOM_ASSIGNMENT_LINE_UNAVAILABLE';
     case HOUSEKEEPING_SELF_INSPECTION_FORBIDDEN = 'HOUSEKEEPING_SELF_INSPECTION_FORBIDDEN';
 
+    // --- Chantier 4 — Folio → facture : la chaîne du revenu ---
+    case UNIMPUTED_CONSUMPTION = 'UNIMPUTED_CONSUMPTION';
+    case INVOICE_IMMUTABLE = 'INVOICE_IMMUTABLE';
+
     public function httpStatus(): int
     {
         return match ($this) {
@@ -136,6 +140,8 @@ enum ErrorCode: string
             self::RATE_PLAN_MISSING_POLICIES => 422,
             self::ROOM_ASSIGNMENT_LINE_UNAVAILABLE => 422,
             self::HOUSEKEEPING_SELF_INSPECTION_FORBIDDEN => 422,
+            self::UNIMPUTED_CONSUMPTION => 409,
+            self::INVOICE_IMMUTABLE => 409,
         };
     }
 }

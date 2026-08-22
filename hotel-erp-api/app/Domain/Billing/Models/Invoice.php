@@ -93,6 +93,48 @@ class Invoice extends Model
         'due_at' => 'datetime',
     ];
 
+    /**
+     * Champs de contenu financier — jamais modifiables une fois la
+     * facture sortie de `draft` (M30-8/M30-É5). `status`, `paid_amount`,
+     * `balance`, `paid_at`, `notes` restent volontairement mutables :
+     * le suivi des règlements évolue légitimement après émission,
+     * seul le **contenu** de la facture (montants, devise, numéro,
+     * rattachements) est figé.
+     *
+     * @var list<string>
+     */
+    private const array IMMUTABLE_AFTER_ISSUANCE = [
+        'number', 'establishment_id', 'customer_id', 'customer_kind',
+        'customer_name', 'customer_address', 'customer_tax_id',
+        'folio_id', 'reservation_id', 'scope', 'currency',
+        'subtotal', 'tax_total', 'total', 'rounding_adjustment',
+    ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $invoice): void {
+            if (! $invoice->exists) {
+                return;
+            }
+
+            $originalStatus = $invoice->getOriginal('status');
+            if ($originalStatus === self::STATUS_DRAFT || $originalStatus === null) {
+                return;
+            }
+
+            $dirtyImmutableFields = array_intersect(
+                array_keys($invoice->getDirty()),
+                self::IMMUTABLE_AFTER_ISSUANCE,
+            );
+            if ($dirtyImmutableFields !== []) {
+                throw new \App\Domain\Billing\Exceptions\InvoiceImmutableException(
+                    $invoice->id,
+                    (string) $originalStatus,
+                );
+            }
+        });
+    }
+
     public function uniqueIds(): array
     {
         return ['id'];
