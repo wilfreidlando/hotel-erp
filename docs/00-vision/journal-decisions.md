@@ -1303,6 +1303,21 @@ Le middleware et le service suivants sont la source de vérité :
 
 ---
 
+### D-074 — Référentiel comptable cible : système comptable OHADA, zone CEMAC — jamais le FEC français
+
+**Statut** : Acté — précision directe du porteur produit, 23 août 2026, en réponse à la tension signalée dans le plan d'exécution (Chantier 10, note ⓑ) sur le format d'export produit par `AccountingController::exportFec()`.
+
+**Contexte** — Le Chantier 10 a rendu l'export comptable de nouveau exécutable, mais son contenu reproduit tel quel le format FEC français (BOI-CF-I-30, SIREN factice codé en dur) — jamais arbitré comme la bonne cible, seulement hérité du code existant. La fiche [M32](../01-metier/modules/M32-comptabilite.md) posait la question (Q1 — quel référentiel comptable ?) sans réponse.
+
+**Décision** — Le référentiel cible est le **système comptable OHADA** (Organisation pour l'Harmonisation en Afrique du Droit des Affaires), **zone CEMAC**. Jamais le FEC français. Le module comptable reste volontairement **minimal** : un export exploitable **plus tard** par un comptable réel, pas une tenue de livres complète dans le produit — cohérent avec [D-036](#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres) (« la comptabilité alimente un logiciel externe, elle ne tient pas les livres »).
+
+**Conséquences** —
+- Le format d'export réel (structure exacte du fichier, plan de comptes de référence) reste à établir avec un expert-comptable OHADA avant mise en production — cette décision fixe le **référentiel**, pas le format fichier lui-même (Q2 de la fiche M32 reste ouverte).
+- Toute construction future de fonctionnalité comptable (clôture de période, provisions, immutabilité structurelle) se limite au strict nécessaire pour un export propre — pas un objectif de module comptable complet.
+- Aucune convention française (SIREN, FEC BOI-CF-I-30, plan comptable général français) ne doit être reprise par défaut ailleurs dans le module.
+
+---
+
 ## Documents liés
 
 - [Vision produit](vision-produit.md)

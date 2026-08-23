@@ -13,6 +13,8 @@ import {
   Mail,
   Send,
   Clock,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import {
   PageHeader,
@@ -51,6 +53,10 @@ import {
   useRoleList,
   useAssignRole,
   useRevokeRole,
+  useRolePermissionsFor,
+  usePermissionOverrides,
+  useGrantPermissionOverride,
+  useRevokePermissionOverride,
 } from "../role-hooks";
 import {
   useInvitationList,
@@ -568,6 +574,7 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
   const bindings = user.roles ?? [];
 
   const [selectedRoleId, setSelectedRoleId] = React.useState<string>("");
+  const [permissionsFor, setPermissionsFor] = React.useState<UserRoleBinding | null>(null);
 
   const assignedRoleIds = new Set(bindings.map((b) => b.role_id));
 
@@ -593,6 +600,30 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
       },
     );
   };
+
+  if (permissionsFor) {
+    return (
+      <Modal
+        size="lg"
+        open
+        onClose={onClose}
+        title={`Permissions — ${permissionsFor.role_name ?? "rôle"}`}
+        description={`Retirer une permission ne concerne que ${user.name} — le rôle reste inchangé pour les autres personnes qui le portent.`}
+      >
+        <div className="flex flex-col gap-4 px-6 pb-8 pt-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-fit"
+            onClick={() => setPermissionsFor(null)}
+          >
+            ← Retour aux rôles
+          </Button>
+          <RolePermissionOverridesPanel user={user} binding={permissionsFor} />
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal size="lg" open onClose={onClose} title={`Rôles — ${user.name}`}>
@@ -629,17 +660,27 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
                       )}
                     </p>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    leftIcon={<Trash2 className="h-3 w-3" />}
-                    onClick={() =>
-                      revoke.mutate({ userId: user.id as UUID, userRoleId: b.id })
-                    }
-                    isLoading={revoke.isPending}
-                  >
-                    Retirer
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      leftIcon={<Lock className="h-3 w-3" />}
+                      onClick={() => setPermissionsFor(b)}
+                    >
+                      Permissions
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      leftIcon={<Trash2 className="h-3 w-3" />}
+                      onClick={() =>
+                        revoke.mutate({ userId: user.id as UUID, userRoleId: b.id })
+                      }
+                      isLoading={revoke.isPending}
+                    >
+                      Retirer
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -691,6 +732,124 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
         </section>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * D-021 §3 — retrait de permission par utilisateur (ADR-0032).
+ *
+ * Chantier 10 (23 août 2026) — M32-13 exige qu'un intervenant
+ * comptable externe dispose d'un accès en consultation et en export,
+ * sans droit d'écriture. Le rôle Comptable porte des droits
+ * d'écriture par défaut (règlement, émission de facture, clôture de
+ * folio, relance de créance, passage d'écriture) : ce sont ces
+ * permissions précises qu'on retire ICI, pour CETTE personne
+ * seulement — le rôle catalogue reste inchangé pour tout le monde
+ * d'autre (D-021 §3 : on affine par retrait, jamais par ajout, et
+ * jamais en éditant le rôle lui-même).
+ *
+ * Rendu à l'intérieur du Modal de `ManageRolesSheet` (pas son propre
+ * Modal) : deux `<Modal>` ouverts simultanément se chevauchent, le
+ * composant `Sheet`/`Modal` n'empile pas leurs `z-50` — constaté par
+ * exécution réelle (clic bloqué, « subtree intercepts pointer
+ * events »).
+ */
+function RolePermissionOverridesPanel({
+  user,
+  binding,
+}: {
+  user: User;
+  binding: UserRoleBinding;
+}) {
+  const { data: rolePermissions, isLoading, error } = useRolePermissionsFor(
+    binding.role_id as UUID,
+  );
+  const { data: overrides } = usePermissionOverrides(user.id as UUID);
+  const grant = useGrantPermissionOverride();
+  const revoke = useRevokePermissionOverride();
+  const [pendingRemoval, setPendingRemoval] = React.useState<
+    { slug: string; name: string } | null
+  >(null);
+
+  const overridesForThisBinding = (overrides ?? []).filter(
+    (o) => o.user_role_id === binding.id && !o.revoked_at,
+  );
+  const removedSlugs = new Set(
+    overridesForThisBinding.map((o) => o.permission?.slug).filter(Boolean),
+  );
+
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        {isLoading && <PageSpinner label="Chargement des permissions…" />}
+        {error && (
+          <PageError kind="load" description={friendlyApiMessage(error, "le chargement des permissions")} />
+        )}
+        {!isLoading && !error && (rolePermissions ?? []).length === 0 && (
+          <p className="text-sm italic text-ink-400">Ce rôle ne porte aucune permission.</p>
+        )}
+        {(rolePermissions ?? []).map((p) => {
+          const isRemoved = removedSlugs.has(p.slug);
+          const override = overridesForThisBinding.find((o) => o.permission?.slug === p.slug);
+          return (
+            <div
+              key={p.id}
+              className="flex items-center justify-between gap-4 rounded-md border border-ink-100 px-4 py-2.5 text-sm"
+            >
+              <div className="min-w-0">
+                <p className={isRemoved ? "text-ink-400 line-through" : "text-ink-900"}>
+                  {p.name}
+                </p>
+                <p className="text-xs text-ink-400">{p.group}</p>
+              </div>
+              {isRemoved ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<Unlock className="h-3 w-3" />}
+                  isLoading={revoke.isPending}
+                  onClick={() =>
+                    override &&
+                    revoke.mutate({ userId: user.id as UUID, overrideId: override.id as UUID })
+                  }
+                >
+                  Restaurer
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<Lock className="h-3 w-3" />}
+                  onClick={() => setPendingRemoval({ slug: p.slug, name: p.name })}
+                >
+                  Retirer
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <ConfirmDialog
+        open={!!pendingRemoval}
+        title={`Retirer « ${pendingRemoval?.name} » ?`}
+        description={`${user.name} n'aura plus cette permission, même si son rôle « ${binding.role_name ?? ""} » la porte normalement. Réversible à tout moment.`}
+        confirmLabel="Retirer la permission"
+        variant="destructive"
+        loading={grant.isPending}
+        onConfirm={() => {
+          if (pendingRemoval) {
+            grant.mutate({
+              userId: user.id as UUID,
+              userRoleId: binding.id as UUID,
+              permissionSlug: pendingRemoval.slug,
+            });
+          }
+          setPendingRemoval(null);
+        }}
+        onClose={() => setPendingRemoval(null)}
+      />
+    </>
   );
 }
 

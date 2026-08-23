@@ -54,7 +54,7 @@ export class UsersClient {
 
   public async listUsers(args?: ListUsersArgs): Promise<PaginatedResult<User>> {
     return this.http.fetchJson<PaginatedResult<User>>(
-      "/users",
+      "/establishment/users",
       {},
       { params: (args ?? {}) as Record<string, unknown> },
     );
@@ -65,11 +65,11 @@ export class UsersClient {
   }
 
   public async getUser(id: UUID): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>(`/users/${id}`);
+    return this.http.fetchJson<ApiResponse<User>>(`/establishment/users/${id}`);
   }
 
   public async createUser(args: CreateUserArgs): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>("/users", {
+    return this.http.fetchJson<ApiResponse<User>>("/establishment/users", {
       method: "POST",
       body: JSON.stringify(args),
     });
@@ -79,14 +79,14 @@ export class UsersClient {
     id: UUID,
     args: UpdateUserArgs,
   ): Promise<ApiResponse<User>> {
-    return this.http.fetchJson<ApiResponse<User>>(`/users/${id}`, {
+    return this.http.fetchJson<ApiResponse<User>>(`/establishment/users/${id}`, {
       method: "PATCH",
       body: JSON.stringify(args),
     });
   }
 
   public async deleteUser(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/users/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/users/${id}`, { method: "DELETE" });
   }
 
   public async changePassword(
@@ -94,15 +94,15 @@ export class UsersClient {
     args: ChangePasswordArgs,
   ): Promise<ApiResponse<{ changed: boolean }>> {
     return this.http.fetchJson<ApiResponse<{ changed: boolean }>>(
-      `/users/${id}/password`,
+      `/establishment/users/${id}/password`,
       { method: "POST", body: JSON.stringify(args) },
     );
   }
 
-  // ─── /users/{id}/roles ──────────────────────────────────────────────────
+  // ─── /establishment/users/{id}/roles ─────────────────────────────────────
 
   public async listRoles(): Promise<PaginatedResult<Role>> {
-    return this.http.fetchJson<PaginatedResult<Role>>("/roles");
+    return this.http.fetchJson<PaginatedResult<Role>>("/establishment/roles");
   }
 
   public async assignRole(
@@ -110,7 +110,7 @@ export class UsersClient {
     input: AssignRoleInput,
   ): Promise<ApiResponse<{ user_role_id: string }>> {
     return this.http.fetchJson<ApiResponse<{ user_role_id: string }>>(
-      `/users/${userId}/roles`,
+      `/establishment/users/${userId}/roles`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
@@ -121,18 +121,18 @@ export class UsersClient {
     input: RevokeRoleInput = {},
   ): Promise<void> {
     await this.http.fetchJson<null>(
-      `/users/${userId}/roles/${userRoleId}`,
+      `/establishment/users/${userId}/roles/${userRoleId}`,
       { method: "DELETE", body: JSON.stringify(input) },
     );
   }
 
-  // ─── /invitations ───────────────────────────────────────────────────────
+  // ─── /establishment/invitations ──────────────────────────────────────────
 
   public async listInvitations(
     args?: { status?: string; establishment_id?: UUID },
   ): Promise<PaginatedResult<Invitation>> {
     return this.http.fetchJson<PaginatedResult<Invitation>>(
-      "/invitations",
+      "/establishment/invitations",
       {},
       { params: (args ?? {}) as Record<string, unknown> },
     );
@@ -141,7 +141,7 @@ export class UsersClient {
   public async inviteUser(
     input: CreateInvitationInput,
   ): Promise<ApiResponse<Invitation>> {
-    return this.http.fetchJson<ApiResponse<Invitation>>("/invitations", {
+    return this.http.fetchJson<ApiResponse<Invitation>>("/establishment/invitations", {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -151,25 +151,25 @@ export class UsersClient {
     id: UUID,
     input: RevokeInvitationInput = {},
   ): Promise<void> {
-    await this.http.fetchJson<null>(`/invitations/${id}`, {
+    await this.http.fetchJson<null>(`/establishment/invitations/${id}`, {
       method: "DELETE",
       body: JSON.stringify(input),
     });
   }
 
-  // ─── /sessions ──────────────────────────────────────────────────────────
+  // ─── /establishment/sessions ──────────────────────────────────────────────
 
   public async listSessions(): Promise<PaginatedResult<Session>> {
-    return this.http.fetchJson<PaginatedResult<Session>>("/sessions");
+    return this.http.fetchJson<PaginatedResult<Session>>("/establishment/sessions");
   }
 
   public async revokeSession(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/sessions/${id}`, { method: "DELETE" });
+    await this.http.fetchJson<null>(`/establishment/sessions/${id}`, { method: "DELETE" });
   }
 
   public async revokeOtherSessions(): Promise<ApiResponse<{ revoked: number }>> {
     return this.http.fetchJson<ApiResponse<{ revoked: number }>>(
-      "/sessions/revoke-others",
+      "/establishment/sessions/revoke-others",
       { method: "POST" },
     );
   }

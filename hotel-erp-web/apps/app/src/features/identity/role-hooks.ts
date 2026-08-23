@@ -16,6 +16,7 @@ import type {
   EstablishmentRole,
   EstablishmentRolePermission,
   PaginatedResult,
+  PermissionOverride,
   Role,
   UUID,
 } from "@hotel-erp/domain-types";
@@ -183,6 +184,81 @@ export function useAssignRole() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.auth.users() });
       toast.success("Rôle attribué.");
+    },
+    onError: (err) => toast.error(friendlyApiMessage(err)),
+  });
+}
+
+/** GET /establishment/roles/{id}/permissions — permissions par défaut d'un rôle. */
+export function useRolePermissionsFor(roleId: UUID | undefined) {
+  const { session } = useSessionContext();
+  return useQuery<EstablishmentRolePermission[]>({
+    queryKey: ["rbac", "establishment", "role-permissions", roleId],
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      const res = await client.establishments.getRolePermissions(roleId as UUID);
+      return res.data?.permissions ?? [];
+    },
+    enabled: !!session && !!roleId,
+  });
+}
+
+/**
+ * D-021 §3 — overrides par utilisateur (ADR-0032). Chantier 10 (23
+ * août 2026) : premier écran à consommer ce mécanisme jusqu'ici
+ * entièrement backend, sans appelant nulle part dans le dépôt.
+ */
+export function usePermissionOverrides(userId: UUID | undefined) {
+  const { session } = useSessionContext();
+  return useQuery<PermissionOverride[]>({
+    queryKey: ["rbac", "establishment", "permission-overrides", userId],
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      const res = await client.establishments.listPermissionOverrides(userId as UUID);
+      return res.data;
+    },
+    enabled: !!session && !!userId,
+  });
+}
+
+export function useGrantPermissionOverride() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<
+    unknown,
+    ApiError,
+    { userId: UUID; userRoleId: UUID; permissionSlug: string; reason?: string }
+  >({
+    mutationFn: async ({ userId, userRoleId, permissionSlug, reason }) => {
+      const client = createApiClient({ session });
+      const res = await client.establishments.grantPermissionOverride(userId, {
+        user_role_id: userRoleId,
+        permission_slug: permissionSlug,
+        reason: reason ?? null,
+      });
+      return res.data;
+    },
+    onSuccess: (_data, { userId }) => {
+      qc.invalidateQueries({ queryKey: ["rbac", "establishment", "permission-overrides", userId] });
+      toast.success("Permission retirée pour cet utilisateur.");
+    },
+    onError: (err) => toast.error(friendlyApiMessage(err)),
+  });
+}
+
+export function useRevokePermissionOverride() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<void, ApiError, { userId: UUID; overrideId: UUID }>({
+    mutationFn: async ({ userId, overrideId }) => {
+      const client = createApiClient({ session });
+      await client.establishments.revokePermissionOverride(userId, overrideId);
+    },
+    onSuccess: (_data, { userId }) => {
+      qc.invalidateQueries({ queryKey: ["rbac", "establishment", "permission-overrides", userId] });
+      toast.success("Permission restaurée.");
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),
   });

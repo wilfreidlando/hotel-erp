@@ -15,9 +15,12 @@ import type {
   CreateTerminalInput,
   Department,
   Establishment,
+  EstablishmentRole,
+  EstablishmentRolePermission,
   EstablishmentStatus,
   Group,
   PaginatedResult,
+  PermissionOverride,
   RegisterTerminalInput,
   Terminal,
   UpdateEstablishmentInput,
@@ -431,6 +434,37 @@ export class EstablishmentsClient {
     permissions: EstablishmentRolePermission[];
   }>> {
     return this.http.fetchJson(`/establishment/roles/${id}/permissions`);
+  }
+
+  // ---- Overrides par utilisateur (D-021 §3, ADR-0032) -----------------
+  //
+  // Retrait d'une permission du set effectif d'un `user_role` précis.
+  // Ne sert jamais à AJOUTER une permission au-delà du rôle (A6).
+  // Chantier 10 (23 août 2026) — premier écran à consommer ce
+  // mécanisme, jusqu'ici entièrement backend et sans appelant.
+
+  /** GET /establishment/users/{userId}/permission-overrides */
+  public async listPermissionOverrides(userId: UUID): Promise<ApiResponse<PermissionOverride[]>> {
+    return this.http.fetchJson(`/establishment/users/${userId}/permission-overrides`);
+  }
+
+  /** POST /establishment/users/{userId}/permission-overrides — retire une permission. */
+  public async grantPermissionOverride(
+    userId: UUID,
+    input: { user_role_id: UUID; permission_slug: string; reason?: string | null },
+  ): Promise<ApiResponse<PermissionOverride>> {
+    return this.http.fetchJson(
+      `/establishment/users/${userId}/permission-overrides`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  /** DELETE /establishment/users/{userId}/permission-overrides/{overrideId} — restaure la permission. */
+  public async revokePermissionOverride(userId: UUID, overrideId: UUID): Promise<void> {
+    await this.http.fetchJson<null>(
+      `/establishment/users/${userId}/permission-overrides/${overrideId}`,
+      { method: "DELETE" },
+    );
   }
 }
 

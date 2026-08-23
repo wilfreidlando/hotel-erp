@@ -192,6 +192,25 @@ export interface Role {
   updated_at: ISODateString;
 }
 
+/**
+ * D-021 §3 — retrait d'une permission du set effectif d'un
+ * `user_role` précis (ADR-0032). Un override ne fait jamais que
+ * RETIRER une permission déjà accordée par le rôle — jamais en
+ * ajouter une au-delà.
+ */
+export interface PermissionOverride {
+  id: UUID;
+  user_id: UUID;
+  user_role_id: UUID;
+  permission_id: UUID;
+  permission?: { id: UUID; slug: string; name: string } | null;
+  reason: string | null;
+  granted_by: UUID | null;
+  granted_at: ISODateString | null;
+  revoked_at: ISODateString | null;
+  revoked_by: UUID | null;
+}
+
 /** Wire format for `POST /api/v1/users/{userId}/roles` (AssignRoleRequest). */
 export interface AssignRoleInput {
   user_id: UUID;
