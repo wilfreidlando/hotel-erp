@@ -119,7 +119,18 @@ final class CreateInvoiceAction extends BaseAction
                     'amount' => $amount,
                     'tax_rate' => $lineData['tax_rate'] ?? 0,
                     'tax_amount' => $taxAmount,
-                    'tax_id' => $lineData['tax_id'] ?? null,
+                    // Chantier 10 (23 août 2026) — `invoice_lines` n'a
+                    // jamais eu de colonne `tax_id` (seul `invoice_taxes`,
+                    // la table d'agrégation ci-dessous, en a une) :
+                    // `tax_id` était passé ici sans jamais avoir été
+                    // fillable ni même une colonne réelle —
+                    // "Add fillable property [tax_id]" à chaque facture
+                    // dont une ligne portait une taxe, en pratique
+                    // toute facture réelle. Jamais exercé jusqu'à ce
+                    // check-out. Retiré : le détail de taxe de la
+                    // ligne vit dans `tax_rate`/`tax_amount` ci-dessus,
+                    // le rattachement au `Tax` d'origine dans
+                    // `InvoiceTax.tax_id` (agrégé plus bas).
                     'tax_breakdown' => null,
                     'service_date' => $lineData['service_date'] ?? null,
                     'sort_order' => $sortOrder,

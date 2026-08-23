@@ -15,8 +15,8 @@ use App\Domain\Services\Models\MinibarConsumption;
  * d'imputation » plutôt que déjà transférée :
  *
  *   - {@see PosSale} en statut `open` (ni payée, ni transférée au folio)
- *   - {@see MinibarConsumption} en statut `pending` (déclarée, pas
- *     encore postée)
+ *   - {@see MinibarConsumption} pas encore postée (`posted_to_folio_at`
+ *     encore `null`)
  *
  * Règle testable sans HTTP ni interface — le point d'entrée
  * (`CheckInOutController::checkOut`) délègue, il ne décide pas.
@@ -27,6 +27,19 @@ use App\Domain\Services\Models\MinibarConsumption;
  * par la garantie) n'est pas encore arbitrée — cette Action applique
  * la règle tranchée M14-16 littéralement (blocage), pas la
  * recommandation.
+ *
+ * Trouvé le 23 août 2026, en vérifiant le Chantier 10 (premier
+ * check-out réel exercé de bout en bout depuis l'écriture de cette
+ * Action) : le volet minibar interrogeait une colonne `status` que
+ * `minibar_consumptions` n'a jamais eue — `MinibarConsumption::$fillable`
+ * la déclare (avec `STATUS_PENDING`/`STATUS_POSTED`/`STATUS_DISPUTED`)
+ * mais la migration ne pose que `posted_to_folio_at`, un timestamp
+ * nullable. `500 column "status" does not exist` à chaque check-out
+ * dès qu'une consommation minibar existait pour la réservation — en
+ * pratique, à chaque check-out, cette Action étant appelée
+ * systématiquement. Corrigé pour lire la vraie colonne. Le statut
+ * `DISPUTED` déclaré côté modèle n'a aucune colonne pour l'exprimer —
+ * signalé, non traité ici (redesign du modèle minibar, hors périmètre).
  */
 final class EnsureAllConsumptionImputedAction
 {
@@ -38,7 +51,7 @@ final class EnsureAllConsumptionImputedAction
             $sources[] = 'point de vente';
         }
 
-        if (MinibarConsumption::query()->where('reservation_id', $reservationId)->where('status', MinibarConsumption::STATUS_PENDING)->exists()) {
+        if (MinibarConsumption::query()->where('reservation_id', $reservationId)->whereNull('posted_to_folio_at')->exists()) {
             $sources[] = 'minibar';
         }
 

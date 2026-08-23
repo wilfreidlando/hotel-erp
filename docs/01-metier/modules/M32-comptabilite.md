@@ -123,16 +123,38 @@
 
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
-| **M32-É1** | **Le déversement n'est établi que pour la facturation. Caisse, achats et stocks ne déversent pas.** C'est l'écart le plus grave du module : une comptabilité incomplète donne une fausse assurance | **Critique** | Tranché — M32-1, M32-2 |
-| **M32-É2** | Aucun **export** vers un logiciel externe — le livrable central de [D-036](../../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres) | **Élevée** | Tranché — M32-9 |
-| **M32-É3** | Aucune **période comptable** ni clôture. Rien n'empêche d'écrire sur un exercice passé | **Élevée** | Tranché — M32-8 |
-| **M32-É4** | Aucune **consultation** des écritures permettant de vérifier le déversement | **Moyenne** | Tranché — M32-12 |
-| **M32-É5** | Aucun rôle d'**intervenant comptable externe** en consultation seule | **Moyenne** | Tranché — M32-13 |
-| **M32-É7** | Aucune **provision** : ni dette de fidélité, ni créances douteuses | **Moyenne** | Tranché — M32-15, M32-16 |
-| **M32-É8** | L'**immutabilité** d'une écriture validée n'est pas garantie structurellement | **Élevée** | Tranché — M32-6, M32-7 |
-| **M32-É9** | Aucun compte dédié à la **ligne d'arrondi** | **Moyenne** | Tranché — M32-5 |
+| **M32-É1** | **Le déversement n'est établi que pour la facturation. Caisse, achats et stocks ne déversent pas.** C'est l'écart le plus grave du module : une comptabilité incomplète donne une fausse assurance | **Critique** | **Partiellement fermé (Chantier 10, 23 août 2026)** — voir note ⓐ |
+| **M32-É2** | Aucun **export** vers un logiciel externe — le livrable central de [D-036](../../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres) | **Élevée** | Code présent et de nouveau atteignable (Chantier 10) — le **format** reste ouvert, voir note ⓑ et Q2 |
+| **M32-É3** | Aucune **période comptable** ni clôture. Rien n'empêche d'écrire sur un exercice passé | **Élevée** | Tranché — M32-8, toujours ouvert |
+| **M32-É4** | Aucune **consultation** des écritures permettant de vérifier le déversement | **Moyenne** | **Fermé (Chantier 10)** — voir note ⓒ |
+| **M32-É5** | Aucun rôle d'**intervenant comptable externe** en consultation seule | **Moyenne** | **Partiellement fermé (Chantier 10)** — routes protégées, rôle encore mal taillé, voir note ⓓ |
+| **M32-É7** | Aucune **provision** : ni dette de fidélité, ni créances douteuses | **Moyenne** | Tranché — M32-15, M32-16, toujours ouvert |
+| **M32-É8** | L'**immutabilité** d'une écriture validée n'est pas garantie structurellement | **Élevée** | Tranché — M32-6, M32-7, toujours ouvert |
+| **M32-É9** | Aucun compte dédié à la **ligne d'arrondi** | **Moyenne** | Tranché — M32-5, toujours ouvert |
 
 **Ce qui est conforme** : un **plan de comptes** avec typage · un **journal** avec ses natures · le **lettrage**, qui est une brique difficile et bien vue · une action de passage d'écriture · une action de génération d'écritures depuis une facture.
+
+### Chantier 10 (23 août 2026) — notes de clôture partielle
+
+**ⓐ M32-É1 — facturation et règlement fournisseur déversent réellement, caisse et stocks restent ouverts.**
+
+Avant ce chantier, **rien ne pouvait jamais avoir été déversé, pour aucun module** : le modèle `AccountingEntry` — référencé par l'action de génération, l'action de passage générique, le lettrage et le contrôleur — n'existait tout simplement pas comme classe PHP. Créé, en miroir exact de la migration déjà en place.
+
+Une fois le modèle créé, la génération depuis la facturation (`GenerateInvoiceAccountingAction`) plantait encore : elle référençait un journal `'SALES'` et des comptes `'411'`/`'706'`/`'4457'` qui ne correspondent pas aux codes réellement semés par `AccountingJournalSeeder`/`ChartOfAccountsSeeder` (`'VE'`, `'411000'`/`'706000'`/`'445700'`). Corrigé.
+
+Le listener qui déclenche cette génération à l'émission d'une facture (`PostInvoiceAccountingEntry`) déclarait `implements ShouldQueue` sur la queue `accounting` — **qu'aucun worker de ce dépôt (dev comme prod) n'écoute** (`--queue=default,notifications,exports`). Chaque facture émise produisait un job silencieusement jamais traité : **aucune écriture comptable n'a donc jamais été posée depuis l'écriture de cette classe**, y compris avant ce chantier. Passé en écoute synchrone (inline), sur le même précédent que [ADR-0029 §7](../../decisions/0029-stock-coupling-pos-minibar-maintenance.md) pour les listeners de décrément de stock (« aucune perte d'événement acceptable »).
+
+Côté achats, le **règlement d'une facture fournisseur génère désormais une écriture** (M33-13) : nouvel événement `SupplierInvoicePaid` (`PaySupplierInvoiceAction` n'émettait jusqu'ici aucun événement), nouvelle action `GenerateSupplierPaymentAccountingAction` (débit 401000 Fournisseurs / crédit 512000 Banque — règlement B2B réputé bancaire par défaut faute de champ moyen de paiement sur `SupplierInvoice`, pas un taux inventé), nouveau listener inline (même correctif que ci-dessus, appliqué avant même sa première exécution).
+
+Vérifié de bout en bout par exécution réelle (facture de séjour, check-out réel, écritures 411000/706000/445700 équilibrées et idempotentes ; règlement fournisseur, écritures 401000/512000 équilibrées).
+
+**Restent fermés** : Caisse (M31) — la forme de l'écriture diffère selon qu'il s'agit d'une vente directe point de vente ou d'une charge déjà réglée sur folio, arbitrage non tranché, signalé sans être codé. Stocks (M34) — aucune correspondance compte comptable ↔ type de mouvement n'existe, à concevoir.
+
+**ⓑ M32-É2 — l'export FEC est de nouveau exécutable, mais son format reste celui, français, de l'origine.** `AccountingController::exportFec()` produit un fichier au format FEC (BOI-CF-I-30, droit fiscal français), avec un SIREN factice codé en dur. Ce format préempte la question réellement ouverte en Q2 (« quel format d'export pour le Cameroun ? ») sans jamais avoir été arbitré comme tel — signalé comme **tension non résolue**, pas silencieusement conservé ni remplacé. La route est de nouveau exécutable (elle plantait sur toute valeur d'établissement, cf. ⓒ) mais son contenu ne doit pas être pris comme une réponse à Q2.
+
+**ⓒ M32-É4 — la consultation (plan comptable, grand livre, balance, journal) est fermée : fonctionnelle et cloisonnée.** `AccountingController` (6 méthodes sur 7) résolvait l'établissement courant depuis un en-tête `X-Establishment-Id` fourni par l'appelant — une valeur absente ou vide faisait planter la requête (cast UUID PostgreSQL), et une valeur fournie n'était protégée d'une fuite inter-établissement que par le scope tenant global du modèle (`BelongsToTenant`), jamais explicitement par le contrôleur. `showJournal` ne filtrait même pas par établissement du tout. Les six méthodes lisent désormais l'établissement résolu par `ScopeToCurrentEstablishment` (`current_establishment_id`), à la place de l'en-tête ; `showJournal` filtre désormais explicitement, en défense en profondeur avec le scope global. Vérifié par exécution réelle (plan comptable, grand livre, balance retournent des données réelles et cohérentes avec les écritures posées).
+
+**ⓓ M32-É5 — les sept routes de comptabilité sont désormais gardées par permission ; aucune n'était protégée avant ce chantier** (tout utilisateur établissement authentifié pouvait poser une écriture manuelle ou exporter le FEC). Vérifié par exécution réelle : rôle sans la permission → refus explicite ; rôle `accountant` → accès accordé. Reste ouvert : `EstablishmentRole::ACCOUNTANT`, tel que semé aujourd'hui, porte des droits d'écriture (facturation, city ledger, rapprochements) — ce n'est pas le rôle « intervenant comptable externe, lecture et export seuls, aucun droit d'écriture » que M32-13 appelle explicitement. Aucun rôle n'a été inventé pour combler cet écart — c'est un arbitrage produit, pas un correctif mécanique.
 
 ---
 

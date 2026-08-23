@@ -13,6 +13,6 @@ final class ThreeWayMatched extends DomainEvent
         public readonly SupplierInvoice $invoice,
         public readonly string $actorUserId,
     ) {
-        parent::__construct();
+        parent::__construct($invoice->establishment_id);
     }
 }

@@ -127,14 +127,19 @@ C'est un module de **contrôle interne** avant d'être un module d'approvisionne
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
 | **M33-É1** | Le **circuit d'approbation** n'est pas relié aux workflows paramétrables de M6 : les approbations existent, mais pas leur configuration par seuil | **Élevée** | Tranché — M33-1, M33-2 |
-| **M33-É2** | Le **déversement comptable** des factures fournisseurs et des règlements n'est pas établi | **Élevée** | Tranché — M33-13, [M32-É6](M32-comptabilite.md#écarts-avec-le-code-actuel) |
+| **M33-É2** | Le **déversement comptable** des règlements fournisseurs n'était pas établi | **Élevée** | **Fermé pour le règlement (Chantier 10, 23 août 2026)** — voir note ⓔ |
 | **M33-É3** | Aucune **tolérance d'écart** paramétrable sur le rapprochement | **Moyenne** | Tranché — M33-9 |
 | **M33-É4** | La **réception partielle** avec reliquat n'est pas établie | **Moyenne** | Tranché — M33-6 |
 | **M33-É5** | Aucun contrat-cadre fournisseur de niveau groupe | **Faible** | Tranché — M33 ← M12 |
 | **M33-É6** | Les montants sont en deux décimales figées, sans arrondi de devise | **Moyenne** | Tranché — M33-14 |
 | **M33-É7** | Aucune trace explicite lorsque commande, réception et règlement sont le fait de la même personne | **Moyenne** | Tranché — §Rôles |
+| **M33-É8** | **Les huit événements du domaine Achats étaient fatals à l'émission** (`parent::__construct()` appelé sans l'établissement requis par `DomainEvent`) — `PHP Fatal error: Too few arguments` à chaque demande soumise, chaque approbation, chaque envoi de commande, chaque réception, chaque facture créée, chaque litige, chaque rapprochement trois voies. **Le cycle complet documenté ci-dessous n'avait donc jamais pu s'exécuter jusqu'au bout en pratique** — trouvé et fermé en vérifiant réellement le Chantier 10 | **Critique** | **Fermé (Chantier 10)** |
 
-**Ce qui est conforme, et remarquable** : **contrôle des trois voies implémenté**, avec exception dédiée en cas d'échec · cycle complet demande → approbation → bon de commande → envoi → réception → facture → approbation → règlement · **immutabilité du bon de commande envoyé**, avec exception dédiée · détection de fournisseur en doublon · états typés sur chaque objet · événements émis à chaque étape · politiques d'autorisation sur les bons de commande et les factures fournisseurs.
+**Ce qui est conforme, et remarquable** : **contrôle des trois voies implémenté**, avec exception dédiée en cas d'échec · cycle complet demande → approbation → bon de commande → envoi → réception → facture → approbation → règlement · **immutabilité du bon de commande envoyé**, avec exception dédiée · détection de fournisseur en doublon · états typés sur chaque objet · événements émis à chaque étape (voir cependant M33-É8 : l'émission plantait avant ce chantier) · politiques d'autorisation sur les bons de commande et les factures fournisseurs.
+
+### Chantier 10 (23 août 2026) — note de clôture partielle
+
+**ⓔ M33-É2 — le règlement d'une facture fournisseur déclenche désormais une écriture comptable réelle (M33-13).** `PaySupplierInvoiceAction` n'émettait jusqu'ici aucun événement du tout. Ajout de l'événement `SupplierInvoicePaid`, d'une action de génération d'écriture dédiée (`GenerateSupplierPaymentAccountingAction`, débit 401000/crédit 512000) et de son listener — détail complet côté comptabilité dans [M32-comptabilite.md, note ⓐ](M32-comptabilite.md#chantier-10-23-août-2026--notes-de-clôture-partielle). Vérifié par exécution réelle (règlement d'une facture de test, écritures équilibrées et idempotentes). Ce qui reste ouvert : le déversement de la **réception** et du **rapprochement trois voies** eux-mêmes (hors règlement) n'a pas été examiné dans ce chantier — la règle M33-13 ne parle que du règlement, pas des étapes amont.
 
 ---
 

@@ -13,6 +13,6 @@ final class GoodsReceiptValidated extends DomainEvent
         public readonly GoodsReceipt $receipt,
         public readonly string $actorUserId,
     ) {
-        parent::__construct();
+        parent::__construct($receipt->establishment_id);
     }
 }

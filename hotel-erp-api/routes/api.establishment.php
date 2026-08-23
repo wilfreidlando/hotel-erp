@@ -551,16 +551,29 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 // =====================================================================
 // Comptabilité (M32)
 // =====================================================================
+// Chantier 10 (23 août 2026), M32-É5 — aucune de ces sept routes ne
+// portait de garde de permission : n'importe quel utilisateur
+// authentifié de l'établissement pouvait poster une écriture manuelle
+// ou exporter le FEC, pas seulement un comptable. Gardé sur le
+// catalogue déjà réservé (`establishment.accounting.{read,post,export_fec}`,
+// jamais consommé jusqu'ici).
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/accounting')
     ->group(function (): void {
-        Route::get('chart-of-accounts', [AccountingController::class, 'chartOfAccounts']);
-        Route::get('general-ledger', [AccountingController::class, 'generalLedger']);
-        Route::get('trial-balance', [AccountingController::class, 'trialBalance']);
-        Route::get('journal/{id}', [AccountingController::class, 'showJournal']);
-        Route::post('entries', [AccountingController::class, 'postEntry']);
-        Route::post('lettrage/{accountCode}', [AccountingController::class, 'lettrage']);
-        Route::get('export/fec', [AccountingController::class, 'exportFec']);
+        Route::get('chart-of-accounts', [AccountingController::class, 'chartOfAccounts'])
+            ->middleware('require.permission:establishment.accounting.read');
+        Route::get('general-ledger', [AccountingController::class, 'generalLedger'])
+            ->middleware('require.permission:establishment.accounting.read');
+        Route::get('trial-balance', [AccountingController::class, 'trialBalance'])
+            ->middleware('require.permission:establishment.accounting.read');
+        Route::get('journal/{id}', [AccountingController::class, 'showJournal'])
+            ->middleware('require.permission:establishment.accounting.read');
+        Route::post('entries', [AccountingController::class, 'postEntry'])
+            ->middleware('require.permission:establishment.accounting.post');
+        Route::post('lettrage/{accountCode}', [AccountingController::class, 'lettrage'])
+            ->middleware('require.permission:establishment.accounting.post');
+        Route::get('export/fec', [AccountingController::class, 'exportFec'])
+            ->middleware('require.permission:establishment.accounting.export_fec');
     });
 
 // =====================================================================

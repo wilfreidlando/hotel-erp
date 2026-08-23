@@ -15,10 +15,12 @@ import * as React from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
+import { useHasPermission } from "@/application/rbac/usePermission";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   PageHeader, Button, Badge, Input, Select, PageSpinner, EmptyState,
-  Breadcrumbs, useToast,
+  Breadcrumbs, useToast, PageError,
 } from "@/presentation/primitives";
 import {
   Building2, ChevronDown, ChevronRight, BookOpen, Download,
@@ -50,15 +52,26 @@ type Tab = "chart" | "ledger" | "balance";
 export default function AccountingPage() {
   const [tab, setTab] = React.useState<Tab>("chart");
   const { session } = useSessionContext();
+  const canRead = useHasPermission("establishment.accounting.read");
+  const canExportFec = useHasPermission("establishment.accounting.export_fec");
+
+  if (!canRead) {
+    return (
+      <PageError
+        kind="denied"
+        title="Vous n'avez pas accès à la comptabilité"
+        description="Cette section est réservée au comptable et à la direction financière. Voyez votre responsable si vous pensez qu'il s'agit d'une erreur."
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Module 32"
         title="Comptabilité générale"
         description="Plan comptable général (PCG), grand livre, balance et lettrage. Export FEC pour la déclaration fiscale."
         actions={
-          <FecDownloadButton fiscalYear={new Date().getFullYear()} />
+          canExportFec ? <FecDownloadButton fiscalYear={new Date().getFullYear()} /> : undefined
         }
       />
 
@@ -105,6 +118,16 @@ function ChartTab() {
   });
 
   if (chart.isLoading) return <PageSpinner label="Chargement du plan comptable…" />;
+
+  if (chart.isError) {
+    return (
+      <PageError
+        kind="load"
+        description={friendlyApiMessage(chart.error, "le chargement du plan comptable")}
+        onRetry={() => chart.refetch()}
+      />
+    );
+  }
 
   const accounts = chart.data ?? [];
   // Build the tree: top-level = no parent. Children = accounts where
@@ -196,6 +219,7 @@ function AccountNode({
 function LedgerTab() {
   const { session } = useSessionContext();
   const toast = useToast();
+  const canPost = useHasPermission("establishment.accounting.post");
   const [accountCode, setAccountCode] = React.useState<string>("");
   const [fiscalYear, setFiscalYear] = React.useState<number>(new Date().getFullYear());
 
@@ -221,6 +245,9 @@ function LedgerTab() {
     },
     onSuccess: (res) => {
       toast.success(`${res.data?.length ?? 0} lettrage(s) créé(s).`);
+    },
+    onError: (err) => {
+      toast.error(friendlyApiMessage(err, "le lettrage"));
     },
   });
 
@@ -257,7 +284,7 @@ function LedgerTab() {
           >
             Charger
           </Button>
-          {entries.data && entries.data.length > 0 && (
+          {canPost && entries.data && entries.data.length > 0 && (
             <Button
               variant="outline"
               size="sm"
@@ -271,6 +298,13 @@ function LedgerTab() {
         </div>
 
         {entries.isLoading && <PageSpinner label="Chargement du grand livre…" />}
+        {entries.isError && (
+          <PageError
+            kind="load"
+            description={friendlyApiMessage(entries.error, "le chargement du grand livre")}
+            onRetry={() => entries.refetch()}
+          />
+        )}
         {entries.data && entries.data.length === 0 && accountCode && (
           <p className="text-sm text-ink-500">
             Aucune écriture sur le compte {accountCode} pour {fiscalYear}.
@@ -346,6 +380,13 @@ function BalanceTab() {
         </div>
 
         {balance.isLoading && <PageSpinner label="Calcul de la balance…" />}
+        {balance.isError && (
+          <PageError
+            kind="load"
+            description={friendlyApiMessage(balance.error, "le calcul de la balance")}
+            onRetry={() => balance.refetch()}
+          />
+        )}
         {balance.data && balance.data.length === 0 && (
           <p className="text-sm text-ink-500">
             Aucune écriture pour {fiscalYear}.

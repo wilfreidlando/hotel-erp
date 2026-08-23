@@ -13,6 +13,6 @@ final class PurchaseOrderSent extends DomainEvent
         public readonly PurchaseOrder $order,
         public readonly string $actorUserId,
     ) {
-        parent::__construct();
+        parent::__construct($order->establishment_id);
     }
 }

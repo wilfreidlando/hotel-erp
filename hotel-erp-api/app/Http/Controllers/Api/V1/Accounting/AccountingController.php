@@ -33,9 +33,33 @@ final class AccountingController extends Controller
         private readonly LettrageAction $lettrage,
     ) {}
 
+    /**
+     * Chantier 10 (23 août 2026) — les six méthodes de ce contrôleur
+     * lisaient l'établissement courant depuis l'en-tête
+     * `X-Establishment-Id`, fourni par l'appelant et jamais vérifié :
+     * une valeur absente/vide faisait planter la requête (cast UUID
+     * PostgreSQL sur `''`, 500 — trouvé en vérifiant réellement le
+     * Chantier 10, aucun appel authentique n'envoie cet en-tête). La
+     * combinaison avec le scope tenant global (`BelongsToTenant` sur
+     * `ChartOfAccount`/`AccountingEntry`/`AccountingJournal`)
+     * empêchait déjà une fuite inter-établissement de fait (les deux
+     * clauses `establishment_id` sont en ET), mais reposer sur une
+     * valeur non fiable pour filtrer des données financières reste
+     * l'anti-patron déjà corrigé pour `GuestPreferenceController`
+     * (Chantier 24) — remplacé par la source faisant autorité, posée
+     * par `ScopeToCurrentEstablishment`. `showJournal` ne filtrait
+     * même pas explicitement par établissement (comptait entièrement
+     * sur le scope global, sans la défense en profondeur à deux
+     * niveaux exigée ailleurs dans ce dépôt) — corrigé aussi.
+     */
+    private function currentEstablishmentId(Request $request): string
+    {
+        return (string) $request->attributes->get('current_establishment_id', '');
+    }
+
     public function chartOfAccounts(Request $request): JsonResponse
     {
-        $estId = (string) $request->header('X-Establishment-Id', '');
+        $estId = $this->currentEstablishmentId($request);
         $accounts = ChartOfAccount::query()
             ->where('establishment_id', $estId)
             ->orderBy('code')
@@ -45,7 +69,7 @@ final class AccountingController extends Controller
 
     public function generalLedger(Request $request): JsonResponse
     {
-        $estId = (string) $request->header('X-Establishment-Id', '');
+        $estId = $this->currentEstablishmentId($request);
         $entries = AccountingEntry::query()
             ->where('establishment_id', $estId)
             ->when($request->query('account_code'), function ($q, $code) use ($estId) {
@@ -69,7 +93,7 @@ final class AccountingController extends Controller
 
     public function trialBalance(Request $request): JsonResponse
     {
-        $estId = (string) $request->header('X-Establishment-Id', '');
+        $estId = $this->currentEstablishmentId($request);
         $fiscalYear = (int) $request->query('fiscal_year', now()->year);
 
         $rows = AccountingEntry::query()
@@ -98,6 +122,7 @@ final class AccountingController extends Controller
     public function showJournal(Request $request, string $id): JsonResponse
     {
         $entries = AccountingEntry::query()
+            ->where('establishment_id', $this->currentEstablishmentId($request))
             ->where('journal_id', $id)
             ->when($request->query('from'), fn ($q, $d) => $q->whereDate('entry_date', '>=', $d))
             ->when($request->query('to'), fn ($q, $d) => $q->whereDate('entry_date', '<=', $d))
@@ -134,7 +159,7 @@ final class AccountingController extends Controller
 
     public function lettrage(Request $request, string $accountCode): JsonResponse
     {
-        $estId = (string) $request->header('X-Establishment-Id', '');
+        $estId = $this->currentEstablishmentId($request);
         try {
             $letterings = $this->lettrage->execute($estId, $accountCode);
         } catch (\RuntimeException $e) {
@@ -150,7 +175,7 @@ final class AccountingController extends Controller
      */
     public function exportFec(Request $request): StreamedResponse
     {
-        $estId = (string) $request->header('X-Establishment-Id', '');
+        $estId = $this->currentEstablishmentId($request);
         $fiscalYear = (int) $request->query('fiscal_year', now()->year);
 
         $entries = AccountingEntry::query()

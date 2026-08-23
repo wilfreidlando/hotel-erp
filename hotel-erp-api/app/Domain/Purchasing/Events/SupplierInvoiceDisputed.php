@@ -14,6 +14,6 @@ final class SupplierInvoiceDisputed extends DomainEvent
         public readonly string $actorUserId,
         public readonly array $variances,
     ) {
-        parent::__construct();
+        parent::__construct($invoice->establishment_id);
     }
 }

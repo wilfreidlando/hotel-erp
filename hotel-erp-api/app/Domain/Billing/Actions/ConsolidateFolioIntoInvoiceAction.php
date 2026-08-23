@@ -93,8 +93,20 @@ final class ConsolidateFolioIntoInvoiceAction extends BaseAction
                 folio_id: $folio->id,
                 reservation_id: $reservation->id,
                 scope: 'STAY',
-                lines: $lines->all(),
-                due_at: Carbon::now()->addDays(30),
+                // Chantier 10 (23 août 2026) — `$lines` est déjà un
+                // tableau (`->all()` appliqué ligne 81, à la fin du
+                // `map()`) : rappeler `->all()` ici levait "Call to a
+                // member function all() on array" à chaque check-out
+                // d'un folio non vide, empêchant TOUTE clôture réelle
+                // — déjà signalé sans être creusé (M09-reservations.md,
+                // « cause non creusée dans ce lot »), fermé ici.
+                lines: $lines,
+                // Chantier 10 (23 août 2026) — `CreateInvoiceInput::$due_at`
+                // attend `?string` (transmis tel quel au cast `datetime`
+                // du modèle) ; un objet `Carbon` levait un `TypeError`
+                // juste après le correctif ci-dessus, même symptôme
+                // (aucun check-out avec charges n'avait jamais abouti).
+                due_at: Carbon::now()->addDays(30)->toIso8601String(),
                 city_ledger_account_id: null,
                 notes: sprintf(
                     'Facture de séjour générée automatiquement (folio %s, %s charges)',

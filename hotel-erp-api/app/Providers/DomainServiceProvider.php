@@ -363,6 +363,11 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\Billing\Events\InvoiceIssued::class,
             \App\Listeners\Accounting\PostInvoiceAccountingEntry::class,
         );
+        // Chantier 10 (M33-13) — supplier invoice paid → double-entry posting.
+        EventFacade::listen(
+            \App\Domain\Purchasing\Events\SupplierInvoicePaid::class,
+            \App\Listeners\Accounting\PostSupplierInvoicePaymentAccountingEntry::class,
+        );
         EventFacade::listen(
             \App\Domain\Folio\Events\FolioClosed::class,
             \App\Listeners\Notifications\NotifyOnFolioClosed::class,

@@ -13,6 +13,6 @@ final class PurchaseRequestApproved extends DomainEvent
         public readonly PurchaseRequest $request,
         public readonly string $actorUserId,
     ) {
-        parent::__construct();
+        parent::__construct($request->establishment_id);
     }
 }

@@ -36,7 +36,7 @@
 | **7** | Niveau Groupe | Structure | 🟨 | 0 |
 | **8** | Règles métier hors des points d'entrée | Structure | ✅ | 0 |
 | **9** | Raccordement des stocks | Raccordement | ✅ | 8 |
-| **10** | Déversement comptable complet | Raccordement | ⬜ | 4, 9 |
+| **10** | Déversement comptable complet | Raccordement | 🟨 | 4, 9 |
 | **11** | Notifications multi-canal (M41) | Socle | ⬜ | 6 |
 | **12** | Direction visuelle et échelles | Interface | 🟨 | 0 |
 | **13** | Décisionnel et consolidation (M40) | Pilotage | ⬜ | 7 |
@@ -53,7 +53,7 @@
 | **24** | Cohérence métier du portail Établissement (audit du 21 août 2026) — API et front | Sécurité/Revenu | ✅ | 0 |
 | **25** | Surface API du folio (M30-É13) — API et front | Revenu | ✅ | 4 |
 
-**Avancement global** : 9 / 26 faits (preuve attendue satisfaite : 1, 2, 19, 21, 24, 25 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place ; **4, 8, 9 avec une réserve** — code vérifié par `php -l`/`phpstan`/`npm run typecheck` uniquement, aucune suite Pest/vitest rédigée pour ces lots, consigne explicite du porteur produit ; **2 et 25 sont les seules preuves obtenues par un geste navigateur réel de bout en bout, pas seulement statique**) · 9 en cours substantiel (3, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 9 / 26 faits (preuve attendue satisfaite : 1, 2, 19, 21, 24, 25 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place ; **4, 8, 9 avec une réserve** — code vérifié par `php -l`/`phpstan`/`npm run typecheck` uniquement, aucune suite Pest/vitest rédigée pour ces lots, consigne explicite du porteur produit ; **2 et 25 sont les seules preuves obtenues par un geste navigateur réel de bout en bout, pas seulement statique**) · 10 en cours substantiel (3, 5, 6, 7, 10, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
 > **Point d'attention — chantier 9, 22 août 2026** : engagé et terminé alors que le Chantier 8 (« Dépend de » ci-dessus, règles métier hors des points d'entrée) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le mécanisme de raccordement du Chantier 9 était déjà posé par [ADR-0029](../decisions/0029-stock-coupling-pos-minibar-maintenance.md), écrite avant ce chantier et indépendante de lui — écouteurs d'événements dans `app/Listeners/Inventory/`, jamais de logique dans un contrôleur. Le chantier 9 n'a touché aucun contrôleur volumineux (le périmètre du Chantier 8) au-delà de deux lectures d'input supplémentaires (`parts_used`, `products_used`) sur des méthodes déjà courtes (`MaintenanceTicketController::resolve()`, `HousekeepingTaskController::complete()`) — aucune règle métier n'y a été ajoutée, seulement le passage d'un tableau à l'Action qui la porte déjà.
 >
@@ -1068,17 +1068,54 @@ Migration `2026_08_24_000001_create_maintenance_ticket_parts_table.php` appliqu�
 
 ---
 
-### Chantier 10 — Déversement comptable complet ⬜
+### Chantier 10 — Déversement comptable complet 🟨
 
 > **Objectif** — Faire qu'aucune opération financière n'échappe à la comptabilité, et produire un export exploitable.
 
 | | |
 |---|---|
-| **Écarts fermés** | M32-É1, M32-É2, M32-É4, M32-É5, M33-É2, X3 |
-| **Preuve attendue** | Caisse, achats et stocks **déversent** · chaque écriture référence son opération d'origine · un export complet et rejouable est produit · un rôle de consultation externe existe |
-| **Référence** | [M32](../01-metier/modules/M32-comptabilite.md), [D-036](../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres) |
+| **Écarts fermés** | M32-É4, M33-É8 (nouveau, critique) · **partiellement** M32-É1, M32-É2, M32-É5, M33-É2, X3 |
+| **Preuve attendue** | Caisse, achats et stocks **déversent** · chaque écriture référence son opération d'origine · un export complet et rejouable est produit · un rôle de consultation externe existe — **partiellement satisfaite**, voir ci-dessous |
+| **Référence** | [M32](../01-metier/modules/M32-comptabilite.md), [M33](../01-metier/modules/M33-achats.md), [D-036](../00-vision/journal-decisions.md#d-036--la-comptabilité-alimente-un-logiciel-externe-elle-ne-tient-pas-les-livres) |
 
-**À établir avant de commencer** : le référentiel comptable applicable, **par un comptable local**.
+**Engagé et partiellement terminé le 23 août 2026.** La facturation et le règlement fournisseur déversent réellement et sont vérifiés de bout en bout par exécution réelle ; la caisse et les stocks restent ouverts (arbitrage nécessaire, non tranché seul).
+
+#### Ce qui a été construit
+
+**Constat de départ, plus grave que l'écart tel que rédigé** : avant ce chantier, **rien n'avait jamais pu être déversé, pour aucun module** — `AccountingEntry`, référencé partout (action de génération, action de passage générique, lettrage, contrôleur), **n'existait pas comme classe PHP**. Créé en miroir exact de la migration déjà en place (`2026_07_31_000017_create_journal_and_entries.php`).
+
+**Facturation (M32-É1, volet facturation)** — une fois le modèle créé, `GenerateInvoiceAccountingAction` plantait encore : journal `'SALES'` et comptes `'411'`/`'706'`/`'4457'` ne correspondent pas aux codes réellement semés (`'VE'`, `'411000'`/`'706000'`/`'445700'`). Corrigé.
+
+**Le bug qui aurait rendu tout le reste inutile** : le listener `PostInvoiceAccountingEntry` déclarait `implements ShouldQueue` sur la queue `accounting` — **qu'aucun worker de ce dépôt, dev comme prod, n'écoute** (`--queue=default,notifications,exports`, `docker-compose.yml` et `docker-compose.local.yml`). Chaque facture émise produisait un job silencieusement jamais traité : **aucune écriture n'a donc jamais été posée depuis l'écriture de cette classe**, avant même ce chantier. Passé en écoute inline, même précédent que [ADR-0029 §7](../decisions/0029-stock-coupling-pos-minibar-maintenance.md) pour les listeners de stock du Chantier 9 (« aucune perte d'événement acceptable »).
+
+**Achats — règlement fournisseur (M33-13, M33-É2 partiel)** : `PaySupplierInvoiceAction` n'émettait jusqu'ici aucun événement. Nouvel événement `SupplierInvoicePaid`, nouvelle action `GenerateSupplierPaymentAccountingAction` (débit 401000 Fournisseurs / crédit 512000 Banque — règlement B2B réputé bancaire par défaut, `SupplierInvoice` ne portant aucun champ de moyen de paiement, pas un taux inventé), nouveau listener inline dès l'écriture (jamais passé par le bug ci-dessus).
+
+**M33-É8 (nouveau, critique, non prévu au périmètre initial)** : en vérifiant le chemin qui mène à une facture fournisseur payable, découverte que **les huit événements du domaine Achats étaient fatals à l'émission** — `parent::__construct()` appelé sans argument alors que `DomainEvent` exige l'établissement. `PHP Fatal error` à chaque demande d'achat soumise, approbation, envoi de commande, réception, facture créée, litige, rapprochement trois voies. Le cycle complet documenté dans la fiche M33 n'avait donc jamais pu s'exécuter jusqu'au bout en pratique. Les huit fichiers corrigés à l'identique (`parent::__construct($entity->establishment_id)`).
+
+**Consultation (M32-É4, fermé) et cloisonnement (M32-É5, partiel)** : `AccountingController` (6 méthodes sur 7 — plan comptable, grand livre, balance, journal, lettrage, export FEC) résolvait l'établissement courant depuis un en-tête `X-Establishment-Id` **fourni par l'appelant** — une valeur absente/vide faisait planter la requête, et la protection contre une fuite inter-établissement ne tenait qu'au scope tenant global du modèle (`BelongsToTenant`), jamais explicitement posée par le contrôleur (`showJournal` ne filtrait même pas du tout). Les six méthodes lisent désormais l'établissement résolu par `ScopeToCurrentEstablishment` (`current_establishment_id`) ; `showJournal` filtre désormais explicitement, en défense en profondeur avec le scope global — même principe à deux niveaux que partout ailleurs dans ce dépôt.
+
+Les **sept routes de comptabilité étaient entièrement ouvertes** : tout utilisateur établissement authentifié pouvait poser une écriture manuelle ou exporter le FEC (M32-É5). `require.permission:establishment.accounting.{read,post,export_fec}` posé sur les sept. Vérifié par exécution réelle : rôle sans la permission → refus explicite (`PERMISSION_DENIED`) ; rôle `accountant` accordé temporairement à un compte de test → accès obtenu, retiré après vérification. **Reste ouvert** : `EstablishmentRole::ACCOUNTANT`, tel que semé aujourd'hui, porte des droits d'écriture (facturation, city ledger, rapprochements) — ce n'est pas le rôle « intervenant comptable externe, lecture et export seuls, aucun droit d'écriture » que M32-13 appelle explicitement. Aucun rôle inventé pour combler cet écart, arbitrage produit à faire.
+
+**Bugs incidents fermés en chemin, sur le chemin de vérification du checkout → facture → écriture** (chaîne de cinq défauts bloquant la seule vérification réelle possible) :
+- `EnsureAllConsumptionImputedAction` (Chantier 4) interrogeait une colonne `status` que `minibar_consumptions` n'a jamais eue (seule `posted_to_folio_at` existe) — `500` à chaque check-out avec consommation minibar en attente. Corrigé.
+- `MinibarConsumption` déclare `SoftDeletes` sans que `minibar_consumptions` ait jamais eu de colonne `deleted_at` — `500` sur toute requête. Migration additive posée et appliquée (`2026_08_24_000002_add_deleted_at_to_minibar_consumptions.php`).
+- `ConsolidateFolioIntoInvoiceAction` appelait `->all()` deux fois sur le même tableau (`Call to a member function all() on array`) — bug **déjà documenté sans être creusé** dans `M09-reservations.md`, fermé ici, trouvé sur sa ligne exacte.
+- Le même fichier passait un objet `Carbon` à `CreateInvoiceInput::$due_at`, typé `?string` — `TypeError`.
+- `CreateInvoiceAction::execute()` passait `tax_id` à `InvoiceLine::create()` — colonne qui n'a **jamais existé** sur `invoice_lines` (seul `invoice_taxes`, la table d'agrégation, en a une). **Aucune facture réelle portant une ligne taxée n'avait donc jamais pu être créée**, y compris via le correctif M30-É1 du Chantier 4 — jamais exercé jusqu'à ce chantier. Retiré.
+
+**Vérifié de bout en bout par exécution réelle**, pas seulement statique : check-out réel (Paul Voyageur, réservation `RES-LMXJUZMJ`) → facture de séjour en `draft` → émission → écritures 411000/706000/445700 posées et équilibrées (650 000 XAF débit = crédit) → re-émission de l'événement idempotente (aucun doublon) → règlement d'une facture fournisseur de test → écritures 401000/512000 équilibrées → routes de lecture testées avec et sans la permission → nettoyage des données et jetons de test.
+
+**Front** — `apps/app/app/(backoffice)/accounting/page.tsx` existait déjà (plan comptable, grand livre, balance, export FEC) mais consommait les routes qui viennent d'être protégées **sans aucune gestion de droit ni d'erreur distincte du vide** : un `403` sur le nouveau contrôle de permission serait retombé sur « Aucun compte — exécutez le seeder ChartOfAccountsSeeder », message technique et faux pour un utilisateur simplement non habilité. Ajout de `useHasPermission("establishment.accounting.read")` en garde de page (`PageError kind="denied"` sinon, patron déjà établi), des états `isError` distincts du vide sur les trois onglets (`PageError kind="load"` + réessai), du bouton FEC et « Lettrer » masqués sans le droit `export_fec`/`post` (patron déjà établi dans `room-rack-page.tsx`), et retrait du kicker technique `"Module 32"`.
+
+#### Dette signalée, non traitée dans ce lot
+
+- **Caisse (M31) ne déverse toujours pas.** La forme correcte de l'écriture diffère selon qu'il s'agit d'une vente directe point de vente (encaissement immédiat) ou d'une charge déjà réglée sur folio (le folio a déjà généré sa propre écriture via la facturation) — arbitrage comptable réel, pas un bug mécanique. Signalé, non codé.
+- **Stocks (M34) ne déverse toujours pas.** Aucune correspondance compte comptable ↔ type de mouvement de stock n'existe — à concevoir avec un comptable, pas déductible du code.
+- **Format d'export FEC** : `exportFec()` produit le format FEC français (BOI-CF-I-30, SIREN factice codé en dur) — préempte la question réellement ouverte en Q2 de la fiche M32 (quel format pour le Cameroun ?) sans jamais avoir été arbitré comme tel. Signalé comme **tension non résolue**, ni conservé silencieusement ni remplacé sans arbitrage.
+- **Rôle « intervenant comptable externe »** (M32-13, lecture + export, aucune écriture) : n'existe pas dans le catalogue de rôles actuel. `EstablishmentRole::ACCOUNTANT` porte des droits d'écriture et ne convient pas tel quel. Signalé, aucun rôle inventé.
+- **Période comptable et clôture (M32-É3), immutabilité structurelle (M32-É8), provisions (M32-É7), ligne d'arrondi dédiée (M32-É9)** : hors périmètre de ce chantier, toujours ouverts.
+- **`Establishment.currency = 'EUR'` sans aucune ligne `Currency`** sur l'établissement de test (Hôtel Golden Bay) alors que ses réservations sont en XAF — incohérence de **données de test/seed**, pas un défaut de `CreateInvoiceAction::resolveCurrency()` qui applique correctement son ordre de priorité documenté. Signalé, non corrigé (hors périmètre, risque de répercussion sur d'autres tests non mesuré).
+- **Tests non rédigés dans ce lot**, consigne du porteur produit toujours en vigueur pour cette session. Vérification faite par `php -l` sur chaque fichier touché et par exécution réelle bout en bout (voir ci-dessus) — aucune preuve d'exécution Pest.
 
 ---
 
