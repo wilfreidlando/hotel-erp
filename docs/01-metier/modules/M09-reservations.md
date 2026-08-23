@@ -132,7 +132,7 @@
 
 **Le sujet produit, pas technique** : le client est déjà dans l'hôtel quand le rejet arrive, parfois plusieurs heures après. L'interface doit savoir présenter ce rejet à un réceptionniste, et le processus de relogement — proposition automatique, escalade au chef de réception, geste commercial — doit être défini. Voir Q1. Le lot 7 s'est limité au contrat technique (revalidation + rejet typé) ; le relogement lui-même reste hors périmètre, explicitement.
 
-**Pourquoi la preuve du chantier 5 s'arrête au serveur et au repository** : la prise de réservation hors-ligne est construite côté données, mais **aucun écran — back-office ou Terminal — ne permet de créer une réservation**. Aucun parcours navigateur de création ne peut donc être produit, ni en ligne ni hors-ligne. Voir écart M9-É12.
+**Pourquoi la preuve du chantier 5 s'arrête toujours au serveur et au repository, pour une raison désormais différente** (mise à jour du 23 août 2026) : l'écran de création manquait effectivement au moment de ce constat, mais **M9-É12 est résolu depuis le chantier 21** (écran back-office). Le check-in/check-out gagne à son tour un écran Terminal dédié au Chantier 5 (23 août 2026, `(terminal)/reception/check-in` et `/check-out`, branché sur `useReservationsRepository()`). Ce qui bloque désormais la preuve de bout en bout n'est plus l'absence d'écran, mais **[O-É9](../../02-architecture/offline-powersync.md#9-écarts-identifiés-avec-le-code-actuel)** : les sync rules PowerSync ne couvrent que la table `rooms`, en lecture seule — aucune réservation ne peut être synchronisée vers un client Terminal tant que la traduction complète des sync rules (sa propre tâche, distincte, à vérifier contre `PowerSyncIsolationTest.php`) n'est pas faite.
 
 ---
 

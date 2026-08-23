@@ -111,7 +111,18 @@ BEGIN
 END$$;
 
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO powersync;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO powersync;
+-- Chantier 5 (23 août 2026) — trouvé en vérifiant réellement ce
+-- chantier en navigateur : `ALTER DEFAULT PRIVILEGES IN SCHEMA public`
+-- SANS `FOR ROLE` ne couvre que les tables futures créées PAR LE RÔLE
+-- QUI EXÉCUTE CETTE INSTRUCTION (le superutilisateur qui lance ce
+-- script d'initialisation) — jamais les tables créées ensuite par
+-- `app_user`, le rôle qui exécute réellement les migrations Laravel.
+-- Résultat : `powersync` n'a jamais reçu SELECT sur aucune table créée
+-- après ce tout premier démarrage du conteneur — la réplication logique
+-- échouait silencieusement sur chaque table avec `permission denied`,
+-- en boucle, indéfiniment (confirmé dans les logs du service
+-- PowerSync). Corrigé en scopant explicitement sur `app_user`.
+ALTER DEFAULT PRIVILEGES FOR ROLE app_user IN SCHEMA public GRANT SELECT ON TABLES TO powersync;
 
 DO $$
 BEGIN

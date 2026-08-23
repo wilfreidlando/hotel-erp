@@ -156,6 +156,17 @@ class HttpBackend implements PowerSyncBackendConnector {
    * synchronisation n'est marquée réussie que lorsque le compteur
    * revient réellement à zéro (preuve #5, offline-powersync.md §8.4)
    * — pas simplement parce qu'une tentative a eu lieu.
+   *
+   * Défaut 2 (Chantier 5, audit du 20 août 2026) — l'alarme rouge non
+   * masquable (`kind: "error"`) se déclenchait dès que `pending > 0`,
+   * y compris juste après une reconnexion : une file non vide à cet
+   * instant est le fonctionnement **nominal** (le badge « N saisies à
+   * transmettre » l'exprime déjà, en langage métier, sans alarmer) —
+   * pas un échec. Distingue désormais les lignes simplement en
+   * attente/en cours de nouvelle tentative des lignes **bloquées**
+   * (`status = 'failed'` ET tentatives épuisées) : seules ces
+   * dernières justifient l'alarme, une reprise manuelle étant alors
+   * réellement nécessaire.
    */
   private async refreshSyncStatus(db: AbstractPowerSyncDatabase): Promise<void> {
     const row = await db.get<{ n: number }>(
@@ -163,12 +174,58 @@ class HttpBackend implements PowerSyncBackendConnector {
     );
     const pending = row?.n ?? 0;
     setOfflinePendingWrites(pending);
+
+    const stuckRow = await db.get<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM pending_mutations WHERE status = 'failed' AND attempts >= ?",
+      [MAX_AUTO_RETRY_ATTEMPTS],
+    );
+    const stuck = stuckRow?.n ?? 0;
+
+    if (stuck > 0) {
+      setOfflineSync({
+        kind: "error",
+        error: `${stuck} opération(s) bloquée(s) après ${MAX_AUTO_RETRY_ATTEMPTS} tentatives — reprise manuelle nécessaire`,
+      });
+      return;
+    }
+
     if (pending === 0) {
       markOfflineSyncedNow();
-      setOfflineSync({ kind: "connected", since: Date.now() });
-    } else {
-      setOfflineSync({ kind: "error", error: `${pending} opération(s) non transmise(s)` });
     }
+    setOfflineSync({ kind: "connected", since: Date.now() });
+  }
+}
+
+/**
+ * Défaut 1 (Chantier 5, audit du 20 août 2026) — `setOfflinePendingWrites`
+ * n'était appelé que depuis `refreshSyncStatus()`, elle-même invoquée
+ * uniquement depuis `uploadData()` — que PowerSync n'appelle que
+ * lorsqu'il est connecté. Une écriture faite hors-ligne s'empilait
+ * bien dans `pending_mutations`, mais le compteur (O18, censé la
+ * refléter en continu) restait à zéro jusqu'à la reconnexion.
+ *
+ * Requête réactive PowerSync (`db.watch`, même patron que les
+ * repositories de `packages/repositories`) sur `pending_mutations` :
+ * se met à jour à chaque écriture locale, **avant** toute tentative
+ * de remontée — en ligne comme hors-ligne, puisqu'elle porte sur la
+ * base SQLite locale, jamais sur le réseau.
+ */
+async function watchPendingWritesCount(
+  db: AbstractPowerSyncDatabase,
+  signal: AbortSignal,
+): Promise<void> {
+  try {
+    for await (const rows of db.watch(
+      "SELECT COUNT(*) AS n FROM pending_mutations WHERE status != 'synced'",
+      [],
+      { signal },
+    )) {
+      const count = (rows as unknown as Array<{ n: number }>)[0]?.n ?? 0;
+      setOfflinePendingWrites(count);
+    }
+  } catch {
+    // Le signal d'annulation interrompt la boucle à la fermeture du
+    // provider (démontage, changement de session) — pas une panne.
   }
 }
 
@@ -182,6 +239,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
     }
     let cancelled = false;
     let created: PowerSyncDatabase | null = null;
+    const watchController = new AbortController();
 
     void (async () => {
       try {
@@ -198,13 +256,26 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
         }
         setPowerSyncDb(created);
         setOfflineSync({ kind: "connected", since: Date.now() });
-      } catch {
+        // Défaut 1 — compteur d'opérations en attente reflété en
+        // continu, indépendamment de la connectivité réseau.
+        void watchPendingWritesCount(created, watchController.signal);
+      } catch (err) {
+        // Chantier 5 (23 août 2026) — ce catch avalait l'erreur sans
+        // jamais la journaliser : un échec de connexion PowerSync
+        // (mauvaise URL, JWT invalide, service injoignable) ne
+        // laissait absolument aucune trace exploitable, y compris en
+        // développement. Trouvé en vérifiant réellement ce chantier
+        // en navigateur — un échec silencieux ici avait rendu la
+        // panne de configuration `NEXT_PUBLIC_POWERSYNC_URL`
+        // indétectable jusqu'ici.
+        console.error("[offline] PowerSync connect failed:", err);
         setOfflineSync({ kind: "error", error: "connect failed" });
       }
     })();
 
     return () => {
       cancelled = true;
+      watchController.abort();
       if (created) {
         void created.disconnect();
         setPowerSyncDb(null);

@@ -235,14 +235,14 @@ export default function ReceptionPage() {
         <h2 className="mb-3 font-display text-2xl text-ink-900">Actions rapides</h2>
         <div className="grid grid-cols-2 gap-3">
           <ActionTile
-            href="/reservations"
+            href="/reception/check-in"
             label="Check-in"
             hint="Arrivée client"
             tone="primary"
             icon={<LogIn className="h-5 w-5" />}
           />
           <ActionTile
-            href="/reservations"
+            href="/reception/check-out"
             label="Check-out"
             hint="Départ client"
             tone="primary"
@@ -383,7 +383,7 @@ function Arrival({
     .join("");
   return (
     <a
-      href={`/reservations`}
+      href={`/reception/check-in`}
       className="flex items-center gap-3 px-6 py-4 transition-colors hover:bg-canvas-subtle/60"
     >
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-canvas-subtle font-display text-base text-ink-700">

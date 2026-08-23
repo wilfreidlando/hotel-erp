@@ -6,7 +6,7 @@ import { RefreshCw, Database } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import { useOfflineState } from "@hotel-erp/offline";
 import { useSessionContext } from "@/application/session/session-provider";
-import { useNetworkOnline, useEstablishmentId } from "@hotel-erp/state";
+import { useNetworkOnline, useEstablishmentId, setActiveEstablishment } from "@hotel-erp/state";
 import { PageSpinner, Button, Badge } from "@/presentation/primitives";
 import { getPowerSyncDb } from "@/application/offline/power-sync-db";
 import { useToast } from "@/presentation/primitives/toast";
@@ -42,6 +42,21 @@ export function TerminalLayout({ children }: { children: React.ReactNode }) {
       router.replace("/login");
     }
   }, [hydrated, session, router]);
+
+  // Chantier 5 (23 août 2026) — le magasin `establishment-store`
+  // (@hotel-erp/state) n'était jamais alimenté sur cette surface :
+  // seul `backoffice-layout.tsx` appelait `setActiveEstablishment()`.
+  // Un accès direct au Terminal (sans être d'abord passé par le
+  // back-office dans la même session navigateur) laissait
+  // `useEstablishmentId()` à `null` indéfiniment — chaque écran
+  // Terminal qui en dépend (réception, check-in, check-out) restait
+  // silencieusement à zéro résultat, sans jamais interroger le
+  // repository. Violait aussi « aucune surface ne dépend d'une
+  // autre » (`.claude/rules/interfaces.md`) : le Terminal ne peut pas
+  // dépendre d'un effet de bord déclenché par le back-office.
+  React.useEffect(() => {
+    setActiveEstablishment(session?.establishmentId ?? null);
+  }, [session]);
 
   React.useEffect(() => {
     const tick = (): void => {
