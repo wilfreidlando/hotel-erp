@@ -758,11 +758,11 @@
         "establishment": "Establishment",
         "status": "Status",
         "currentDirector": "Current director",
-        "currentDirectorHint": "The group portal does not display the establishment's current director in this list yet.",
-        "notSet": "Not set"
+        "notSet": "No director designated"
       },
       "designate": {
         "cta": "Designate",
+        "redesignateCta": "Change",
         "title": "Designate the director of {name}",
         "description": "The person designated receives the director role for this establishment. Re-designating the same person restores their access if it had been removed.",
         "email": "Director's email",
@@ -770,7 +770,15 @@
         "cancel": "Cancel",
         "confirm": "Designate"
       },
-      "revocationGap": "Revoking a director is not possible from this portal yet — no server route exposes it on the group side today. Gap logged, pending a decision."
+      "revoke": {
+        "cta": "Revoke",
+        "title": "Revoke {name} from directing {establishment}?",
+        "description": "The person immediately loses their director access to this establishment. The designation history remains available — nothing is deleted.",
+        "reason": "Reason (optional)",
+        "reasonPlaceholder": "E.g. end of assignment, organisational change…",
+        "cancel": "Cancel",
+        "confirm": "Revoke"
+      }
     },
     "notifications": {
       "kicker": "Group view",

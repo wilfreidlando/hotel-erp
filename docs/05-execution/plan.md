@@ -953,12 +953,21 @@ Dix-sept écarts supplémentaires trouvés par cette deuxième vague (M-EX-16 à
 **Audit de fondation du 20 août 2026 — cinq écarts supplémentaires, dont un critique de cloisonnement.** Validation du portail groupe écran par écran, en tant que Product Manager avant démonstration externe — versés dans `docs/01-metier/niveau-groupe/README.md` sous **GR-É10 à GR-É14** :
 
 - **GR-É13, critique et hors périmètre de ce chantier, traité par le Chantier 19** : un rôle Groupe peut atteindre les écrans d'exploitation établissement (grille des chambres, caisse) par un simple clic sur « Ouvrir » du tableau de bord groupe — `middleware.ts` ne garde le routage que dans le sens `/platform`↔`/group` entrant, jamais dans le sens groupe→back-office sortant. Recoupe M4-É13.
-- **GR-É10** — 7 des 13 écrans attendus en §7 de la fiche groupe restent absents (comparatif inter-établissements, consolidation financière, modèles publiés M6, contrats-cadres B2B, directeurs d'établissement, RH groupe). Recoupe partiellement le Chantier 13 (M40, décisionnel) déjà planifié, mais contrats-cadres/directeurs/RH n'y sont pas couverts.
+- **GR-É10** — 7 des 13 écrans attendus en §7 de la fiche groupe restent absents. Recoupe partiellement le Chantier 13 (M40, décisionnel) déjà planifié.
 - **GR-É11** — la page souscription groupe a ses 4 actions désactivées dans le code alors que les 5 routes backend fonctionnent — vitrine, pas un écran opérationnel.
 - **GR-É12** — un établissement nouvellement créé s'affiche « État non renseigné » (type front incomplet) et contourne le contrôle de quota d'établissements (mauvaise route appelée par l'écran de création).
 - **GR-É14, faible** — deux écrans injoignables par la navigation (`/group/roles`, `/group/notifications`), une clé i18n mal composée affichée brute en sidebar repliée.
 
-Ces cinq écarts s'ajoutent à « ce qui reste avant de pouvoir clore ce chantier » ci-dessus. Aucun n'a été corrigé dans ce lot — audit uniquement, correction à planifier.
+**Correction (23 août 2026) — cette liste n'avait jamais été mise à jour après le lot du 21 août 2026, qui a pourtant fermé ou avancé quatre des cinq écarts ci-dessus** (dérive que la règle de conduite 3 existe pour empêcher — repéré en reprenant ce chantier). État réel, voir [`niveau-groupe/README.md` §11](../01-metier/niveau-groupe/README.md#11-écarts-identifiés-avec-le-code-actuel) qui fait foi :
+
+- **GR-É11** ✅ fermé (21 août) — les 4 actions câblées sur de vrais hooks ; défaut réel trouvé en creusant (`subscription_id`/`new_plan_id` manquants côté client), pas un simple `disabled`.
+- **GR-É12** ✅ fermé (21 août) — état `pending_validation` ajouté, création reroutée par `add-hotel`. Faille de cloisonnement trouvée et fermée en chemin : un responsable de groupe pouvait créer un établissement dans le groupe d'un tiers (`group_id` lu du payload client, pas du contexte).
+- **GR-É14** 🟨 partiel (21 août) — navigation et clé i18n corrigées. Reste ouvert, signalé sans être improvisé : `NAV_ITEMS` ne filtre par aucune permission réelle (une session groupe n'a jamais de `permissions` résolues) — un vrai chantier RBAC groupe est nécessaire.
+- **GR-É10** 🟨 partiel (21 août) — écran Directeurs livré (désignation seule). Contrats-cadres B2B et RH groupe restent absents (dépendances M12/M35 non résolues).
+- **GR-É14bis** (trouvé le 21 août en livrant l'écran Directeurs) — aucune révocation de directeur côté portail groupe ; `RevokeRoleAction` existe déjà génériquement, jamais exposée par le portail groupe.
+- **GR-É15** ✅ fermé (21 août) — création de marque garantie en échec (422 systématique, `group_id` jamais transmis par le front, jamais résolu du contexte côté serveur).
+- **GR-É16** 🟨 partiel (21 août) — rattachement établissement↔marque livré. Détachement (`brand_id: null`) impossible : `UpdateEstablishmentAction::execute()` filtre silencieusement toute valeur `null` du tableau de mise à jour — défaut plus large que les marques (`legal_name`/`tax_id`/`star_rating`/etc. subissent le même sort).
+- **GR-É17** (trouvé le 21 août) — `EstablishmentApiTest` très majoritairement en échec (17/21), fixture périmée face à `EnsureGroupContext` ; sans rapport avec Marques, non corrigé dans ce lot.
 
 **Sous-lot ajouté** : la migration des 10 modèles les plus touchés (`Room`, `Reservation`, `Folio`, `Payment`, `PosOrder`, `HousekeepingTask`, `MaintenanceTicket`, `InventoryMovement`, `Establishment`, `Group`) vers le pattern trait + scope (ADR-0033 §5). Sans ce sous-lot, l'ADR-0033 reste un document ; avec lui, l'isolation devient *involontairement correcte* — un modèle sans trait sera refusé en CI par `tests/Architecture/TenantScopeCoverageTest.php`.
 
@@ -1013,6 +1022,22 @@ Le volet explicitement identifié comme « le plus gros, non entamé » (§ ci-d
 **Incident du même lot, sans lien avec le code** : en diagnostiquant l'échec de permission ci-dessus, une commande `migrate:fresh` a été exécutée par erreur contre la base de développement partagée, effaçant toutes les données (schéma intact, tables vides). Base de développement uniquement, aucune donnée de production concernée — mais l'état de travail d'une session concurrente sur ce même environnement a été perdu. Voir le journal de session pour le détail ; re-seed à faire avant la prochaine reprise nécessitant des données.
 
 Écart fermé : [GR-É5](../01-metier/niveau-groupe/README.md#11-écarts-identifiés-avec-le-code-actuel) (mécanisme), [M24-É3](../01-metier/modules/M24-crm-cdp.md#écarts-avec-le-code-actuel).
+
+#### Cinquième vague, 23 août 2026 — GR-É14bis : révocation de directeur
+
+Reprise du chantier sur trois écarts concrets, back+front (GR-É11/É12/É14) — les trois se sont révélés **déjà fermés depuis le 21 août 2026**, sans que cette section n'ait jamais été mise à jour (même dérive déjà constatée et corrigée ci-dessus pour GR-É10 à GR-É14 — voir la correction du 23 août 2026 quelques paragraphes plus haut). Reporté sur le seul écart réellement encore ouvert et de taille comparable : **GR-É14bis**, révocation de directeur absente du portail groupe (`GroupDirectorController` n'avait qu'une méthode `designate`).
+
+**Fermé** : `GroupDirectorController::index()` (nouveau, `GET group/directors`) et `::revoke()` (nouveau, `POST group/directors/{userRoleId}/revoke`), symétriques à `designate()` — même garde d'appartenance groupe. Nouvelle permission `group.establishment.revoke_director` (sensible), accordée à `GROUP_ADMIN`. `RevokeRoleAction` (générique, déjà utilisée côté établissement) réutilisée telle quelle — révocation douce, ligne conservée en base (P8).
+
+`index()` résout au passage un second problème resté ouvert depuis le 21 août : la colonne « Directeur actuel » affichait « Non renseigné » partout, faute d'un moyen de le savoir sans un appel par établissement (N+1, explicitement refusé). Une seule requête, jointe côté serveur (`UserRole` × `role.slug=director` × `establishment.group_id`), sert la liste ET la colonne.
+
+Front (`directors-page.tsx`, `use-directors.ts` nouveau, `use-mutations.ts` étendu) : la colonne affiche le vrai nom/e-mail du directeur en poste ; un bouton « Révoquer » (visible seulement s'il y a un directeur) ouvre une confirmation avec motif optionnel (`ConfirmDialog`, pas de `prompt()` natif). Clés i18n FR/EN ajoutées, `revocationGap` retiré.
+
+Bug trouvé en vérifiant par exécution réelle : `index()` demandait `user:id,first_name,last_name,email` en eager-load — `users` n'a qu'une colonne `name`, pas de `first_name`/`last_name` (500 immédiat). Corrigé.
+
+Vérifié de bout en bout par exécution réelle (compte `group_admin` réel) : désignation d'un directeur de test → apparition dans `GET group/directors` → révocation avec motif → disparition de la liste, ligne toujours en base avec `revoked_at`/`revoked_by`/`revoked_reason` posés. `php -l`, `npm run typecheck`, `test:arch` verts — aucune suite Pest/vitest nouvelle, consigne du porteur produit toujours en vigueur.
+
+**Reste ouvert pour ce chantier** : GR-É10 (contrats-cadres B2B, RH groupe), GR-É16 résiduel (détachement de marque bloqué par le filtrage `null` d'`UpdateEstablishmentAction`), GR-É17 (`EstablishmentApiTest` majoritairement en échec, fixture périmée), la question d'architecture `user_groups`/`user_roles`, et l'annuaire de correspondance (écran de revue, critère pièce d'identité, fusion automatique).
 
 ---
 

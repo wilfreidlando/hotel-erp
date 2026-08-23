@@ -27,6 +27,7 @@ import type {
   CreateGroupRoleInput,
   DesignateDirectorInput,
   DirectorAssignment,
+  DirectorListItem,
   GroupBrand,
   GroupDashboard,
   GroupEstablishment,
@@ -255,10 +256,6 @@ export class GroupClient {
    * `require.permission:group.establishment.designate_director`
    * (GR-4bis, D-020). Idempotent côté serveur : redésigner la même
    * personne réactive le rattachement s'il avait été révoqué.
-   *
-   * ⚠️ Pas de méthode symétrique de révocation — aucune route
-   * `.../revoke-director` n'existe côté portail groupe aujourd'hui
-   * (cf. commentaire sur `DirectorAssignment`, `@hotel-erp/domain-types`).
    */
   public async designateDirector(
     establishmentId: string,
@@ -266,6 +263,33 @@ export class GroupClient {
   ): Promise<ApiResponse<DirectorAssignment>> {
     return this.http.fetchJson<ApiResponse<DirectorAssignment>>(
       `/group/establishments/${encodeURIComponent(establishmentId)}/designate-director`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  /**
+   * GET `/api/v1/group/directors` — Chantier 7 (23 août 2026,
+   * GR-É14bis). Une ligne par établissement ayant un directeur actif
+   * (`revoked_at IS NULL`), jointe utilisateur + établissement en une
+   * seule requête serveur.
+   */
+  public async listDirectors(): Promise<ApiResponse<DirectorListItem[]>> {
+    return this.http.fetchJson<ApiResponse<DirectorListItem[]>>('/group/directors');
+  }
+
+  /**
+   * POST `/api/v1/group/directors/{userRoleId}/revoke` —
+   * `require.permission:group.establishment.revoke_director`
+   * (GR-4bis, symétrique à `designateDirector`). Révocation douce
+   * (`revoked_at`/`revoked_by`/`revoked_reason`) — la ligne reste en
+   * base pour l'historique (P8), jamais supprimée.
+   */
+  public async revokeDirector(
+    userRoleId: string,
+    input: { reason?: string } = {},
+  ): Promise<ApiResponse<DirectorAssignment>> {
+    return this.http.fetchJson<ApiResponse<DirectorAssignment>>(
+      `/group/directors/${encodeURIComponent(userRoleId)}/revoke`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }

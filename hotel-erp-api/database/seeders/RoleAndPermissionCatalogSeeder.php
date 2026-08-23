@@ -394,6 +394,7 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
                 Permission::GROUP_ESTABLISHMENT_ARCHIVE->value,
                 Permission::GROUP_ESTABLISHMENT_RESTORE->value,
                 Permission::GROUP_ESTABLISHMENT_DESIGNATE_DIRECTOR->value,
+                Permission::GROUP_ESTABLISHMENT_REVOKE_DIRECTOR->value,
                 Permission::GROUP_BRAND_CREATE->value,
                 Permission::GROUP_BRAND_READ->value,
                 Permission::GROUP_BRAND_UPDATE->value,

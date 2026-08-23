@@ -138,6 +138,14 @@ Route::middleware(['auth:sanctum', 'group.context'])
         Route::post('establishments/{id}/designate-director', [GroupDirectorController::class, 'designate'])
             ->middleware('require.permission:group.establishment.designate_director');
 
+        // Chantier 7 (23 août 2026, GR-É14bis) — liste + révocation,
+        // symétriques à la désignation ci-dessus. Même garde
+        // d'appartenance groupe, appliquée dans le contrôleur.
+        Route::get('directors', [GroupDirectorController::class, 'index'])
+            ->middleware('require.permission:group.establishment.designate_director');
+        Route::post('directors/{userRoleId}/revoke', [GroupDirectorController::class, 'revoke'])
+            ->middleware('require.permission:group.establishment.revoke_director');
+
         // Structure physique des établissements (bâtiments, ailes, étages)
         Route::prefix('establishments/{establishmentId}/structure')->group(function (): void {
             Route::get('buildings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listBuildings']);

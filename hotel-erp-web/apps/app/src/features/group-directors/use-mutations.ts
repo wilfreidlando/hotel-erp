@@ -7,6 +7,7 @@ import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { groupEstablishmentsKeys } from "@/features/group-establishments/use-group-establishments";
+import { groupDirectorsKeys } from "./use-directors";
 import type { DirectorAssignment } from "@hotel-erp/domain-types";
 
 /**
@@ -17,14 +18,6 @@ import type { DirectorAssignment } from "@hotel-erp/domain-types";
  * protégé par `group.establishment.designate_director`, mais aucun
  * écran ne le consommait. Idempotent côté serveur : redésigner la
  * même personne réactive le rattachement s'il avait été révoqué.
- *
- * ⚠️ **Pas de mutation symétrique de révocation** — aucune route
- * `.../revoke-director` n'existe côté portail groupe (vérifié :
- * `GroupDirectorController` n'a qu'une méthode `designate`,
- * `RevokeRoleAction` n'est exposée que par le portail établissement).
- * GR-4bis prévoit pourtant « désignation et révocation » — écart
- * consigné dans `docs/01-metier/niveau-groupe/README.md` §11, pas
- * comblé ici (aucune route inventée sans ADR).
  */
 export function useDesignateDirector() {
   const { session } = useSessionContext();
@@ -43,11 +36,42 @@ export function useDesignateDirector() {
       return res.data;
     },
     onSuccess: (_data, vars) => {
-      // Le listing des établissements n'affiche pas le directeur —
-      // rien à invalider côté données affichées, mais on garde
-      // l'invalidation pour la fraîcheur générale (compteurs, etc.).
       qc.invalidateQueries({ queryKey: groupEstablishmentsKeys.list() });
+      qc.invalidateQueries({ queryKey: groupDirectorsKeys.list() });
       toast.success(`${vars.email} a été désigné(e) directeur/directrice.`);
+    },
+    onError: (err) => {
+      toast.error(friendlyApiMessage(err));
+    },
+  });
+}
+
+/**
+ * Révocation d'un directeur d'établissement — Chantier 7 (23 août
+ * 2026, GR-É14bis). Symétrique à `useDesignateDirector` : GR-4bis
+ * prévoit « désignation et révocation », seule la désignation
+ * existait jusqu'ici.
+ */
+export function useRevokeDirector() {
+  const { session } = useSessionContext();
+  const groupId = session?.groupId ?? null;
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<
+    DirectorAssignment,
+    ApiError,
+    { userRoleId: string; reason?: string; directorName: string }
+  >({
+    mutationFn: async ({ userRoleId, reason }) => {
+      const client = createApiClient({ session });
+      client.setGroup(groupId);
+      const res = await client.group.revokeDirector(userRoleId, { reason });
+      return res.data;
+    },
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: groupEstablishmentsKeys.list() });
+      qc.invalidateQueries({ queryKey: groupDirectorsKeys.list() });
+      toast.success(`${vars.directorName} a été révoqué(e) de la direction.`);
     },
     onError: (err) => {
       toast.error(friendlyApiMessage(err));

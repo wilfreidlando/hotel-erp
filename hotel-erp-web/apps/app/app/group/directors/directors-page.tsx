@@ -1,38 +1,30 @@
 "use client";
 
 /**
- * /group/directors — désignation des directeurs d'établissement
- * (GR-4bis, D-020).
+ * /group/directors — désignation et révocation des directeurs
+ * d'établissement (GR-4bis, D-020).
  *
  * Surface `(group)` — distincte du portail établissement (cf.
  * ADR-0031). Backend déjà prêt avant cet écran :
  * `POST /group/establishments/{id}/designate-director`
  * (`GroupDirectorController::designate`), protégé par
  * `group.establishment.designate_director`. Aucun écran ne le
- * consommait (audit du 20 août 2026, GR-É10) — livré ici.
+ * consommait (audit du 20 août 2026, GR-É10) — livré le 21 août 2026.
  *
  * ## Ce que cet écran NE fait PAS (I-GR4, rappel explicite reçu le
  * 21 août 2026)
  * Aucune configuration métier d'établissement — pas de taxes, pas de
  * politiques, pas de tarifs, pas de structure physique, pas de rôles
  * internes. Uniquement l'identité de l'établissement (nom) et l'acte
- * administratif de désignation d'un directeur par e-mail.
+ * administratif de désignation/révocation d'un directeur.
  *
- * ## Directeur actuel : non affiché (décision produit du 21 août 2026)
- * `GET /group/establishments` ne renvoie aucun champ « directeur
- * actuel » (vérifié dans `GroupEstablishment` / `EstablishmentResource`).
- * Plutôt que d'ajouter un appel complémentaire par établissement
- * (N+1, hors périmètre « raccorder l'existant »), la colonne affiche
- * « Non renseigné » — état honnête (on ne sait pas, on ne prétend pas
- * qu'il n'y en a pas) plutôt qu'un N+1 non demandé.
- *
- * ## Révocation : absente, écart consigné
- * `GroupDirectorController` n'a qu'une méthode `designate`. Aucune
- * route `.../revoke-director` n'existe côté portail groupe — vérifié
- * par grep sur `routes/api.group.php` et sur les contrôleurs
- * `Api/V1/Group/*`. GR-4bis (§7 de la fiche niveau-groupe) prévoit
- * pourtant « désignation et révocation ». Pas de route inventée sans
- * ADR (consigne explicite reçue) — voir §11 de la fiche pour l'écart.
+ * ## Directeur actuel et révocation — fermés (Chantier 7, 23 août
+ * 2026, GR-É14bis)
+ * `GET /group/directors` (nouveau) joint utilisateur + établissement
+ * en une seule requête serveur — la colonne « Directeur actuel »
+ * affiche désormais le vrai nom, sans réintroduire le N+1 refusé le
+ * 21 août 2026. `POST /group/directors/{userRoleId}/revoke`
+ * (nouveau, symétrique à `designate`) ferme la révocation manquante.
  *
  * ## Six états obligatoires
  * chargement (PageSpinner), vide motivé (EmptyState), erreur (Notice
@@ -42,7 +34,7 @@
 
 import * as React from "react";
 import { cn } from "@hotel-erp/utils";
-import { UserCog, RefreshCw, Ban, LogOut, LogIn, Building2 } from "lucide-react";
+import { UserCog, RefreshCw, Ban, LogOut, LogIn, Building2, UserX } from "lucide-react";
 import { useNetworkStatus } from "@hotel-erp/state";
 import { useSessionContext } from "@/application/session/session-provider";
 import {
@@ -55,19 +47,33 @@ import {
   EmptyState,
   PageSpinner,
   Modal,
+  ConfirmDialog,
 } from "@/presentation/primitives";
 import { useT } from "@/i18n/i18n";
 import { useGroupEstablishments } from "@/features/group-establishments/use-group-establishments";
-import { useDesignateDirector } from "@/features/group-directors/use-mutations";
-import type { GroupEstablishment } from "@hotel-erp/domain-types";
+import { useGroupDirectors } from "@/features/group-directors/use-directors";
+import { useDesignateDirector, useRevokeDirector } from "@/features/group-directors/use-mutations";
+import type { GroupEstablishment, DirectorListItem } from "@hotel-erp/domain-types";
 
 export function DirectorsPage() {
   const t = useT();
   const network = useNetworkStatus();
   const { session, hydrated } = useSessionContext();
   const { data, isLoading, error, refetch, isFetching } = useGroupEstablishments();
+  const directorsQuery = useGroupDirectors();
   const [target, setTarget] = React.useState<GroupEstablishment | null>(null);
+  const [revokeTarget, setRevokeTarget] = React.useState<{ director: DirectorListItem; establishmentName: string } | null>(null);
+  const [revokeReason, setRevokeReason] = React.useState("");
   const designateMut = useDesignateDirector();
+  const revokeMut = useRevokeDirector();
+
+  const directorsByEstablishment = React.useMemo(() => {
+    const map = new Map<string, DirectorListItem>();
+    for (const d of directorsQuery.data ?? []) {
+      map.set(d.establishment_id, d);
+    }
+    return map;
+  }, [directorsQuery.data]);
 
   if (!hydrated) {
     return <PageSpinner label={t("group.directors.loading")} />;
@@ -188,50 +194,71 @@ export function DirectorsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ink-100">
-                  {data.map((est) => (
-                    <tr key={est.id} className="group hover:bg-canvas-subtle/30">
-                      <Td>
-                        <div className="flex items-center gap-3">
-                          <span
-                            aria-hidden
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-canvas-subtle text-ink-500 ring-1 ring-ink-200"
-                          >
-                            <Building2 className="h-4 w-4" />
-                          </span>
-                          <span className="font-medium text-ink-900">{est.name}</span>
-                        </div>
-                      </Td>
-                      <Td>
-                        <Badge variant={est.status === "active" ? "neutral" : "muted"}>
-                          {t(`group.establishments.status.${est.status}`)}
-                        </Badge>
-                      </Td>
-                      <Td>
-                        <span
-                          className="text-sm text-ink-500"
-                          title={t("group.directors.table.currentDirectorHint")}
-                        >
-                          {t("group.directors.table.notSet")}
-                        </span>
-                      </Td>
-                      <Td align="right" className="whitespace-nowrap">
-                        <Button variant="outline" size="sm" onClick={() => setTarget(est)}>
-                          {t("group.directors.designate.cta")}
-                        </Button>
-                      </Td>
-                    </tr>
-                  ))}
+                  {data.map((est) => {
+                    const director = directorsByEstablishment.get(est.id);
+                    return (
+                      <tr key={est.id} className="group hover:bg-canvas-subtle/30">
+                        <Td>
+                          <div className="flex items-center gap-3">
+                            <span
+                              aria-hidden
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-canvas-subtle text-ink-500 ring-1 ring-ink-200"
+                            >
+                              <Building2 className="h-4 w-4" />
+                            </span>
+                            <span className="font-medium text-ink-900">{est.name}</span>
+                          </div>
+                        </Td>
+                        <Td>
+                          <Badge variant={est.status === "active" ? "neutral" : "muted"}>
+                            {t(`group.establishments.status.${est.status}`)}
+                          </Badge>
+                        </Td>
+                        <Td>
+                          {directorsQuery.isLoading ? (
+                            <span className="text-sm text-ink-400">…</span>
+                          ) : director ? (
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-ink-900">{director.user.name}</p>
+                              <p className="truncate text-xs text-ink-500">{director.user.email}</p>
+                            </div>
+                          ) : (
+                            <span className="text-sm text-ink-400">
+                              {t("group.directors.table.notSet")}
+                            </span>
+                          )}
+                        </Td>
+                        <Td align="right" className="whitespace-nowrap">
+                          <div className="flex justify-end gap-2">
+                            <Button variant="outline" size="sm" onClick={() => setTarget(est)}>
+                              {director
+                                ? t("group.directors.designate.redesignateCta")
+                                : t("group.directors.designate.cta")}
+                            </Button>
+                            {director && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setRevokeReason("");
+                                  setRevokeTarget({ director, establishmentName: est.name });
+                                }}
+                              >
+                                <UserX className="mr-1 h-3.5 w-3.5" />
+                                {t("group.directors.revoke.cta")}
+                              </Button>
+                            )}
+                          </div>
+                        </Td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </CardContent>
         </Card>
       )}
-
-      {/* Révocation — écart consigné, pas de bouton mort. */}
-      <p className="max-w-prose text-xs text-ink-400">
-        {t("group.directors.revocationGap")}
-      </p>
 
       <DesignateDialog
         establishment={target}
@@ -242,6 +269,44 @@ export function DirectorsPage() {
           await designateMut.mutateAsync({ establishmentId: target.id, email });
           setTarget(null);
         }}
+      />
+
+      <ConfirmDialog
+        open={revokeTarget !== null}
+        title={
+          revokeTarget
+            ? t("group.directors.revoke.title", {
+                name: revokeTarget.director.user.name,
+                establishment: revokeTarget.establishmentName,
+              })
+            : ""
+        }
+        description={
+          <div className="space-y-3">
+            <p>{t("group.directors.revoke.description")}</p>
+            <Field label={t("group.directors.revoke.reason")}>
+              <Input
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                placeholder={t("group.directors.revoke.reasonPlaceholder")}
+              />
+            </Field>
+          </div>
+        }
+        confirmLabel={t("group.directors.revoke.confirm")}
+        cancelLabel={t("group.directors.revoke.cancel")}
+        variant="destructive"
+        loading={revokeMut.isPending}
+        onConfirm={async () => {
+          if (!revokeTarget) return;
+          await revokeMut.mutateAsync({
+            userRoleId: revokeTarget.director.id,
+            reason: revokeReason.trim() || undefined,
+            directorName: revokeTarget.director.user.name,
+          });
+          setRevokeTarget(null);
+        }}
+        onClose={() => setRevokeTarget(null)}
       />
     </div>
   );

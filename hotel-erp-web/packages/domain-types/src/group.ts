@@ -207,17 +207,14 @@ export interface AddHotelToGroupResult {
 }
 
 // ---------------------------------------------------------------------------
-// Désignation du directeur d'établissement (GR-4bis, D-020)
-// Source : `GroupDirectorController::designate` + `UserRole` (modèle brut,
-// sans Resource — cf. le contrôleur, `response()->json(['data' => $pivot])`).
+// Désignation et révocation du directeur d'établissement (GR-4bis, D-020)
+// Source : `GroupDirectorController` + `UserRole` (modèle brut, sans
+// Resource — cf. le contrôleur, `response()->json(['data' => $pivot])`).
 //
-// ⚠️ **Pas de méthode de révocation côté portail groupe.** `RevokeRoleAction`
-// existe génériquement (`App\Domain\Identity\Actions`) mais n'est exposée
-// que par `routes/api.establishment.php` (`RoleController::revokeRole`),
-// jamais par `routes/api.group.php`. GR-4bis (§7 de la fiche niveau-groupe)
-// prévoit pourtant « désignation et révocation » — écart réel, consigné en
-// §11, non comblé ici (aucune route inventée sans ADR, cf. consigne reçue
-// le 21 août 2026).
+// Chantier 7 (23 août 2026, GR-É14bis) — `index()`/`revoke()` ajoutés,
+// symétriques à `designate()`. `DirectorListItem` reflète `index()`, qui
+// joint utilisateur + établissement en une seule requête (évite le N+1
+// qui avait fait renoncer à afficher le directeur en poste le 21 août).
 // ---------------------------------------------------------------------------
 
 export interface DesignateDirectorInput {
@@ -233,6 +230,15 @@ export interface DirectorAssignment {
   granted_by: UUID | null;
   revoked_at: ISODateString | null;
   revoked_by: UUID | null;
+}
+
+export interface DirectorListItem {
+  id: UUID;
+  user_id: UUID;
+  establishment_id: UUID;
+  granted_at: ISODateString | null;
+  user: { id: UUID; name: string; email: string };
+  establishment: { id: UUID; name: string };
 }
 
 // ---------------------------------------------------------------------------

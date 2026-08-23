@@ -758,11 +758,11 @@
         "establishment": "Établissement",
         "status": "État",
         "currentDirector": "Directeur actuel",
-        "currentDirectorHint": "Le portail groupe n'affiche pas encore le directeur actuellement en poste dans cette liste.",
-        "notSet": "Non renseigné"
+        "notSet": "Aucun directeur désigné"
       },
       "designate": {
         "cta": "Désigner",
+        "redesignateCta": "Changer",
         "title": "Désigner le directeur de {name}",
         "description": "La personne désignée reçoit le rôle de directeur sur cet établissement. Redésigner la même personne réactive son accès s'il avait été retiré.",
         "email": "E-mail du directeur",
@@ -770,7 +770,15 @@
         "cancel": "Annuler",
         "confirm": "Désigner"
       },
-      "revocationGap": "La révocation d'un directeur n'est pas encore possible depuis ce portail — aucune route serveur ne l'expose côté groupe aujourd'hui. Écart consigné, en attente d'arbitrage."
+      "revoke": {
+        "cta": "Révoquer",
+        "title": "Révoquer {name} de la direction de {establishment} ?",
+        "description": "La personne perd immédiatement son accès de direction à cet établissement. L'historique de la désignation reste consultable — rien n'est supprimé.",
+        "reason": "Motif (optionnel)",
+        "reasonPlaceholder": "Ex : fin de mission, changement d'organisation…",
+        "cancel": "Annuler",
+        "confirm": "Révoquer"
+      }
     },
     "notifications": {
       "kicker": "Vue groupe",

@@ -100,6 +100,10 @@ enum Permission: string
     case GROUP_ESTABLISHMENT_ARCHIVE = 'group.establishment.archive';
     case GROUP_ESTABLISHMENT_RESTORE = 'group.establishment.restore';
     case GROUP_ESTABLISHMENT_DESIGNATE_DIRECTOR = 'group.establishment.designate_director';
+    // Chantier 7 (23 août 2026) — GR-É14bis : GR-4bis (§7 de la fiche
+    // niveau groupe) prévoit explicitement « désignation et
+    // révocation » d'un directeur ; seule la désignation existait.
+    case GROUP_ESTABLISHMENT_REVOKE_DIRECTOR = 'group.establishment.revoke_director';
 
     case GROUP_BRAND_CREATE = 'group.brand.create';
     case GROUP_BRAND_READ = 'group.brand.read';
@@ -450,6 +454,7 @@ enum Permission: string
             self::GROUP_ESTABLISHMENT_ARCHIVE => 'Archiver un établissement',
             self::GROUP_ESTABLISHMENT_RESTORE => 'Restaurer un établissement archivé',
             self::GROUP_ESTABLISHMENT_DESIGNATE_DIRECTOR => 'Désigner le directeur d\'un établissement',
+            self::GROUP_ESTABLISHMENT_REVOKE_DIRECTOR => 'Révoquer le directeur d\'un établissement',
 
             self::GROUP_BRAND_CREATE => 'Créer une marque',
             self::GROUP_BRAND_READ => 'Consulter une marque',
@@ -629,6 +634,7 @@ enum Permission: string
 
             self::GROUP_ESTABLISHMENT_CREATE,
             self::GROUP_ESTABLISHMENT_DESIGNATE_DIRECTOR,
+            self::GROUP_ESTABLISHMENT_REVOKE_DIRECTOR,
             self::GROUP_MEMBER_REVOKE,
             self::GROUP_DIRECTORY_VALIDATE_MATCH,
             self::GROUP_SUBSCRIPTION_CHANGE_PLAN,
