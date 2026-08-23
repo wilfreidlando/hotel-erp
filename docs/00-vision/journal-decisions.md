@@ -1283,6 +1283,26 @@ Le middleware et le service suivants sont la source de vérité :
 
 ---
 
+### D-073 — Modèle du partenaire B2B (M12) : entité unique typée, fiche par établissement, commission portée par le contrat
+
+**Statut** : Acté — arbitrage direct du porteur produit, 23 août 2026, à l'engagement du Chantier 14 (M12 n'existe pas encore dans le code).
+
+**Contexte** — La fiche M12 posait trois questions ouvertes (§ Zones ouvertes, Q1 à Q3), chacune assortie d'une recommandation, aucune tranchée. Les trois conditionnent le schéma de base du module — une réponse a posteriori aurait signifié une migration destructive sur des données déjà réelles.
+
+**Décision** —
+
+1. **Q1 — Un seul objet `Partner`, typé, pas deux entités.** Agence de voyage, tour-opérateur et entreprise cliente sont trois valeurs d'un même champ `type` sur une seule table. Ce qui les distingue réellement — l'entreprise consomme des nuitées et paie à terme, l'agence revend et prélève une commission — est porté par le **contrat** (conditions, commission, compte débiteur), jamais par la structure des tables.
+2. **Q2 — La commission est un attribut du contrat, pas une règle globale.** Les deux pratiques du marché (l'agence encaisse et reverse net de commission ; l'hôtel encaisse et facture la commission séparément) coexistent réellement. Le contrat porte un champ de mode de commission ; aucune des deux pratiques n'est privilégiée par défaut dans le code.
+3. **Q3 — Un partenaire a une fiche par établissement, jamais une fiche partagée au niveau groupe.** Même modèle que la fiche client hébergé ([D-009](#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance)) : cohérence du modèle plutôt qu'une exception pour le B2B. Un contrat-cadre négocié au groupe (M12-6) reste un objet **distinct**, propre au groupe, qui désigne explicitement ses établissements d'application — il ne fait pas du partenaire lui-même un objet groupe. Un partenaire commun à plusieurs établissements du groupe aura, comme un client hébergé, une fiche par établissement et une correspondance au niveau groupe si le besoin apparaît (hors périmètre du Chantier 14 tant qu'aucun signal métier ne le demande).
+
+**Conséquences** —
+- `partners` porte `establishment_id` (obligatoire, `BelongsToTenant`), `type` (enum : `travel_agency` \| `tour_operator` \| `corporate`), jamais de `group_id`.
+- `partner_contracts` porte les conditions négociées, la grille tarifaire, le mode de commission (`deducted` \| `invoiced`), la durée de validité et, pour un contrat-cadre groupe, la liste de ses établissements d'application (M12-6) — sans faire du partenaire un objet groupe.
+- Le compte débiteur existant (M30/M12-11), aujourd'hui orphelin (M12-É1, X11), se rattache à `partners.id` par clé étrangère réelle.
+- Si un besoin réel de partenaire multi-établissements apparaît, la même mécanique que l'annuaire de correspondance client (D-009, fermé au Chantier 7) sera reprise plutôt qu'inventée à nouveau — pas dans ce lot.
+
+---
+
 ## Documents liés
 
 - [Vision produit](vision-produit.md)

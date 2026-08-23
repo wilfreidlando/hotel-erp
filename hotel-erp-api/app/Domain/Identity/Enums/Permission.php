@@ -267,6 +267,15 @@ enum Permission: string
     case ESTABLISHMENT_PURCHASING_THREE_WAY_MATCH = 'establishment.purchasing.three_way_match';
     case ESTABLISHMENT_PURCHASING_PAY = 'establishment.purchasing.pay';
 
+    // Établissement · partenaires B2B et compte débiteur (M12)
+    case ESTABLISHMENT_PARTNER_LIST = 'establishment.partner.list';
+    case ESTABLISHMENT_PARTNER_READ = 'establishment.partner.read';
+    case ESTABLISHMENT_PARTNER_CREATE = 'establishment.partner.create';
+    case ESTABLISHMENT_PARTNER_UPDATE = 'establishment.partner.update';
+    case ESTABLISHMENT_PARTNER_CONTRACT_LIST = 'establishment.partner_contract.list';
+    case ESTABLISHMENT_PARTNER_CONTRACT_CREATE = 'establishment.partner_contract.create';
+    case ESTABLISHMENT_PARTNER_CONTRACT_UPDATE = 'establishment.partner_contract.update';
+
     // Établissement · comptabilité
     case ESTABLISHMENT_ACCOUNTING_READ = 'establishment.accounting.read';
     case ESTABLISHMENT_ACCOUNTING_POST = 'establishment.accounting.post';
@@ -593,6 +602,14 @@ enum Permission: string
             self::ESTABLISHMENT_PURCHASING_THREE_WAY_MATCH => 'Contrôle des trois voies',
             self::ESTABLISHMENT_PURCHASING_PAY => 'Régler un fournisseur',
 
+            self::ESTABLISHMENT_PARTNER_LIST => 'Lister les partenaires',
+            self::ESTABLISHMENT_PARTNER_READ => 'Consulter un partenaire',
+            self::ESTABLISHMENT_PARTNER_CREATE => 'Créer un partenaire',
+            self::ESTABLISHMENT_PARTNER_UPDATE => 'Modifier un partenaire',
+            self::ESTABLISHMENT_PARTNER_CONTRACT_LIST => 'Lister les contrats partenaire',
+            self::ESTABLISHMENT_PARTNER_CONTRACT_CREATE => 'Créer un contrat partenaire',
+            self::ESTABLISHMENT_PARTNER_CONTRACT_UPDATE => 'Modifier un contrat partenaire',
+
             self::ESTABLISHMENT_ACCOUNTING_READ => 'Consulter la comptabilité',
             self::ESTABLISHMENT_ACCOUNTING_POST => 'Comptabiliser une écriture',
             self::ESTABLISHMENT_ACCOUNTING_EXPORT_FEC => 'Exporter le FEC',
@@ -661,6 +678,8 @@ enum Permission: string
             self::ESTABLISHMENT_TAX_UPDATE,
             self::ESTABLISHMENT_POLICY_UPDATE,
             self::ESTABLISHMENT_RATE_UPDATE,
+            self::ESTABLISHMENT_PARTNER_CONTRACT_CREATE,
+            self::ESTABLISHMENT_PARTNER_CONTRACT_UPDATE,
             self::ESTABLISHMENT_USER_REVOKE,
             self::ESTABLISHMENT_TERMINAL_REVOKE,
             self::ESTABLISHMENT_ROLE_DELETE,

@@ -98,6 +98,8 @@ export interface Reservation {
   guest_id: UUID;
   /** Inline guest summary when loaded. */
   guest?: { id: UUID; first_name: string; last_name: string; email: string | null; vip: boolean } | null;
+  /** Chantier 14 (M12-4) — partenaire B2B rattaché, s'il en existe un. */
+  partner_id?: UUID | null;
   room_id: UUID | null;
   room_category_id: UUID | null;
   check_in_date: ISODateString;
@@ -218,6 +220,8 @@ export interface CreateReservationInput {
   source?: ReservationSource;
   channel?: string | null;
   guest_id?: UUID;
+  /** Chantier 14 (M12-4) — impose le tarif du contrat actif du partenaire, s'il en existe un. */
+  partner_id?: UUID | null;
   guest_full_name: string;
   guest_email?: string | null;
   guest_phone?: string | null;

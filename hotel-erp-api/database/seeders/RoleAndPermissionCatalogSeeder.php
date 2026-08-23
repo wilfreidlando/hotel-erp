@@ -648,6 +648,11 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
                 Permission::ESTABLISHMENT_ACCOUNTING_POST->value,
                 Permission::ESTABLISHMENT_ACCOUNTING_EXPORT_FEC->value,
                 Permission::ESTABLISHMENT_AUDIT_LOG_READ->value,
+                // M12 — « ouvrir un compte débiteur »/« fixer une
+                // limite de crédit » suppose de retrouver le
+                // partenaire concerné.
+                Permission::ESTABLISHMENT_PARTNER_LIST->value,
+                Permission::ESTABLISHMENT_PARTNER_READ->value,
             ],
             EstablishmentRole::ACCOUNTANT => [
                 Permission::ESTABLISHMENT_PAYMENT_RECORD->value,
@@ -676,12 +681,27 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
                 Permission::ESTABLISHMENT_RESERVATION_READ->value,
                 Permission::ESTABLISHMENT_RESERVATION_LIST->value,
                 Permission::ESTABLISHMENT_DASHBOARD_VIEW->value,
+                // M12 — « négocier une grille tarifaire » : le revenue
+                // manager pose et ajuste les contrats partenaire.
+                Permission::ESTABLISHMENT_PARTNER_LIST->value,
+                Permission::ESTABLISHMENT_PARTNER_READ->value,
+                Permission::ESTABLISHMENT_PARTNER_CONTRACT_LIST->value,
+                Permission::ESTABLISHMENT_PARTNER_CONTRACT_CREATE->value,
+                Permission::ESTABLISHMENT_PARTNER_CONTRACT_UPDATE->value,
             ],
             EstablishmentRole::SALES => [
                 Permission::ESTABLISHMENT_RESERVATION_READ->value,
                 Permission::ESTABLISHMENT_RESERVATION_LIST->value,
                 Permission::ESTABLISHMENT_GUEST_READ->value,
                 Permission::ESTABLISHMENT_GUEST_LIST->value,
+                // M12 — « créer un partenaire et un contrat » /
+                // « consulter la production ».
+                Permission::ESTABLISHMENT_PARTNER_LIST->value,
+                Permission::ESTABLISHMENT_PARTNER_READ->value,
+                Permission::ESTABLISHMENT_PARTNER_CREATE->value,
+                Permission::ESTABLISHMENT_PARTNER_UPDATE->value,
+                Permission::ESTABLISHMENT_PARTNER_CONTRACT_LIST->value,
+                Permission::ESTABLISHMENT_PARTNER_CONTRACT_CREATE->value,
             ],
             EstablishmentRole::STORES_MANAGER => [
                 Permission::ESTABLISHMENT_INVENTORY_READ->value,
@@ -776,6 +796,8 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
                 Permission::ESTABLISHMENT_ACCOUNTING_POST->value,
                 Permission::ESTABLISHMENT_ACCOUNTING_EXPORT_FEC->value,
                 Permission::ESTABLISHMENT_AUDIT_LOG_READ->value,
+                Permission::ESTABLISHMENT_PARTNER_LIST->value,
+                Permission::ESTABLISHMENT_PARTNER_READ->value,
             ],
         };
     }

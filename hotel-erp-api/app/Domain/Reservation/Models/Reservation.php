@@ -103,6 +103,7 @@ class Reservation extends Model
         'source',
         'channel',
         'guest_id',
+        'partner_id',
         'guest_full_name',
         'guest_email',
         'guest_phone',
@@ -229,6 +230,16 @@ class Reservation extends Model
     public function roomCategory(): BelongsTo
     {
         return $this->belongsTo(RoomCategory::class, 'room_category_id');
+    }
+
+    /**
+     * Chantier 14 (M12-4) — le partenaire B2B rattaché, s'il en existe
+     * un. Les réservations rattachées à un partenaire appliquent
+     * automatiquement les conditions de son contrat actif.
+     */
+    public function partner(): BelongsTo
+    {
+        return $this->belongsTo(\App\Domain\Partner\Models\Partner::class);
     }
 
     /**

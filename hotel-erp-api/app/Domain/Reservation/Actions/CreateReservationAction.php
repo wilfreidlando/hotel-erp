@@ -13,6 +13,7 @@ use App\Domain\Reservation\Events\ReservationCreated;
 use App\Domain\Establishment\Support\NightCalculator;
 use App\Domain\Establishment\Support\NightHoursResolver;
 use App\Domain\Reservation\Exceptions\ReservationUnavailableException;
+use App\Domain\Partner\Models\Partner;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationLine;
 use App\Domain\Reservation\Models\ReservationStatus;
@@ -198,9 +199,25 @@ final class CreateReservationAction extends BaseAction
             // un tarif ici casserait toute création sans plan tarifaire
             // déjà résolu, alors que `CreateReservationRequest` le
             // déclare explicitement `nullable`.
-            $quoteResult = $input->rate_plan_id !== null
+            // Chantier 14 (M12-4/M12-5) — un partenaire rattaché
+            // impose son tarif négocié tant que son contrat est en
+            // vigueur à la date d'arrivée (M12-3, voir
+            // Partner::activeContractFor()) : le tarif négocié prime
+            // alors sur le tarif public éventuellement transmis par
+            // l'appelant. Sans contrat actif, le tarif fourni (ou
+            // l'absence de tarif — devis libre) reste inchangé.
+            $effectiveRatePlanId = $input->rate_plan_id;
+            if ($input->partner_id !== null) {
+                $activeContract = Partner::find($input->partner_id)
+                    ?->activeContractFor($input->check_in_date);
+                if ($activeContract?->rate_plan_id !== null) {
+                    $effectiveRatePlanId = $activeContract->rate_plan_id;
+                }
+            }
+
+            $quoteResult = $effectiveRatePlanId !== null
                 ? $this->quote->execute(new QuoteRequestInput(
-                    rate_plan_id: $input->rate_plan_id,
+                    rate_plan_id: $effectiveRatePlanId,
                     room_category_id: $input->room_category_id,
                     check_in_date: $input->check_in_date,
                     check_out_date: $input->check_out_date,
@@ -217,6 +234,7 @@ final class CreateReservationAction extends BaseAction
                 'source' => $input->source,
                 'channel' => $input->channel,
                 'guest_id' => $resolvedGuestId,
+                'partner_id' => $input->partner_id,
                 'guest_full_name' => $input->guest_full_name,
                 'guest_email' => $input->guest_email,
                 'guest_phone' => $input->guest_phone,
@@ -229,7 +247,7 @@ final class CreateReservationAction extends BaseAction
                 'children' => $input->children,
                 'infants' => $input->infants,
                 'room_category_id' => $input->room_category_id,
-                'rate_plan_id' => $input->rate_plan_id,
+                'rate_plan_id' => $effectiveRatePlanId,
                 'currency' => $input->currency,
                 'status' => ($input->status ?? ReservationStatus::DRAFT)->value,
                 'special_requests' => $input->special_requests,

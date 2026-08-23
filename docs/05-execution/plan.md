@@ -1240,17 +1240,27 @@ Reste ouvert sans bloquer : la variante de contraste renforcé pour l'extérieur
 
 ---
 
-### Chantier 14 — Partenaires et compte débiteur (M12) ⬜
+### Chantier 14 — Partenaires et compte débiteur (M12) 🟨
 
 > **Objectif** — Créer la table de partenaires absente et rendre le compte débiteur opérationnel.
 
 | | |
 |---|---|
-| **Écarts fermés** | M12-É1 à M12-É4, M30-É7, X11 |
+| **Écarts fermés** | M12-É1, M12-É2, M12-É4, M30-É7 |
+| **Écarts restants** | M12-É3 (calcul automatique de commission — seuls le mode et le taux se saisissent), M12-É5 (production), M12-É6 (contrat-cadre groupe) — non engagés dans ce lot |
 | **Preuve attendue** | Un partenaire existe · un contrat porte ses conditions · un compte débiteur est rattaché à un partenaire réel · un tarif négocié prime sur le tarif public |
-| **Référence** | [M12](../01-metier/modules/M12-gestion-commerciale.md), [D-031](../00-vision/journal-decisions.md#d-031--le-b2b-contractuel-passe-avant-les-allotements) |
+| **Référence** | [M12](../01-metier/modules/M12-gestion-commerciale.md), [D-031](../00-vision/journal-decisions.md#d-031--le-b2b-contractuel-passe-avant-les-allotements), [D-073](../00-vision/journal-decisions.md#d-073--modèle-du-partenaire-b2b-m12--entité-unique-typée-fiche-par-établissement-commission-portée-par-le-contrat) |
 
 **Avant les allotements de M9**, conformément à D-031.
+
+**Preuve d'exécution (23 août 2026)** :
+- Trois arbitrages fondateurs actés avant le code (D-073, via `AskUserQuestion`) : entité unique typée · commission portée par le contrat · fiche par établissement.
+- Migrations `partners`, `partner_contracts`, liaison (`city_ledger_accounts.partner_id` FK + `reservations.partner_id`) appliquées avec succès sur la base de dev (`php artisan migrate --force`), RLS posée conformément à la convention D-072.
+- `CreateReservationAction` résout le contrat actif du partenaire (`Partner::activeContractFor()`) **avant** l'appel au moteur de tarification et impose son `rate_plan_id`. Vérifié par exécution réelle (tinker, base de dev « Hôtel Sunrise Étoile ») : partenaire `TestCorp SARL` sous contrat à 45 000 XAF/nuit → réservation 2 nuits facturée 90 000 XAF, alors que le tarif public (BAR) de l'établissement est à 65 000 XAF/nuit. Données de test nettoyées après vérification.
+- API : `PartnersController`/`PartnerContractsController` (`establishment/partners`, CRUD complet), 7 permissions RBAC ajoutées au catalogue et attribuées par rôle selon la table « Rôles et permissions » de la fiche M12 (`SALES`, `REVENUE_MANAGER`, `FINANCE_DIRECTOR`/`DIRECTEUR_FINANCIER`, `DIRECTOR`). Vérifié par exécution HTTP réelle : `GET establishment/partners` répond 403 pour un rôle sans la permission, 200 dès que le rôle l'a.
+- Front : écran `/partners` (liste, création/modification de partenaire, contrats par partenaire) vérifié en navigateur réel (Playwright) — état chargement, état vide, et état droit-refusé (bouton désactivé + message métier, échec de chargement rendu en langage métier) tous observés réellement, pas seulement lus dans le code.
+- `npm run typecheck` et `npm run test:arch` passent sans erreur imputable à ce lot.
+- **Dette signalée, non traitée** : aucun sélecteur de partenaire sur l'écran de création de réservation (le champ existe API/DTO, personne ne peut encore le renseigner depuis l'interface) · calcul automatique de commission (M12-É3) · suivi de production (M12-É5) · contrat-cadre groupe (M12-É6, dépend du niveau Groupe).
 
 ---
 

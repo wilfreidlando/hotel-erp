@@ -77,6 +77,8 @@ use App\Http\Controllers\Api\V1\Integration\IntegrationController;
 use App\Http\Controllers\Api\V1\Inventory\InventoryController;
 use App\Http\Controllers\Api\V1\Maintenance\MaintenanceTicketController;
 use App\Http\Controllers\Api\V1\Notification\NotificationController;
+use App\Http\Controllers\Api\V1\Partner\PartnerContractsController;
+use App\Http\Controllers\Api\V1\Partner\PartnersController;
 use App\Http\Controllers\Api\V1\Pos\PosController;
 use App\Http\Controllers\Api\V1\Purchasing\PurchasingController;
 use App\Http\Controllers\Api\V1\Rate\PromoCodeController;
@@ -278,6 +280,29 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
             ->middleware('require.permission:establishment.document.create');
         Route::post('{id}/anonymise', [DocumentsController::class, 'anonymise'])
             ->middleware('require.permission:establishment.document.anonymise');
+    });
+
+// =====================================================================
+// Partenaires B2B et compte débiteur (M12)
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
+    ->prefix('establishment/partners')
+    ->group(function (): void {
+        Route::get('/', [PartnersController::class, 'index'])
+            ->middleware('require.permission:establishment.partner.list');
+        Route::post('/', [PartnersController::class, 'store'])
+            ->middleware('require.permission:establishment.partner.create');
+        Route::get('{id}', [PartnersController::class, 'show'])
+            ->middleware('require.permission:establishment.partner.read');
+        Route::patch('{id}', [PartnersController::class, 'update'])
+            ->middleware('require.permission:establishment.partner.update');
+
+        Route::get('{partnerId}/contracts', [PartnerContractsController::class, 'index'])
+            ->middleware('require.permission:establishment.partner_contract.list');
+        Route::post('{partnerId}/contracts', [PartnerContractsController::class, 'store'])
+            ->middleware('require.permission:establishment.partner_contract.create');
+        Route::patch('{partnerId}/contracts/{contractId}', [PartnerContractsController::class, 'update'])
+            ->middleware('require.permission:establishment.partner_contract.update');
     });
 
 // =====================================================================

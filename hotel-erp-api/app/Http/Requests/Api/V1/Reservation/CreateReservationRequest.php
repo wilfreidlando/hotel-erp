@@ -64,6 +64,10 @@ final class CreateReservationRequest extends FormRequest
             'source' => ['nullable', 'string', 'in:DIRECT,PHONE,EMAIL,BOOKING_ENGINE,CHANNEL_MANAGER,OTA,WALK_IN,CORPORATE,TRAVEL_AGENT'],
             'channel' => ['nullable', 'string', 'max:64'],
             'guest_id' => ['nullable', 'uuid'],
+            // Chantier 14 (M12-4) — partenaire B2B rattaché ; le
+            // contrat actif à la date d'arrivée, s'il en existe un,
+            // impose son tarif négocié (voir CreateReservationAction).
+            'partner_id' => ['nullable', 'uuid', 'exists:partners,id'],
             'guest_full_name' => ['required', 'string', 'max:200'],
             'guest_email' => ['nullable', 'email', 'max:200'],
             'guest_phone' => ['nullable', 'string', 'max:40'],

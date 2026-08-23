@@ -128,6 +128,7 @@ export type { ListSupportTicketsArgs } from "./modules/support";
 export { InventoryClient } from "./modules/inventory";
 export { PurchasingClient } from "./modules/purchasing";
 export { DocumentsClient } from "./modules/documents";
+export { PartnersClient } from "./modules/partners";
 export { MediaClient } from "./modules/media";
 
 export { UsersClient } from "./modules/users";

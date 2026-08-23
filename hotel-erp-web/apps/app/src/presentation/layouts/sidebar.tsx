@@ -29,6 +29,7 @@ import {
   Brush,
   Package,
   Truck,
+  Handshake,
 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import { Avatar } from "@/presentation/primitives";
@@ -50,6 +51,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
       { href: "/reservations", label: "Réservations", icon: CalendarCheck },
+      { href: "/partners", label: "Partenaires", icon: Handshake },
     ],
   },
   {

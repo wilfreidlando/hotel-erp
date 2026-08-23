@@ -39,6 +39,7 @@ export * from "./room-category";
 export * from "./configuration";
 export * from "./tarification";
 export * from "./reservation";
+export * from "./partner";
 export * from "./check-in";
 export * from "./housekeeping";
 export * from "./maintenance";

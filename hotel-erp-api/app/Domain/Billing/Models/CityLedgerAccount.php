@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Billing\Models;
 
 use App\Domain\Establishment\Models\Establishment;
+use App\Domain\Partner\Models\Partner;
 use App\Support\Audit\ObservesAuditable;
 use App\Support\Ids\UuidV7;
 use App\Support\Tenancy\BelongsToTenant;
@@ -56,6 +57,16 @@ class CityLedgerAccount extends Model
     public function establishment(): BelongsTo
     {
         return $this->belongsTo(Establishment::class);
+    }
+
+    /**
+     * Chantier 14 (M12-É1/X11) — `partner_id` existait depuis la
+     * création de la table, sans relation ni clé étrangère : le
+     * compte débiteur était structurellement orphelin.
+     */
+    public function partner(): BelongsTo
+    {
+        return $this->belongsTo(Partner::class);
     }
 
     /** True when outstanding balance exceeds the credit limit. */

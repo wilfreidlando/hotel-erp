@@ -1,6 +1,6 @@
 # M12 — Gestion commerciale (agences, tours-opérateurs, entreprises)
 
-> **Statut** : lot 10 — soumis à validation
+> **Statut** : Chantier 14 engagé le 23 août 2026 — partenaires, contrats et priorité du tarif négocié livrés ; commission, production et contrat-cadre groupe restent ouverts
 > **⬆ Priorité commerciale n° 1** — passe avant les allotements de M9 ([D-031](../../00-vision/journal-decisions.md#d-031--le-b2b-contractuel-passe-avant-les-allotements))
 > **Prérequis** : [M8](M08-tarification.md), [M9](M09-reservations.md), [M30](M30-facturation.md) *(lot 14)*
 
@@ -112,18 +112,21 @@ La gestion contractuelle est un usage de back-office commercial, sans urgence de
 
 ## Écarts avec le code actuel
 
-> **Le module n'existe pas.**
+> Chantier 14 (23 août 2026) a construit le socle : partenaires, contrats, priorité du tarif négocié à la création d'une réservation. La commission, la production et le contrat-cadre groupe restent à construire.
 
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
-| **M12-É1** | **Aucune table de partenaires.** Or le compte débiteur porte déjà une référence de partenaire — **qui ne pointe vers rien**, sans clé étrangère. Le compte débiteur est structurellement orphelin | **Élevée** | Tranché — M12-1 |
-| **M12-É2** | Aucun contrat, aucune condition négociée, aucune durée de validité | **Élevée** | Tranché — M12-2 |
-| **M12-É3** | Aucune grille de commission, aucun calcul de commission | **Élevée** | Tranché — M12-7 à M12-9 |
-| **M12-É4** | Aucun tarif négocié par partenaire, donc aucune priorité sur les tarifs publics | **Élevée** | Tranché — M12-5 |
-| **M12-É5** | Aucun suivi de production par partenaire | **Moyenne** | Tranché — M12-14 |
-| **M12-É6** | Aucun contrat-cadre de niveau groupe | **Moyenne** | Tranché — M12-6 |
+| **M12-É1** | **Aucune table de partenaires.** Or le compte débiteur porte déjà une référence de partenaire — **qui ne pointe vers rien**, sans clé étrangère. Le compte débiteur est structurellement orphelin | **Élevée** | **Fermé** — table `partners` (`App\Domain\Partner\Models\Partner`), FK posée sur `city_ledger_accounts.partner_id` |
+| **M12-É2** | Aucun contrat, aucune condition négociée, aucune durée de validité | **Élevée** | **Fermé** — table `partner_contracts` (`PartnerContract`), fenêtre `valid_from`/`valid_until`, `PartnerContract::isValidOn()` |
+| **M12-É3** | Aucune grille de commission, aucun calcul de commission | **Élevée** | Partiellement fermé — `commission_mode`/`commission_rate` se saisissent et se persistent sur le contrat (M12-2), mais **aucun calcul automatique en fin de période** (M12-8/M12-9) n'existe encore. Reste ouvert |
+| **M12-É4** | Aucun tarif négocié par partenaire, donc aucune priorité sur les tarifs publics | **Élevée** | **Fermé** — `CreateReservationAction` résout le contrat actif du partenaire à la date d'arrivée (`Partner::activeContractFor()`) et impose son `rate_plan_id`, avant même de considérer le tarif transmis par l'appelant. Vérifié par exécution réelle (tinker) : un partenaire sous contrat à 45 000 XAF/nuit obtient une réservation à 90 000 XAF pour 2 nuits, alors que le tarif public (BAR) de l'établissement est à 65 000 XAF/nuit |
+| **M12-É5** | Aucun suivi de production par partenaire | **Moyenne** | Ouvert — non engagé dans ce lot |
+| **M12-É6** | Aucun contrat-cadre de niveau groupe | **Moyenne** | Ouvert — non engagé dans ce lot, dépend du niveau Groupe (voir [Chantier 7](../../05-execution/plan.md)) |
 
-**Ce qui existe** : le **compte débiteur** est implémenté avec limite de crédit, solde et délai de paiement · le suivi des créances existe. Ce sont les seuls éléments de M12 présents, et ils sont rattachés à un partenaire inexistant.
+**Ce qui a été construit (Chantier 14)** :
+- Backend : migrations `partners`/`partner_contracts` + liaison `city_ledger_accounts.partner_id`/`reservations.partner_id` (RLS posée, conforme à la convention [D-072](../../00-vision/journal-decisions.md#d-072)) · modèles `Partner`/`PartnerContract` · Actions CRUD (`Create`/`UpdatePartnerAction`, `Create`/`UpdatePartnerContractAction`) · contrôleurs `PartnersController`/`PartnerContractsController` sous `establishment/partners` · 7 permissions RBAC (`establishment.partner.*`, `establishment.partner_contract.*`) attribuées à `SALES` (créer partenaire/contrat), `REVENUE_MANAGER` (négocier une grille), `FINANCE_DIRECTOR`/`DIRECTEUR_FINANCIER` (lecture, pour le compte débiteur) et `DIRECTOR` (catalogue complet) — conforme au tableau « Rôles et permissions » ci-dessus.
+- Frontend : écran back-office `/partners` (liste, création/modification de partenaire, gestion des contrats par partenaire), gardé par les six états d'écran obligatoires (chargement, vide, erreur, droit refusé — vérifiés par exécution navigateur réelle) ; entrée de navigation « Partenaires ».
+- **Non fait dans ce lot** : aucun écran ne permet encore de **rattacher** un partenaire à une réservation en cours de création (le champ `partner_id` existe côté API/DTO et est consommé par `CreateReservationAction`, mais aucun sélecteur de partenaire n'a été ajouté à l'écran de création de réservation) — à faire au prochain chantier touchant cet écran.
 
 ---
 
@@ -131,8 +134,10 @@ La gestion contractuelle est un usage de back-office commercial, sans urgence de
 
 *Question tranchée* : le **B2B contractuel passe avant les allotements** ([D-031](../../00-vision/journal-decisions.md#d-031--le-b2b-contractuel-passe-avant-les-allotements)). L'ordre de construction est : partenaires et contrats → conditions négociées → compte débiteur et facturation à terme → créances → *puis seulement* allotements (M9).
 
-**Q1 — Faut-il distinguer entreprise cliente et agence de voyage ?** Les deux sont des partenaires B2B mais leur relation diffère : l'entreprise **consomme** des nuitées pour ses collaborateurs et paie à terme ; l'agence **revend** et prélève une commission. *Ma recommandation : un seul objet partenaire avec un type, plutôt que deux entités — les conditions et la commission portent la différence, pas la structure.*
+*Questions tranchées* — arbitrage direct du porteur produit, 23 août 2026, à l'engagement du Chantier 14, versé au journal sous [D-073](../../00-vision/journal-decisions.md#d-073--modèle-du-partenaire-b2b-m12--entité-unique-typée-fiche-par-établissement-commission-portée-par-le-contrat) :
 
-**Q2 — La commission est-elle déduite ou facturée ?** Deux pratiques coexistent : le partenaire encaisse et reverse net de commission, ou l'hôtel encaisse et facture la commission. Le traitement comptable diffère radicalement. *Ma recommandation : supporter les deux, l'option étant portée par le contrat.*
+**Q1 — Faut-il distinguer entreprise cliente et agence de voyage ?** Tranché : un seul objet partenaire avec un type (`travel_agency` / `tour_operator` / `corporate`) — les conditions et la commission portent la différence, pas la structure.
 
-**Q3 — Un partenaire est-il partagé entre établissements d'un même groupe ?** Une entreprise cliente de trois hôtels du groupe : une fiche par établissement, ou une fiche groupe ? *Ma recommandation : appliquer le modèle du client hébergé — une fiche par établissement, avec correspondance au niveau groupe ([D-009](../../00-vision/journal-decisions.md#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance)). La cohérence du modèle prime.*
+**Q2 — La commission est-elle déduite ou facturée ?** Tranché : les deux pratiques sont supportées, l'option est portée par le contrat.
+
+**Q3 — Un partenaire est-il partagé entre établissements d'un même groupe ?** Tranché : une fiche par établissement, même modèle que le client hébergé ([D-009](../../00-vision/journal-decisions.md#d-009--guest-360--la-fiche-client-appartient-à-létablissement-le-groupe-tient-un-annuaire-de-correspondance)). Le contrat-cadre groupe (M12-6) reste un objet distinct, propre au groupe.
