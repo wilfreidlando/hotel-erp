@@ -475,6 +475,16 @@ Le chantier 2 originel couvrait trois écarts. La décomposition en chantier 17 
 - **M9-É6, M19-É2, M31-É8, M33-É6, M34-É6** — les colonnes monétaires de la réservation, du point de vente, de la caisse, des achats et du stock restent `numeric(X,2)` codées en dur. Repli ISO 4217 en mémoire disponible (`Currency::resolveFor()`) pour tout nouveau code qui voudrait s'y brancher, mais retoucher le TYPE des colonnes existantes dans cinq modules est un changement invasif sur des tables financières actives — délibérément hors de ce lot, à reprendre module par module.
 - Les sept occurrences de `number_format(..., 2, ...)` codées en dur ailleurs dans le dépôt (hors facturation) n'ont pas été auditées systématiquement.
 
+### Reprise du 23 août 2026 — Folio (back + front) et comptabilité (front)
+
+**Audité, deux catégories écartées à raison** : `TaxResolver.php`, le taux de taxe de séjour dans `PostNightlyRoomChargeAction`, et le taux affiché par `CreateInvoiceAction` formatent un **taux (pourcentage)**, pas un montant en devise — hors du périmètre M8-É2/M30-14 (qui porte sur les montants, pas les taux). Les occurrences dans `Subscription`/`Platform` (`GenerateInvoiceAction`, `PlatformController`, `PlatformGroupResource`, `GenerateSubscriptionInvoicePdfAction`) facturent l'**éditeur vers ses propres clients** (SaaS), pas un établissement — pas de notion de devise établissement à y appliquer, hors périmètre de ce module.
+
+**Fermé** :
+- `FolioNotBalancedException::forFolio()` et `Folio::formattedBalance()` dérivent désormais le nombre de décimales de la devise réelle de l'établissement (`Currency::resolveFor()`), plus la constante `2` — un solde XAF s'affiche « 65 000 XAF », jamais « 65000.00 XAF ». Vérifié par exécution réelle en tinker.
+- Front : `folio/hooks.ts` (toast de confirmation de paiement) et `(backoffice)/accounting/page.tsx` (grand livre, balance — 5 occurrences) remplacent `.toFixed(2)` par `formatCurrency()` (`Intl.NumberFormat`, dérive nativement les décimales de la devise), même patron déjà en place dans `check-out-sheet.tsx`/`billing-page.tsx`. La comptabilité suit la devise de base de l'établissement (`useCurrencyConversion().base`) — `AccountingEntryDTO`/`TrialBalanceRow` ne portent pas leur propre devise.
+
+**Signalé, non traité** : `CategoryUpgradeRule::computeSurcharge()` formate un montant de surclassement en dur à 2 décimales, sans connaître la devise — mais la méthode n'a **aucun appelant** dans tout le dépôt (code mort), donc aucun bug vivant ; laissé tel quel plutôt que d'étendre la signature d'une méthode jamais invoquée. Sweep frontend restant, non audité dans ce lot : `minibar-page.tsx`, `services-page.tsx`, `new-supplier-invoice-page.tsx`, `bi/page.tsx`, `configuration-tabs.tsx`, `rate-periods-tab.tsx`, `document-quota-widget.tsx` (`.toFixed(2)` trouvés par recherche large, non vérifiés un à un).
+
 ---
 
 ## Phase Revenu

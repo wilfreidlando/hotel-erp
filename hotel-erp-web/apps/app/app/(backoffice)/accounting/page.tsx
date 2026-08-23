@@ -17,6 +17,8 @@ import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useHasPermission } from "@/application/rbac/usePermission";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { formatCurrency } from "@/presentation/formatters";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   PageHeader, Button, Badge, Input, Select, PageSpinner, EmptyState,
@@ -220,6 +222,12 @@ function LedgerTab() {
   const { session } = useSessionContext();
   const toast = useToast();
   const canPost = useHasPermission("establishment.accounting.post");
+  // Chantier 3 (23 août 2026) — M8-É2/M30-14 : le nombre de décimales
+  // est une propriété de la devise, jamais la constante 2 (le franc
+  // CFA n'a pas de sous-unité). `AccountingEntryDTO` ne porte pas sa
+  // propre devise ; la comptabilité d'un établissement suit sa devise
+  // de base, même mécanisme que `check-out-sheet.tsx`/`billing-page.tsx`.
+  const currency = useCurrencyConversion().base;
   const [accountCode, setAccountCode] = React.useState<string>("");
   const [fiscalYear, setFiscalYear] = React.useState<number>(new Date().getFullYear());
 
@@ -328,10 +336,10 @@ function LedgerTab() {
                   </td>
                   <td className="px-3 py-2">{e.label}</td>
                   <td className="px-3 py-2 text-right font-mono text-xs">
-                    {e.debit_cents > 0 ? (e.debit_cents / 100).toFixed(2) : ""}
+                    {e.debit_cents > 0 ? formatCurrency(e.debit_cents / 100, currency) : ""}
                   </td>
                   <td className="px-3 py-2 text-right font-mono text-xs">
-                    {e.credit_cents > 0 ? (e.credit_cents / 100).toFixed(2) : ""}
+                    {e.credit_cents > 0 ? formatCurrency(e.credit_cents / 100, currency) : ""}
                   </td>
                 </tr>
               ))}
@@ -345,6 +353,7 @@ function LedgerTab() {
 
 function BalanceTab() {
   const { session } = useSessionContext();
+  const currency = useCurrencyConversion().base;
   const [fiscalYear, setFiscalYear] = React.useState<number>(new Date().getFullYear());
 
   const balance = useQuery({
@@ -409,10 +418,10 @@ function BalanceTab() {
                   <td className="px-3 py-2 font-mono text-xs">{row.account_code}</td>
                   <td className="px-3 py-2">{row.account_label}</td>
                   <td className="px-3 py-2 text-right font-mono text-xs">
-                    {(row.debit_cents / 100).toFixed(2)}
+                    {formatCurrency(row.debit_cents / 100, currency)}
                   </td>
                   <td className="px-3 py-2 text-right font-mono text-xs">
-                    {(row.credit_cents / 100).toFixed(2)}
+                    {formatCurrency(row.credit_cents / 100, currency)}
                   </td>
                   <td
                     className={`px-3 py-2 text-right font-mono text-xs ${
@@ -423,7 +432,7 @@ function BalanceTab() {
                           : "text-ink-400"
                     }`}
                   >
-                    {(row.balance_cents / 100).toFixed(2)}
+                    {formatCurrency(row.balance_cents / 100, currency)}
                   </td>
                 </tr>
               ))}

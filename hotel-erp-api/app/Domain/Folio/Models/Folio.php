@@ -116,9 +116,15 @@ class Folio extends Model
         return $this->balance_cents === 0;
     }
 
+    /**
+     * Chantier 3 (23 août 2026) — le nombre de décimales est une
+     * propriété de la devise (M8-É2/M30-14), jamais la constante `2`.
+     */
     public function formattedBalance(): string
     {
-        return number_format($this->balance_cents / 100, 2, '.', ' ') . ' ' . $this->currency;
+        $decimals = \App\Domain\Configuration\Models\Currency::resolveFor($this->establishment_id, $this->currency)->decimal_places;
+
+        return number_format($this->balance_cents / 100, $decimals, '.', ' ') . ' ' . $this->currency;
     }
 
     /**

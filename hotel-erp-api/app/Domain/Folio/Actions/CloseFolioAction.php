@@ -42,6 +42,7 @@ final class CloseFolioAction extends BaseAction
                     $folioId,
                     $folio->balance_cents,
                     $folio->currency,
+                    $folio->establishment_id,
                 );
             }
 

@@ -20,6 +20,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { mintIdempotencyKey } from "@hotel-erp/offline";
 import { useToast } from "@/presentation/primitives";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { formatCurrency } from "@/presentation/formatters";
 import { queryKeys } from "@hotel-erp/query";
 import { ApiError } from "@hotel-erp/api-client";
 import type {
@@ -122,8 +123,13 @@ export function useRecordFolioPayment(folioId: UUID) {
       qc.invalidateQueries({ queryKey: queryKeys.folios.detail(folioId) });
       qc.invalidateQueries({ queryKey: queryKeys.folios.all });
       qc.invalidateQueries({ queryKey: queryKeys.billing.payments() });
+      // Chantier 3 (23 août 2026) — `.toFixed(2)` figeait deux
+      // décimales en dur (M8-É2/M30-14) : un franc CFA n'a pas de
+      // sous-unité. `formatCurrency` dérive le nombre de décimales de
+      // la devise réelle via `Intl.NumberFormat`, même mécanisme que
+      // `check-out-sheet.tsx`.
       toast.success(
-        `Paiement enregistré. Nouveau solde : ${(data.balance_cents / 100).toFixed(2)} ${input.currency}.`,
+        `Paiement enregistré. Nouveau solde : ${formatCurrency(data.balance_cents / 100, input.currency)}.`,
       );
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),
