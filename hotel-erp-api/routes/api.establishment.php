@@ -461,6 +461,20 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/folios')
     ->group(function (): void {
+        // Chantier 2 (23 août 2026) — `FoliosClient` (front) ciblait
+        // ces cinq routes de lecture/ouverture depuis toujours
+        // (Sprint F3-T1) sans qu'aucune n'existe côté serveur : la
+        // page de détail réservation et l'écran de compte client ne
+        // pouvaient jamais charger le moindre folio.
+        Route::get('/', [FolioController::class, 'index'])
+            ->middleware('require.permission:establishment.folio.read');
+        Route::post('/', [FolioController::class, 'store']);
+        Route::get('{id}', [FolioController::class, 'show'])
+            ->middleware('require.permission:establishment.folio.read');
+        Route::get('{id}/lines', [FolioController::class, 'lines'])
+            ->middleware('require.permission:establishment.folio.read');
+        Route::get('{id}/audit', [FolioController::class, 'audit'])
+            ->middleware('require.permission:establishment.folio.read');
         Route::post('{id}/charges', [FolioController::class, 'postCharge']);
         Route::post('{id}/payments', [FolioController::class, 'recordPayment']);
         Route::post('{id}/close', [FolioController::class, 'close']);

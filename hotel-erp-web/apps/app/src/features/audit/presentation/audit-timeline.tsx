@@ -9,7 +9,7 @@
  * /reservations/[id]/page.
  *
  * Append-only per ADR-0007: the renderer never assumes a mutable
- * action and the entries are sorted descending by `occurred_at`.
+ * action and the entries are sorted descending by `created_at`.
  */
 
 import * as React from "react";
@@ -21,7 +21,7 @@ interface AuditEntry {
   id: string;
   action: string;
   actor_id: string | null;
-  occurred_at: string;
+  created_at: string;
   old_values?: Record<string, unknown> | null;
   new_values?: Record<string, unknown> | null;
 }
@@ -63,7 +63,7 @@ export function AuditTimeline({ entity, entityId }: Props) {
                       {humanizeAction(e.action)}
                     </p>
                     <p className="text-xs text-ink-500">
-                      {new Date(e.occurred_at).toLocaleString("fr-FR")}
+                      {new Date(e.created_at).toLocaleString("fr-FR")}
                       {e.actor_id ? " · par un membre de l'équipe" : ""}
                     </p>
                     {e.new_values && (

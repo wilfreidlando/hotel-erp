@@ -12,6 +12,7 @@ import { EstablishmentSetupPage } from "@/features/establishments/presentation/e
  *
  * Référence : ADR-0043 §3.3, M1 processus P1.
  */
-export default function Page({ params }: { params: { id: string } }) {
-  return <EstablishmentSetupPage establishmentId={params.id} />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <EstablishmentSetupPage establishmentId={id} />;
 }

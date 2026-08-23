@@ -51,8 +51,9 @@
 | **22** | Qualité continue : gates CI/CD bloquants (lint, stan, test, typecheck) | Infrastructure | ⬜ | 18 |
 | **23** | i18n bilingue et vocabulaire métier à l'écran, transverse aux quatre portails | Interface | ⬜ | 12 |
 | **24** | Cohérence métier du portail Établissement (audit du 21 août 2026) — API et front | Sécurité/Revenu | ✅ | 0 |
+| **25** | Surface API du folio (M30-É13) — API et front | Revenu | ✅ | 4 |
 
-**Avancement global** : 8 / 25 faits (preuve attendue satisfaite : 1, 2, 19, 21, 24 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place ; **4, 8, 9 avec une réserve** — code vérifié par `php -l`/`phpstan`/`npm run typecheck` uniquement, aucune suite Pest/vitest rédigée pour ces lots, consigne explicite du porteur produit ; **2 est la seule preuve de ce lot obtenue par un geste navigateur réel de bout en bout, pas seulement statique**) · 9 en cours substantiel (3, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 9 / 26 faits (preuve attendue satisfaite : 1, 2, 19, 21, 24, 25 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place ; **4, 8, 9 avec une réserve** — code vérifié par `php -l`/`phpstan`/`npm run typecheck` uniquement, aucune suite Pest/vitest rédigée pour ces lots, consigne explicite du porteur produit ; **2 et 25 sont les seules preuves obtenues par un geste navigateur réel de bout en bout, pas seulement statique**) · 9 en cours substantiel (3, 5, 6, 7, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
 
 > **Point d'attention — chantier 9, 22 août 2026** : engagé et terminé alors que le Chantier 8 (« Dépend de » ci-dessus, règles métier hors des points d'entrée) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le mécanisme de raccordement du Chantier 9 était déjà posé par [ADR-0029](../decisions/0029-stock-coupling-pos-minibar-maintenance.md), écrite avant ce chantier et indépendante de lui — écouteurs d'événements dans `app/Listeners/Inventory/`, jamais de logique dans un contrôleur. Le chantier 9 n'a touché aucun contrôleur volumineux (le périmètre du Chantier 8) au-delà de deux lectures d'input supplémentaires (`parts_used`, `products_used`) sur des méthodes déjà courtes (`MaintenanceTicketController::resolve()`, `HousekeepingTaskController::complete()`) — aucune règle métier n'y a été ajoutée, seulement le passage d'un tableau à l'Action qui la porte déjà.
 >
@@ -1329,6 +1330,42 @@ Ces quatre écarts n'ont pas été corrigés dans ce lot — audit uniquement. V
 - `trustProxies(at: '*')` fait confiance à toute IP amont — sûr uniquement tant qu'aucun port n'est publié sur l'hôte (invariant documenté dans `security.md`, à revérifier si la topologie change).
 - Déploiement dev/staging/prod (VPS + `nginx-proxy` réel) non exécuté dans cet environnement — seul `docker compose config` y est vérifiable ; **`ENV=local` a en revanche été exécuté et prouvé de bout en bout**, y compris le profil `sync`.
 - PowerSync : sync rules limitées à une preuve minimale (`rooms` seul) — la traduction complète des 7 buckets métier (`docs/architecture/powersync-sync-rules.yml`) reste un chantier séparé (ADR-0048 §2.5) ; le circuit de remontée hors-ligne (chantier 5, O-É0) reste bloqué indépendamment de cette infrastructure.
+
+---
+
+### Chantier 25 — Surface API du folio (M30-É13) ✅
+
+> **Objectif** — Construire les routes de lecture/ouverture du folio (`index`/`store`/`show`/`lines`/`audit`) que `FoliosClient` (front) attend depuis toujours, pour que l'écran de détail réservation puisse réellement afficher le compte client d'un séjour.
+
+| | |
+|---|---|
+| **Écarts fermés** | M30-É13, C-É9 |
+| **Référence** | [M30 — M30-É13](../01-metier/modules/M30-facturation.md#écarts-avec-le-code-actuel), [conventions.md — C-É9](../02-architecture/conventions.md#11-écarts-constatés-avec-le-code-actuel) |
+
+**Engagé et terminé le 23 août 2026**, à la demande directe du porteur produit après la découverte de M30-É13 en clôturant le Chantier 2.
+
+#### Ce qui a été construit
+
+- `FolioController` gagne `index`, `store`, `show`, `lines`, `audit` — voir le détail dans [M30-É13](../01-metier/modules/M30-facturation.md#écarts-avec-le-code-actuel), qui porte la description complète pour éviter la duplication entre fiche module et plan.
+
+#### Trois défauts trouvés en construisant et en vérifiant réellement, fermés dans le même lot
+
+1. **`OpenFolioInput` ne portait pas `folio_type`/`city_ledger_account_id`** que `OpenFolioAction` lisait déjà — le sélecteur M3 de folio additionnel ne pouvait jamais ouvrir autre chose qu'un GUEST, silencieusement.
+2. **`RequirePermission::resolvePerimeterId()` traitait `{id}` — le nom de paramètre de route le plus courant du dépôt — comme le périmètre d'habilitation.** Toute permission `establishment.*`/`group.*` gatée sur une route à `{id}` (au lieu de `{establishmentId}`/`{groupId}`) refusait systématiquement, **y compris pour un rôle disposant réellement de la permission** — `$expectedScope`, reçu par la méthode, n'était jamais lu. Confirmé en vérifiant `GET establishment/rooms/{id}` avec le compte `owner@hotel-erp.local` (rôle `administrator`, qui porte bien `establishment.room.read`) : 403 avant correctif, 200 après, sans aucun autre changement. **Défaut cross-cutting bien plus large que le folio** — potentiellement toute route à `{id}` gatée par permission à travers le dépôt (`rooms`, `documents`, `guests`, `housekeeping-tasks`, `policies`, `media`, et désormais `folios`). Voir [C-É9](../02-architecture/conventions.md#11-écarts-constatés-avec-le-code-actuel).
+3. **Six pages Next.js lisaient `params.id` de façon synchrone** (`reservations/[id]`, `reservations/[id]/folio`, `billing/[id]`, `establishments/[id]/setup`, `surveys/[token]`, `workflows/[id]`) — invalide depuis que Next.js a rendu `params` asynchrone (`params: Promise<{...}>`, à `await`). Conséquence : `reservationId` valait toujours `undefined`, la requête de réservation ne partait jamais (`enabled: !!id`), et l'écran retombait sur « Cette réservation n'existe pas ou vous n'y avez pas accès » — **avant même d'atteindre le folio**. C'est ce défaut, pas l'absence de route folio, qui produisait le symptôme observé au moment où M30-É13 a été rédigé (les deux défauts coexistaient, indépendants, sur le même écran). Corrigé sur les 6 pages, au même patron que `group/establishments/[id]/page.tsx` (déjà correct, servant de référence).
+
+#### Dette signalée, non traitée dans ce lot
+
+- **Zone ouverte (M30 — Q2)** : le rôle `administrator` ne porte pas `establishment.folio.read` — séparation des tâches délibérée (les écritures folio sont déjà réservées à `receptionist`/`director`) ou oubli du catalogue RBAC ? Non tranché, à confirmer avec le porteur produit.
+- **`RequirePermission::resolvePerimeterId()` corrigé, mais non ré-audité route par route** : le correctif est correct par construction (résout desormais le périmètre depuis le contexte de requête ou un paramètre nommé explicitement, jamais un `{id}` générique), mais aucun inventaire exhaustif des routes qui étaient *silencieusement* protégées par ce bug (refusant tout le monde, donc jamais exploitées à tort) n'a été fait — un tel audit dépasse le périmètre de ce chantier.
+- L'onglet Folio de `/reservations/{id}` dégrade proprement pour un rôle sans `establishment.folio.read` (« Le folio s'ouvre automatiquement à l'arrivée du client », un état Vide) plutôt qu'un état Droit refusé explicite — ambigu avec un folio réellement absent, violation mineure du principe des six états, non corrigée dans ce lot (l'écran lui-même est plus ancien que ce chantier, hors périmètre strict).
+- La duplication de vocabulaire entre `FolioLineKind` (front, riche — `WELLNESS`, `CONFERENCE`, `EXTRA_BED`, `PET`, `VAT`, `TOURISM_TAX`, `GESTURE_COMMERCIAL`, `TRANSFER`) et `FolioChargeSource` (backend, 10 cas) reste un mapping **many-to-one** (`FolioChargeSource::toFolioLineKind()`) plutôt qu'une correspondance exacte — les kinds front sans équivalent backend ne peuvent simplement jamais apparaître aujourd'hui, ce qui n'est pas un défaut en soi (rien ne les produit), mais signale que le type front a été écrit par anticipation d'un modèle de données plus riche que celui réellement construit.
+
+#### Preuve d'exécution (23 août 2026)
+
+**Vérifié réellement, côté API** : `php -l` sur chaque fichier touché, `php artisan route:list` complet (494 routes, zéro fatal, contre 489 avant ce lot). Les quatre routes de lecture testées via requêtes réelles avec un compte `receptionist` (qui porte `establishment.folio.read`) contre un folio réel : `index` (liste filtrée par réservation), `show` (solde, dates, type), `lines` (la charge de nuitée réelle, `kind: "ROOM"`, montant et devise corrects), `audit` (l'événement `Folio.created` réel, `new_values` décodé). Le compte `owner` (rôle `administrator`, sans la permission) reçoit un 403 correct et cohérent sur les quatre.
+
+**Vérifié réellement, côté Web** : `npm run typecheck` sans nouvelle erreur sur aucun fichier touché (confirmé par grep ciblé dans la sortie complète — les erreurs pré-existantes restent dans `group/`, `platform/`, `rbac/`, `establishments.ts`, sans rapport). Geste navigateur réel sur `/reservations/{id}` (compte `owner`) après les trois correctifs : la page se charge correctement — en-tête, dates, montant (« 65 000 FCFA », la bonne valeur), garantie, onglets Réservation/Folio/Actions/Statut tous rendus, plus aucune erreur « réservation introuvable ».
 
 ---
 

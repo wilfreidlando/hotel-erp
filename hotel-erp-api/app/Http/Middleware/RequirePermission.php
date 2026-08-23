@@ -71,28 +71,48 @@ final class RequirePermission
 
     private function resolvePerimeterId(Request $request, RoleScope $expectedScope): ?string
     {
-        // Si la route est paramétrée, on utilise le paramètre.
+        // Chantier 2 (23 août 2026) — `id` a été retiré de la liste de
+        // paramètres reconnue. Ce périmètre doit être la limite
+        // d'habilitation (l'établissement ou le groupe visé), jamais
+        // l'identifiant d'une ressource quelconque dans son URL — mais
+        // `{id}` est le nom de paramètre le plus courant du dépôt
+        // (`establishment/rooms/{id}`, `establishment/folios/{id}`,
+        // ...), si bien que le laisser dans la liste faisait passer
+        // l'id de la ressource comme périmètre. Toute permission
+        // `establishment.*` gatée sur une route à `{id}` refusait donc
+        // systématiquement (l'id de la ressource ne correspond à aucun
+        // rattachement de rôle) — `GET establishment/rooms/{id}`,
+        // `GET establishment/folios/{id}` et toute route au même
+        // patron étaient inatteignables pour quiconque, y compris un
+        // rôle avec la permission requise. Le docblock de cette
+        // méthode ne documentait d'ailleurs jamais `id` comme source
+        // de périmètre valide — cette entrée dépassait le contrat déjà
+        // écrit de la classe.
+        //
+        // `$expectedScope` était reçu mais jamais lu — corrigé : le
+        // périmètre résolu doit correspondre au scope attendu par la
+        // permission, pas au premier identifiant trouvé qui pourrait
+        // appartenir à un autre niveau (un `{establishmentId}` de
+        // route sur une permission `group.*`, par exemple, ne doit
+        // jamais être pris pour le périmètre groupe).
         $route = $request->route();
-        if ($route !== null) {
-            $params = $route->parameters();
-            foreach (['groupId', 'establishmentId', 'id'] as $key) {
-                if (isset($params[$key])) {
-                    return (string) $params[$key];
-                }
-            }
-        }
+        $params = $route?->parameters() ?? [];
 
-        // Sinon, on essaie depuis le contexte de requête (mis
-        // par ScopeToCurrentEstablishment ou EnsureGroupContext).
-        $attr = $request->attributes->get('current_establishment_id');
-        if ($attr !== null) {
-            return (string) $attr;
-        }
-        $attr = $request->attributes->get('current_group_id');
-        if ($attr !== null) {
-            return (string) $attr;
-        }
+        return match ($expectedScope) {
+            RoleScope::ESTABLISHMENT => isset($params['establishmentId'])
+                ? (string) $params['establishmentId']
+                : $this->stringAttr($request, 'current_establishment_id'),
+            RoleScope::GROUP => isset($params['groupId'])
+                ? (string) $params['groupId']
+                : $this->stringAttr($request, 'current_group_id'),
+            RoleScope::PLATFORM => null,
+        };
+    }
 
-        return null;
+    private function stringAttr(Request $request, string $key): ?string
+    {
+        $value = $request->attributes->get($key);
+
+        return $value !== null ? (string) $value : null;
     }
 }

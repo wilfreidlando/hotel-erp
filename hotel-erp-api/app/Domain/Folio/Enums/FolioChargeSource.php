@@ -39,4 +39,26 @@ enum FolioChargeSource: string
             self::MANUAL, self::OTHER => 'GLOBAL',
         };
     }
+
+    /**
+     * Chantier 2 (23 août 2026) — source unique de vérité pour
+     * l'affichage : `FolioLineResource` s'en sert pour peupler le
+     * badge « type » de l'écran de folio (`FOLIO_LINE_KIND_LABEL`,
+     * `hotel-erp-web/apps/app/src/features/folio/domain/folio.ts`).
+     * Vocabulaire distinct de `invoiceScope()` (3 périmètres de
+     * facture) — ici, un badge métier par catégorie de dépense.
+     */
+    public function toFolioLineKind(): string
+    {
+        return match ($this) {
+            self::ROOM_CHARGE => 'ROOM',
+            self::POS, self::ROOM_SERVICE => 'FOOD_BEVERAGE',
+            self::SPA => 'SPA',
+            self::MINIBAR => 'MINIBAR',
+            self::PARKING => 'PARKING',
+            self::LAUNDRY => 'LAUNDRY',
+            self::TAX => 'CITY_TAX',
+            self::MANUAL, self::OTHER => 'ADJUSTMENT',
+        };
+    }
 }

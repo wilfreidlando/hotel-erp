@@ -59,6 +59,8 @@ export const FOLIO_LINE_KIND_LABEL: Record<string, string> = {
   FOOD_BEVERAGE: "Restaurant / Bar",
   MINIBAR: "Minibar",
   SPA: "Spa",
+  PARKING: "Parking",
+  LAUNDRY: "Blanchisserie",
   WELLNESS: "Bien-être",
   CONFERENCE: "Salle de réunion",
   EXTRA_BED: "Lit supplémentaire",

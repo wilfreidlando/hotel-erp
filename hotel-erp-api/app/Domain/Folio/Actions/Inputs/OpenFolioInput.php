@@ -17,6 +17,18 @@ final readonly class OpenFolioInput
         public ?string $idempotency_key = null,
         public bool $created_offline = false,
         public ?string $terminal_id = null,
+        // Chantier 2 (23 août 2026), trouvé en construisant
+        // `FolioController::store()` : `OpenFolioAction::execute()`
+        // lit `$input->folio_type`/`$input->city_ledger_account_id`
+        // depuis toujours (M3 — multi-folios), mais cette classe ne
+        // les a jamais déclarés — l'accès via `??` ne fatalait pas
+        // (comportement propre à l'opérateur de coalescence sur une
+        // propriété non déclarée) mais retombait systématiquement sur
+        // `GUEST`/`null`. Le sélecteur de type de folio du front
+        // (`FolioTypeSelector`) n'a donc jamais pu ouvrir autre chose
+        // qu'un folio GUEST, silencieusement.
+        public ?string $folio_type = null,
+        public ?string $city_ledger_account_id = null,
     ) {}
 
     public static function fromArray(array $data): self
@@ -30,6 +42,8 @@ final readonly class OpenFolioInput
             idempotency_key: $data['idempotency_key'] ?? null,
             created_offline: (bool) ($data['created_offline'] ?? false),
             terminal_id: $data['terminal_id'] ?? null,
+            folio_type: $data['folio_type'] ?? null,
+            city_ledger_account_id: $data['city_ledger_account_id'] ?? null,
         );
     }
 }

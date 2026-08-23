@@ -149,6 +149,7 @@ Non pas « il faut des tests », mais **quoi** doit être démontré.
 | **C-É6** | Un domaine de code sans fiche module correspondante, et inversement | C5 | Moyenne |
 | **C-É7** | Résolution de conflit **uniforme** par écrasement, y compris sur l'argent | C44 | **Critique** |
 | **C-É8** | Aucun test d'isolation croisée entre établissements | C27 | **Élevée** |
+| ~~**C-É9**~~ | ~~`RequirePermission::resolvePerimeterId()` traitait `{id}` (nom de paramètre de route le plus courant du dépôt) comme le périmètre d'habilitation~~ — **fermé (23 août 2026)**. Conséquence vivante avant correctif : toute permission `establishment.*`/`group.*` gatée sur une route à `{id}` (au lieu de `{establishmentId}`/`{groupId}`) résolvait un périmètre qui n'était l'identifiant d'aucun rattachement de rôle réel — refus systématique, y compris pour un rôle disposant réellement de la permission. Touchait `GET establishment/rooms/{id}`, `GET establishment/folios/{id}` et toute route au même patron (`show`, `lines`, `audit`, ...) à travers le dépôt — trouvé en construisant la surface de lecture du Folio (M30-É13). `$expectedScope` (le paramètre qui aurait dû piloter la résolution) était reçu par la méthode mais jamais lu. Corrigé : le périmètre établissement/groupe vient du contexte de requête déjà posé par `ScopeToCurrentEstablishment`/`EnsureGroupContext`, ou du paramètre de route nommé explicitement (`{establishmentId}`/`{groupId}`) — jamais d'un `{id}` générique | C9 | ~~Critique~~ |
 
 ---
 

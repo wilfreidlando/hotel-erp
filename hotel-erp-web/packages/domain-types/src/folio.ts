@@ -42,6 +42,8 @@ export type FolioLineKind =
   | "FOOD_BEVERAGE" // POS, room service
   | "MINIBAR"
   | "SPA"
+  | "PARKING"
+  | "LAUNDRY"
   | "WELLNESS"
   | "CONFERENCE"
   | "EXTRA_BED"
