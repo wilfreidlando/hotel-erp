@@ -62,6 +62,35 @@ services:
     networks:
       - hotel-erp-local
 
+  # ── Provisioning MinIO (buckets + policy publique documents/*) ──
+  # Chantier 6 (23 août 2026) — ni les buckets `hotel-erp-documents`/
+  # `hotel-erp-images`, ni la policy de lecture publique sur
+  # `documents/*` exigée par ADR-0051 §3.4 (« URL S3 stable, sans
+  # signature ») n'avaient jamais été provisionnés nulle part dans ce
+  # dépôt : le tout premier dépôt de document réellement tenté
+  # échouait (NoSuchBucket, puis AccessDenied à la lecture). Service
+  # one-shot, idempotent (`mc mb -p` et `mc anonymous set` ne font
+  # rien si déjà en place), même patron que `docker/postgres/init/*.sql`
+  # côté Postgres.
+  minio-init:
+    image: minio/mc:latest
+    container_name: hotel-erp-local-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: sh
+    command:
+      - -c
+      - |
+        mc alias set local http://hotel-erp-local-minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mc mb -p local/hotel-erp-documents &&
+        mc mb -p local/hotel-erp-images &&
+        mc anonymous set download local/hotel-erp-documents/documents/*
+    env_file: .env.local
+    networks:
+      - hotel-erp-local
+    restart: "no"
+
 volumes:
   minio-data-local:
 

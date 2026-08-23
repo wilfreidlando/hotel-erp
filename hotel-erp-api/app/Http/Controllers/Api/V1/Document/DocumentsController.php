@@ -46,6 +46,34 @@ final class DocumentsController extends Controller
         private readonly StorageQuotaService $quota,
     ) {}
 
+    /**
+     * Chantier 6 (23 août 2026) — aucun endpoint ne permettait de
+     * **retrouver** les documents d'un propriétaire donné : `store()`
+     * dépose, `show()` consulte un document déjà connu par son id,
+     * mais rien ne répondait à « quelles pièces existent pour ce
+     * client ? ». Les deux composants front déjà écrits pour l'upload
+     * et la consultation (`IdentityDocumentUpload`/`IdentityDocumentViewer`,
+     * Lot 3) n'avaient donc aucun moyen d'être atteints depuis un écran
+     * réel — orphelins depuis leur écriture.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'owner_type' => ['required', 'string', Rule::in(array_column(OwnerEntityType::cases(), 'value'))],
+            'owner_id' => ['required', 'uuid'],
+        ]);
+
+        $documents = Document::query()
+            ->where('owner_type', $data['owner_type'])
+            ->where('owner_id', $data['owner_id'])
+            ->where('is_anonymised', false)
+            ->with('category', 'currentVersion')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return response()->json(['data' => $documents]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([

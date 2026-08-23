@@ -170,7 +170,7 @@ Chaque catégorie différée naîtra avec son module : à l'engagement de M33, p
 
 ## 10. Écarts avec le code actuel
 
-> **M39 est entièrement absent du code** — aucun modèle, aucune table, aucune route, aucun composant.
+> Historique (avant Lot 1, 19 août 2026) : M39 était entièrement absent du code. Depuis, le socle existe et est **réellement exercé de bout en bout** (Chantier 6, 23 août 2026) — voir M39-É14 à M39-É19 : la plupart des écarts trouvés n'étaient pas dans le code métier lui-même mais dans son raccordement (permissions, seeding, dépendance manquante, provisioning MinIO).
 
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
@@ -187,6 +187,12 @@ Chaque catégorie différée naîtra avec son module : à l'engagement de M33, p
 | **M39-É11** | Deux flux de fichiers bypassent le stockage central — PDF de factures écrits sur disque local, code legacy `RoomCategoryPhoto` résiduel | Moyenne | Constaté par audit |
 | **M39-É12** | Le quota de stockage sous-compte la consommation réelle — les médias du même bucket ne sont pas agrégés | Faible | Constaté par audit |
 | **M39-É13** | Aucune whitelist MIME côté serveur, aucun antivirus — la restriction de type n'existe que côté front | Moyenne | Constaté par audit |
+| **M39-É14** | **Aucune des sept permissions M39 n'était assignée à aucun rôle du catalogue** — le module était inatteignable par tout utilisateur réel, malgré 21 tests Pest verts (qui contournent le RBAC HTTP) | **Critique** | ✅ **Fermé (23 août 2026, Chantier 6)** — `establishment.document.{create,read,list,download,view-sensitive}` accordées à `RECEPTIONIST`/`HEAD_RECEPTIONIST` (M39 §8 : « réception (ID) »). `archive`/`anonymise` restent sans rôle assigné — DPO/Responsable conformité n'existe pas au catalogue, signalé, non tranché seul |
+| **M39-É15** | **`document_categories` n'a jamais été semée pour aucun établissement** — `DocumentCategoryCode::seedable()` existait déjà (Lot 0), manifestement écrit pour un seeder qui n'a jamais été créé. Tout dépôt échouait (`No query results for model [DocumentCategory]`) | **Critique** | ✅ **Fermé (23 août 2026)** — `DocumentCategorySeeder` (nouveau), patron `DefaultWarehouseSeeder`, exécuté sur la base de dev |
+| **M39-É16** | **`league/flysystem-aws-s3-v3` n'était pas installé** — le disque `s3_documents` (driver `s3`) plantait à la première utilisation (`Class "League\Flysystem\AwsS3V3\PortableVisibilityConverter" not found`) | **Critique** | ✅ **Fermé (23 août 2026)** — `composer require league/flysystem-aws-s3-v3:^3.25.1` |
+| **M39-É17** | **`DocumentVersion` déclare `use BelongsToTenant` alors que `document_versions` n'a jamais eu de colonne `establishment_id`** — la migration pose délibérément l'isolation via une policy RLS qui rejoint `documents.establishment_id` (pour ne pas dénormaliser une colonne redondante sur la table enfant), mais le trait injecte quand même `establishment_id` dans tout `create()` et l'ajoute au `WHERE` de toute lecture. **Toute écriture et toute lecture réelles échouaient** (`column "establishment_id" does not exist`) | **Critique** | ✅ **Fermé (23 août 2026)** — trait retiré ; l'isolation reste garantie par la policy RLS et par le fait qu'aucune lecture ne se fait hors du contexte d'un `Document` déjà scopé |
+| **M39-É18** | **Provisioning MinIO jamais fait, sur trois plans distincts** : (a) identifiants root du conteneur MinIO jamais alignés sur `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` (MinIO retombait sur ses identifiants intégrés) ; (b) buckets `hotel-erp-documents`/`hotel-erp-images` jamais créés ; (c) policy de lecture publique sur `documents/*` (exigée par [ADR-0051 §3.4](../../decisions/0051-stockage-chiffrement-repos.md)) jamais posée | **Critique** | ✅ **Fermé (23 août 2026)** — `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` ajoutés à `.env.local(.example)` ; nouveau service `minio-init` (one-shot, idempotent, `docker-compose.local.yml`) crée les buckets et pose la policy à chaque démarrage |
+| **M39-É19** | **`s3_documents`/`s3_images` n'avaient pas de clé `url` distincte de `endpoint`** — contrairement au disque générique `s3` qui l'a déjà. Toute URL de document retournée par l'API pointait vers le nom DNS Docker interne (`hotel-erp-local-minio:9000`), injoignable depuis un navigateur | **Critique** | ✅ **Fermé (23 août 2026)** — `'url' => env('AWS_URL_DOCUMENTS', env('AWS_URL'))` (et `_IMAGES`), variables ajoutées à `.env.local(.example)` |
 
 ### Détail des écarts M39-É8 à M39-É13
 
@@ -203,6 +209,14 @@ Ces six écarts ont été relevés par un **audit de fondation indépendant** co
 **M39-É12 — Quota sous-évalué.** `app/Domain/Document/Services/StorageQuotaService.php` (~ligne 31-48) n'agrège que `document_versions`. Or les médias — photos de chambre, de catégorie — écrivent dans le **même bucket** sous `media/…` (`MediaAttachmentService.php`) sans être comptés. Non bloquant aujourd'hui (M39-6 / M39-É6 : le quota reste informatif), mais le chiffre affiché au groupe est faux.
 
 **M39-É13 — Aucun contrôle de type ni de contenu côté serveur.** Le dépôt d'un document (`DocumentsController::store`, `appendVersion`) ne valide que `['required','file','max:10240']` — aucune règle `mimes:`. N'importe quel type de fichier peut donc être déposé côté API, la restriction `accept="image/jpeg,image/png,image/webp,application/pdf"` du front (`identity-document-upload.tsx`) étant purement côté client, donc contournable. Aucun scan de contenu (antivirus / malware) n'existe nulle part dans le dépôt.
+
+### Chantier 6 (23 août 2026) — M39-É14 à M39-É19 : le module n'avait jamais été réellement exercé
+
+Sur demande explicite du porteur produit (« pas de chiffrement ou autre, juste l'upload et la lecture »), le lot suivant a délibérément laissé de côté M39-É8/É9 (chiffrement applicatif, URL publique — des choix déjà tranchés par ADR-0051/0055, pas des bugs) pour se concentrer sur une question plus simple : **le dépôt et la consultation fonctionnent-ils réellement, pour un utilisateur réel, dans ce dépôt ?** Réponse : non, sur six points indépendants, chacun suffisant à lui seul à tout bloquer (M39-É14 à É19 ci-dessus) — permissions jamais assignées, catégories jamais semées, dépendance Composer manquante, identifiants/bucket/policy MinIO jamais provisionnés, incohérence modèle/schéma sur `DocumentVersion`, URL publique mal construite. Les 21 tests Pest des Lots 1/3/3bis ne détectaient aucun de ces six points : ils appellent les Actions directement ou contournent le RBAC/le vrai stockage S3.
+
+**Côté front** : `IdentityDocumentUpload`/`IdentityDocumentViewer` (Lot 3, 19 août 2026) étaient complets mais **orphelins** — aucun écran ne les important. Ajout du chaînon manquant : `GET establishment/documents?owner_type=&owner_id=` (nouveau, aucun endpoint de liste par propriétaire n'existait), hook `useDocumentsForOwner`, section « Pièces d'identité » sur la fiche client (`guests/[id]/page.tsx`) — dépôt et consultation d'une pièce d'identité sont désormais atteignables depuis un écran réel.
+
+Vérifié de bout en bout par exécution réelle : dépôt d'un document test → apparition dans la liste → consultation avec motif obligatoire → URL retournée effectivement lisible (contenu du fichier confirmé).
 
 ## 11. Zones ouvertes
 

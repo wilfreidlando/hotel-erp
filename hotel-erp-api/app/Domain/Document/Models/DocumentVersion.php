@@ -6,7 +6,6 @@ namespace App\Domain\Document\Models;
 
 use App\Domain\Document\Exceptions\DocumentVersionImmutableException;
 use App\Domain\Identity\Models\User;
-use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,22 +22,22 @@ use Illuminate\Support\Facades\DB;
  * Les colonnes sensibles (PII optionnelle) sont protégées par le cast
  * `encrypted` (ADR-0055).
  *
- * @property string $id
- * @property string $document_id
- * @property int $version_number
- * @property string $storage_key
- * @property string $checksum_sha256
- * @property string $mime_type
- * @property int $size_bytes
- * @property string|null $encryption_key_id
- * @property bool $is_encrypted
- * @property bool $is_anonymised
- * @property array<string, mixed>|null $pii_payload_encrypted
- * @property string $created_by
+ * Chantier 6 (23 août 2026) — `use BelongsToTenant` a été retiré :
+ * `document_versions` n'a **jamais** eu de colonne `establishment_id`
+ * (la migration 000003 pose délibérément l'isolation via une policy
+ * RLS qui rejoint `documents.establishment_id`, pour éviter de
+ * dénormaliser une colonne redondante sur cette table enfant). Le
+ * trait injecte pourtant `establishment_id` sur tout `create()` et
+ * l'ajoute au `WHERE` de toute requête (`TenantScope`) — un
+ * `500 column "establishment_id" does not exist` systématique sur le
+ * tout premier dépôt de document réellement exercé (aucun test Pest
+ * ne passe par le contrôleur HTTP réel). L'isolation reste garantie,
+ * à la fois par la policy RLS ci-dessus et par le fait qu'aucune
+ * lecture de `DocumentVersion` ne se fait hors du contexte d'un
+ * `Document` déjà scopé par son propre `BelongsToTenant`.
  */
 class DocumentVersion extends Model
 {
-    use BelongsToTenant;
     use HasFactory;
     use HasUuids;
 

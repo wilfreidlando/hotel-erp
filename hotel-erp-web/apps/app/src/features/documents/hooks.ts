@@ -20,10 +20,31 @@ import { queryKeys } from "@hotel-erp/query";
 import type {
   ApiError,
   Document,
+  OwnerEntityType,
   RetrieveDocumentResponse,
   StorageQuota,
   UUID,
 } from "@hotel-erp/domain-types";
+import type { DocumentWithRelations } from "@hotel-erp/api-client/modules/documents";
+
+/**
+ * Chantier 6 (23 août 2026) — liste les documents d'un propriétaire.
+ * `IdentityDocumentUpload`/`IdentityDocumentViewer` (Lot 3) étaient
+ * écrits mais sans appelant réel nulle part dans l'écran : ce hook
+ * ferme le chaînon manquant (déposer → retrouver → consulter).
+ */
+export function useDocumentsForOwner(ownerType: OwnerEntityType, ownerId: UUID | null | undefined) {
+  const { session } = useSessionContext();
+  return useQuery<DocumentWithRelations[]>({
+    queryKey: queryKeys.documents.forOwner(ownerType, ownerId ?? "__none__"),
+    queryFn: async () => {
+      if (!ownerId) return [];
+      const client = createApiClient({ session });
+      return client.documents.list({ owner_type: ownerType, owner_id: ownerId });
+    },
+    enabled: !!session && !!ownerId,
+  });
+}
 
 /**
  * Quota de stockage d'un établissement — informatif, jamais bloquant.

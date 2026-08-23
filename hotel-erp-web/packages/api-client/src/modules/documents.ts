@@ -59,8 +59,39 @@ export interface AnonymiseInput {
   reason: string;
 }
 
+export interface ListDocumentsInput {
+  owner_type: OwnerEntityType;
+  owner_id: UUID;
+}
+
+/**
+ * `Document` enrichi des relations chargées par `index()` — la
+ * catégorie (libellé métier) et la version courante (mime, taille).
+ * Chantier 6 (23 août 2026).
+ */
+export interface DocumentWithRelations extends Document {
+  category?: { code: DocumentCategoryCode; label_fr: string; label_en: string } | null;
+  current_version?: { id: UUID; mime_type: string; size_bytes: number; created_at: string } | null;
+}
+
 export class DocumentsClient {
   public constructor(private readonly http: HttpClient) {}
+
+  /**
+   * Chantier 6 (23 août 2026) — liste les documents d'un propriétaire
+   * (client, fournisseur...). Sans cet appel, l'upload et la
+   * consultation déjà écrits (Lot 3) n'ont aucun moyen d'être atteints
+   * depuis un écran réel : rien ne permettait de savoir quels
+   * documents existent déjà pour un client donné.
+   */
+  public async list(input: ListDocumentsInput): Promise<DocumentWithRelations[]> {
+    const envelope = await this.http.fetchJson<ApiResponse<DocumentWithRelations[]>>(
+      "/establishment/documents",
+      {},
+      { params: { owner_type: input.owner_type, owner_id: input.owner_id } },
+    );
+    return envelope.data;
+  }
 
   /**
    * Dépose un nouveau document. Envoie en multipart.

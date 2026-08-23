@@ -12,14 +12,15 @@ import { useParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
 import { useSessionContext } from "@/application/session/session-provider";
+import { useEstablishmentId } from "@hotel-erp/state";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   PageHeader, Button, Badge, Input, Select, DataTable, PageSpinner, PageError,
-  ConfirmDialog, Alert, useToast,
+  ConfirmDialog, Alert, useToast, EmptyState,
 } from "@/presentation/primitives";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
-  Heart, Trash2, Plus, Award, ShieldAlert, ShieldOff,
+  Heart, Trash2, Plus, Award, ShieldAlert, ShieldOff, IdCard, Eye,
 } from "lucide-react";
 import type {
   GuestPreferenceDTO,
@@ -28,6 +29,9 @@ import type {
   PreferenceOrigin,
 } from "@hotel-erp/api-client/modules/guest-preferences-loyalty";
 import type { GuestDTO } from "@hotel-erp/api-client/modules/guests";
+import { useDocumentsForOwner } from "@/features/documents/hooks";
+import { IdentityDocumentUpload } from "@/features/documents/presentation/identity-document-upload";
+import { IdentityDocumentViewer } from "@/features/documents/presentation/identity-document-viewer";
 
 /**
  * Chantier 24 — M24-É10/É16/É19 : catégories alignées sur
@@ -60,8 +64,14 @@ export default function GuestDetailPage() {
   const params = useParams<{ id: string }>();
   const guestId = params?.id ?? "";
   const { session } = useSessionContext();
+  const establishmentId = useEstablishmentId();
   const qc = useQueryClient();
   const toast = useToast();
+
+  // Chantier 6 (23 août 2026) — M39/M14 : pièces d'identité du client.
+  const identityDocs = useDocumentsForOwner("guest", guestId);
+  const [uploadOpen, setUploadOpen] = React.useState(false);
+  const [viewerDoc, setViewerDoc] = React.useState<{ id: string; versionId?: string; label: string } | null>(null);
 
   const guest = useQuery({
     queryKey: ["guest", guestId],
@@ -386,6 +396,104 @@ export default function GuestDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* ─── Pièces d'identité (M39/M14, Chantier 6) ─── */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <IdCard className="h-4 w-4 text-ink-600" />
+            Pièces d'identité
+          </CardTitle>
+          <CardDescription>
+            Scans déposés pour ce client — consultation journalisée, motif obligatoire.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {identityDocs.isError ? (
+            <PageError
+              kind="load"
+              title="Nous n'avons pas pu charger les pièces d'identité de ce client"
+              onRetry={() => identityDocs.refetch()}
+            />
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setUploadOpen(true)}
+                disabled={!establishmentId}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Ajouter une pièce d'identité
+              </Button>
+
+              {identityDocs.data && identityDocs.data.length === 0 && (
+                <EmptyState
+                  className="mt-4"
+                  icon={<IdCard className="h-6 w-6" />}
+                  title="Aucune pièce déposée"
+                  description="Aucun document d'identité n'a encore été enregistré pour ce client."
+                />
+              )}
+
+              {identityDocs.data && identityDocs.data.length > 0 && (
+                <ul className="mt-4 divide-y divide-ink-100">
+                  {identityDocs.data.map((doc) => (
+                    <li
+                      key={doc.id}
+                      className="flex items-center justify-between gap-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-ink-900">{doc.title}</p>
+                        <p className="text-xs text-ink-500">
+                          {doc.category?.label_fr ?? "Pièce d'identité"}
+                          {doc.current_version && ` · ${(doc.current_version.size_bytes / 1024).toFixed(0)} Ko`}
+                        </p>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setViewerDoc({
+                            id: doc.id,
+                            versionId: doc.current_version?.id,
+                            label: doc.title,
+                          })
+                        }
+                      >
+                        <Eye className="mr-1 h-3.5 w-3.5" />
+                        Consulter
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {establishmentId && uploadOpen && (
+        <IdentityDocumentUpload
+          open={uploadOpen}
+          onClose={() => setUploadOpen(false)}
+          establishmentId={establishmentId}
+          ownerType="guest"
+          ownerId={guestId}
+          defaultTitle={`Pièce d'identité — ${guestName || "client"}`}
+          onUploaded={() => identityDocs.refetch()}
+        />
+      )}
+
+      {viewerDoc && (
+        <IdentityDocumentViewer
+          open={viewerDoc !== null}
+          onClose={() => setViewerDoc(null)}
+          documentId={viewerDoc.id}
+          versionId={viewerDoc.versionId}
+          label={viewerDoc.label}
+        />
+      )}
     </div>
   );
 }

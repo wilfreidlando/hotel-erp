@@ -62,6 +62,17 @@ return [
             'secret' => env('AWS_SECRET_ACCESS_KEY'),
             'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
             'bucket' => env('AWS_BUCKET_DOCUMENTS', 'hotel-erp-documents'),
+            // Chantier 6 (23 août 2026) — `endpoint` (nom Docker
+            // interne, ex. `hotel-erp-local-minio:9000`) sert Laravel
+            // pour parler à MinIO ; `url` sert à construire l'URL
+            // rendue au navigateur, qui doit rester joignable depuis
+            // l'hôte. Sans ce `url` distinct (déjà posé sur le disque
+            // générique `s3` ci-dessus, jamais recopié ici), toute URL
+            // de document retournée par l'API pointait vers un nom
+            // DNS que le navigateur ne peut jamais résoudre — jamais
+            // détecté faute d'avoir jamais réellement ouvert un
+            // document déposé.
+            'url' => env('AWS_URL_DOCUMENTS', env('AWS_URL')),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => true,
@@ -74,6 +85,8 @@ return [
             'secret' => env('AWS_SECRET_ACCESS_KEY'),
             'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
             'bucket' => env('AWS_BUCKET_IMAGES', 'hotel-erp-images'),
+            // Chantier 6 — même correctif que s3_documents ci-dessus.
+            'url' => env('AWS_URL_IMAGES', env('AWS_URL')),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => true,

@@ -268,6 +268,8 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
     ->group(function (): void {
         Route::get('quota', [DocumentsController::class, 'quota'])
             ->middleware('require.permission:establishment.document.list');
+        Route::get('/', [DocumentsController::class, 'index'])
+            ->middleware('require.permission:establishment.document.list');
         Route::post('/', [DocumentsController::class, 'store'])
             ->middleware('require.permission:establishment.document.create');
         Route::get('{id}', [DocumentsController::class, 'show'])

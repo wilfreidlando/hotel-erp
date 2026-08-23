@@ -529,6 +529,18 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
                 Permission::ESTABLISHMENT_PAYMENT_RECORD->value,
                 Permission::ESTABLISHMENT_PAYMENT_RECEIVABLE_LIST->value,
                 Permission::ESTABLISHMENT_CONFIG_READ->value,
+                // Chantier 6 (23 août 2026) — M39 fiche §8 : « Déposer
+                // un document — selon la catégorie : réception (ID) »,
+                // « Consulter une pièce d'identité client — rôle
+                // habilité ». Aucune des sept permissions M39 n'était
+                // assignée à aucun rôle du catalogue : le module était
+                // inatteignable par tout utilisateur réel malgré ses
+                // 21 tests Pest verts (qui contournent le RBAC HTTP).
+                Permission::ESTABLISHMENT_DOCUMENT_CREATE->value,
+                Permission::ESTABLISHMENT_DOCUMENT_READ->value,
+                Permission::ESTABLISHMENT_DOCUMENT_LIST->value,
+                Permission::ESTABLISHMENT_DOCUMENT_DOWNLOAD->value,
+                Permission::ESTABLISHMENT_DOCUMENT_VIEW_SENSITIVE->value,
             ],
             EstablishmentRole::RECEPTIONIST => [
                 Permission::ESTABLISHMENT_RESERVATION_READ->value,
@@ -549,6 +561,13 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
                 Permission::ESTABLISHMENT_FOLIO_READ->value,
                 Permission::ESTABLISHMENT_FOLIO_IMPUTE->value,
                 Permission::ESTABLISHMENT_PAYMENT_RECORD->value,
+                // Chantier 6 (23 août 2026) — voir note ci-dessus
+                // (HEAD_RECEPTIONIST) : même besoin, même catégorie.
+                Permission::ESTABLISHMENT_DOCUMENT_CREATE->value,
+                Permission::ESTABLISHMENT_DOCUMENT_READ->value,
+                Permission::ESTABLISHMENT_DOCUMENT_LIST->value,
+                Permission::ESTABLISHMENT_DOCUMENT_DOWNLOAD->value,
+                Permission::ESTABLISHMENT_DOCUMENT_VIEW_SENSITIVE->value,
             ],
             EstablishmentRole::NIGHT_AUDITOR => [
                 Permission::ESTABLISHMENT_RESERVATION_READ->value,

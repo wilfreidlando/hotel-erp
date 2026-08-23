@@ -136,6 +136,10 @@ export const queryKeys = {
     quota: (establishmentId: string) =>
       ["documents", "quota", establishmentId] as const,
     detail: (id: string) => ["documents", "detail", id] as const,
+    // Chantier 6 (23 août 2026) — liste par propriétaire (client,
+    // fournisseur...), utilisée par `useDocumentsForOwner`.
+    forOwner: (ownerType: string, ownerId: string) =>
+      ["documents", "for-owner", ownerType, ownerId] as const,
   },
   maintenance: {
     all: ["maintenance"] as const,
