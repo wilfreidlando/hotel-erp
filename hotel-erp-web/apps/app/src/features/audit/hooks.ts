@@ -12,10 +12,11 @@ import type { UUID } from "@hotel-erp/domain-types";
 /**
  * Module 4 — Audit log hooks (Sprint 1C).
  *
- * Used by `/platform/audit-logs` (cross-tenant). Per-establishment
- * scoping is delegated server-side to the controller (ADR-0007): it
- * scopes by `X-Establishment-Id` unless the caller is a platform
- * admin. The auth client already sets that header.
+ * Utilisé par `/platform/audit-logs` (cross-tenant) et `/audit-logs`
+ * (établissement, Chantier 27). Le périmètre établissement est
+ * délégué au contrôleur serveur (ADR-0007) : restreint par
+ * `X-Establishment-Id` sauf pour un admin plateforme. Le client HTTP
+ * pose déjà cet en-tête.
  *
  * Sprint F3-T6 — added per-entity audit hooks for folio, reservation,
  * and (in the future) room / guest / payment.
@@ -23,13 +24,13 @@ import type { UUID } from "@hotel-erp/domain-types";
 
 export const AUDIT_QUERY_KEY = ["audit", "list"] as const;
 
-export function useAuditLogList(args?: ListAuditLogArgs) {
+export function useAuditLogList(scope: "establishment" | "platform", args?: ListAuditLogArgs) {
   const { session } = useSessionContext();
   return useQuery({
-    queryKey: [...AUDIT_QUERY_KEY, args ?? {}],
+    queryKey: [...AUDIT_QUERY_KEY, scope, args ?? {}],
     queryFn: async () => {
       const client = createApiClient({ session });
-      return client.audit.list(args);
+      return client.audit.list(scope, args);
     },
     enabled: !!session,
     placeholderData: keepPreviousData,

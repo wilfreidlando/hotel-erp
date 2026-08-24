@@ -6,9 +6,9 @@ import { ToastProvider } from "@/presentation/primitives/toast";
 import { RoleComposer, type RoleComposerProps } from "./RoleComposer";
 
 const sampleRoles = [
-  { id: "r1", slug: "super_admin", name: "Super admin", description: null, is_system: true },
-  { id: "r2", slug: "support_platform", name: "Support plateforme", description: null, is_system: true },
-  { id: "r3", slug: "rh_cm", name: "RH custom", description: "Rôle custom", is_system: false },
+  { id: "r1", slug: "super_admin", name: "Super admin", description: null, is_system: true, is_protected: true },
+  { id: "r2", slug: "support_platform", name: "Support plateforme", description: null, is_system: true, is_protected: false },
+  { id: "r3", slug: "rh_cm", name: "RH custom", description: "Rôle custom", is_system: false, is_protected: false },
 ];
 
 const samplePermissions = [

@@ -32,8 +32,8 @@ final class NotifyVendorStaffOfInvite implements ShouldQueue
         // super_admin and is in the audit log.
         $this->mail->send(new \App\Mail\Identity\WelcomeVendorStaffEmail(
             name: $event->user->name,
-            roleLabel: $event->role->label(),
-            roleDescription: $event->role->description(),
+            roleLabel: $event->role->name,
+            roleDescription: $event->role->description ?? '',
             recipientEmail: $event->user->email,
             loginUrl: rtrim((string) config('app.url'), '/') . '/login',
         ));

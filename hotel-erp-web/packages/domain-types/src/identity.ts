@@ -81,48 +81,77 @@ export interface Session {
 }
 
 // ---- Vendor roles (Sprint 6B-2) -------------------------------------------
+//
+// Chantier 26 : ces valeurs ne correspondaient à aucun cas réel de
+// l'enum PHP `VendorRole` (`sales`/`support`/`finance`/`engineering`
+// n'existent pas côté backend — les vraies valeurs sont
+// `commercial_editor`/`support_platform`/`finance_editor`/
+// `engineering_platform`). Changer le rôle d'un membre d'équipe vers
+// tout autre chose que `super_admin` échouait donc systématiquement
+// en 422 (« The selected vendor role is invalid ») — masqué jusqu'ici
+// par un bug de session distinct (permissions jamais réappliquées à
+// la reprise d'une session existante) qui gardait les boutons
+// « Modifier » invisibles en pratique.
 
 export type VendorRoleValue =
   | "super_admin"
-  | "sales"
-  | "support"
-  | "finance"
-  | "engineering";
+  | "commercial_editor"
+  | "support_platform"
+  | "finance_editor"
+  | "engineering_platform";
 
 export const VENDOR_ROLE_VALUES: VendorRoleValue[] = [
   "super_admin",
-  "sales",
-  "support",
-  "finance",
-  "engineering",
+  "commercial_editor",
+  "support_platform",
+  "finance_editor",
+  "engineering_platform",
 ];
 
 export const VENDOR_ROLE_LABEL: Record<VendorRoleValue, string> = {
   super_admin: "Super administrateur",
-  sales: "Commercial",
-  support: "Support client",
-  finance: "Finance",
-  engineering: "Ingénierie",
+  commercial_editor: "Commercial éditeur",
+  support_platform: "Support plateforme",
+  finance_editor: "Finance éditeur",
+  engineering_platform: "Ingénierie plateforme",
 };
 
 export const VENDOR_ROLE_DESCRIPTION: Record<VendorRoleValue, string> = {
   super_admin: "Accès complet — gestion de l'équipe, billing, support, technique.",
-  sales: "Pipeline commercial, leads, KPIs MRR/ARR, démos.",
-  support: "Tickets clients, impersonation, audit log opérationnel.",
-  finance: "Subscriptions, factures, export comptable, dunning.",
-  engineering: "Audit log, feature flags, erreurs. Pas d'accès billing.",
+  commercial_editor: "Groupes clients, pipeline, indicateurs business (MRR, ARR), démos. Pas d'accès support.",
+  support_platform: "Tickets clients, journal d'audit d'exploitation. Accès support.",
+  finance_editor: "Souscriptions, facturation SaaS, relances, export comptable, suspension pour impayé.",
+  engineering_platform: "Journal d'audit technique, diagnostic. Pas d'accès billing.",
 };
 
+/** Rôle plateforme réel rattaché (RBAC, `user_roles`) — SA-É13. Peut
+ *  être un rôle catalogue OU personnalisé ; `null` quand aucun
+ *  rattachement RBAC n'a encore été synchronisé (ne devrait pas
+ *  arriver pour un membre actif). */
+export interface PlatformStaffRole {
+  id: UUID;
+  slug: string;
+  name: string;
+  is_custom: boolean;
+}
+
 /** Vendor staff member (Sprint 6B-2) — same shape as `User` but
- *  guaranteed to have `is_platform_admin = true` and a non-null
- *  `vendor_role`. Returned by the `/platform/team` endpoint. */
+ *  guaranteed to have `is_platform_admin = true`. Returned by the
+ *  `/platform/team` endpoint.
+ *
+ *  SA-É13 : `vendor_role` devient `null` pour un membre détenant un
+ *  rôle personnalisé plateforme (composé sur `/platform/roles`) —
+ *  colonne legacy, non pertinente hors catalogue (ADR-0037 §3.1).
+ *  `platform_role` porte le rattachement RBAC réel, catalogue ou
+ *  personnalisé, dans tous les cas. */
 export interface VendorStaffMember {
   id: UUID;
   email: string;
   name: string;
   locale: string;
-  vendor_role: VendorRoleValue;
+  vendor_role: VendorRoleValue | null;
   vendor_role_label: string | null;
+  platform_role: PlatformStaffRole | null;
   mfa_enabled: boolean;
   last_login_at: ISODateString | null;
   last_login_ip: string | null;
@@ -130,19 +159,19 @@ export interface VendorStaffMember {
   created_at: ISODateString | null;
 }
 
-export interface InviteVendorStaffArgs {
+/** SA-É13 : soit un rôle catalogue (`vendor_role`), soit un rôle
+ *  personnalisé plateforme (`role_id`) — jamais les deux. */
+export type InviteVendorStaffArgs = {
   email: string;
   name: string;
-  vendor_role: VendorRoleValue;
   password: string;
   locale?: string | null;
-}
+} & ({ vendor_role: VendorRoleValue; role_id?: never } | { vendor_role?: never; role_id: UUID });
 
-export interface UpdateVendorStaffArgs {
-  vendor_role: VendorRoleValue;
+export type UpdateVendorStaffArgs = {
   name?: string;
   locale?: string;
-}
+} & ({ vendor_role: VendorRoleValue; role_id?: never } | { vendor_role?: never; role_id: UUID });
 
 /** API response shape: `data` wraps the User, `meta` carries the token. */
 export type LoginResponse = {
@@ -183,8 +212,14 @@ export interface Role {
   slug: string;
   name: string;
   description: string | null;
-  /** System roles cannot be edited via the UI — backend enforces this. */
   is_system: boolean;
+  /**
+   * ADR-0059/D-076 — only the admin role of each portal. Any other
+   * system role can be edited: the backend transparently forks a
+   * personalized copy on first edit, never mutating the shared
+   * catalog row.
+   */
+  is_protected: boolean;
   priority: number;
   metadata: Record<string, unknown> | null;
   permissions: RolePermission[];
@@ -301,6 +336,12 @@ export interface AuditLog {
   establishment_id: UUID | null;
   /** Null for system events (cron jobs, seeded actions). */
   actor_id: UUID | null;
+  /**
+   * Nom lisible de l'acteur — jamais l'UUID technique à l'écran
+   * (règle « aucun élément technique visible »). `null` pour un
+   * événement système ou un compte depuis supprimé.
+   */
+  actor_name: string | null;
   /** Physical device for offline-then-synced actions. */
   terminal_id: UUID | null;
   old_values: Record<string, unknown> | null;

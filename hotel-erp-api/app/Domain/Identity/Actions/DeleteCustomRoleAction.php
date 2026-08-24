@@ -7,7 +7,9 @@ namespace App\Domain\Identity\Actions;
 use App\Domain\Identity\Events\CustomRoleDeleted;
 use App\Domain\Identity\Events\RoleRevoked;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserRole;
+use App\Domain\Identity\Services\PermissionChecker;
 use App\Domain\Support\BaseAction;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +33,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class DeleteCustomRoleAction extends BaseAction
 {
+    public function __construct(
+        private readonly PermissionChecker $checker,
+    ) {}
+
     public function execute(Role $role, string $actorId): void
     {
         $this->transaction(function () use ($role, $actorId): void {
@@ -51,6 +57,7 @@ final class DeleteCustomRoleAction extends BaseAction
                 default => $query->whereNull('group_id')->whereNull('establishment_id'),
             };
             $userRoles = $query->get();
+            $perimeterId = $role->owner_group_id ?? $role->owner_establishment_id;
 
             foreach ($userRoles as $userRole) {
                 $userRole->update([
@@ -58,6 +65,10 @@ final class DeleteCustomRoleAction extends BaseAction
                     'revoked_by' => $actorId,
                     'revoked_reason' => 'Rôle supprimé.',
                 ]);
+                // M4-É15 : sans cette invalidation, un porteur du rôle
+                // supprimé garde ses anciennes permissions effectives
+                // jusqu'à 60s (TTL du cache PermissionChecker).
+                $this->checker->invalidate(User::query()->find($userRole->user_id), $perimeterId);
                 $this->emit(new RoleRevoked(
                     userRole: $userRole->fresh(),
                     actorId: $actorId,

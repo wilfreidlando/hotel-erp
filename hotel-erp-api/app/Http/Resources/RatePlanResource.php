@@ -26,7 +26,12 @@ final class RatePlanResource extends JsonResource
             'name' => $plan->name,
             'type' => $plan->type,
             'type_label' => $plan->typeEnum()->label(),
-            'base_rate' => (float) $plan->base_rate,
+            // Chantier 28 — M8-É8/ADR-0005 : un montant reste une chaîne
+            // décimale exacte jusqu'au bord de l'API, jamais un flottant
+            // natif (imprécision binaire). Le nombre de décimales à
+            // AFFICHER dérive de la devise côté consommateur (front),
+            // pas de ce cast.
+            'base_rate' => (string) $plan->base_rate,
             'currency' => $plan->currency,
             'valid_from' => $plan->valid_from?->toDateString(),
             'valid_to' => $plan->valid_to?->toDateString(),

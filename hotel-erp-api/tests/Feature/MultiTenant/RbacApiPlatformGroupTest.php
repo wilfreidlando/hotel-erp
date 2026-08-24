@@ -29,6 +29,7 @@ declare(strict_types=1);
 use App\Domain\Identity\Enums\GroupRole;
 use App\Domain\Identity\Enums\Permission as PermissionEnum;
 use App\Domain\Identity\Enums\VendorRole;
+use App\Domain\Identity\Models\Permission;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserEstablishmentGroup;
@@ -44,6 +45,14 @@ uses()->beforeEach(function () {
     // Garantir que les seeds/factories peuvent écrire malgré RLS.
     \Illuminate\Support\Facades\DB::statement("SET app.bypass_rls = 'true'");
 });
+
+/**
+ * `add_permissions`/`remove_permissions`/`add`/`remove` portent des
+ * IDs de permission (UUID), pas des slugs — Chantier 26 (bug réel :
+ * `whereIn('slug', ...)` sur un UUID ne matchait jamais rien côté
+ * vrai front, qui envoie toujours des IDs). Chaque test résout l'ID
+ * à la volée via `Permission::where('slug', ...)->value('id')`.
+ */
 
 // =====================================================================
 // Tests Plateforme
@@ -124,8 +133,8 @@ it('V65a — POST /platform/roles compose librement un rôle personnalisé (ajou
     $response = $this->postJson('/api/v1/platform/roles', [
         'name' => 'Support senior',
         'add_permissions' => [
-            PermissionEnum::PLATFORM_SUPPORT_TICKET_READ->value,
-            PermissionEnum::PLATFORM_SUBSCRIPTION_INVOICE_READ->value,
+            Permission::where('slug', PermissionEnum::PLATFORM_SUPPORT_TICKET_READ->value)->value('id'),
+            Permission::where('slug', PermissionEnum::PLATFORM_SUBSCRIPTION_INVOICE_READ->value)->value('id'),
         ],
     ]);
 
@@ -154,13 +163,34 @@ it('V65b — POST /platform/roles rejette une permission hors du périmètre pla
     // doit jamais pouvoir atterrir sur un rôle plateforme.
     $response = $this->postJson('/api/v1/platform/roles', [
         'name' => 'Tentative de fuite inter-périmètre',
-        'add_permissions' => [PermissionEnum::GROUP_ROLE_CREATE->value],
+        'add_permissions' => [Permission::where('slug', PermissionEnum::GROUP_ROLE_CREATE->value)->value('id')],
     ]);
 
     $response->assertStatus(422);
 });
 
-it('V65c — un rôle catalogue plateforme (système) ne peut ni être modifié ni supprimé', function (): void {
+it('V65c — le rôle admin de chaque portail (protégé) ne peut ni être modifié ni supprimé (ADR-0059/D-076)', function (): void {
+    $superAdmin = User::factory()->create(['is_platform_admin' => true]);
+    $superAdminRole = Role::query()->where('slug', VendorRole::SUPER_ADMIN->value)->where('scope', 'platform')->firstOrFail();
+    UserRole::create([
+        'user_id' => $superAdmin->id, 'role_id' => $superAdminRole->id,
+        'group_id' => null, 'establishment_id' => null, 'granted_at' => now(),
+    ]);
+    Sanctum::actingAs($superAdmin, [], 'sanctum');
+
+    // super_admin est le rôle protégé du portail plateforme
+    // (ADR-0059 §3.2) — jamais forkable, même hors admin lui-même.
+    $this->patchJson("/api/v1/platform/roles/{$superAdminRole->id}/permissions", [
+        'add' => [Permission::where('slug', PermissionEnum::PLATFORM_AUDIT_LOG_READ->value)->value('id')],
+    ])->assertStatus(422);
+
+    $this->deleteJson("/api/v1/platform/roles/{$superAdminRole->id}")->assertStatus(404);
+
+    // Aucun fork n'a été créé pour un rôle protégé.
+    expect(Role::query()->where('forked_from_role_id', $superAdminRole->id)->exists())->toBeFalse();
+});
+
+it('V65e — un rôle catalogue plateforme non protégé se personnalise par copie transparente (fork, ADR-0059/D-076)', function (): void {
     $superAdmin = User::factory()->create(['is_platform_admin' => true]);
     $superAdminRole = Role::query()->where('slug', VendorRole::SUPER_ADMIN->value)->where('scope', 'platform')->firstOrFail();
     UserRole::create([
@@ -173,16 +203,36 @@ it('V65c — un rôle catalogue plateforme (système) ne peut ni être modifié 
         ->where('slug', VendorRole::SUPPORT_PLATFORM->value)
         ->where('scope', 'platform')
         ->firstOrFail();
+    $catalogPermissionCountBefore = $catalogRole->permissions()->count();
+
+    // Un porteur actuel du rôle catalogue — doit basculer vers le fork.
+    $holder = User::factory()->create(['is_platform_admin' => false]);
+    UserRole::create([
+        'user_id' => $holder->id, 'role_id' => $catalogRole->id,
+        'group_id' => null, 'establishment_id' => null, 'granted_at' => now(),
+    ]);
 
     $this->patchJson("/api/v1/platform/roles/{$catalogRole->id}/permissions", [
-        'add' => [PermissionEnum::PLATFORM_AUDIT_LOG_READ->value],
-    ])->assertStatus(422);
+        'add' => [Permission::where('slug', PermissionEnum::PLATFORM_AUDIT_LOG_READ->value)->value('id')],
+    ])->assertOk();
 
-    $this->deleteJson("/api/v1/platform/roles/{$catalogRole->id}")->assertStatus(404);
+    $fork = Role::query()->where('forked_from_role_id', $catalogRole->id)->where('scope', 'platform')->first();
+    expect($fork)->not->toBeNull();
+    expect($fork->is_custom)->toBeTrue();
+    expect($fork->permissions()->where('slug', PermissionEnum::PLATFORM_AUDIT_LOG_READ->value)->exists())->toBeTrue();
 
-    // La permission du catalogue n'a pas bougé pour tous les autres.
-    expect($catalogRole->fresh()->permissions()->where('slug', PermissionEnum::PLATFORM_AUDIT_LOG_READ->value)->exists())
-        ->toBeTrue();
+    // Le catalogue lui-même n'a pas bougé (isolation, ADR-0059 §4.1).
+    expect($catalogRole->fresh()->permissions()->count())->toBe($catalogPermissionCountBefore);
+
+    // Le porteur existant a basculé vers le fork.
+    expect(UserRole::where('user_id', $holder->id)->whereNull('revoked_at')->value('role_id'))
+        ->toBe($fork->id);
+
+    // Une deuxième édition réutilise le même fork (idempotent).
+    $this->patchJson("/api/v1/platform/roles/{$catalogRole->id}/permissions", [
+        'remove' => [Permission::where('slug', PermissionEnum::PLATFORM_AUDIT_LOG_READ->value)->value('id')],
+    ])->assertOk();
+    expect(Role::query()->where('forked_from_role_id', $catalogRole->id)->count())->toBe(1);
 });
 
 it('V65d — un rôle plateforme personnalisé se compose (add/remove) puis se supprime', function (): void {
@@ -196,15 +246,15 @@ it('V65d — un rôle plateforme personnalisé se compose (add/remove) puis se s
 
     $this->postJson('/api/v1/platform/roles', [
         'name' => 'Rôle composable',
-        'add_permissions' => [PermissionEnum::PLATFORM_AUDIT_LOG_READ->value],
+        'add_permissions' => [Permission::where('slug', PermissionEnum::PLATFORM_AUDIT_LOG_READ->value)->value('id')],
     ])->assertStatus(201);
 
     $custom = Role::query()->where('scope', 'platform')->where('is_custom', true)
         ->where('name', 'Rôle composable')->firstOrFail();
 
     $this->patchJson("/api/v1/platform/roles/{$custom->id}/permissions", [
-        'add' => [PermissionEnum::PLATFORM_CONFIG_READ->value],
-        'remove' => [PermissionEnum::PLATFORM_AUDIT_LOG_READ->value],
+        'add' => [Permission::where('slug', PermissionEnum::PLATFORM_CONFIG_READ->value)->value('id')],
+        'remove' => [Permission::where('slug', PermissionEnum::PLATFORM_AUDIT_LOG_READ->value)->value('id')],
     ])->assertOk();
 
     $custom->refresh();
@@ -253,7 +303,7 @@ it('V62 — POST /group/roles crée un rôle custom groupe', function (): void {
             'description' => 'Rôle custom pour les contrôleurs',
             'base_on_slug' => GroupRole::GROUP_CONTROLLER->value,
             'remove_permissions' => [
-                PermissionEnum::GROUP_MEMBER_REVOKE->value,
+                Permission::where('slug', PermissionEnum::GROUP_MEMBER_REVOKE->value)->value('id'),
             ],
         ]);
 
@@ -291,6 +341,89 @@ it('V63 — DELETE /group/roles/{id} refuse un rôle catalogue', function (): vo
 
     $response->assertStatus(422);
     expect(Role::query()->find($catalogueRole->id))->not->toBeNull();
+});
+
+it('V63b — le rôle admin de groupe (protégé) ne peut ni être modifié ni supprimé (ADR-0059/D-076)', function (): void {
+    $groupResp = User::factory()->create(['email' => 'r2@g.test']);
+    $group = \App\Domain\Establishment\Models\Group::factory()->create();
+    $groupAdminRole = Role::query()
+        ->where('slug', GroupRole::GROUP_ADMIN->value)
+        ->where('scope', 'group')
+        ->firstOrFail();
+    UserRole::create([
+        'user_id' => $groupResp->id,
+        'role_id' => $groupAdminRole->id,
+        'group_id' => $group->id,
+        'establishment_id' => null,
+        'granted_at' => now(),
+    ]);
+
+    Sanctum::actingAs($groupResp, [], 'sanctum');
+
+    $response = $this->withHeaders(['X-Group-Id' => $group->id])
+        ->patchJson("/api/v1/group/roles/{$groupAdminRole->id}/permissions", [
+            'add' => [Permission::where('slug', PermissionEnum::GROUP_MEMBER_REVOKE->value)->value('id')],
+        ]);
+
+    $response->assertStatus(422);
+    expect(Role::query()->where('forked_from_role_id', $groupAdminRole->id)->exists())->toBeFalse();
+});
+
+it('V63c — un rôle catalogue groupe non protégé se personnalise par copie transparente (fork, ADR-0059/D-076)', function (): void {
+    $groupResp = User::factory()->create(['email' => 'r3@g.test']);
+    $group = \App\Domain\Establishment\Models\Group::factory()->create();
+    $groupAdminRole = Role::query()
+        ->where('slug', GroupRole::GROUP_ADMIN->value)
+        ->where('scope', 'group')
+        ->firstOrFail();
+    UserRole::create([
+        'user_id' => $groupResp->id,
+        'role_id' => $groupAdminRole->id,
+        'group_id' => $group->id,
+        'establishment_id' => null,
+        'granted_at' => now(),
+    ]);
+
+    Sanctum::actingAs($groupResp, [], 'sanctum');
+
+    $catalogRole = Role::query()
+        ->where('slug', GroupRole::GROUP_CONTROLLER->value)
+        ->where('scope', 'group')
+        ->where('is_custom', false)
+        ->firstOrFail();
+    $catalogPermissionCountBefore = $catalogRole->permissions()->count();
+
+    // Un porteur actuel du rôle catalogue — doit basculer vers le fork.
+    $holder = User::factory()->create(['email' => 'holder@g.test']);
+    UserRole::create([
+        'user_id' => $holder->id,
+        'role_id' => $catalogRole->id,
+        'group_id' => $group->id,
+        'establishment_id' => null,
+        'granted_at' => now(),
+    ]);
+
+    $removeId = Permission::where('slug', PermissionEnum::GROUP_MEMBER_REVOKE->value)->value('id');
+
+    $this->withHeaders(['X-Group-Id' => $group->id])
+        ->patchJson("/api/v1/group/roles/{$catalogRole->id}/permissions", [
+            'remove' => [$removeId],
+        ])->assertOk();
+
+    $fork = Role::query()
+        ->where('forked_from_role_id', $catalogRole->id)
+        ->where('owner_group_id', $group->id)
+        ->first();
+    expect($fork)->not->toBeNull();
+    expect($fork->is_custom)->toBeTrue();
+    expect($fork->permissions()->where('slug', PermissionEnum::GROUP_MEMBER_REVOKE->value)->exists())->toBeFalse();
+
+    // Le catalogue lui-même n'a pas bougé (isolation, ADR-0059 §4.1).
+    expect($catalogRole->fresh()->permissions()->count())->toBe($catalogPermissionCountBefore);
+
+    // Le porteur existant a basculé vers le fork.
+    expect(UserRole::where('user_id', $holder->id)->whereNull('revoked_at')->value('role_id'))
+        ->toBe($fork->id);
 });
 
 it('V64 — POST /group/roles sans group.role.create est refusé (403)', function (): void {

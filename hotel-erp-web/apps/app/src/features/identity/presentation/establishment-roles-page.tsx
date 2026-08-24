@@ -66,8 +66,12 @@ export function EstablishmentRolesPage() {
         assigned={flatAssignments}
         isLoading={rbac.isLoading}
         error={rbac.error}
-        onCreateRole={rbac.createRole}
-        onReplaceRolePermissions={rbac.togglePermission}
+        onCreateRole={async (input) => {
+          await rbac.createRole(input);
+        }}
+        onReplaceRolePermissions={async (input) => {
+          await rbac.replaceRolePermissions(input);
+        }}
         onDeleteRole={rbac.deleteRole}
       />
     </div>

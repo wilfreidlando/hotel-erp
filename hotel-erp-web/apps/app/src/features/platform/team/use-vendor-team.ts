@@ -51,7 +51,12 @@ export function useInviteVendorStaff() {
     },
     onSuccess: (member) => {
       qc.invalidateQueries({ queryKey: vendorTeamKeys.all });
-      toast.success(`${member.name} ajouté à l'équipe (${member.vendor_role}).`);
+      // Chantier 26 : `vendor_role` (colonne legacy) est `null` pour
+      // un membre invité avec un rôle personnalisé — afficher le
+      // slug brut ("null" ou `commercial_editor`) violerait la règle
+      // « aucun élément technique visible ». `platform_role.name`
+      // fonctionne uniformément pour un rôle catalogue ou personnalisé.
+      toast.success(`${member.name} ajouté à l'équipe (${member.platform_role?.name ?? "rôle attribué"}).`);
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),
   });

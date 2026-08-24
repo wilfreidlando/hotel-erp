@@ -3,8 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Search, ChevronRight, Sparkles } from "lucide-react";
+import { Bell, Search, ChevronRight, Sparkles, Menu } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "@hotel-erp/utils";
 import { createApiClient } from "@hotel-erp/auth";
 import { queryKeys } from "@hotel-erp/query";
 import { useSessionContext } from "@/application/session/session-provider";
@@ -56,6 +57,7 @@ export function PlatformShell({
   const router = useRouter();
   const { session, hydrated, signOut } = useSessionContext();
   const [collapsed, setCollapsed] = React.useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const [assistantOpen, setAssistantOpen] = React.useState(false);
   const pendingValidationCount = usePendingValidationCount(hydrated && !!session);
@@ -92,17 +94,30 @@ export function PlatformShell({
           await signOut();
           router.push("/login");
         }}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
       />
 
       <div
-        className="transition-[padding] duration-300 ease-elegant"
-        style={{ paddingLeft: collapsed ? 68 : 256 }}
+        className={cn(
+          "transition-[padding] duration-300 ease-elegant",
+          collapsed ? "md:pl-[68px]" : "md:pl-64",
+        )}
       >
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper-raised/90 px-6 backdrop-blur-md">
           {/* Le fil d'Ariane vit dans PageHeader, au niveau du contenu
               de page — pas dans la barre d'en-tête globale. `breadcrumbs`
               reste accepté pour compatibilité avec les pages appelantes,
               mais n'est plus rendu ici. */}
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Ouvrir le menu de navigation"
+            title="Menu"
+            className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900 md:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
           {/* Search */}
           <div className="hidden flex-1 max-w-md md:block">
             <label className="relative block">

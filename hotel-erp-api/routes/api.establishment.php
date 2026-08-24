@@ -335,6 +335,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/guests')
     ->group(function (): void {
+        Route::get('/', [GuestController::class, 'index']);
         Route::get('search', [GuestController::class, 'search']);
         Route::get('{id}', [GuestController::class, 'show']);
         Route::post('/', [GuestController::class, 'create']);
@@ -663,13 +664,6 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
         Route::post('{id}/password', [UserController::class, 'changePassword']);
         Route::post('{userId}/roles', [RoleController::class, 'assignRole']);
         Route::delete('{userId}/roles/{userRoleId}', [RoleController::class, 'revokeRole']);
-    });
-
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
-    ->prefix('establishment/roles')
-    ->group(function (): void {
-        Route::get('/', [RoleController::class, 'index']);
-        Route::get('{id}', [RoleController::class, 'show']);
     });
 
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])

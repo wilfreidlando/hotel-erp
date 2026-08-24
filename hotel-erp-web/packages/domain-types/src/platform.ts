@@ -235,6 +235,8 @@ export interface PlatformRole {
   description: string | null;
   is_custom: boolean;
   is_system: boolean;
+  /** ADR-0059/D-076 — uniquement le rôle admin plateforme (super_admin). */
+  is_protected: boolean;
   priority: number;
   permissions_count?: number;
   permissions?: RbacPermission[];

@@ -5,8 +5,8 @@
  *
  * Orchestrateur : état du formulaire, validation, soumission, bascule
  * entre l'étape 1 (création) et l'étape 2 (garantie, optionnelle) et
- * assemblage des sections. Même pattern de sheet que `CheckInSheet` /
- * `GuestCreateDialog`, plutôt qu'une nouvelle route dédiée. Sections à
+ * assemblage des sections. Même pattern de sheet que `CheckInSheet`,
+ * plutôt qu'une nouvelle route dédiée. Sections à
  * responsabilité unique dans ce même dossier — voir
  * `presentation/establishments/setup/` pour le précédent de ce
  * découpage en sous-dossier dans le dépôt.
@@ -36,13 +36,15 @@
  * `client.reservations.searchGuests()` — le type de retour a été
  * corrigé dans ce même chantier (voir `GuestSearchResult`,
  * `packages/api-client/src/modules/reservations.ts`). La création
- * rapide de fiche client (`GuestCreateDialog` / `useCreateGuest`)
- * n'est PAS reprise ici : son hook cible `/guests`, une route qui
- * n'existe nulle part côté serveur (seule `establishment/guests`
- * existe) — écart propre à M24, signalé mais non corrigé ici (hors
- * périmètre strict de ce chantier). Un walk-in sans fiche connue se
- * saisit directement dans les champs client, comme le permet le
- * contrat serveur (`guest_full_name` requis, `guest_id` optionnel).
+ * rapide de fiche client depuis cette sheet reste hors périmètre : un
+ * walk-in sans fiche connue se saisit directement dans les champs
+ * client, comme le permet le contrat serveur (`guest_full_name`
+ * requis, `guest_id` optionnel). La création d'une vraie fiche passe
+ * désormais par l'écran `/guests` (Chantier 27, lot lourd) —
+ * l'ancien `GuestCreateDialog`/`useCreateGuest` visait un endpoint
+ * (`/guests`) qui n'a jamais existé côté serveur ; supprimé plutôt
+ * que corrigé ici (mort, jamais monté nulle part), reconstruit
+ * proprement contre `establishment/guests`.
  *
  * Erreurs : tout passage par `friendlyApiMessage` (aucun `error.message`
  * brut affiché). Le rejet de disponibilité (`RESERVATION_UNAVAILABLE`,

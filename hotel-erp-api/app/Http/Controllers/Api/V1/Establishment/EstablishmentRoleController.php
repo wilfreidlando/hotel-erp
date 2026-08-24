@@ -6,9 +6,9 @@ namespace App\Http\Controllers\Api\V1\Establishment;
 
 use App\Domain\Identity\Actions\CreateCustomRoleAction;
 use App\Domain\Identity\Actions\DeleteCustomRoleAction;
+use App\Domain\Identity\Actions\ForkOrEditSystemRoleAction;
 use App\Domain\Identity\Actions\Inputs\CreateCustomRoleInput;
 use App\Domain\Identity\Actions\Inputs\UpdateRolePermissionsInput;
-use App\Domain\Identity\Actions\UpdateRolePermissionsAction;
 use App\Domain\Identity\Enums\Permission as PermissionEnum;
 use App\Domain\Identity\Enums\RoleScope;
 use App\Domain\Identity\Models\Role;
@@ -46,7 +46,7 @@ final class EstablishmentRoleController extends Controller
     public function __construct(
         private readonly PermissionChecker $checker,
         private readonly CreateCustomRoleAction $createRole,
-        private readonly UpdateRolePermissionsAction $updatePermissions,
+        private readonly ForkOrEditSystemRoleAction $updatePermissions,
         private readonly DeleteCustomRoleAction $deleteRole,
     ) {}
 
@@ -57,16 +57,27 @@ final class EstablishmentRoleController extends Controller
             return $this->error('establishment_context_missing', 403);
         }
 
-        // Catalogue (is_custom = false, owner_establishment_id IS NULL)
-        // + customs de cet établissement (owner_establishment_id = X).
+        // Catalogue (is_custom = false, owner_establishment_id IS NULL),
+        // sauf un rôle catalogue déjà forké pour cet établissement —
+        // le fork (même nom affiché) le remplace dans la liste
+        // (ADR-0059 §3.4 : jamais les deux en double) — + customs de
+        // cet établissement (owner_establishment_id = X).
         $roles = Role::query()
             ->where('scope', RoleScope::ESTABLISHMENT->value)
             ->where(function ($q) use ($establishmentId) {
-                $q->where(function ($q2) {
-                    $q2->where('is_custom', false)->whereNull('owner_establishment_id');
+                $q->where(function ($q2) use ($establishmentId) {
+                    $q2->where('is_custom', false)
+                        ->whereNull('owner_establishment_id')
+                        ->whereNotExists(function ($sub) use ($establishmentId) {
+                            $sub->selectRaw('1')
+                                ->from('roles as forks')
+                                ->whereColumn('forks.forked_from_role_id', 'roles.id')
+                                ->where('forks.owner_establishment_id', $establishmentId);
+                        });
                 })->orWhere('owner_establishment_id', $establishmentId);
             })
             ->withCount('permissions')
+            ->with('permissions:id') // Chantier 26 : évite le N+1 côté front (un GET par rôle)
             ->orderBy('is_custom')
             ->orderBy('priority', 'desc')
             ->orderBy('name')

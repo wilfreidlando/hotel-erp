@@ -43,6 +43,8 @@ final class VendorStaffAction extends BaseAction
     public function invite(InviteVendorStaffInput $input): User
     {
         return $this->transaction(function () use ($input): User {
+            $role = $this->resolveRole($input->vendor_role, $input->custom_role_id);
+
             $existing = User::query()
                 ->where('email', $input->email)
                 ->whereNull('deleted_at')
@@ -57,7 +59,7 @@ final class VendorStaffAction extends BaseAction
                 // Attach: promote the existing user.
                 $existing->update([
                     'is_platform_admin' => true,
-                    'vendor_role' => $input->vendor_role->value,
+                    'vendor_role' => $input->vendor_role?->value,
                     'name' => $input->name,
                     'password' => Hash::make($input->password),
                     'locale' => $input->locale ?? $existing->locale,
@@ -70,7 +72,7 @@ final class VendorStaffAction extends BaseAction
                     'password' => Hash::make($input->password),
                     'locale' => $input->locale ?? 'fr',
                     'is_platform_admin' => true,
-                    'vendor_role' => $input->vendor_role->value,
+                    'vendor_role' => $input->vendor_role?->value,
                     'email_verified_at' => Carbon::now(),
                 ]);
 
@@ -81,11 +83,11 @@ final class VendorStaffAction extends BaseAction
                 ));
             }
 
-            $this->syncPlatformUserRole($user, $input->vendor_role, $input->actor_id);
+            $this->syncPlatformUserRole($user, $role, $input->actor_id);
 
             $this->emit(new VendorStaffInvited(
                 user: $user,
-                role: $input->vendor_role,
+                role: $role,
                 actorId: $input->actor_id,
             ));
 
@@ -96,6 +98,8 @@ final class VendorStaffAction extends BaseAction
     public function updateRole(UpdateVendorStaffInput $input): User
     {
         return $this->transaction(function () use ($input): User {
+            $role = $this->resolveRole($input->vendor_role, $input->custom_role_id);
+
             $user = User::query()
                 ->where('id', $input->user_id)
                 ->whereNull('deleted_at')
@@ -110,16 +114,20 @@ final class VendorStaffAction extends BaseAction
                     "Cet utilisateur n'est pas membre de l'équipe plateforme."
                 );
             }
-            if ($user->id === $input->actor_id
-                && $input->vendor_role !== VendorRole::SUPER_ADMIN
-            ) {
+            // Dernier super administrateur protégé (ADR-0037 §4.3) :
+            // qu'il vise un rôle catalogue ou un rôle personnalisé, un
+            // super_admin ne peut pas se retirer lui-même ce statut —
+            // comparé par SLUG plutôt que par l'ancien enum figé, pour
+            // rester correct une fois un rôle personnalisé possible
+            // (SA-É13).
+            if ($user->id === $input->actor_id && $role->slug !== VendorRole::SUPER_ADMIN->value) {
                 throw new VendorStaffOperationException(
                     'Vous ne pouvez pas vous retirer vous-même le rôle super_admin.'
                 );
             }
 
             $previousRole = $user->vendor_role;
-            $payload = ['vendor_role' => $input->vendor_role->value];
+            $payload = ['vendor_role' => $input->vendor_role?->value];
             if ($input->name !== null) {
                 $payload['name'] = $input->name;
             }
@@ -128,12 +136,12 @@ final class VendorStaffAction extends BaseAction
             }
             $user->update($payload);
 
-            $this->syncPlatformUserRole($user->refresh(), $input->vendor_role, $input->actor_id);
+            $this->syncPlatformUserRole($user->refresh(), $role, $input->actor_id);
 
             $this->emit(new VendorStaffRoleChanged(
                 user: $user->refresh(),
                 previousRole: $previousRole instanceof VendorRole ? $previousRole : null,
-                newRole: $input->vendor_role,
+                newRole: $role,
                 actorId: $input->actor_id,
             ));
 
@@ -187,10 +195,10 @@ final class VendorStaffAction extends BaseAction
      * (`require.permission:platform.*`), plus `vendor_role` seul.
      *
      * Révoque l'éventuel rattachement plateforme actif précédent,
-     * puis en crée un nouveau pointant vers le rôle catalogue
-     * correspondant si `$vendorRole` n'est pas NULL.
+     * puis en crée un nouveau pointant vers `$role` (catalogue ou
+     * personnalisé, SA-É13) si non NULL.
      */
-    private function syncPlatformUserRole(User $user, ?VendorRole $vendorRole, string $actorId): void
+    private function syncPlatformUserRole(User $user, ?Role $role, string $actorId): void
     {
         UserRole::query()
             ->where('user_id', $user->id)
@@ -203,19 +211,7 @@ final class VendorStaffAction extends BaseAction
                 'revoked_reason' => 'Rôle plateforme réassigné.',
             ]);
 
-        if ($vendorRole === null) {
-            return;
-        }
-
-        $role = Role::query()
-            ->where('slug', $vendorRole->value)
-            ->where('scope', RoleScope::PLATFORM->value)
-            ->where('is_custom', false)
-            ->first();
         if ($role === null) {
-            // Catalogue non encore seedé (ex. tests unitaires isolés) —
-            // rien à rattacher, cohérent avec l'absence de permission
-            // effective plutôt qu'une erreur bloquante.
             return;
         }
 
@@ -227,5 +223,30 @@ final class VendorStaffAction extends BaseAction
             'granted_by' => $actorId,
             'granted_at' => Carbon::now(),
         ]);
+    }
+
+    /**
+     * SA-É13 — résout le rôle plateforme effectif à partir de l'un
+     * des deux champs mutuellement exclusifs de l'input : le
+     * catalogue (`$vendorRole`) ou un rôle personnalisé
+     * (`$customRoleId`, déjà validé `scope=platform, is_custom=true`
+     * par la Request — `findOrFail` ici est donc un filet, pas le
+     * contrôle principal).
+     */
+    private function resolveRole(?VendorRole $vendorRole, ?string $customRoleId): Role
+    {
+        if ($customRoleId !== null) {
+            return Role::query()
+                ->where('id', $customRoleId)
+                ->where('scope', RoleScope::PLATFORM->value)
+                ->where('is_custom', true)
+                ->firstOrFail();
+        }
+
+        return Role::query()
+            ->where('slug', $vendorRole?->value)
+            ->where('scope', RoleScope::PLATFORM->value)
+            ->where('is_custom', false)
+            ->firstOrFail();
     }
 }

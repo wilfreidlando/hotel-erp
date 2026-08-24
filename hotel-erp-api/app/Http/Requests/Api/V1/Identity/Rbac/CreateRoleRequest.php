@@ -27,11 +27,12 @@ final class CreateRoleRequest extends FormRequest
             'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'base_on_slug' => ['nullable', 'string', 'max:96'],
             // D-046 / ADR-0037 — composition libre : ajout ET retrait
-            // dès la création, aux trois périmètres.
+            // dès la création, aux trois périmètres. IDs de permission
+            // (UUID) — voir CreateCustomRoleAction (Chantier 26).
             'add_permissions' => ['nullable', 'array', 'max:200'],
-            'add_permissions.*' => ['string', 'max:96'],
+            'add_permissions.*' => ['string', 'uuid'],
             'remove_permissions' => ['nullable', 'array', 'max:50'],
-            'remove_permissions.*' => ['string', 'max:96'],
+            'remove_permissions.*' => ['string', 'uuid'],
         ];
     }
 }

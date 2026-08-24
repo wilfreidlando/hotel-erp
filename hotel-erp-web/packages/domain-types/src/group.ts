@@ -324,10 +324,14 @@ export interface GroupRole {
   scope: "group";
   is_custom: boolean;
   is_system: boolean;
+  /** ADR-0059/D-076 — uniquement le rôle admin de groupe (group_admin). */
+  is_protected: boolean;
   priority: number;
   permissions_count: number | null;
   owner_group_id: UUID | null;
-  permissions: GroupRolePermission[];
+  /** Chantier 26 : IDs des permissions du rôle, éager-chargés par
+   *  `GET group/roles` — évite un GET par rôle côté front. */
+  permissions?: { id: UUID }[];
   created_at: ISODateString;
   updated_at: ISODateString;
 }

@@ -6,9 +6,9 @@ namespace App\Http\Controllers\Api\V1\Group;
 
 use App\Domain\Identity\Actions\CreateCustomRoleAction;
 use App\Domain\Identity\Actions\DeleteCustomRoleAction;
+use App\Domain\Identity\Actions\ForkOrEditSystemRoleAction;
 use App\Domain\Identity\Actions\Inputs\CreateCustomRoleInput;
 use App\Domain\Identity\Actions\Inputs\UpdateRolePermissionsInput;
-use App\Domain\Identity\Actions\UpdateRolePermissionsAction;
 use App\Domain\Identity\Enums\Permission as PermissionEnum;
 use App\Domain\Identity\Enums\RoleScope;
 use App\Domain\Identity\Models\Role;
@@ -34,7 +34,7 @@ final class GroupRoleController extends Controller
     public function __construct(
         private readonly PermissionChecker $checker,
         private readonly CreateCustomRoleAction $createRole,
-        private readonly UpdateRolePermissionsAction $updatePermissions,
+        private readonly ForkOrEditSystemRoleAction $updatePermissions,
         private readonly DeleteCustomRoleAction $deleteRole,
     ) {}
 
@@ -45,14 +45,25 @@ final class GroupRoleController extends Controller
             return $this->error('group_context_missing', 403);
         }
 
+        // Catalogue, sauf un rôle catalogue déjà forké pour ce groupe —
+        // le fork (même nom affiché) le remplace dans la liste
+        // (ADR-0059 §3.4 : jamais les deux en double).
         $roles = Role::query()
             ->where('scope', RoleScope::GROUP->value)
             ->where(function ($q) use ($groupId) {
-                $q->where(function ($q2) {
-                    $q2->where('is_custom', false)->whereNull('owner_group_id');
+                $q->where(function ($q2) use ($groupId) {
+                    $q2->where('is_custom', false)
+                        ->whereNull('owner_group_id')
+                        ->whereNotExists(function ($sub) use ($groupId) {
+                            $sub->selectRaw('1')
+                                ->from('roles as forks')
+                                ->whereColumn('forks.forked_from_role_id', 'roles.id')
+                                ->where('forks.owner_group_id', $groupId);
+                        });
                 })->orWhere('owner_group_id', $groupId);
             })
             ->withCount('permissions')
+            ->with('permissions:id') // Chantier 26 : évite le N+1 côté front (un GET par rôle)
             ->orderBy('is_custom')
             ->orderBy('priority', 'desc')
             ->orderBy('name')

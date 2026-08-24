@@ -216,6 +216,10 @@ const config: Config = {
           from: { transform: "translateX(100%)" },
           to: { transform: "translateX(0)" },
         },
+        slideInLeft: {
+          from: { transform: "translateX(-100%)" },
+          to: { transform: "translateX(0)" },
+        },
       },
       animation: {
         // Mouvement quasi nul (direction-visuelle §4.7) — seuls usages
@@ -223,6 +227,7 @@ const config: Config = {
         // panneau. Pas d'apparition au défilement, pas de décor.
         "fade-in": "fadeIn 160ms ease-out",
         "slide-in-right": "slideInRight 220ms cubic-bezier(0.2, 0, 0, 1)",
+        "slide-in-left": "slideInLeft 220ms cubic-bezier(0.2, 0, 0, 1)",
       },
     },
   },

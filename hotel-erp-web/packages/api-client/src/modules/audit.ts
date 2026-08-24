@@ -1,10 +1,18 @@
 /**
  * Module 4 -- Audit log viewer (ADR-0007).
  *
- * Mirrors `hotel-erp-api/app/Http/Controllers/Api/V1/Identity/AuditLogController.php`.
- * The `audit_logs` table is global (no RLS) but the controller SQL-scopes
- * non-platform-admin queries to the active establishment via the
- * `X-Establishment-Id` header.
+ * Mirrors `hotel-erp-api/app/Http/Controllers/Api/V1/Identity/AuditLogController.php`,
+ * mounted twice — `establishment/audit-logs` et `platform/audit-logs` —
+ * le même contrôleur, deux points d'entrée par portail. La table
+ * `audit_logs` est globale (pas de RLS) mais le contrôleur restreint
+ * en SQL les requêtes non-admin-plateforme à l'établissement actif
+ * (en-tête `X-Establishment-Id`).
+ *
+ * Bug réel corrigé (Chantier 27) : ce client ciblait `/audit-logs`,
+ * une route qui n'a **jamais existé** à ce chemin (ni établissement,
+ * ni plateforme) — `/platform/audit-logs` (le seul écran qui
+ * consommait ce client) était en 404 systématique depuis sa création,
+ * jamais détecté faute de test navigateur réel sur cet écran.
  */
 
 import type { HttpClient } from "../http-client";
@@ -35,10 +43,11 @@ export class AuditClient {
   public constructor(private readonly http: HttpClient) {}
 
   public async list(
+    scope: "establishment" | "platform",
     args?: ListAuditLogArgs,
   ): Promise<PaginatedResult<AuditLog>> {
     return this.http.fetchJson<PaginatedResult<AuditLog>>(
-      "/audit-logs",
+      `/${scope}/audit-logs`,
       {},
       { params: (args ?? {}) as Record<string, unknown> },
     );

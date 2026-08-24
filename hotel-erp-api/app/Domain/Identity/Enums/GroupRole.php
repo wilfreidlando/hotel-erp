@@ -54,6 +54,18 @@ enum GroupRole: string
     /** Lecteur consolidé — slug FR alternatif de GROUP_AUDITOR. */
     case LECTEUR_CONSOLIDE = 'lecteur_consolide';
 
+    /**
+     * ADR-0059/D-076 — un rôle protégé n'est jamais forkable : il
+     * détient déjà tout le catalogue de permissions du périmètre, et
+     * reste la seule garantie qu'un groupe conserve un compte pouvant
+     * tout faire, quelle que soit la personnalisation des autres
+     * rôles.
+     */
+    public function isProtected(): bool
+    {
+        return $this === self::GROUP_ADMIN;
+    }
+
     public function label(): string
     {
         return match ($this) {

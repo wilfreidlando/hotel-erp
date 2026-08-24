@@ -23,10 +23,14 @@ final class UpdateRolePermissionsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Chantier 26 : `add`/`remove` sont des IDs de permission
+            // (UUID) — c'est ce que `<RoleComposer>` envoie réellement.
+            // `uuid` rend le contrat explicite (défaut trouvé : l'Action
+            // filtrait par `slug`, qui ne matche jamais un UUID).
             'add' => ['nullable', 'array', 'max:200'],
-            'add.*' => ['string', 'max:96'],
+            'add.*' => ['string', 'uuid'],
             'remove' => ['nullable', 'array', 'max:50'],
-            'remove.*' => ['string', 'max:96'],
+            'remove.*' => ['string', 'uuid'],
         ];
     }
 

@@ -8,51 +8,28 @@ use App\Domain\Identity\Actions\AssignRoleAction;
 use App\Domain\Identity\Actions\Inputs\AssignRoleInput;
 use App\Domain\Identity\Actions\Inputs\RevokeRoleInput;
 use App\Domain\Identity\Actions\RevokeRoleAction;
-use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Identity\AssignRoleRequest;
 use App\Http\Requests\Api\V1\Identity\RevokeRoleRequest;
-use App\Http\Resources\Identity\RoleResource;
 use App\Http\Resources\Identity\UserResource;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Roles & User-Roles API (Module 4).
+ * User-Roles API (Module 4) — attribution/révocation de rôle sur un utilisateur.
  *
- *   - GET    /roles              — list role catalogue
- *   - GET    /roles/{id}         — show one role
+ * Le catalogue de rôles lui-même (list/show) est exposé par les contrôleurs
+ * RBAC scopés par périmètre (EstablishmentRoleController, GroupRoleController,
+ * PlatformRbacController) — jamais ici, pour éviter la fuite cross-scope
+ * fermée en M4-É14 (ancien GET /establishment/roles non scopé).
+ *
  *   - POST   /users/{id}/roles   — assign a role
  *   - DELETE /users/{id}/roles/{userRoleId} — revoke a role
  */
 final class RoleController extends Controller
 {
-public function index(Request $request): JsonResponse
-    {
-        Gate::authorize('viewAny', Role::class);
-
-        $query = Role::query()
-            ->with(['permissions'])
-            ->when($request->query('slug'), fn ($q, $slug) => $q->where('slug', $slug))
-            ->orderBy('priority')
-            ->orderBy('name');
-
-        return RoleResource::collection($query->cursorPaginate(50))->response();
-    }
-
-    public function show(string $id): JsonResponse
-    {
-        $role = Role::query()->with(['permissions'])->findOrFail($id);
-
-        Gate::authorize('view', $role);
-
-        return (new RoleResource($role))->response();
-    }
-
     public function assignRole(
         AssignRoleRequest $request,
         string $userId,

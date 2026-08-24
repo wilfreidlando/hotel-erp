@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, Search, ChevronRight, Sun, Moon, Laptop, Sparkles, LogOut, UserCircle, Check } from "lucide-react";
+import { Bell, Search, ChevronRight, Sun, Moon, Laptop, Sparkles, LogOut, UserCircle, Check, Menu } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@hotel-erp/utils";
 import { createApiClient } from "@hotel-erp/auth";
@@ -24,6 +24,9 @@ export interface TopbarProps {
   /** Optional content to render between the breadcrumbs/search and the
    *  right-aligned actions (e.g. an EstablishmentSwitcher). */
   beforeActions?: React.ReactNode;
+  /** Ouvre le tiroir de navigation mobile — bouton visible uniquement
+   *  sous le seuil `md` (768px), là où la sidebar fixe est masquée. */
+  onOpenMobileNav?: () => void;
 }
 
 /**
@@ -34,7 +37,7 @@ export interface TopbarProps {
  * de thème séparé — un seul point d'entrée pour les réglages de
  * session. Voir D-043 (Direction visuelle « Maison »).
  */
-export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, beforeActions }: TopbarProps) {
+export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, beforeActions, onOpenMobileNav }: TopbarProps) {
   const [search, setSearch] = React.useState("");
   const [assistantOpen, setAssistantOpen] = React.useState(false);
   const t = useT();
@@ -52,6 +55,17 @@ export function Topbar({ breadcrumbs, user, onSignOut, searchPlaceholder, before
           page (comme le gabarit de référence) — pas dans la barre
           d'en-tête globale, qui reste réservée à la recherche et aux
           actions de session. */}
+      {onOpenMobileNav && (
+        <button
+          type="button"
+          onClick={onOpenMobileNav}
+          aria-label="Ouvrir le menu de navigation"
+          title="Menu"
+          className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900 md:hidden"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      )}
       {/* Search */}
       <div className="hidden flex-1 max-w-md md:block">
         <label className="relative block">

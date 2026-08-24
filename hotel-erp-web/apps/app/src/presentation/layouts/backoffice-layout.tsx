@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { cn } from "@hotel-erp/utils";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { EstablishmentSwitcher } from "./establishment-switcher";
@@ -43,6 +44,7 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
   const { session, hydrated, signOut } = useSessionContext();
   const router = useRouter();
   const [collapsed, setCollapsed] = React.useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
   const t = useT();
 
   React.useEffect(() => {
@@ -104,11 +106,15 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
         onToggle={() => setCollapsed((v) => !v)}
         user={{ name: session.user.name, email: session.user.email }}
         onSignOut={handleSignOut}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
       />
 
       <div
-        className="transition-[padding] duration-300 ease-elegant"
-        style={{ paddingLeft: collapsed ? 68 : 256 }}
+        className={cn(
+          "transition-[padding] duration-300 ease-elegant",
+          collapsed ? "md:pl-[68px]" : "md:pl-64",
+        )}
       >
         <Topbar
           user={{
@@ -118,6 +124,7 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
           }}
           onSignOut={handleSignOut}
           beforeActions={<EstablishmentSwitcher />}
+          onOpenMobileNav={() => setMobileNavOpen(true)}
         />
         <main className="px-6 py-8 lg:px-8">
           {children}

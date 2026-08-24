@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\Identity;
 
 use App\Domain\Establishment\Models\Establishment;
+use App\Domain\Identity\Enums\EstablishmentRole;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserInvitation;
 use App\Domain\Identity\Models\UserRole;
 use App\Domain\Identity\Policies\InvitationPolicy;
-use App\Domain\Identity\Policies\RolePolicy;
 use App\Domain\Identity\Policies\UserPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -64,11 +64,17 @@ final class PoliciesTest extends TestCase
     #[Test]
     public function manager_role_can_manage_user_in_same_establishment(): void
     {
+        // Corrigé (Chantier 26) : `'manager'` n'existe dans aucun des
+        // trois enums catalogue depuis le chantier 17 (voir le
+        // docblock de `UserPolicy` — le slug legacy a été retiré,
+        // seuls `DIRECTOR`/`ADMINISTRATOR` mutent un utilisateur
+        // établissement). Le test créait un rôle que la Policy ne
+        // reconnaît plus par construction et échouait donc toujours.
         $est = Establishment::factory()->create();
         $manager = User::factory()->create();
         $target = User::factory()->create();
 
-        $managerRole = Role::factory()->slug('manager')->create();
+        $managerRole = Role::factory()->slug(EstablishmentRole::ADMINISTRATOR->value)->create();
         UserRole::factory()->create([
             'user_id' => $manager->id,
             'role_id' => $managerRole->id,
@@ -99,39 +105,20 @@ final class PoliciesTest extends TestCase
     }
 
     // ─── RolePolicy ────────────────────────────────────────────────────────
-
-    #[Test]
-    public function role_catalogue_is_readable_by_any_authenticated_user(): void
-    {
-        $user = User::factory()->create();
-        $policy = new RolePolicy();
-        $role = Role::factory()->create();
-
-        $this->assertTrue($policy->viewAny($user));
-        $this->assertTrue($policy->view($user, $role));
-    }
-
-    #[Test]
-    public function role_creation_requires_platform_admin(): void
-    {
-        $user = User::factory()->create();
-        $admin = User::factory()->platformAdmin()->create();
-        $policy = new RolePolicy();
-
-        $this->assertFalse($policy->create($user));
-        $this->assertTrue($policy->create($admin));
-    }
-
-    #[Test]
-    public function role_delete_blocked_for_system_role(): void
-    {
-        $admin = User::factory()->platformAdmin()->create();
-        $role = Role::factory()->slug('super_admin')->create();
-        $this->assertTrue($role->is_system);
-
-        $policy = new RolePolicy();
-        $this->assertFalse($policy->delete($admin, $role));
-    }
+    //
+    // Retiré (Chantier 26) : `RolePolicy` n'était appelée par aucune
+    // route ni aucun `Gate::authorize` ailleurs dans `app/` — recherche
+    // exhaustive à l'appui. Elle ne gouvernait rien de réel (les deux
+    // seules routes qui l'invoquaient, l'ancien `GET establishment/roles`
+    // et `GET establishment/roles/{id}` de `RoleController`, étaient
+    // elles-mêmes du code mort à cause d'une collision de route —
+    // fermée en M4-É14). La gestion des rôles est réellement gardée par
+    // `require.permission:establishment.role.*`/`group.role.*`/
+    // `platform.role.*` (`PermissionChecker`), pas par ce Gate. Faire
+    // revivre la classe pour satisfaire ces trois tests aurait
+    // maintenu du code mort plutôt que de le retirer — supprimés avec
+    // elle plutôt que réécrits en tests d'intégration sur le mécanisme
+    // réel (déjà couvert par `RbacApiTest`/`RbacApiPlatformGroupTest`).
 
     // ─── InvitationPolicy ──────────────────────────────────────────────────
 

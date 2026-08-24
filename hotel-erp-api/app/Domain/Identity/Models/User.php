@@ -220,36 +220,39 @@ class User extends Authenticatable
 
     /**
      * Return all permission slugs the user has on a given
-     * establishment, computed from the active `user_roles` rows.
+     * establishment.
+     *
+     * M4-É11 (fermé) : délègue désormais à `PermissionChecker`, la
+     * seule source de vérité pour les permissions effectives — elle
+     * soustrait les retraits actifs (`UserRolePermissionOverride`),
+     * ce que l'ancien calcul indépendant ici ne faisait pas. Un
+     * retrait de permission (ESTABLISHMENT_PERMISSION_OVERRIDE) est
+     * désormais opposable à TOUT appelant, y compris les Policies
+     * (RoomPolicy, RoomCategoryPolicy, ConfigurationPolicy, etc.) qui
+     * passent par ce chemin plutôt que par `RequirePermission`.
      *
      * @return array<int, string>
      */
     public function permissionSlugsOnEstablishment(string $establishmentId): array
     {
-        return $this->userRoles()
-            ->where('establishment_id', $establishmentId)
-            ->whereNull('revoked_at')
-            ->where(function ($q): void {
-                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
-            })
-            ->with('role.permissions')
-            ->get()
-            ->flatMap(fn (UserRole $ur) => $ur->role?->permissionSlugs() ?? [])
-            ->unique()
-            ->values()
-            ->all();
+        return app(\App\Domain\Identity\Services\PermissionChecker::class)
+            ->effectivePermissions($this, $establishmentId, \App\Domain\Identity\Enums\RoleScope::ESTABLISHMENT);
     }
 
     /**
      * Check if the user has a given permission slug on a specific
-     * establishment. Platform admins always return true.
+     * establishment.
+     *
+     * M4-É11 (fermé) : le bypass `is_platform_admin` a été retiré —
+     * il contredisait D-045 (« l'éditeur n'a aucun mécanisme d'accès
+     * à l'exploitation d'un établissement, encadré ou non »). Un
+     * membre de l'équipe plateforme n'a désormais un droit
+     * d'exploitation que s'il détient réellement un rôle établissement
+     * (cas d'amorçage/support explicite, tracé comme tout autre
+     * rattachement), jamais du seul fait de `is_platform_admin`.
      */
     public function hasPermissionOnEstablishment(string $permissionSlug, string $establishmentId): bool
     {
-        if ($this->isPlatformAdmin()) {
-            return true;
-        }
-
         return in_array($permissionSlug, $this->permissionSlugsOnEstablishment($establishmentId), true);
     }
 

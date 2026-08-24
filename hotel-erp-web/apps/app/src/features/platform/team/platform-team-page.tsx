@@ -24,6 +24,8 @@ import {
 } from "@/presentation/primitives";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useSessionContext } from "@/application/session/session-provider";
+import { useHasPermission } from "@/application/rbac/usePermission";
+import { usePlatformRoles } from "@/features/platform/use-platform";
 import {
   useInviteVendorStaff,
   useRevokeVendorStaff,
@@ -39,12 +41,42 @@ import {
 } from "@hotel-erp/domain-types";
 
 /**
+ * SA-É13 — un membre plateforme peut désormais détenir soit un rôle
+ * catalogue (`vendor_role`), soit un rôle personnalisé composé sur
+ * `/platform/roles`. Les deux sélecteurs de rôle (invitation,
+ * changement) fusionnent les deux listes ; la valeur choisie encode
+ * laquelle des deux (préfixe `catalog:`/`custom:`) pour que le point
+ * de soumission sache quel champ envoyer à l'API.
+ */
+type RoleChoice = { value: string; label: string; description?: string };
+
+function useRoleChoices(): RoleChoice[] {
+  const { data } = usePlatformRoles();
+  const catalog: RoleChoice[] = VENDOR_ROLE_VALUES.map((r) => ({
+    value: `catalog:${r}`,
+    label: VENDOR_ROLE_LABEL[r],
+    description: VENDOR_ROLE_DESCRIPTION[r],
+  }));
+  const custom: RoleChoice[] = (data ?? [])
+    .filter((r) => r.is_custom)
+    .map((r) => ({ value: `custom:${r.id}`, label: r.name, description: r.description ?? undefined }));
+  return [...catalog, ...custom];
+}
+
+function parseRoleChoice(choice: string): { vendor_role: VendorRoleValue } | { role_id: string } {
+  if (choice.startsWith("custom:")) {
+    return { role_id: choice.slice("custom:".length) };
+  }
+  return { vendor_role: choice.slice("catalog:".length) as VendorRoleValue };
+}
+
+/**
  * /platform/team — vendor staff management (Sprint 6B-2).
  *
- * Accessible only to `super_admin` (the `EnsureVendorRole` middleware
- * returns 403 to anyone else). When the caller is a vendor staff
- * member with a different role, we render a friendly "you can't
- * access this page" panel.
+ * Chantier 26 (SA-É13) : gardé par `require.permission:platform.team.*`
+ * côté route — un membre détenant un rôle personnalisé avec ces
+ * permissions peut agir aussi, pas seulement `super_admin`. Le front
+ * gate ses actions par `useHasPermission`, pas par un rôle figé.
  *
  * Operations:
  *   - List all vendor staff (paginated)
@@ -58,8 +90,15 @@ export default function PlatformTeamPage() {
   const [openInvite, setOpenInvite] = React.useState(false);
   const toast = useToast();
 
+  // SA-É13 : gating par permission réelle plutôt que par le champ
+  // `vendor_role` figé — un membre détenant `platform.team.*` via un
+  // rôle personnalisé doit pouvoir agir aussi, pas seulement
+  // `super_admin`. Les routes backend sont déjà gardées ainsi
+  // (`require.permission:platform.team.*`) : ceci aligne le front.
+  const canInvite = useHasPermission("platform.team.invite");
+  const canUpdateRole = useHasPermission("platform.team.update_role");
+  const canRevoke = useHasPermission("platform.team.revoke");
   const currentUserRole = session?.user.vendor_role ?? null;
-  const isSuperAdmin = currentUserRole === "super_admin";
   const currentUserId = session?.user.id;
 
   if (!hydrated) {
@@ -78,10 +117,13 @@ export default function PlatformTeamPage() {
   const items: VendorStaffMember[] = data?.data ?? [];
   const counts = VENDOR_ROLE_VALUES.reduce<Record<VendorRoleValue, number>>(
     (acc, role) => ({ ...acc, [role]: 0 }),
-    { super_admin: 0, sales: 0, support: 0, finance: 0, engineering: 0 },
+    { super_admin: 0, commercial_editor: 0, support_platform: 0, finance_editor: 0, engineering_platform: 0 },
   );
   for (const m of items) {
-    if (m.vendor_role in counts) {
+    // SA-É13 : `vendor_role` est désormais `null` pour un membre
+    // détenant un rôle personnalisé — cette grille ne compte que les
+    // 5 rôles catalogue par construction.
+    if (m.vendor_role !== null && m.vendor_role in counts) {
       counts[m.vendor_role] = (counts[m.vendor_role] ?? 0) + 1;
     }
   }
@@ -93,7 +135,7 @@ export default function PlatformTeamPage() {
         title="Équipe Maison"
         description="Les membres de l'équipe plateforme qui opèrent le SaaS. Ajoutez vos commerciaux, support, finance et ingénieurs."
         actions={
-          isSuperAdmin ? (
+          canInvite ? (
             <Button
               variant="gold"
               leftIcon={<UserPlus className="h-4 w-4" />}
@@ -102,7 +144,9 @@ export default function PlatformTeamPage() {
               Inviter un membre
             </Button>
           ) : (
-            <Badge variant="muted">Lecture seule — rôle {currentUserRole}</Badge>
+            <Badge variant="muted">
+              Lecture seule{currentUserRole ? ` — rôle ${currentUserRole}` : ""}
+            </Badge>
           )
         }
       />
@@ -130,7 +174,8 @@ export default function PlatformTeamPage() {
                   key={m.id}
                   member={m}
                   isCurrentUser={m.id === currentUserId}
-                  canManage={isSuperAdmin}
+                  canUpdateRole={canUpdateRole}
+                  canRevoke={canRevoke}
                 />
               ))}
             </ul>
@@ -138,7 +183,7 @@ export default function PlatformTeamPage() {
         </Card>
       )}
 
-      {isSuperAdmin && (
+      {canInvite && (
         <InviteStaffSheet
           open={openInvite}
           onClose={() => setOpenInvite(false)}
@@ -162,11 +207,11 @@ function RoleStatCard({
   const Icon =
     role === "super_admin"
       ? Crown
-      : role === "sales"
+      : role === "commercial_editor"
         ? Briefcase
-        : role === "support"
+        : role === "support_platform"
           ? LifeBuoy
-          : role === "finance"
+          : role === "finance_editor"
             ? Banknote
             : Wrench;
   return (
@@ -185,26 +230,33 @@ function RoleStatCard({
 function TeamMemberRow({
   member,
   isCurrentUser,
-  canManage,
+  canUpdateRole,
+  canRevoke,
 }: {
   member: VendorStaffMember;
   isCurrentUser: boolean;
-  canManage: boolean;
+  canUpdateRole: boolean;
+  canRevoke: boolean;
 }) {
   const update = useUpdateVendorRole();
   const revoke = useRevokeVendorStaff();
+  const roleChoices = useRoleChoices();
   const [editing, setEditing] = React.useState(false);
   const [revoking, setRevoking] = React.useState(false);
-  const [pendingRole, setPendingRole] =
-    React.useState<VendorRoleValue>(member.vendor_role);
+  const currentChoice = member.vendor_role
+    ? `catalog:${member.vendor_role}`
+    : member.platform_role
+      ? `custom:${member.platform_role.id}`
+      : "";
+  const [pendingChoice, setPendingChoice] = React.useState(currentChoice);
 
   const handleRoleChange = () => {
-    if (pendingRole === member.vendor_role) {
+    if (pendingChoice === currentChoice || pendingChoice === "") {
       setEditing(false);
       return;
     }
     update.mutate(
-      { id: member.id, input: { vendor_role: pendingRole } },
+      { id: member.id, input: parseRoleChoice(pendingChoice) },
       { onSuccess: () => setEditing(false) },
     );
   };
@@ -214,13 +266,21 @@ function TeamMemberRow({
   const roleIcon =
     member.vendor_role === "super_admin"
       ? Crown
-      : member.vendor_role === "sales"
+      : member.vendor_role === "commercial_editor"
         ? Briefcase
-        : member.vendor_role === "support"
+        : member.vendor_role === "support_platform"
           ? LifeBuoy
-          : member.vendor_role === "finance"
+          : member.vendor_role === "finance_editor"
             ? Banknote
-            : Wrench;
+            : member.vendor_role === "engineering_platform"
+              ? Wrench
+              : ShieldCheck;
+  const roleLabel = member.vendor_role
+    ? VENDOR_ROLE_LABEL[member.vendor_role]
+    : (member.platform_role?.name ?? "Rôle personnalisé");
+  const roleDescription = member.vendor_role
+    ? VENDOR_ROLE_DESCRIPTION[member.vendor_role]
+    : member.platform_role?.name;
 
   return (
     <li className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -254,14 +314,14 @@ function TeamMemberRow({
         {editing ? (
           <>
             <Select
-              value={pendingRole}
-              onChange={(e) => setPendingRole(e.target.value as VendorRoleValue)}
-              className="w-44"
+              value={pendingChoice}
+              onChange={(e) => setPendingChoice(e.target.value)}
+              className="w-56"
               disabled={update.isPending}
             >
-              {VENDOR_ROLE_VALUES.map((r) => (
-                <option key={r} value={r}>
-                  {VENDOR_ROLE_LABEL[r]}
+              {roleChoices.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
                 </option>
               ))}
             </Select>
@@ -285,7 +345,7 @@ function TeamMemberRow({
               size="sm"
               onClick={() => {
                 setEditing(false);
-                setPendingRole(member.vendor_role);
+                setPendingChoice(currentChoice);
               }}
             >
               Annuler
@@ -295,35 +355,33 @@ function TeamMemberRow({
           <>
             <span
               className="inline-flex items-center gap-1.5 rounded-full border border-gold-200 bg-gold-50 px-2.5 py-1 text-xs font-medium text-gold-800"
-              title={VENDOR_ROLE_DESCRIPTION[member.vendor_role]}
+              title={roleDescription}
             >
               {React.createElement(roleIcon, {
                 className: "h-3 w-3",
                 "aria-hidden": true,
               })}
-              {VENDOR_ROLE_LABEL[member.vendor_role]}
+              {roleLabel}
             </span>
-            {canManage && (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditing(true)}
-                >
-                  Modifier
-                </Button>
-                {!isCurrentUser && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleRevoke}
-                    isLoading={revoke.isPending}
-                    leftIcon={<X className="h-3.5 w-3.5" />}
-                  >
-                    Retirer
-                  </Button>
-                )}
-              </>
+            {canUpdateRole && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditing(true)}
+              >
+                Modifier
+              </Button>
+            )}
+            {canRevoke && !isCurrentUser && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleRevoke}
+                isLoading={revoke.isPending}
+                leftIcon={<X className="h-3.5 w-3.5" />}
+              >
+                Retirer
+              </Button>
             )}
           </>
         )}
@@ -351,13 +409,9 @@ function TeamMemberRow({
 const inviteSchema = z.object({
   email: z.string().email("Email invalide").max(191),
   name: z.string().min(2, "2 caractères minimum").max(128),
-  vendor_role: z.enum([
-    "super_admin",
-    "sales",
-    "support",
-    "finance",
-    "engineering",
-  ]),
+  // SA-É13 : encode soit `catalog:<vendor_role>`, soit `custom:<role_id>`
+  // — voir `parseRoleChoice`.
+  role_choice: z.string().min(1, "Sélectionnez un rôle"),
   password: z
     .string()
     .min(12, "12 caractères minimum")
@@ -391,34 +445,36 @@ function InviteStaffSheet({
     defaultValues: {
       email: "",
       name: "",
-      vendor_role: "sales",
+      role_choice: "catalog:commercial_editor",
       password: "",
       locale: "fr",
     },
   });
+  const roleChoices = useRoleChoices();
 
   React.useEffect(() => {
     if (open) {
       reset({
         email: "",
         name: "",
-        vendor_role: "sales",
+        role_choice: "catalog:commercial_editor",
         password: "",
         locale: "fr",
       });
     }
   }, [open, reset]);
 
-  const selectedRole = watch("vendor_role");
+  const selectedRoleChoice = watch("role_choice");
+  const selectedRoleDescription = roleChoices.find((r) => r.value === selectedRoleChoice)?.description;
 
   const onSubmit = handleSubmit((values) => {
     invite.mutate(
       {
         email: values.email.trim(),
         name: values.name.trim(),
-        vendor_role: values.vendor_role,
         password: values.password,
         locale: values.locale ?? null,
+        ...parseRoleChoice(values.role_choice),
       },
       { onSuccess },
     );
@@ -469,22 +525,22 @@ function InviteStaffSheet({
           </div>
         </Field>
 
-        <Field label="Rôle" required error={errors.vendor_role?.message}>
+        <Field label="Rôle" required error={errors.role_choice?.message}>
           <div className="space-y-2">
             <Select
-              {...register("vendor_role")}
+              {...register("role_choice")}
               className="w-full"
-              invalid={!!errors.vendor_role}
+              invalid={!!errors.role_choice}
             >
-              {VENDOR_ROLE_VALUES.map((r) => (
-                <option key={r} value={r}>
-                  {VENDOR_ROLE_LABEL[r]}
+              {roleChoices.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
                 </option>
               ))}
             </Select>
-            <p className="text-xs text-ink-500">
-              {VENDOR_ROLE_DESCRIPTION[selectedRole]}
-            </p>
+            {selectedRoleDescription && (
+              <p className="text-xs text-ink-500">{selectedRoleDescription}</p>
+            )}
           </div>
         </Field>
 

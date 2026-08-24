@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import {
   useQuery,
   useMutation,
@@ -89,27 +90,19 @@ export function useEstablishmentRoles() {
     enabled: !!session,
   });
 
-  // Charge l'assignation pour chaque rôle (matrix rôle × permission).
-  // Petit volume (max 21 rôles catalogue + customs), on peut charger
-  // en parallèle sans paralyser l'UX.
-  const assignments = useQuery({
-    queryKey: queryKeys.rbac.establishment.assignments(),
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      const list = await client.establishments.listRoles();
-      const entries = await Promise.all(
-        (list.data ?? []).map(async (role) => {
-          const resp = await client.establishments.getRolePermissions(role.id);
-          return {
-            role_id: role.id,
-            permission_ids: (resp.data?.permissions ?? []).map((p) => p.id),
-          };
-        }),
-      );
-      return entries;
-    },
-    enabled: !!session && !!roles.data,
-  });
+  // Chantier 26 : `GET establishment/roles` éager-charge désormais
+  // `permissions:id` par rôle (backend) — la matrice rôle × permission
+  // se dérive directement de `roles.data`, sans un second aller-retour
+  // réseau par rôle (l'ancien patron faisait 1 + N requêtes à chaque
+  // montage de `/identity/roles`).
+  const assignments = React.useMemo(
+    () =>
+      ((roles.data as EstablishmentRole[] | undefined) ?? []).map((role) => ({
+        role_id: role.id,
+        permission_ids: (role.permissions ?? []).map((p) => p.id),
+      })),
+    [roles.data],
+  );
 
   const createRole = useMutation({
     mutationFn: async (input: {
@@ -138,7 +131,10 @@ export function useEstablishmentRoles() {
       return resp.data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.rbac.establishment.assignments() });
+      // Chantier 26 : `assignments` n'est plus une query séparée — la
+      // matrice se dérive de `roles`, c'est donc lui qu'il faut
+      // invalider pour refléter la composition sauvegardée.
+      qc.invalidateQueries({ queryKey: queryKeys.rbac.establishment.roles() });
       toast.success("Composition mise à jour.");
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),
@@ -161,10 +157,9 @@ export function useEstablishmentRoles() {
     permissions:
       (permissions.data as { permissions: EstablishmentRolePermission[] } | undefined)
         ?.permissions ?? [],
-    assigned: (assignments.data as { role_id: string; permission_ids: string[] }[] | undefined) ?? [],
-    isLoading:
-      permissions.isLoading || roles.isLoading || assignments.isLoading,
-    error: permissions.error ?? roles.error ?? assignments.error,
+    assigned: assignments,
+    isLoading: permissions.isLoading || roles.isLoading,
+    error: permissions.error ?? roles.error,
     createRole: createRole.mutateAsync,
     replaceRolePermissions: replaceRolePermissions.mutateAsync,
     deleteRole: (input: { roleId: string }) => deleteRole.mutateAsync(input.roleId),
@@ -182,7 +177,14 @@ export function useAssignRole() {
       return res.data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.auth.users() });
+      // Bug réel corrigé (Chantier 26) : `queryKeys.auth.users()`
+      // (["auth","users"]) n'est la clé de requête d'aucun hook réel
+      // — `IdentityListPage` charge sa liste via `useUserList()`
+      // (["identity","users","list",...]), un namespace totalement
+      // différent. L'attribution réussissait côté serveur (toast
+      // affiché) mais la liste affichée à l'écran ne se rafraîchissait
+      // jamais, sans rechargement manuel de la page.
+      qc.invalidateQueries({ queryKey: ["identity", "users"] });
       toast.success("Rôle attribué.");
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),
@@ -282,7 +284,8 @@ export function useRevokeRole() {
       );
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.auth.users() });
+      // Même correctif que useAssignRole ci-dessus.
+      qc.invalidateQueries({ queryKey: ["identity", "users"] });
       toast.success("Rôle retiré.");
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),

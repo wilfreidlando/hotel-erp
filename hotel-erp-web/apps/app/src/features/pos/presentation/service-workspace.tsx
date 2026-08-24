@@ -133,7 +133,7 @@ export function ServiceWorkspace({ variant }: ServiceWorkspaceProps) {
   );
 
   return (
-    <main className="mx-auto max-w-7xl p-6 lg:p-8">
+    <div className="space-y-8">
       <Breadcrumbs
         items={[
           { label: "Point de vente", href: "/pos" },
@@ -352,7 +352,7 @@ export function ServiceWorkspace({ variant }: ServiceWorkspaceProps) {
           </Card>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 

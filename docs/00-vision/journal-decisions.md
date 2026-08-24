@@ -1318,6 +1318,73 @@ Le middleware et le service suivants sont la source de vérité :
 
 ---
 
+### D-075 — M4-É11 refermé : convergence des deux moteurs de permission, sur demande explicite du porteur produit
+
+**Statut** : Acté — le porteur produit a redemandé l'arbitrage le 23 août 2026 en formulant, sans le savoir, exactement la règle que M4-É11 violait.
+
+**Contexte** — Le 20 août 2026, à la clôture du Chantier 19, le porteur produit avait explicitement choisi de **laisser ouvert** M4-É11 (deux mécanismes de résolution de permission divergents : `PermissionChecker` soustrait les retraits par override, `User::hasPermissionOnEstablishment()` — utilisée par `RoomPolicy`, `RoomCategoryPolicy`, `ConfigurationPolicy` et d'autres — non). Motif à l'époque : « un chantier de fond qui touche l'autorisation applicative, pas une garde de routage », à ne pas absorber dans un chantier d'urgence sécurité. Le 23 août, dans une demande distincte et non liée à ce sujet, le porteur produit a défini le modèle de rôles/permissions voulu : « aucune fonctionnalité ne doit être bloquée par le rôle, ils doivent avoir des restrictions par la permission. » C'est exactement, mot pour mot, ce que M4-É11 empêchait sur les modules concernés.
+
+**Décision** — M4-É11 est fermé dans le Chantier 26 (RBAC cohérent aux trois portails), qui était le moment naturel pour le faire : un chantier dédié au sujet exact, pas une urgence sécurité annexe. `User::hasPermissionOnEstablishment()`/`permissionSlugsOnEstablishment()` délèguent désormais à `PermissionChecker`, seule source de vérité restante. Le bypass `is_platform_admin` qui contredisait [D-045](#d-045--léditeur-na-aucun-mécanisme-daccès-à-lexploitation-dun-établissement-encadré-ou-non--supersède-le-mécanisme-de-d-012) a été retiré au passage — il relevait de la même incohérence (l'éditeur obtenait un accès d'exploitation établissement par un chemin différent de celui explicitement fermé par D-045).
+
+**Conséquences** —
+- Retirer une permission par override (`ESTABLISHMENT_PERMISSION_OVERRIDE`) est désormais opposable sur **toute** surface d'autorisation, pas seulement les routes gardées par `RequirePermission`.
+- Aucun test de policy n'existe encore dans le dépôt (`find tests -iname "*Policy*"` → 0 avant comme après ce lot) — dette non résorbée, cohérente avec la consigne de session en cours (fonctionnalités d'abord, tests dans un lot ultérieur). Vérification faite par exécution réelle.
+- Ce précédent ne vaut pas permission générale de rouvrir toute décision « laissée ouverte » sans nouvel arbitrage explicite — ici, la reformulation du porteur produit constituait cet arbitrage.
+
+---
+
+### D-076 — Un rôle catalogue devient éditable par copie transparente, sauf le rôle admin de chaque portail — supersède partiellement D-046
+
+**Statut** : Acté — arbitrage direct du porteur produit, 24 août 2026, en réaction directe à la fermeture de M4-É23 (Chantier 26).
+
+**Contexte** — D-046 (17 août 2026) avait tranché que les rôles catalogue restent non modifiables, seule une copie personnalisée créée explicitement l'étant. Le Chantier 26 a fermé un défaut d'interface qui laissait croire qu'un rôle catalogue était éditable (case à cocher active) en désactivant la case — comportement conforme à D-046, mais le porteur produit a immédiatement redemandé l'arbitrage : il veut éditer un rôle catalogue directement (ajouter/retirer des permissions), sans geste de création à part, à l'exception du rôle qui détient déjà tout le catalogue (l'admin de chaque portail).
+
+**Décision** — Un rôle catalogue peut désormais être édité directement à l'écran, **sauf** le rôle admin de chaque périmètre (`director`/`administrator` en établissement, `group_admin` en groupe, `super_admin` en plateforme, qui restent strictement protégés, comme avant). Techniquement, l'édition ne modifie **jamais** la ligne catalogue partagée : elle crée (à la première modification) une copie personnalisée propre au propriétaire courant (« fork »), y rebascule les rattachements actifs de ce propriétaire, puis applique la modification sur cette copie — voir [ADR-0059](../decisions/0059-fork-role-catalogue-a-la-premiere-edition.md) pour le design complet.
+
+**Conséquences** —
+- Le geste utilisateur reste celui qu'il attend : cliquer sur « Réceptionniste », cocher une permission, enregistrer — sans étape de création de rôle personnalisé au préalable.
+- Le cloisonnement multi-tenant reste garanti : la ligne catalogue partagée n'est jamais modifiée, chaque copie est scopée à un seul établissement/groupe.
+- Dette assumée : un rôle catalogue édité une fois par un tenant devient deux objets distincts en base (le catalogue inchangé + la copie) — le catalogue seul ne reflète plus fidèlement ce que fait ce rôle pour les tenants qui l'ont personnalisé, sans marqueur visuel encore construit pour le signaler à l'écran.
+
+---
+
+### D-077 — Tarification : prix plancher par catégorie et plage, yield en direct au devis
+
+**Statut** : Acté — arbitrage direct du porteur produit, 24 août 2026, en réponse à l'audit end-to-end du module M8 (Chantier 28).
+
+**Contexte** — L'audit du 24 août 2026 a établi que le module Tarification est bâti (grilles, taxes, promos, yield) mais que trois de ses mécaniques restent inertes en pratique : aucun prix plancher n'existe (M8-É3), les règles de rendement sont stockées mais jamais lues par le moteur de calcul (M8-É6), et l'écran `/pricing` est construit contre un contrat API imaginaire, sans rapport avec les champs réellement renvoyés par `RatePlanResource` (nouvel écart, voir fiche M8). Deux points restaient à trancher avant de coder : la granularité du prix plancher, et le mécanisme par lequel une règle de rendement doit produire un effet réel.
+
+**Décision** —
+1. **Prix plancher** : défini par **catégorie de chambre et par plage tarifaire** (recommandation déjà écrite en M8-Q1, confirmée telle quelle). Une plage non couverte par un plancher spécifique n'a pas de plancher — comportement identique à aujourd'hui (aucune contrainte), jusqu'à ce que l'établissement en pose un.
+2. **Règles de rendement** : appliquées **en direct à chaque devis** (`CalculateRateAction`), jamais par un job nocturne qui matérialiserait un tarif journalier. Voir [ADR-0060](../decisions/0060-yield-rules-calcul-en-direct-au-devis.md) pour le design complet et l'analyse des deux options.
+
+**Conséquences** —
+- Le prix plancher devient une nouvelle table (`rate_floor_prices`), pas une colonne unique sur l'établissement — cohérent avec le refus documenté de coder en dur une règle qui varie par hôtel *et* par catégorie (AGENTS.md, interdit n°2).
+- Une règle de rendement créée à l'écran produit un effet dès le devis suivant, sans latence d'un cycle de job — au prix d'un recalcul d'occupation à chaque appel, jugé négligeable aux volumes visés.
+- Le plancher s'applique après toute réduction (yield et promotion), jamais avant — aucune combinaison de règles ne peut le contourner.
+
+---
+
+### D-078 — Tarification : statut, canal et pension adoptés ; fenêtre de réservation et canal de distribution abandonnés
+
+**Statut** : Acté — arbitrage direct du porteur produit, 24 août 2026, en cours d'exécution de [D-077](#d-077--tarification--prix-plancher-par-catégorie-et-plage-yield-en-direct-au-devis)/Chantier 28.
+
+**Contexte** — En creusant l'écart M8-É10 (l'écran `/pricing` construit contre un contrat de champs qui ne correspond à rien côté serveur), l'audit a trouvé qu'une migration du 16 juillet 2026 avait déjà tenté un rapprochement : elle ajoute à `rate_plans` sept colonnes (`description`, `is_public`, `is_sellable_on_ota`, `includes_breakfast`, `booking_window_days`, `channel_ids`, `status`) dans le but explicite, écrit dans son propre commentaire, d'aligner la table sur ce que le frontend attendait déjà. Aucune de ces colonnes n'a jamais été numérotée dans la fiche M8, ni raccordée côté modèle Eloquent, ressource API ou requêtes de validation — l'alignement a été abandonné à mi-chemin. Pire, le mécanisme de publication réellement écrit (`PublishRatePlanAction`) référence `is_published`/`published_at`, deux colonnes qui **n'ont, elles, jamais existé** — cette action échoue à tout coup.
+
+Trois options ont été soumises : tout adopter (finir le raccordement des sept colonnes), tout retirer (repartir strictement des règles M8 déjà numérotées), ou un tri. Le porteur produit a demandé la solution la plus robuste et la plus flexible pour un produit couvrant de nombreux modules — interprété comme : n'adopter que ce qui a une vraie assise (une règle déjà écrite, ou un besoin métier clair) et retirer ce qui ajouterait de la surface non fondée.
+
+**Décision** —
+- **Adopté**, formalisé en [M8-20 à M8-22](../01-metier/modules/M08-tarification.md#cycle-de-vie-canal-et-pension-nouveau-24-août-2026) : le statut de cycle de vie (`status` : brouillon/actif/archivé) **remplace** le mécanisme `is_published`/`published_at` cassé — il existe déjà en base, est alimenté par le seeder, et un cycle à trois états est plus riche qu'un booléen. `is_public`/`is_sellable_on_ota` rejoignent M8-3 (différenciation par canal). `includes_breakfast` devient un vrai champ de pension.
+- **Abandonné** : `booking_window_days` (redondant avec `min_advance_days`/`max_advance_days`, déjà posés par M8-4) et `channel_ids` (aucune entité Canal n'existe dans le dépôt tant que M10 — Distribution — n'est pas engagé ; le poser maintenant serait une fausse flexibilité, une colonne sans rien pour lui donner un sens).
+- `rate_plan_policies` (table pivot concurrente des colonnes `cancellation_policy_id`/`guarantee_policy_id`, trouvée dans le même balayage) est retirée plutôt qu'adoptée : elle contredit M8-2, qui attend une politique d'annulation et une politique de garantie **au singulier** par tarif, pas plusieurs.
+
+**Conséquences** —
+- Le Chantier 28 (Lot 3) écrit une migration qui **retire** `booking_window_days`, `channel_ids` et la table `rate_plan_policies`, et **ajoute** `is_published`/`published_at` nulle part — le statut suffit, remplace intégralement l'usage prévu pour ces deux colonnes fantômes dans `PublishRatePlanAction`.
+- `RatePlan::$fillable`/`$casts`, `RatePlanResource`, `CreateRatePlanRequest`/`UpdateRatePlanRequest`, `GetRatePlansAction` sont mis à jour pour exposer et filtrer réellement `status`/`is_public`/`is_sellable_on_ota`/`includes_breakfast`/`description`/`cancellation_policy_id`/`guarantee_policy_id`.
+- Le principe qui a produit cet écart — poser des colonnes en base pour « coller » à un écran plutôt que documenter une règle puis la coder — reste un anti-patron explicitement proscrit (CLAUDE.md, « ne jamais mettre une règle métier dans un écran ») : cette décision corrige son résultat, pas la méthode qui l'a produit.
+
+---
+
 ## Documents liés
 
 - [Vision produit](vision-produit.md)

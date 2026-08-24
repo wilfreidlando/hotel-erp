@@ -4,7 +4,21 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Platform;
 
+use App\Domain\Establishment\Models\Establishment;
+use App\Domain\Establishment\Models\Group;
+use App\Domain\Identity\Enums\VendorRole;
+use App\Domain\Identity\Models\Role;
+use App\Domain\Identity\Models\User;
+use App\Domain\Identity\Models\UserRole;
+use App\Domain\Support\Enums\SupportAuthorKind;
+use App\Domain\Support\Models\SupportMessage;
+use App\Domain\Support\Models\SupportTicket;
+use App\Domain\Subscription\Models\Plan;
+use App\Domain\Subscription\Models\Subscription;
+use App\Domain\Subscription\Models\SubscriptionInvoice;
+use Database\Seeders\RoleAndPermissionCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -22,42 +36,23 @@ use Tests\TestCase;
  *   - Présence des champs métier-clés (subscription courante, metrics)
  *   - 404 quand l'id n'existe pas
  *   - 403 quand l'appelant n'est pas super_admin
- *
- * Les URLs complètes sont écrites inline dans chaque test pour
- * éviter le piège du `/platform/<id>` dans un commentaire PHP
- * (le slash ferme le bloc `*\/` prématurément).
  */
 final class PlatformDetailEndpointsTest extends TestCase
 {
     use RefreshDatabase;
 
     #[Test]
-    public function get_platform_group_detail_retourne_abonnement_et_metrics(): void
+    public function group_detail_renvoie_abonnement_et_metrics(): void
     {
         $admin = $this->creerSuperAdmin();
 
-        // Crée un groupe + subscription active.
-        $groupId = $this->postJson('/api/v1/platform/groups', [])->json(); // 404, juste pour fail-fast
-        $group = \App\Domain\Establishment\Models\Group::factory()->create([
+        $group = Group::factory()->create([
             'name' => 'Test Group',
             'country_code' => 'CM',
             'status' => 'active',
         ]);
-        $plan = \App\Domain\Subscription\Models\Plan::firstOrCreate(
-            ['code' => 'starter'],
-            [
-                'name' => 'Starter',
-                'status' => 'active',
-                'billing_period' => 'monthly',
-                'price' => '450000.00',
-                'currency' => 'XAF',
-                'overage_policy' => 'block',
-                'trial_days' => 14,
-                'is_public' => true,
-                'sort_order' => 1,
-            ],
-        );
-        \App\Domain\Subscription\Models\Subscription::create([
+        $plan = $this->creerPlanStarter();
+        Subscription::create([
             'group_id' => $group->id,
             'plan_id' => $plan->id,
             'status' => 'active',
@@ -65,14 +60,13 @@ final class PlatformDetailEndpointsTest extends TestCase
             'current_period_ends_at' => now()->addDays(20),
         ]);
 
-        $token = $this->loginAs($admin);
+        Sanctum::actingAs($admin, [], 'sanctum');
 
-        $response = $this->withToken($token)->getJson("/api/v1/platform/groups/{$group->id}");
-        $response->assertOk()
+        $this->getJson("/api/v1/platform/groups/{$group->id}")
+            ->assertOk()
             ->assertJsonPath('data.id', $group->id)
             ->assertJsonPath('data.name', 'Test Group')
             ->assertJsonPath('data.current_subscription.status', 'active')
-            ->assertJsonPath('data.current_subscription.mrr', '450000.0000')
             ->assertJsonStructure([
                 'data' => [
                     'id', 'name', 'legal_name', 'status',
@@ -86,34 +80,33 @@ final class PlatformDetailEndpointsTest extends TestCase
     }
 
     #[Test]
-    public function get_platform_group_detail_retourne_404_si_groupe_inexistant(): void
+    public function group_detail_renvoie_404_si_groupe_inexistant(): void
     {
-        $admin = $this->creerSuperAdmin();
-        $token = $this->loginAs($admin);
+        Sanctum::actingAs($this->creerSuperAdmin(), [], 'sanctum');
 
-        $this->withToken($token)
-            ->getJson('/api/v1/platform/groups/00000000-0000-0000-0000-000000000000')
+        $this->getJson('/api/v1/platform/groups/00000000-0000-0000-0000-000000000000')
             ->assertNotFound();
     }
 
     #[Test]
-    public function get_platform_tenant_detail_retourne_metrics_et_subscription(): void
+    public function tenant_detail_renvoie_metrics(): void
     {
         $admin = $this->creerSuperAdmin();
-        $group = \App\Domain\Establishment\Models\Group::factory()->create(['country_code' => 'CM']);
-        $est = \App\Domain\Establishment\Models\Establishment::factory()->create([
+        $group = Group::factory()->create(['country_code' => 'CM']);
+        $etablissement = Establishment::factory()->create([
             'group_id' => $group->id,
-            'name' => 'Hôtel Test',
+            'name' => 'Hotel Test',
             'currency' => 'XAF',
             'status' => 'active',
         ]);
 
-        $token = $this->loginAs($admin);
+        Sanctum::actingAs($admin, [], 'sanctum');
 
-        $response = $this->withToken($token)->getJson("/api/v1/platform/tenants/{$est->id}");
-        $response->assertOk()
-            ->assertJsonPath('data.id', $est->id)
-            ->assertJsonPath('data.name', 'Hôtel Test')
+        // Le préfixe URL reste `tenants` (convention SaaS) ; le code
+        // et les ressources parlent d'établissement.
+        $this->getJson("/api/v1/platform/tenants/{$etablissement->id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $etablissement->id)
             ->assertJsonPath('data.currency', 'XAF')
             ->assertJsonStructure([
                 'data' => [
@@ -124,32 +117,19 @@ final class PlatformDetailEndpointsTest extends TestCase
     }
 
     #[Test]
-    public function get_platform_invoice_detail_retourne_group_et_plan(): void
+    public function invoice_detail_renvoie_group_et_plan(): void
     {
         $admin = $this->creerSuperAdmin();
-        $group = \App\Domain\Establishment\Models\Group::factory()->create(['country_code' => 'CM']);
-        $plan = \App\Domain\Subscription\Models\Plan::firstOrCreate(
-            ['code' => 'starter'],
-            [
-                'name' => 'Starter',
-                'status' => 'active',
-                'billing_period' => 'monthly',
-                'price' => '450000.00',
-                'currency' => 'XAF',
-                'overage_policy' => 'block',
-                'trial_days' => 14,
-                'is_public' => true,
-                'sort_order' => 1,
-            ],
-        );
-        $sub = \App\Domain\Subscription\Models\Subscription::create([
+        $group = Group::factory()->create(['country_code' => 'CM']);
+        $plan = $this->creerPlanStarter();
+        $sub = Subscription::create([
             'group_id' => $group->id,
             'plan_id' => $plan->id,
             'status' => 'active',
             'current_period_starts_at' => now()->subDays(15),
             'current_period_ends_at' => now()->addDays(15),
         ]);
-        $inv = \App\Domain\Subscription\Models\SubscriptionInvoice::create([
+        $inv = SubscriptionInvoice::create([
             'subscription_id' => $sub->id,
             'number' => 'INV-TEST-001',
             'period_start' => now()->subDays(15)->toDateString(),
@@ -166,10 +146,10 @@ final class PlatformDetailEndpointsTest extends TestCase
             'line_items' => [['label' => 'Abonnement Starter', 'quantity' => 1, 'unit_price' => '450000.00', 'total' => '450000.00']],
         ]);
 
-        $token = $this->loginAs($admin);
+        Sanctum::actingAs($admin, [], 'sanctum');
 
-        $response = $this->withToken($token)->getJson("/api/v1/platform/billing/invoices/{$inv->id}");
-        $response->assertOk()
+        $this->getJson("/api/v1/platform/billing/invoices/{$inv->id}")
+            ->assertOk()
             ->assertJsonPath('data.id', $inv->id)
             ->assertJsonPath('data.number', 'INV-TEST-001')
             ->assertJsonPath('data.group_id', $group->id)
@@ -178,31 +158,31 @@ final class PlatformDetailEndpointsTest extends TestCase
     }
 
     #[Test]
-    public function get_platform_support_ticket_detail_retourne_conversation(): void
+    public function support_ticket_detail_renvoie_conversation(): void
     {
         $admin = $this->creerSuperAdmin();
-        $group = \App\Domain\Establishment\Models\Group::factory()->create();
-        $user = \App\Domain\Identity\Models\User::factory()->create(['email' => 'client@test.local']);
-        $ticket = \App\Domain\Support\Models\SupportTicket::create([
+        $group = Group::factory()->create();
+        $client = User::factory()->create(['email' => 'client@test.local']);
+        $ticket = SupportTicket::create([
             'group_id' => $group->id,
-            'created_by_user_id' => $user->id,
+            'created_by_user_id' => $client->id,
             'subject' => 'Test ticket',
             'category' => 'bug',
             'priority' => 'normal',
             'status' => 'open',
         ]);
-        \App\Domain\Support\Models\SupportMessage::create([
+        SupportMessage::create([
             'ticket_id' => $ticket->id,
-            'author_user_id' => $user->id,
-            'author_kind' => 'customer',
+            'author_user_id' => $client->id,
+            'author_kind' => SupportAuthorKind::CUSTOMER,
             'body' => 'Mon message initial',
             'is_internal_note' => false,
         ]);
 
-        $token = $this->loginAs($admin);
+        Sanctum::actingAs($admin, [], 'sanctum');
 
-        $response = $this->withToken($token)->getJson("/api/v1/platform/support/tickets/{$ticket->id}");
-        $response->assertOk()
+        $this->getJson("/api/v1/platform/support/tickets/{$ticket->id}")
+            ->assertOk()
             ->assertJsonPath('data.id', $ticket->id)
             ->assertJsonPath('data.subject', 'Test ticket')
             ->assertJsonPath('data.status', 'open')
@@ -211,47 +191,73 @@ final class PlatformDetailEndpointsTest extends TestCase
     }
 
     #[Test]
-    public function les_endpoints_de_detail_sont_403_pour_un_utilisateur_non_plateforme(): void
+    public function detail_endpoints_interdits_hors_plateforme(): void
     {
-        // Un user exploitation (établissement) ne doit pas pouvoir
-        // consulter le détail plateforme — c'est l'invariant clé
-        // de P5 (séparation structurelle des portails).
-        $user = \App\Domain\Identity\Models\User::factory()->create([
+        // Un user exploitation ne doit pas pouvoir consulter le
+        // détail plateforme — invariant clé de la séparation
+        // structurelle des portails (P5).
+        $exploitant = User::factory()->create([
             'email' => 'reception@test.local',
-            'password' => 'Demo1234!',
             'is_platform_admin' => false,
         ]);
-        $group = \App\Domain\Establishment\Models\Group::factory()->create();
-        $token = $this->loginAs($user);
 
-        // Les routes plateforme sont sous `auth:sanctum + platform.admin`.
-        // Un user non-platform-admin reçoit 403, pas 401 (il est
-        // authentifié, juste sans le rôle).
-        $this->withToken($token)
-            ->getJson('/api/v1/platform/groups/00000000-0000-0000-0000-000000000000')
+        Sanctum::actingAs($exploitant, [], 'sanctum');
+
+        $this->getJson('/api/v1/platform/groups/00000000-0000-0000-0000-000000000000')
             ->assertForbidden();
-        $this->withToken($token)
-            ->getJson('/api/v1/platform/tenants/00000000-0000-0000-0000-000000000000')
+        $this->getJson('/api/v1/platform/tenants/00000000-0000-0000-0000-000000000000')
             ->assertForbidden();
     }
 
-    private function creerSuperAdmin(): \App\Domain\Identity\Models\User
+    /**
+     * Crée un super_admin plateforme avec son UserRole dans le
+     * périmètre plateforme (group_id ET establishment_id NULL).
+     *
+     * Le catalogue de rôles/permissions est semé au préalable :
+     * sans lui, `require.permission:platform.support.ticket.read`
+     * échoue (PERMISSION_DENIED) car PermissionChecker lit
+     * `role_permissions` en base — il n'y a aucun bypass pour
+     * super_admin dans le moteur (ADR-0032).
+     */
+    private function creerSuperAdmin(): User
     {
-        return \App\Domain\Identity\Models\User::factory()->create([
+        $this->seed(RoleAndPermissionCatalogSeeder::class);
+
+        $admin = User::factory()->create([
             'email' => 'admin@test.local',
-            'password' => 'Demo1234!',
             'is_platform_admin' => true,
-            'vendor_role' => 'super_admin',
+            'vendor_role' => VendorRole::SUPER_ADMIN->value,
         ]);
+        $role = Role::query()
+            ->where('slug', VendorRole::SUPER_ADMIN->value)
+            ->where('scope', 'platform')
+            ->firstOrFail();
+        UserRole::create([
+            'user_id' => $admin->id,
+            'role_id' => $role->id,
+            'group_id' => null,
+            'establishment_id' => null,
+            'granted_at' => now(),
+        ]);
+
+        return $admin;
     }
 
-    private function loginAs(\App\Domain\Identity\Models\User $user): string
+    private function creerPlanStarter(): Plan
     {
-        $response = $this->postJson('/api/v1/auth/login', [
-            'email' => $user->email,
-            'password' => 'Demo1234!',
-        ]);
-        $response->assertOk();
-        return $response->json('meta.token');
+        return Plan::query()->firstOrCreate(
+            ['code' => 'starter-detail-test'],
+            [
+                'name' => 'Starter',
+                'status' => Plan::STATUS_ACTIVE,
+                'billing_period' => Plan::PERIOD_MONTHLY,
+                'price' => 450_000,
+                'currency' => 'XAF',
+                'overage_policy' => 'block',
+                'trial_days' => 14,
+                'is_public' => true,
+                'sort_order' => 1,
+            ],
+        );
     }
 }

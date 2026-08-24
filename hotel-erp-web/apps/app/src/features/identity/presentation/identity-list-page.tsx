@@ -75,17 +75,16 @@ import type {
  * Module 4 — Identity center.
  *
  * Tabs:
- *   - Utilisateurs : admin CRUD on /users
- *   - Sessions     : self-service session revocation (/sessions)
+ *   - Utilisateurs  : admin CRUD on /users
+ *   - Rôles         : assignation/révocation de rôle par utilisateur
+ *                      (le CRUD du rôle lui-même vit sur /identity/roles,
+ *                      `EstablishmentRolesPage` + `RoleComposer`)
+ *   - Invitations   : invitations en attente
+ *   - Sessions      : self-service session revocation (/sessions)
  *
  * ⚠ The backend `UserController` accepts `me/self` semantics; the
  * `/auth/me` endpoint is reserved for the bearer session. Creation,
  * update, password change, and deletion all live under `/users`.
- *
- * Roles + invitations are not exposed in the api-client yet (the
- * `RoleController` and `InvitationController` are scaffolded on the
- * backend but have no api-client wrapper). They remain backend-only
- * until that gap is closed.
  */
 export function IdentityListPage() {
   const [tab, setTab] = React.useState("users");
@@ -567,11 +566,19 @@ function RolesTab() {
 // ---- Per-user role assignment sheet ------------------------------------
 
 function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }) {
+  const establishmentId = useEstablishmentId();
   const { data: rolesResp } = useRoleList();
   const assign = useAssignRole();
   const revoke = useRevokeRole();
   const allRoles = rolesResp?.data ?? [];
-  const bindings = user.roles ?? [];
+  // Bug réel corrigé (Chantier 26) : `GET establishment/users` renvoie
+  // l'historique complet des rattachements (actifs ET révoqués,
+  // `is_active` porté précisément pour les distinguer) — jamais
+  // filtré ici. Un rôle révoqué restait donc affiché comme « attribué »
+  // indéfiniment, ET bloquait toute ré-attribution du même rôle (le
+  // calcul de `grantable` ci-dessous l'excluait à tort de la liste des
+  // rôles disponibles).
+  const bindings = (user.roles ?? []).filter((b) => b.is_active);
 
   const [selectedRoleId, setSelectedRoleId] = React.useState<string>("");
   const [permissionsFor, setPermissionsFor] = React.useState<UserRoleBinding | null>(null);
@@ -581,18 +588,21 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
   const grantable = allRoles.filter((r) => !assignedRoleIds.has(r.id));
 
   const handleAssign = () => {
-    if (!selectedRoleId) return;
-    // AssignRoleRequest requires an establishment_id. We don't have
-    // it client-side; for V1 we surface a clear error if the backend
-    // rejects (GroupContextRequiredException). A future sprint binds
-    // it from the active establishment header.
+    if (!selectedRoleId || !establishmentId) return;
+    // Bug réel corrigé (SA-É13/Chantier 26) : cet appel envoyait
+    // `establishment_id: ""` — `AssignRoleRequest` exige un UUID
+    // valide, donc CHAQUE attribution de rôle échouait en 422,
+    // silencieusement pour l'utilisateur (le bouton semblait
+    // fonctionner). `useEstablishmentId()` porte l'établissement
+    // réellement actif — c'est lui qui fait foi ici, jamais une
+    // valeur reconstruite côté client.
     assign.mutate(
       {
         userId: user.id as UUID,
         input: {
           user_id: user.id as UUID,
           role_id: selectedRoleId as UUID,
-          establishment_id: "" /* server should resolve */,
+          establishment_id: establishmentId as UUID,
         },
       },
       {
@@ -723,7 +733,7 @@ function ManageRolesSheet({ user, onClose }: { user: User; onClose: () => void }
                 type="submit"
                 variant="primary"
                 isLoading={assign.isPending}
-                disabled={!selectedRoleId}
+                disabled={!selectedRoleId || !establishmentId}
               >
                 Attribuer
               </Button>
@@ -875,11 +885,9 @@ function InvitationsTab() {
     return all;
   }, [data?.data, status]);
 
-  const allRoles = rolesResp?.data ?? [];
-  // Only platform-admin role assignable roles (the assignable roles).
-  const assignableRoles = allRoles.filter(
-    (r) => !r.is_system || true,
-  );
+  // Catalogue + personnalisés (forks compris) de l'établissement
+  // courant — tous assignables à une invitation.
+  const assignableRoles = rolesResp?.data ?? [];
 
   return (
     <>

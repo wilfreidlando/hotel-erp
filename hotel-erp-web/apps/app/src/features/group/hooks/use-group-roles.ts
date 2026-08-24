@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import {
   useQuery,
   useMutation,
@@ -53,24 +54,18 @@ export function useGroupRoles() {
     enabled: !!session,
   });
 
-  const assignments = useQuery({
-    queryKey: queryKeys.rbac.group.assignments(),
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      const list = await client.group.listRoles();
-      const entries = await Promise.all(
-        (list.data ?? []).map(async (role) => {
-          const resp = await client.group.getRolePermissions(role.id);
-          return {
-            role_id: role.id,
-            permission_ids: (resp.data?.permissions ?? []).map((p) => p.id),
-          };
-        }),
-      );
-      return entries;
-    },
-    enabled: !!session && !!roles.data,
-  });
+  // Chantier 26 : `GET group/roles` éager-charge désormais
+  // `permissions:id` par rôle (backend) — la matrice rôle × permission
+  // se dérive directement de `roles.data`, sans un aller-retour réseau
+  // par rôle.
+  const assignments = React.useMemo(
+    () =>
+      ((roles.data as GroupRole[] | undefined) ?? []).map((role) => ({
+        role_id: role.id,
+        permission_ids: (role.permissions ?? []).map((p) => p.id),
+      })),
+    [roles.data],
+  );
 
   const createRole = useMutation({
     mutationFn: async (input: {
@@ -89,21 +84,23 @@ export function useGroupRoles() {
     onError: (err) => toast.error(friendlyApiMessage(err)),
   });
 
-  const togglePermission = useMutation({
-    mutationFn: async (input: {
-      roleId: UUID;
-      permissionId: string;
-      currentlyAssigned: boolean;
-    }) => {
+  // Édition par lot (D-046, même contrat que useEstablishmentRoles) :
+  // `<RoleComposer>` envoie toutes les permissions voulues en un seul
+  // appel (add = cochées non assignées, remove = assignées non
+  // cochées) plutôt qu'un aller-retour réseau par case cochée.
+  const replaceRolePermissions = useMutation({
+    mutationFn: async (input: { roleId: UUID; add: string[]; remove: string[] }) => {
       const client = createApiClient({ session });
       const resp = await client.group.updateRolePermissions(input.roleId, {
-        add: input.currentlyAssigned ? [] : [input.permissionId],
-        remove: input.currentlyAssigned ? [input.permissionId] : [],
+        add: input.add,
+        remove: input.remove,
       });
       return resp.data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.rbac.group.assignments() });
+      // Chantier 26 : `assignments` se dérive de `roles`, plus une
+      // query séparée à invalider.
+      qc.invalidateQueries({ queryKey: queryKeys.rbac.group.roles() });
       toast.success("Composition mise à jour.");
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),
@@ -136,29 +133,15 @@ export function useGroupRoles() {
       description: null,
       is_sensitive: false,
     })),
-    assigned: (assignments.data as { role_id: string; permission_ids: string[] }[] | undefined) ?? [],
-    isLoading:
-      permissions.isLoading || roles.isLoading || assignments.isLoading,
-    error: permissions.error ?? roles.error ?? assignments.error,
+    assigned: assignments,
+    isLoading: permissions.isLoading || roles.isLoading,
+    error: permissions.error ?? roles.error,
     createRole: (async (input: { slug: string; name: string; description?: string | null }) => {
       await createRole.mutateAsync(input);
     }) as (input: { slug: string; name: string; description?: string | null }) => Promise<void>,
-    togglePermission: (async (input: {
-      roleId: string;
-      permissionId: string;
-      currentlyAssigned: boolean;
-    }) => {
-      const client = createApiClient({ session });
-      const resp = await client.group.updateRolePermissions(input.roleId, {
-        add: input.currentlyAssigned ? [] : [input.permissionId],
-        remove: input.currentlyAssigned ? [input.permissionId] : [],
-      });
-      void resp.data;
-    }) as (input: {
-      roleId: string;
-      permissionId: string;
-      currentlyAssigned: boolean;
-    }) => Promise<void>,
+    replaceRolePermissions: (async (input: { roleId: string; add: string[]; remove: string[] }) => {
+      await replaceRolePermissions.mutateAsync(input);
+    }) as (input: { roleId: string; add: string[]; remove: string[] }) => Promise<void>,
     deleteRole: (input: { roleId: string }) => deleteRole.mutateAsync(input.roleId),
   };
 }

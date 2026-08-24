@@ -46,6 +46,8 @@ final class AuditLogController extends Controller
         $perPage = max(1, min($perPage, 200));
 
         $query = DB::table('audit_logs')
+            ->leftJoin('users', 'users.id', '=', 'audit_logs.actor_id')
+            ->select('audit_logs.*', 'users.name as actor_name')
             ->when(
                 $request->query('establishment_id'),
                 fn ($q, $id) => $q->where('establishment_id', (string) $id),

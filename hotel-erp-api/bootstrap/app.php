@@ -145,7 +145,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'subscription.active' => \App\Http\Middleware\EnsureSubscriptionActive::class,
             'platform.admin' => EnsurePlatformAdmin::class,
             'group.context' => EnsureGroupContext::class,
-            'vendor' => \App\Http\Middleware\EnsureVendorRole::class,
+            // SA-É13 : alias `vendor` (EnsureVendorRole) retiré — mort,
+            // aucune route ne l'utilisait (recherche exhaustive) depuis
+            // la migration de `routes/api.platform.php` vers
+            // `require.permission:platform.*` (ADR-0037 §3.3).
             // ADR-0032 — moteur RBAC granulaire. Écrit avec la vague 0.9
             // mais jamais enregistré comme alias : jusqu'ici aucune route
             // ne pouvait le référencer, et l'application s'appuyait

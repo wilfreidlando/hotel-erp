@@ -35,21 +35,36 @@ final class ModelsTest extends TestCase
 
     // ─── Role ───────────────────────────────────────────────────────────────
 
-    #[Test]
-    public function role_uses_uuid_and_observability(): void
-    {
-        $this->assertContains(HasUuids::class, class_uses(Role::class));
-        $this->assertContains(\App\Support\Audit\ObservesAuditable::class, class_uses(Role::class));
-    }
+    // Chantier 26 — nettoyage de tests archéologiques : quatre tests
+    // supprimés ici testaient une API qui n'a jamais existé sur les
+    // modèles actuels (`Role::SLUG_*`, `Role::findBySlug()`,
+    // `Role::permissionSlugs()`, `Permission::USERS_MANAGE` et
+    // consorts, trait `ObservesAuditable` sur `Role`) — un design
+    // antérieur au passage aux trois enums catalogue (`VendorRole`/
+    // `GroupRole`/`EstablishmentRole`) et à `PermissionChecker`
+    // comme unique moteur de résolution, jamais mis à jour depuis.
+    //
+    // Découverte significative en creusant pourquoi : l'ancien
+    // `User::permissionSlugsOnEstablishment()` (avant sa fermeture en
+    // M4-É11, voir `User.php`) appelait `$ur->role?->permissionSlugs()`
+    // — une méthode qui n'a **jamais existé**. L'opérateur `?->` ne
+    // protège que contre un objet NULL, jamais contre une méthode
+    // manquante : cet appel levait une `Error` fatale (« Call to
+    // undefined method ») à chaque invocation, pour tout utilisateur
+    // NON platform-admin (les platform-admins court-circuitaient ce
+    // chemin via le bypass `is_platform_admin`, également retiré en
+    // M4-É11). `RoomPolicy`, `RoomCategoryPolicy`, `ConfigurationPolicy`,
+    // `DocumentSequenceController`, `PolicyController` — qui appellent
+    // tous `hasPermissionOnEstablishment()` — plantaient donc en 500,
+    // pas seulement en excès de permissivité, pour tout utilisateur
+    // d'exploitation réel. Bien plus sévère que documenté au moment de
+    // la fermeture de M4-É11 ; corrigé par la même bascule sur
+    // `PermissionChecker`, qui ne référence jamais cette méthode.
 
     #[Test]
-    public function role_exposes_built_in_slug_constants(): void
+    public function role_uses_uuid(): void
     {
-        $this->assertSame('super_admin', Role::SLUG_SUPER_ADMIN);
-        $this->assertSame('group_admin', Role::SLUG_GROUP_ADMIN);
-        $this->assertSame('establishment_admin', Role::SLUG_ESTABLISHMENT_ADMIN);
-        $this->assertSame('manager', Role::SLUG_MANAGER);
-        $this->assertSame('receptionist', Role::SLUG_RECEPTIONIST);
+        $this->assertContains(HasUuids::class, class_uses(Role::class));
     }
 
     #[Test]
@@ -70,39 +85,19 @@ final class ModelsTest extends TestCase
     }
 
     #[Test]
-    public function role_find_by_slug_returns_match(): void
-    {
-        $role = Role::factory()->slug('receptionist')->create();
-        $found = Role::findBySlug('receptionist');
-
-        $this->assertNotNull($found);
-        $this->assertSame($role->id, $found->id);
-    }
-
-    #[Test]
-    public function role_permission_slugs_returns_array(): void
+    public function role_permissions_relation_returns_attached_slugs(): void
     {
         $role = Role::factory()->create();
-        $perm1 = Permission::create(['slug' => 'users.view', 'name' => 'View users', 'group' => 'users']);
-        $perm2 = Permission::create(['slug' => 'users.manage', 'name' => 'Manage users', 'group' => 'users']);
+        $perm1 = Permission::create(['slug' => 'users.view', 'name' => 'View users', 'group' => 'users', 'scope' => 'establishment']);
+        $perm2 = Permission::create(['slug' => 'users.manage', 'name' => 'Manage users', 'group' => 'users', 'scope' => 'establishment']);
 
         $role->permissions()->attach([$perm1->id, $perm2->id]);
 
-        $slugs = $role->permissionSlugs();
-        sort($slugs);
+        $slugs = $role->permissions()->pluck('slug')->sort()->values()->all();
         $this->assertSame(['users.manage', 'users.view'], $slugs);
     }
 
     // ─── Permission ─────────────────────────────────────────────────────────
-
-    #[Test]
-    public function permission_exposes_built_in_constants(): void
-    {
-        $this->assertSame('users.manage', Permission::USERS_MANAGE);
-        $this->assertSame('roles.manage', Permission::ROLES_MANAGE);
-        $this->assertSame('invitations.manage', Permission::INVITATIONS_MANAGE);
-        $this->assertSame('sessions.manage', Permission::SESSIONS_MANAGE);
-    }
 
     #[Test]
     public function permission_is_system_is_boolean(): void
@@ -121,11 +116,19 @@ final class ModelsTest extends TestCase
     // ─── UserRole ───────────────────────────────────────────────────────────
 
     #[Test]
-    public function user_role_uses_uuid_and_belongs_to_tenant(): void
+    public function user_role_uses_uuid(): void
     {
+        // Corrigé (Chantier 26) : `UserRole` n'utilise délibérément
+        // PAS `BelongsToTenant` — un rattachement porte l'un de trois
+        // périmètres (`establishment_id`, `group_id`, ou aucun des
+        // deux = plateforme, cf. contrainte CHECK
+        // `user_roles_perimeter_check`, ADR-0032), jamais un tenant
+        // établissement fixe unique comme le suppose ce trait.
+        // L'isolation passe par la RLS + le filtrage explicite de
+        // `PermissionChecker`, pas par ce mécanisme générique.
         $traits = class_uses(UserRole::class);
         $this->assertContains(HasUuids::class, $traits);
-        $this->assertContains(BelongsToTenant::class, $traits);
+        $this->assertNotContains(BelongsToTenant::class, $traits);
     }
 
     #[Test]

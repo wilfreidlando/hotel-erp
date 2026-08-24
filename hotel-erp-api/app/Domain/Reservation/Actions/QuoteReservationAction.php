@@ -49,6 +49,17 @@ final class QuoteReservationAction extends BaseAction
     public const APPLIES_TO_EXTRA = 'extra';
     public const APPLIES_TO_TOTAL = 'total';
 
+    /**
+     * Chantier 28 — M8-É7/M8-17 : l'échelle intermédiaire était figée à 2
+     * décimales, quelle que soit la devise de l'établissement — un
+     * arrondi intermédiaire interdit par M8-17 pour toute devise dont le
+     * nombre de décimales diffère de 2. 4 décimales couvrent toute
+     * devise réaliste (aucune n'en porte plus de 3) sans jamais perdre
+     * de précision avant le dernier arrondi, qui reste hors de cette
+     * action — M8-19 le réserve au total à payer (M30).
+     */
+    private const CALC_SCALE = 4;
+
     public function __construct(
         private readonly CalculateRateAction $calculateRate,
         private readonly NightHoursResolver $nightHours,
@@ -85,21 +96,21 @@ final class QuoteReservationAction extends BaseAction
 
         $currency = $rateRows[0]['currency'] ?? $plan->currency;
 
-        $nightsSubtotal = '0.00';
+        $nightsSubtotal = '0.0000';
         foreach ($rateRows as $row) {
-            $nightsSubtotal = bcadd($nightsSubtotal, (string) $row['price'], 2);
+            $nightsSubtotal = bcadd($nightsSubtotal, (string) $row['price'], self::CALC_SCALE);
         }
 
         // Extras breakdown (food / beverage / other) — future use, V1
         // returns 0 since the quote endpoint doesn't carry extras.
-        $foodSubtotal = '0.00';
-        $beverageSubtotal = '0.00';
-        $extrasSubtotal = '0.00';
+        $foodSubtotal = '0.0000';
+        $beverageSubtotal = '0.0000';
+        $extrasSubtotal = '0.0000';
 
         $subtotal = bcadd(
-            bcadd(bcadd($nightsSubtotal, $foodSubtotal, 2), $beverageSubtotal, 2),
+            bcadd(bcadd($nightsSubtotal, $foodSubtotal, self::CALC_SCALE), $beverageSubtotal, self::CALC_SCALE),
             $extrasSubtotal,
-            2,
+            self::CALC_SCALE,
         );
 
         // Active taxes for the establishment, filtered by effective date.
@@ -109,7 +120,7 @@ final class QuoteReservationAction extends BaseAction
             ->filter(fn (Tax $t) => $t->isEffectiveOn($input->check_in_date));
 
         $taxLines = [];
-        $taxTotal = '0.00';
+        $taxTotal = '0.0000';
 
         foreach ($taxes as $tax) {
             $base = $this->resolveBaseForTax(
@@ -121,8 +132,8 @@ final class QuoteReservationAction extends BaseAction
                 $subtotal,
             );
 
-            $amount = bcmul($base, (string) $tax->rate, 2);
-            $taxTotal = bcadd($taxTotal, $amount, 2);
+            $amount = bcmul($base, (string) $tax->rate, self::CALC_SCALE);
+            $taxTotal = bcadd($taxTotal, $amount, self::CALC_SCALE);
             $taxLines[] = [
                 'id' => $tax->id,
                 'code' => $tax->code,
@@ -136,7 +147,7 @@ final class QuoteReservationAction extends BaseAction
             ];
         }
 
-        $grand = bcadd($subtotal, $taxTotal, 2);
+        $grand = bcadd($subtotal, $taxTotal, self::CALC_SCALE);
 
         // M9 — la nuitée affichée suit la règle métier (heures
         // configurées de l'établissement), pas le nombre de lignes du

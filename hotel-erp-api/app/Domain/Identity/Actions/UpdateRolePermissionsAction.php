@@ -9,6 +9,9 @@ use App\Domain\Identity\Enums\RoleScope;
 use App\Domain\Identity\Events\RolePermissionsUpdated;
 use App\Domain\Identity\Models\Permission;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Identity\Models\User;
+use App\Domain\Identity\Models\UserRole;
+use App\Domain\Identity\Services\PermissionChecker;
 use App\Domain\Support\BaseAction;
 use Illuminate\Validation\ValidationException;
 
@@ -31,6 +34,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class UpdateRolePermissionsAction extends BaseAction
 {
+    public function __construct(
+        private readonly PermissionChecker $checker,
+    ) {}
+
     public function execute(UpdateRolePermissionsInput $input): Role
     {
         return $this->transaction(function () use ($input): Role {
@@ -47,10 +54,19 @@ final class UpdateRolePermissionsAction extends BaseAction
                 ]);
             }
 
+            // Bug réel corrigé (Chantier 26) : `add`/`remove` portent des
+            // IDs de permission (UUID), pas des slugs — c'est ce que
+            // `<RoleComposer>` envoie réellement (état interne indexé
+            // par ID, `permission_ids` hérité de la matrice d'assignation).
+            // Le filtre `whereIn('slug', ...)` ne matchait donc JAMAIS
+            // rien : **toute** sauvegarde de composition de permissions,
+            // sur un rôle personnalisé, aux trois portails, échouait
+            // systématiquement en 422 — reproduit et confirmé par un
+            // geste navigateur réel avant correction.
             $added = [];
             if ($input->add !== []) {
                 $addIds = Permission::query()
-                    ->whereIn('slug', $input->add)
+                    ->whereIn('id', $input->add)
                     ->where('scope', $input->scope->value)
                     ->pluck('id')
                     ->all();
@@ -64,13 +80,13 @@ final class UpdateRolePermissionsAction extends BaseAction
                 $role->permissions()->syncWithoutDetaching(
                     array_fill_keys($addIds, ['granted_at' => now()]),
                 );
-                $added = $input->add;
+                $added = $addIds;
             }
 
             $removed = [];
             if ($input->remove !== []) {
                 $removeIds = Permission::query()
-                    ->whereIn('slug', $input->remove)
+                    ->whereIn('id', $input->remove)
                     ->where('scope', $input->scope->value)
                     ->pluck('id')
                     ->all();
@@ -82,7 +98,21 @@ final class UpdateRolePermissionsAction extends BaseAction
                 }
 
                 $role->permissions()->detach($removeIds);
-                $removed = $input->remove;
+                $removed = $removeIds;
+            }
+
+            // M4-É15 : le cache PermissionChecker (60s) n'était invalidé
+            // que sur les overrides — un ajout/retrait de permission sur
+            // un rôle laissait tous ses porteurs sur d'anciennes
+            // permissions effectives jusqu'à expiration du TTL.
+            $perimeterId = $role->owner_establishment_id ?? $role->owner_group_id;
+            $holderUserIds = UserRole::query()
+                ->where('role_id', $role->id)
+                ->whereNull('revoked_at')
+                ->pluck('user_id')
+                ->unique();
+            foreach ($holderUserIds as $userId) {
+                $this->checker->invalidate(User::query()->find($userId), $perimeterId);
             }
 
             $this->emit(new RolePermissionsUpdated(

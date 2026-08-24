@@ -83,7 +83,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const s = await hydrateSession();
       setSession(s);
       setHydrated(true);
+      // Bug réel corrigé (Chantier 26) : `refreshSessionPermissions`
+      // n'était appelée qu'à l'issue de `signIn()`, jamais après une
+      // reprise de session existante (rechargement de page, nouvelle
+      // navigation complète). Or `setSession()` ne persiste jamais en
+      // storage — seul `persistSession()` (posé au login avec
+      // `permissions: []`, avant que le premier appel `/auth/me` ait
+      // eu le temps de répondre) écrit dans le localStorage chiffré.
+      // Toute reprise de session hydratait donc un `permissions: []`
+      // figé au tout premier instant du login, pour le reste de la
+      // session — `usePermission`/`useHasPermission` (gating de
+      // sidebar, actions plateforme) échouaient silencieusement en
+      // fail-closed dès la moindre navigation complète après le
+      // login. Reproduit et confirmé par capture réseau réelle :
+      // `/auth/me` renvoie bien les permissions, mais jamais
+      // reportées dans la session hydratée avant ce correctif.
+      if (s) {
+        void refreshSessionPermissions(s);
+      }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const persistNew = React.useCallback(async (resp: LoginResponse): Promise<Session> => {

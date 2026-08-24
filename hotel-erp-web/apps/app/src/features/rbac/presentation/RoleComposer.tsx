@@ -63,6 +63,15 @@ export interface RoleSummary {
   name: string;
   description: string | null;
   is_system: boolean;
+  /**
+   * ADR-0059/D-076 — uniquement le rôle admin de chaque portail.
+   * Seul lui reste non modifiable ; tout autre rôle système se
+   * personnalise désormais par copie transparente à la première
+   * édition (fork côté serveur, invisible du geste utilisateur).
+   * Vient toujours du backend — jamais une liste de slugs recopiée
+   * ici (règle 6, CLAUDE.md).
+   */
+  is_protected: boolean;
 }
 
 export interface RoleComposerProps {
@@ -136,7 +145,11 @@ export function RoleComposer({
   const [createOpen, setCreateOpen] = React.useState(false);
   const [newRole, setNewRole] = React.useState({ slug: "", name: "", description: "" });
   const [search, setSearch] = React.useState("");
-  const [pending, setPending] = React.useState<Map<string, Set<string>>>(new Map());
+  // Map<roleId, Map<permissionId, checked>> — corrige un mauvais
+  // paramétrage (`Set<string>`) qui ne correspondait à aucun usage
+  // réel du state : chaque valeur portée est bien une Map(permissionId
+  // → booléen coché/décoché), jamais un Set.
+  const [pending, setPending] = React.useState<Map<string, Map<string, boolean>>>(new Map());
   const [pendingSensitive, setPendingSensitive] = React.useState<Set<string>>(new Set());
   const [saving, setSaving] = React.useState(false);
 
@@ -206,6 +219,12 @@ export function RoleComposer({
 
   const togglePermission = (permissionId: string, isSensitive: boolean) => {
     if (!selectedRoleId) return;
+    // Garde en profondeur : la case est déjà désactivée pour un rôle
+    // protégé, mais le rôle admin de chaque portail ne se modifie
+    // jamais (ADR-0059/D-076) — le serveur refuserait de toute façon
+    // (422). Tout autre rôle système se personnalise transparemment
+    // (fork) — rien à bloquer ici.
+    if (selectedRole?.is_protected) return;
     if (isSensitive && !pendingForSelected.has(permissionId)) {
       // Demande confirmation pour les permissions sensibles (A7).
       const currentlyAssigned = currentAssignedIds.has(permissionId);
@@ -418,6 +437,19 @@ export function RoleComposer({
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Seul le rôle admin de chaque portail reste non
+                  modifiable (ADR-0059/D-076) : il détient déjà tout
+                  le catalogue de permissions du périmètre. Tout autre
+                  rôle système se personnalise directement — la
+                  sauvegarde déclenche silencieusement une copie
+                  propre à cet établissement/groupe côté serveur. */}
+              {selectedRole.is_protected && (
+                <div className="rounded-md border border-ink-200 bg-canvas-subtle/40 px-3 py-2 text-sm text-ink-600">
+                  Ce rôle porte déjà l'ensemble des permissions du périmètre et ne peut pas
+                  être modifié.
+                </div>
+              )}
+
               {/* Recherche dans la matrice */}
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
@@ -456,7 +488,10 @@ export function RoleComposer({
                             <label
                               key={perm.id}
                               className={cn(
-                                "flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors",
+                                "flex items-start gap-3 rounded-md border p-3 transition-colors",
+                                selectedRole.is_protected
+                                  ? "cursor-not-allowed opacity-60"
+                                  : "cursor-pointer",
                                 checked
                                   ? "border-gold-300 bg-gold-50/30"
                                   : "border-ink-200 bg-canvas hover:bg-canvas-subtle/40",
@@ -467,8 +502,9 @@ export function RoleComposer({
                               <input
                                 type="checkbox"
                                 checked={checked}
+                                disabled={selectedRole.is_protected}
                                 onChange={() => togglePermission(perm.id, perm.is_sensitive)}
-                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-300 text-gold-600 focus:ring-gold-500"
+                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-ink-300 text-gold-600 focus:ring-gold-500 disabled:cursor-not-allowed"
                                 data-testid={`permission-${perm.slug}-checkbox`}
                               />
                               <div className="min-w-0 flex-1">

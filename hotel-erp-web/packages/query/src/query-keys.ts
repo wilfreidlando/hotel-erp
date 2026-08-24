@@ -45,6 +45,11 @@ export const queryKeys = {
     rack: (p: { establishment_id: string; building?: string; floor?: number; date?: string }) =>
       ["rooms", "rack", p] as const,
   },
+  guests: {
+    all: ["guests"] as const,
+    list: (p?: Record<string, unknown>) => ["guests", "list", p ?? {}] as const,
+    detail: (id: string) => ["guests", "detail", id] as const,
+  },
   reservations: {
     all: ["reservations"] as const,
     list: (p?: Record<string, unknown>) => ["reservations", "list", p ?? {}] as const,

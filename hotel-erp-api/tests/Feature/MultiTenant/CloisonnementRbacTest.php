@@ -81,16 +81,23 @@ it('V40 — la colonne scope est cohérente avec le slug de la permission', func
 });
 
 /**
- * V41 — Les 31 rôles catalogue existent en base.
+ * V41 — Les 39 rôles catalogue existent en base.
+ *
+ * Chantier 26 : le décompte (31 = 5+5+21) datait d'avant l'ajout des
+ * alias français aux trois enums catalogue — `VendorRole` reste à 5,
+ * mais `GroupRole` porte 9 (5 rôles métier + 4 alias) et
+ * `EstablishmentRole` porte 25 (21 + 4 alias) — total réel 5+9+25=39,
+ * confirmé par exécution (le test échouait sur ce chiffre, pas sur un
+ * défaut de seedage).
  */
-it('V41 — les 31 rôles catalogue (5+5+21) sont seedés', function (): void {
+it('V41 — les 39 rôles catalogue (5+9+25) sont seedés', function (): void {
     $count = Role::query()->where('is_custom', false)->count();
 
     expect(
         $count,
-        'V41 — 31 rôles catalogue attendus (5 platform + 5 group + 21 establishment), '
+        'V41 — 39 rôles catalogue attendus (5 platform + 9 group + 25 establishment), '
         . $count . ' trouvés.',
-    )->toBe(31);
+    )->toBe(39);
 });
 
 /**

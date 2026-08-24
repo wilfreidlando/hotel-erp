@@ -59,7 +59,8 @@ class DailyRate extends Model
 
     protected $casts = [
         'rate_date' => 'date',
-        'price' => 'decimal:2',
+        // Chantier 28 — M8-É7 : voir la même note sur RatePlan::$casts.
+        'price' => 'decimal:4',
         'metadata' => 'array',
     ];
 

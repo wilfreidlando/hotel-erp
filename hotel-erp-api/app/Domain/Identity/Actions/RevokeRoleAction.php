@@ -6,7 +6,9 @@ namespace App\Domain\Identity\Actions;
 
 use App\Domain\Identity\Actions\Inputs\RevokeRoleInput;
 use App\Domain\Identity\Events\RoleRevoked;
+use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserRole;
+use App\Domain\Identity\Services\PermissionChecker;
 use App\Domain\Support\BaseAction;
 use Illuminate\Support\Carbon;
 use RuntimeException;
@@ -18,6 +20,10 @@ use RuntimeException;
  */
 final class RevokeRoleAction extends BaseAction
 {
+    public function __construct(
+        private readonly PermissionChecker $checker,
+    ) {}
+
     public function execute(RevokeRoleInput $input): UserRole
     {
         return $this->transaction(function () use ($input): UserRole {
@@ -40,6 +46,11 @@ final class RevokeRoleAction extends BaseAction
                 'revoked_by' => $input->actor_id,
                 'revoked_reason' => $input->reason,
             ]);
+
+            $this->checker->invalidate(
+                User::query()->find($userRole->user_id),
+                $userRole->establishment_id ?? $userRole->group_id,
+            );
 
             $this->emit(new RoleRevoked(
                 userRole: $userRole,

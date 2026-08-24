@@ -54,11 +54,24 @@ final class PlatformRbacController extends Controller
 
     public function roles(Request $request): JsonResponse
     {
+        // Un rôle catalogue déjà forké (ADR-0059) est exclu — le fork
+        // (même nom affiché) le remplace dans la liste, jamais les
+        // deux en double (§3.4). La plateforme est un périmètre
+        // global : au plus un fork par rôle catalogue.
         $roles = Role::query()
             ->where('scope', RoleScope::PLATFORM->value)
+            ->where(function ($q) {
+                $q->where('is_custom', true)
+                    ->orWhereNotExists(function ($sub) {
+                        $sub->selectRaw('1')
+                            ->from('roles as forks')
+                            ->whereColumn('forks.forked_from_role_id', 'roles.id');
+                    });
+            })
             ->orderBy('priority', 'desc')
             ->orderBy('name')
             ->withCount('permissions')
+            ->with('permissions:id') // Chantier 26 : évite le N+1 côté front (un GET par rôle)
             ->get();
 
         return response()->json(['data' => $roles]);

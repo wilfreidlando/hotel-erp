@@ -260,6 +260,11 @@ export interface EstablishmentRole {
   name: string;
   description: string | null;
   is_system: boolean;
+  /** ADR-0059/D-076 — uniquement le rôle admin (directeur/administrateur). */
+  is_protected: boolean;
+  /** Chantier 26 : IDs des permissions du rôle, éager-chargés par
+   *  `GET establishment/roles` — évite un GET par rôle côté front. */
+  permissions?: { id: string }[];
 }
 
 /** Forme d'une permission catalogue côté front. Source backend :

@@ -34,6 +34,11 @@ final class AuditLogResource extends ApiResource
             'auditable_id' => $row->auditable_id ?? null,
             'establishment_id' => $row->establishment_id ?? null,
             'actor_id' => $row->actor_id ?? null,
+            // Chantier 27 — l'écran ne doit jamais afficher un UUID brut
+            // pour désigner une personne (règle « aucun élément
+            // technique visible »). `null` quand l'acteur est le
+            // système (pas d'utilisateur) ou un compte supprimé depuis.
+            'actor_name' => $row->actor_name ?? null,
             'terminal_id' => $row->terminal_id ?? null,
             'old_values' => $this->decodeJson($row->old_values ?? null),
             'new_values' => $this->decodeJson($row->new_values ?? null),

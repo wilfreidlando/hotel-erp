@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Search, Sparkles, Bell } from "lucide-react";
+import { Search, Sparkles, Bell, Menu } from "lucide-react";
+import { cn } from "@hotel-erp/utils";
 import { useQuery } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
 import { queryKeys } from "@hotel-erp/query";
@@ -70,6 +71,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { session, hydrated, signOut } = useSessionContext();
   const [collapsed, setCollapsed] = React.useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const [assistantOpen, setAssistantOpen] = React.useState(false);
   const t = useT();
@@ -112,13 +114,26 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
           await signOut();
           router.push("/login");
         }}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
       />
 
       <div
-        className="transition-[padding] duration-300 ease-elegant"
-        style={{ paddingLeft: collapsed ? 68 : 256 }}
+        className={cn(
+          "transition-[padding] duration-300 ease-elegant",
+          collapsed ? "md:pl-[68px]" : "md:pl-64",
+        )}
       >
         <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-paper-raised/90 px-6 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Ouvrir le menu de navigation"
+            title="Menu"
+            className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-canvas-subtle hover:text-ink-900 md:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
           <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5">
             <span className="text-sm font-medium text-ink-900">
               {t("group.dashboard.kicker")}

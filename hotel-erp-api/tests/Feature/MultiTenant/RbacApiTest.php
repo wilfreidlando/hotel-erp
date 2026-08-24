@@ -96,15 +96,20 @@ it('V50 — GET /establishment/permissions retourne la matrice des permissions',
 it('V51 — POST /establishment/roles crée un rôle custom', function (): void {
     Sanctum::actingAs($this->adminUser, [], 'sanctum');
 
+    // Chantier 26 : `remove_permissions` porte des IDs de permission
+    // (UUID), pas des slugs — corrige un test qui encodait par erreur
+    // le bug (`whereIn('slug', ...)` sur des UUID ne matchait jamais
+    // rien côté vrai front, mais matchait ici par coïncidence car ce
+    // test envoyait des slugs).
+    $cancelId = Permission::where('slug', PermissionEnum::ESTABLISHMENT_RESERVATION_CANCEL->value)->value('id');
+    $paymentId = Permission::where('slug', PermissionEnum::ESTABLISHMENT_PAYMENT_RECORD->value)->value('id');
+
     $response = $this->withHeaders(['X-Establishment-Id' => $this->establishment->id])
         ->postJson('/api/v1/establishment/roles', [
             'name' => 'Réceptionniste soir',
             'description' => 'Rôle custom pour le shift du soir',
             'base_on_slug' => 'receptionist',
-            'remove_permissions' => [
-                PermissionEnum::ESTABLISHMENT_RESERVATION_CANCEL->value,
-                PermissionEnum::ESTABLISHMENT_PAYMENT_RECORD->value,
-            ],
+            'remove_permissions' => [$cancelId, $paymentId],
         ]);
 
     $response->assertCreated();
@@ -148,26 +153,105 @@ it('V52 — DELETE /establishment/roles/{id} refuse un rôle catalogue', functio
 it('V53 — PATCH /roles/{id}/permissions retire des permissions du rôle', function (): void {
     Sanctum::actingAs($this->adminUser, [], 'sanctum');
 
-    // Le rôle director a toutes les permissions. On en retire deux.
+    // Chantier 26 : `remove` porte des IDs de permission (UUID), pas
+    // des slugs — voir V51 ci-dessus pour le contexte du correctif.
+    // Le rôle director étant un rôle CATALOGUE (is_custom=false),
+    // `UpdateRolePermissionsAction::findRole()` ne le trouve jamais
+    // (D-046 : un rôle catalogue ne se modifie pas directement) — ce
+    // test doit donc cibler un rôle personnalisé, pas `directorRole`.
+    $paymentId = Permission::where('slug', PermissionEnum::ESTABLISHMENT_PAYMENT_RECORD->value)->value('id');
+    $cancelId = Permission::where('slug', PermissionEnum::ESTABLISHMENT_RESERVATION_CANCEL->value)->value('id');
+
+    // Rôle personnalisé créé avec les deux permissions explicitement
+    // (déterministe — n'assume rien sur le contenu hérité d'un
+    // `base_on_slug`), pour ensuite prouver leur retrait.
+    $created = $this->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+        ->postJson('/api/v1/establishment/roles', [
+            'name' => 'V53 test role',
+            'add_permissions' => [$paymentId, $cancelId],
+        ])->json('data');
+    $customRole = Role::findOrFail($created['id']);
+
     $response = $this->withHeaders(['X-Establishment-Id' => $this->establishment->id])
-        ->patchJson("/api/v1/establishment/roles/{$this->directorRole->id}/permissions", [
-            'remove' => [
-                PermissionEnum::ESTABLISHMENT_PAYMENT_RECORD->value,
-                PermissionEnum::ESTABLISHMENT_RESERVATION_CANCEL->value,
-            ],
+        ->patchJson("/api/v1/establishment/roles/{$customRole->id}/permissions", [
+            'remove' => [$paymentId, $cancelId],
         ]);
 
     $response->assertOk();
 
     // Vérifie que ces deux permissions sont retirées du director.
-    $this->directorRole->refresh();
-    $hasPay = $this->directorRole->permissions()
+    $customRole->refresh();
+    $hasPay = $customRole->permissions()
         ->where('slug', PermissionEnum::ESTABLISHMENT_PAYMENT_RECORD->value)->exists();
-    $hasCancel = $this->directorRole->permissions()
+    $hasCancel = $customRole->permissions()
         ->where('slug', PermissionEnum::ESTABLISHMENT_RESERVATION_CANCEL->value)->exists();
 
     expect($hasPay)->toBeFalse();
     expect($hasCancel)->toBeFalse();
+});
+
+it('V53b — le rôle admin de l établissement (protégé) ne peut ni être modifié ni supprimé (ADR-0059/D-076)', function (): void {
+    Sanctum::actingAs($this->adminUser, [], 'sanctum');
+
+    // $this->directorRole est EstablishmentRole::ADMINISTRATOR — rôle
+    // protégé du portail établissement (ADR-0059 §3.2).
+    $response = $this->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+        ->patchJson("/api/v1/establishment/roles/{$this->directorRole->id}/permissions", [
+            'add' => [Permission::where('slug', PermissionEnum::ESTABLISHMENT_PAYMENT_RECORD->value)->value('id')],
+        ]);
+
+    $response->assertStatus(422);
+    expect(Role::query()->where('forked_from_role_id', $this->directorRole->id)->exists())->toBeFalse();
+});
+
+it('V53c — un rôle catalogue établissement non protégé se personnalise par copie transparente (fork, ADR-0059/D-076)', function (): void {
+    Sanctum::actingAs($this->adminUser, [], 'sanctum');
+
+    $catalogRole = Role::query()
+        ->where('slug', EstablishmentRole::RECEPTIONIST->value)
+        ->where('scope', 'establishment')
+        ->where('is_custom', false)
+        ->firstOrFail();
+    $catalogPermissionCountBefore = $catalogRole->permissions()->count();
+
+    // Un porteur actuel du rôle catalogue — doit basculer vers le fork.
+    $holder = User::factory()->create();
+    UserRole::create([
+        'user_id' => $holder->id,
+        'role_id' => $catalogRole->id,
+        'establishment_id' => $this->establishment->id,
+        'granted_at' => now(),
+    ]);
+
+    $addId = Permission::where('slug', PermissionEnum::ESTABLISHMENT_PAYMENT_RECORD->value)->value('id');
+
+    $this->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+        ->patchJson("/api/v1/establishment/roles/{$catalogRole->id}/permissions", [
+            'add' => [$addId],
+        ])->assertOk();
+
+    $fork = Role::query()
+        ->where('forked_from_role_id', $catalogRole->id)
+        ->where('owner_establishment_id', $this->establishment->id)
+        ->first();
+    expect($fork)->not->toBeNull();
+    expect($fork->is_custom)->toBeTrue();
+    expect($fork->permissions()->where('slug', PermissionEnum::ESTABLISHMENT_PAYMENT_RECORD->value)->exists())->toBeTrue();
+
+    // Le catalogue lui-même n'a pas bougé (isolation, ADR-0059 §4.1).
+    expect($catalogRole->fresh()->permissions()->count())->toBe($catalogPermissionCountBefore);
+
+    // Le porteur existant a basculé vers le fork.
+    expect(UserRole::where('user_id', $holder->id)->whereNull('revoked_at')->value('role_id'))
+        ->toBe($fork->id);
+
+    // La liste des rôles de l'établissement n'affiche plus le
+    // catalogue en double du fork (ADR-0059 §3.4).
+    $listResponse = $this->withHeaders(['X-Establishment-Id' => $this->establishment->id])
+        ->getJson('/api/v1/establishment/roles');
+    $listedIds = array_column($listResponse->json('data'), 'id');
+    expect($listedIds)->toContain($fork->id);
+    expect($listedIds)->not->toContain($catalogRole->id);
 });
 
 /**

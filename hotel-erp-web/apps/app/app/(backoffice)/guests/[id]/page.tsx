@@ -109,7 +109,15 @@ export default function GuestDetailPage() {
   const [blacklistDialog, setBlacklistDialog] = React.useState<"blacklist" | "lift" | null>(null);
   const [blacklistReason, setBlacklistReason] = React.useState("");
 
-  const activeBlacklist = guest.data?.blacklists.find((b) => b.lifted_at === null) ?? null;
+  // Bug réel corrigé (Chantier 27) : `GuestResource` (backend) n'a
+  // jamais renvoyé de champ `blacklists` (tableau brut) — seuls les
+  // champs dérivés `is_blacklisted`/`blacklist_reason`/`blacklist_since`
+  // existent dans la réponse réelle. `guest.data?.blacklists.find(...)`
+  // plantait donc systématiquement (`blacklists` toujours `undefined`),
+  // à chaque ouverture de cette page — jamais détecté faute d'un lien
+  // menant vers elle avant la liste des clients (Chantier 27).
+  const isBlacklisted = guest.data?.is_blacklisted ?? false;
+  const blacklistReasonText = guest.data?.blacklist_reason ?? null;
 
   const blacklistGuest = useMutation({
     mutationFn: async (reason: string) => {
@@ -205,7 +213,7 @@ export default function GuestDetailPage() {
         title={guestName || "Client sans nom renseigné"}
         description={guest.data.email ?? guest.data.phone ?? "Aucune coordonnée renseignée"}
         actions={
-          activeBlacklist ? (
+          isBlacklisted ? (
             <>
               <Badge variant="danger">
                 <ShieldAlert className="mr-1 h-3 w-3" /> Client en liste noire
@@ -257,11 +265,11 @@ export default function GuestDetailPage() {
         }}
       />
 
-      {activeBlacklist && (
+      {isBlacklisted && (
         <Alert
           tone="danger"
           title="Client en liste noire de cet établissement"
-          description={`Motif : ${activeBlacklist.reason}`}
+          description={`Motif : ${blacklistReasonText ?? "non renseigné"}`}
         />
       )}
 

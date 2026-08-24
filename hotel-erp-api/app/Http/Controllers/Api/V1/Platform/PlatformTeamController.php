@@ -18,11 +18,15 @@ use Illuminate\Http\Request;
 /**
  * /api/v1/platform/team — vendor staff management (Sprint 6B-2).
  *
- * Every route in this controller is gated by `vendor:super_admin`
- * (see {@see \App\Http\Middleware\EnsureVendorRole}). The middleware
- * ALREADY enforces that the caller is a platform admin with the
- * super_admin role; the actions and request classes add a second
- * layer of authorization as defense in depth.
+ * SA-É13 (ADR-0037 §3.3) : chaque route est désormais gardée par
+ * `require.permission:platform.team.*` (`routes/api.platform.php`),
+ * pas par l'ancien middleware `vendor:super_admin` (`EnsureVendorRole`,
+ * supprimé — mort, plus aucune route ne le référençait). Les Request
+ * classes (`InviteVendorStaffRequest`/`UpdateVendorStaffRequest`)
+ * ré-affirment la même permission dans `authorize()`, en défense en
+ * profondeur — plus la comparaison figée à `vendor_role === super_admin`
+ * qui bloquait un membre détenant `platform.team.*` via un rôle
+ * personnalisé.
  */
 final class PlatformTeamController extends Controller
 {

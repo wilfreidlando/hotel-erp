@@ -150,6 +150,21 @@ enum EstablishmentRole: string
         ];
     }
 
+    /**
+     * ADR-0059/D-076 — un rôle protégé n'est jamais forkable : il
+     * détient déjà tout le catalogue de permissions du périmètre, et
+     * reste la seule garantie qu'un établissement conserve un compte
+     * pouvant tout faire, quelle que soit la personnalisation des
+     * autres rôles.
+     */
+    public function isProtected(): bool
+    {
+        return match ($this) {
+            self::DIRECTOR, self::ADMINISTRATOR => true,
+            default => false,
+        };
+    }
+
     public function label(): string
     {
         return match ($this) {

@@ -82,7 +82,14 @@ class RatePlan extends Model
     ];
 
     protected $casts = [
-        'base_rate' => 'decimal:2',
+        // Chantier 28 — M8-É7 : l'échelle fixe à 2 décimales contredisait
+        // M8-16/M8-17 pour toute devise n'en portant pas exactement 2 (le
+        // XAF n'en porte aucune). La colonne (`numeric(12,4)`) porte déjà
+        // la précision réelle ; le cast la respecte enfin. Le nombre de
+        // décimales à AFFICHER reste dérivé de `Currency::decimal_places`
+        // côté ressource/front (patron déjà en place depuis le Chantier 3),
+        // jamais de ce cast.
+        'base_rate' => 'decimal:4',
         'valid_from' => 'date',
         'valid_to' => 'date',
         'min_stay' => 'integer',

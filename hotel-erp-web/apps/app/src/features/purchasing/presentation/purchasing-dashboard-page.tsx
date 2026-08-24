@@ -36,7 +36,7 @@ export function PurchasingDashboardPage() {
   const pendingInvoiceCount = dashboard.data?.pending_invoices ?? 0;
 
   return (
-    <main className="mx-auto max-w-7xl p-6 lg:p-8">
+    <div className="space-y-8">
       <Breadcrumbs items={[{ label: "Approvisionnements" }]} className="mb-3" />
 
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -323,6 +323,6 @@ export function PurchasingDashboardPage() {
           </CardContent>
         </Card>
       </div>
-    </main>
+    </div>
   );
 }

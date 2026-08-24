@@ -7,7 +7,9 @@ namespace App\Domain\Identity\Actions;
 use App\Domain\Identity\Actions\Inputs\AssignRoleInput;
 use App\Domain\Identity\Events\RoleAssigned;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Models\UserRole;
+use App\Domain\Identity\Services\PermissionChecker;
 use App\Domain\Support\BaseAction;
 use Illuminate\Support\Carbon;
 use RuntimeException;
@@ -23,6 +25,10 @@ use RuntimeException;
  */
 final class AssignRoleAction extends BaseAction
 {
+    public function __construct(
+        private readonly PermissionChecker $checker,
+    ) {}
+
     public function execute(AssignRoleInput $input): UserRole
     {
         return $this->transaction(function () use ($input): UserRole {
@@ -69,6 +75,8 @@ final class AssignRoleAction extends BaseAction
                     'metadata' => $input->metadata,
                 ]);
             }
+
+            $this->checker->invalidate(User::query()->find($input->user_id), $input->establishment_id);
 
             $this->emit(new RoleAssigned(
                 userRole: $userRole,

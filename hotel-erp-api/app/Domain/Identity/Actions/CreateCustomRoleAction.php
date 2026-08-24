@@ -108,9 +108,15 @@ final class CreateCustomRoleAction extends BaseAction
             // retrait, chacun contraint au périmètre du rôle : un
             // rôle plateforme ne peut jamais recevoir une permission
             // group.* ou establishment.*, et réciproquement.
+            //
+            // Chantier 26 : `add_permissions`/`remove_permissions` sont
+            // des IDs de permission (UUID), alignés sur le même contrat
+            // que `UpdateRolePermissionsAction` (même bug corrigé au
+            // même endroit : un filtre `whereIn('slug', ...)` ne matche
+            // jamais un UUID).
             if ($input->add_permissions !== []) {
                 $permissionIds = Permission::query()
-                    ->whereIn('slug', $input->add_permissions)
+                    ->whereIn('id', $input->add_permissions)
                     ->where('scope', $scope->value)
                     ->pluck('id')
                     ->all();
@@ -128,7 +134,7 @@ final class CreateCustomRoleAction extends BaseAction
 
             if ($input->remove_permissions !== []) {
                 $permissionIds = Permission::query()
-                    ->whereIn('slug', $input->remove_permissions)
+                    ->whereIn('id', $input->remove_permissions)
                     ->where('scope', $scope->value)
                     ->pluck('id')
                     ->all();

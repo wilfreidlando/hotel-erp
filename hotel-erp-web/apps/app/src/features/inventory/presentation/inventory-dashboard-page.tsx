@@ -40,7 +40,7 @@ export function InventoryDashboardPage() {
   const outOfStock = dashboard.data?.out_of_stock_count ?? 0;
 
   return (
-    <main className="mx-auto max-w-7xl p-6 lg:p-8">
+    <div className="space-y-8">
       <Breadcrumbs
         items={[{ label: "Stocks" }]}
         className="mb-3"
@@ -251,6 +251,6 @@ export function InventoryDashboardPage() {
           </CardContent>
         </Card>
       </div>
-    </main>
+    </div>
   );
 }

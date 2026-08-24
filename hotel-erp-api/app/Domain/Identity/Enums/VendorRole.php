@@ -52,6 +52,18 @@ enum VendorRole: string
     }
 
     /**
+     * ADR-0059/D-076 — un rôle protégé n'est jamais forkable : il
+     * détient déjà tout le catalogue de permissions du périmètre, et
+     * reste la seule garantie que la plateforme conserve un compte
+     * pouvant tout faire, quelle que soit la personnalisation des
+     * autres rôles.
+     */
+    public function isProtected(): bool
+    {
+        return $this === self::SUPER_ADMIN;
+    }
+
+    /**
      * Rôles autorisés à exercer un accès support (D-008, D-012).
      * Source : `permissions.md §8 (A11-A15)` + `niveau-super-admin/README.md §2`.
      */

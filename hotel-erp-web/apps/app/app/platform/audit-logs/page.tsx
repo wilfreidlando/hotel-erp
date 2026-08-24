@@ -51,7 +51,7 @@ export default function PlatformAuditLogsPage() {
     [action, establishmentId, actorId],
   );
 
-  const { data, isLoading, error, isFetching, refetch } = useAuditLogList(filters);
+  const { data, isLoading, error, isFetching, refetch } = useAuditLogList("platform", filters);
 
   const items = data?.data ?? [];
   const total = data?.meta?.request_id ? items.length : items.length;
@@ -204,10 +204,8 @@ function AuditRow({
         </p>
       </td>
       <td className="px-4 py-3">
-        {row.actor_id ? (
-          <p className="font-mono text-xs text-ink-500">
-            {row.actor_id.slice(0, 8) + "…"}
-          </p>
+        {row.actor_name ? (
+          <p className="text-xs text-ink-700">{row.actor_name}</p>
         ) : (
           <Badge variant="muted">Système</Badge>
         )}
@@ -235,9 +233,7 @@ function AuditDetailSheet({
           value={`${shortType(row.auditable_type)} · ${row.auditable_id}`}
           mono
         />
-        {row.actor_id && (
-          <Meta label="Acteur" value={row.actor_id} mono />
-        )}
+        <Meta label="Acteur" value={row.actor_name ?? "Système"} />
         {row.establishment_id && (
           <Meta
             label="Établissement"

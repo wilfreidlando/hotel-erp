@@ -62,10 +62,10 @@ export function Sheet({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "relative ml-auto flex h-full w-full max-w-md flex-col bg-canvas shadow-overlay",
+          "relative flex h-full w-full max-w-md flex-col bg-canvas shadow-overlay",
           side === "right"
-            ? "animate-slide-up"
-            : "mr-auto",
+            ? "ml-auto animate-slide-in-right"
+            : "mr-auto animate-slide-in-left",
           className,
         )}
       >

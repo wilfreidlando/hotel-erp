@@ -21,10 +21,11 @@ use Illuminate\Http\Request;
 /**
  * Vendor-side support console (Sprint 6B-3 — /api/v1/platform/support/*).
  *
- * Every route here is gated by `vendor:super_admin,support,engineering`
- * (see {@see \App\Http\Middleware\EnsureVendorRole}). The vendor
- * team can list every ticket across all tenants, view, reply
- * (including internal notes) and change status.
+ * Chantier 26 : le docblock citait un middleware `vendor:*`
+ * (`EnsureVendorRole`) déjà retiré — les routes sont gardées par
+ * `require.permission:platform.support.ticket.*` (`routes/api.platform.php`).
+ * The vendor team can list every ticket across all tenants, view,
+ * reply (including internal notes) and change status.
  */
 final class PlatformSupportController extends Controller
 {

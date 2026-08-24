@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
@@ -434,26 +435,20 @@ export function usePlatformRbac() {
   const permissions = usePlatformPermissions();
   const roles = usePlatformRoles();
 
-  // Charge l'assignation pour chaque rôle. Petit volume (5 rôles
-  // système max côté plateforme), on peut charger en parallèle.
-  const assignments = useQuery({
-    queryKey: ["platform", "rbac", "assignments"],
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      const list = await client.platform.listRoles();
-      const entries = await Promise.all(
-        (list.data ?? []).map(async (role) => {
-          const resp = await client.platform.getRolePermissions(role.id);
-          return {
-            role_id: role.id,
-            permission_ids: (resp.data?.permissions ?? []).map((p) => p.id),
-          };
-        }),
-      );
-      return entries;
-    },
-    enabled: !!session && !!roles.data,
-  });
+  // Chantier 26 : `GET platform/roles` éager-charge désormais
+  // `permissions:id` par rôle (backend) — la matrice rôle × permission
+  // se dérive directement de `roles.data`, sans un aller-retour réseau
+  // par rôle. L'ancien commentaire (« petit volume, 5 rôles système
+  // max ») ne tenait de toute façon plus compte des rôles personnalisés
+  // (D-046) : leur nombre grandit sans borne liée à ce chiffre.
+  const assignments = React.useMemo(
+    () =>
+      ((roles.data ?? []) as Array<{ id: string; permissions?: { id: string }[] }>).map((role) => ({
+        role_id: role.id,
+        permission_ids: (role.permissions ?? []).map((p) => p.id),
+      })),
+    [roles.data],
+  );
 
   const createRole = useMutation({
     mutationFn: async (input: { slug: string; name: string; description?: string | null }) => {
@@ -478,6 +473,7 @@ export function usePlatformRbac() {
       name: string;
       description: string | null;
       is_system: boolean;
+      is_protected: boolean;
     }>,
     permissions: (permissions.data as { permissions: Array<{
       id: string;
@@ -487,10 +483,9 @@ export function usePlatformRbac() {
       description: string | null;
       is_sensitive: boolean;
     }> } | undefined)?.permissions ?? [],
-    assigned: (assignments.data ?? []) as Array<{ role_id: string; permission_ids: string[] }>,
-    isLoading:
-      permissions.isLoading || roles.isLoading || assignments.isLoading,
-    error: permissions.error ?? roles.error ?? assignments.error,
+    assigned: assignments,
+    isLoading: permissions.isLoading || roles.isLoading,
+    error: permissions.error ?? roles.error,
     createRole: async (input: { slug: string; name: string; description?: string | null }) => {
       await createRole.mutateAsync(input);
     },

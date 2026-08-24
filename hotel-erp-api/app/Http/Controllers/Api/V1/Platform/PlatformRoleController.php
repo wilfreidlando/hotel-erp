@@ -6,9 +6,9 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Domain\Identity\Actions\CreateCustomRoleAction;
 use App\Domain\Identity\Actions\DeleteCustomRoleAction;
+use App\Domain\Identity\Actions\ForkOrEditSystemRoleAction;
 use App\Domain\Identity\Actions\Inputs\CreateCustomRoleInput;
 use App\Domain\Identity\Actions\Inputs\UpdateRolePermissionsInput;
-use App\Domain\Identity\Actions\UpdateRolePermissionsAction;
 use App\Domain\Identity\Enums\Permission as PermissionEnum;
 use App\Domain\Identity\Enums\RoleScope;
 use App\Domain\Identity\Models\Role;
@@ -42,7 +42,7 @@ final class PlatformRoleController extends Controller
     public function __construct(
         private readonly PermissionChecker $checker,
         private readonly CreateCustomRoleAction $createRole,
-        private readonly UpdateRolePermissionsAction $updatePermissions,
+        private readonly ForkOrEditSystemRoleAction $updatePermissions,
         private readonly DeleteCustomRoleAction $deleteRole,
     ) {}
 

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Guest;
 
 use App\Domain\Guest\Actions\BlacklistGuestAction;
 use App\Domain\Guest\Actions\CreateGuestAction;
+use App\Domain\Guest\Actions\GetGuestListAction;
 use App\Domain\Guest\Actions\Inputs\CreateGuestInput;
 use App\Domain\Guest\Actions\LiftGuestBlacklistAction;
 use App\Domain\Guest\Models\Guest;
@@ -17,6 +18,18 @@ use Illuminate\Http\Request;
 
 final class GuestController extends Controller
 {
+    public function index(Request $request, GetGuestListAction $action): JsonResponse
+    {
+        $filters = [
+            'search' => $request->query('search'),
+            'blacklisted' => $request->query('blacklisted'),
+            'vip' => $request->query('vip'),
+        ];
+        $perPage = (int) $request->query('per_page', 20);
+
+        return GuestResource::collection($action->execute($filters, $perPage))->response();
+    }
+
     public function search(Request $request): JsonResponse
     {
         $q = Guest::query()
