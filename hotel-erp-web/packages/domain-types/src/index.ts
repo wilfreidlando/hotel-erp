@@ -13,7 +13,7 @@
  *   room.ts           — Module 2 (Room, RoomStatus, …)
  *   room-category.ts  — Module 3 (RoomCategory, RoomCategoryPhoto, …)
  *   configuration.ts  — Module 6 (Policy, DocumentSequence, …)
- *   tarification.ts   — Module 8 (RatePlan, RatePeriod, Tax, Quote, …)
+ *   tarification.ts   — Module 8 (RatePlan, DailyRate, FloorPrice, YieldRule, PromoCode) — RatePeriod/Tax vivent dans configuration.ts
  *   reservation.ts    — Module 9 (Reservation, ReservationLine, Availability, …)
  *   check-in.ts       — Module 14 + X2 (CheckIn, CheckOut, Shift, MainCourante)
  *   housekeeping.ts   — Module 15 (HousekeepingTask, …)

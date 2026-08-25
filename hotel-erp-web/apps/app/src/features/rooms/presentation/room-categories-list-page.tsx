@@ -36,6 +36,7 @@ import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 
 /**
  * Module 3 — Room categories page.
@@ -302,6 +303,7 @@ function CategorySheet({
   const qc = useQueryClient();
   const toast = useToast();
   const { showError } = useApiError();
+  const fx = useCurrencyConversion();
 
   const createMut = useMutation<RoomCategory, ApiError, CreateRoomCategoryInput>({
     mutationFn: async (input) => {
@@ -351,7 +353,7 @@ function CategorySheet({
   const [baseRate, setBaseRate] = React.useState<string>(
     initial?.base_rate ?? "",
   );
-  const [currency, setCurrency] = React.useState(initial?.currency ?? "EUR");
+  const [currency, setCurrency] = React.useState(initial?.currency ?? fx.base);
   const [status, setStatus] = React.useState<string>(
     initial?.status ?? "active",
   );

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -21,6 +21,7 @@ import {
   Spinner
 } from "@/presentation/primitives";
 import { useSessionContext } from "@/application/session/session-provider";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useEstablishmentId } from "@hotel-erp/state";
 import { createApiClient } from "@hotel-erp/auth";
@@ -202,6 +203,7 @@ function Step1Rooms({
   onSkip: () => void;
 }) {
   const toast = useToast();
+  const { base: currency } = useCurrencyConversion();
   const createCategory = useMutation<RoomCategory, ApiError, CreateRoomCategoryInput>({
     mutationFn: async (input) => {
       const client = createApiClient({ session: null });
@@ -237,7 +239,7 @@ function Step1Rooms({
         max_adults: values.max_occupancy,
         max_children: 1,
         base_rate: values.base_rate,
-        currency: "EUR",
+        currency,
         status: "active",
       });
       setCreatedCategory(cat);
@@ -312,7 +314,7 @@ function Step1Rooms({
                   {...catForm.register("max_occupancy", { valueAsNumber: true })}
                 />
               </Field>
-              <Field label="Tarif de base (€)" required>
+              <Field label={`Tarif de base (${currency})`} required>
                 <Input
                   type="number"
                   step="0.01"
@@ -401,9 +403,19 @@ const rateSchema = z.object({
     .max(32)
     .regex(/^[A-Z0-9_-]+$/, "MAJUSCULES uniquement"),
   name: z.string().min(2).max(64),
-  base_price: z.coerce.number().min(0),
+  base_rate: z.coerce.number().min(0),
 });
 
+/**
+ * Chantier 28 — ce pas envoyait `establishment_id` (jamais accepté,
+ * résolu côté serveur depuis le `TenancyContext`, M8-É11), aucun
+ * `base_rate` ni `valid_from` (tous deux obligatoires côté serveur —
+ * ce formulaire n'avait donc jamais pu aboutir) et une devise « EUR »
+ * codée en dur, y compris dans le libellé du champ — contraire au
+ * marché cible (AGENTS.md, franc CFA sans sous-unité). Corrigé :
+ * devise réelle de l'établissement, catégories récupérées depuis
+ * l'étape précédente, validité fixée au jour de création.
+ */
 function Step2Rate({
   establishmentId,
   onComplete,
@@ -416,6 +428,15 @@ function Step2Rate({
   onBack: () => void;
 }) {
   const toast = useToast();
+  const { base: currency } = useCurrencyConversion();
+  const categoriesQuery = useQuery<RoomCategory[]>({
+    queryKey: ["room-categories", "list", "active", establishmentId],
+    queryFn: async () => {
+      const client = createApiClient({ session: null });
+      const res = await client.roomCategories.list({ status: "active" });
+      return res.data;
+    },
+  });
   const createPlan = useMutation({
     mutationFn: async (input: CreateRatePlanInput) => {
       const client = createApiClient({ session: null });
@@ -426,21 +447,29 @@ function Step2Rate({
 
   const form = useForm<z.infer<typeof rateSchema>>({
     resolver: zodResolver(rateSchema),
-    defaultValues: { code: "BAR", name: "Best Available Rate", base_price: 120 },
+    defaultValues: { code: "BAR", name: "Best Available Rate", base_rate: 25000 },
   });
 
+  const categoryIds = (categoriesQuery.data ?? []).map((c) => c.id);
+
   const onSubmit = form.handleSubmit(async (values) => {
+    if (categoryIds.length === 0) {
+      toast.error("Créez au moins une catégorie de chambre à l'étape précédente avant de créer un tarif.");
+      return;
+    }
     try {
       await createPlan.mutateAsync({
-        establishment_id: establishmentId,
         code: values.code,
         name: values.name,
         type: "BAR",
-        currency: "EUR",
+        base_rate: String(values.base_rate),
+        currency,
+        valid_from: new Date().toISOString().slice(0, 10),
+        room_category_ids: categoryIds,
         is_public: true,
         is_sellable_on_ota: true,
       });
-      toast.success("Plan tarifaire créé.");
+      toast.success("Plan tarifaire créé — publiez-le depuis « Tarification » pour le rendre vendable.");
       onComplete();
     } catch (e) {
       toast.error(friendlyApiMessage(e, "la création du plan tarifaire"));
@@ -473,15 +502,21 @@ function Step2Rate({
             <Field label="Nom" required>
               <Input {...form.register("name")} placeholder="Best Available Rate" />
             </Field>
-            <Field label="Tarif de base (€)" required>
+            <Field label={`Tarif de base (${currency})`} required>
               <Input
                 type="number"
-                step="0.01"
+                step="1"
                 min={0}
-                {...form.register("base_price", { valueAsNumber: true })}
+                {...form.register("base_rate", { valueAsNumber: true })}
               />
             </Field>
           </div>
+          {!categoriesQuery.isLoading && categoryIds.length === 0 && (
+            <p className="text-xs text-ruby-600">
+              Aucune catégorie de chambre active — revenez à l&apos;étape précédente pour en créer une avant de
+              créer un tarif.
+            </p>
+          )}
           <div className="flex items-center justify-end">
             <Button
               type="submit"

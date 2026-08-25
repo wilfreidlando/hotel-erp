@@ -31,7 +31,7 @@ class StockLotMovement extends Model
     protected $table = 'stock_lot_movements';
 
     protected $fillable = [
-        'establishment_id', 'movement_id', 'stock_item_id',
+        'id', 'establishment_id', 'movement_id', 'stock_item_id',
         'lot_reference', 'quantity', 'expiry_date',
     ];
 

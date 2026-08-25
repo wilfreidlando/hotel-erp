@@ -7,10 +7,10 @@
  * image à un subject. Le bouton "Ajouter une photo" est centré sur
  * l'action, aucune logique métier dans le composant lui-même.
  *
- * Permissions : `useHasPermission("establishment.media.write")` gate
- * le bouton. La permission sensible
- * `establishment.media.delete` est appliquée au cas par cas
- * (cf. `<MediaGallery>`).
+ * Permissions : aucune permission dédiée côté serveur. Le média est
+ * une sous-ressource de l'entité parente — l'opérateur qui peut
+ * muter l'entité peut muter ses médias. Le composant s'affiche
+ * pour toute personne authentifiée dans le périmètre établissement.
  *
  * Validation : la Zod schema côté client + la validation applicative
  * côté serveur (Eloquent `booted` + FormRequest). Pas de validation
@@ -27,7 +27,6 @@ import {
   Input,
   Spinner
 } from "@/presentation/primitives";
-import { useHasPermission } from "@/application/rbac/usePermission";
 import { useUploadMedia } from "../hooks";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import {
@@ -59,7 +58,9 @@ export function MediaUploader({
   allowPrimary = true,
   onUploaded,
 }: MediaUploaderProps) {
-  const canWrite = useHasPermission("establishment.media.write");
+  // Le média est une sous-ressource de l'entité parente — pas de
+  // permission dédiée côté front. Le composant est rendu pour toute
+  // personne authentifiée dans le périmètre établissement.
   const upload = useUploadMedia();
   const fileRef = React.useRef<HTMLInputElement>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -94,8 +95,6 @@ export function MediaUploader({
       setError(null);
     }
   }, [open, subjectType, subjectId, kind, defaultCaption, reset]);
-
-  if (!canWrite) return null;
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;

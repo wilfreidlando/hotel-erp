@@ -4,36 +4,35 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Inventory;
 
-use App\Http\Requests\Concerns\RequiresEstablishmentRole;
+use App\Domain\Identity\Enums\Permission;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * HOTFIX-CHECKLIST.md#c9 — RBAC enforced (stores_manager + purchasing_manager + director).
+ * Audit M34 Lot K — replaced the role-based `RequiresEstablishmentRole`
+ * gate by a permission-based check on `establishment.inventory.move`.
  *
- * Stock movements affect the inventory balance, the COGS calculation
- * and the audit trail. Only roles that understand the implications
- * may post movements.
- *
- * Chantier 5, Lot 6 — les trois slugs d'origine (`manager`,
- * `purchasing_agent`, `inventory_clerk`) n'existent dans aucun
- * catalogue `EstablishmentRole` : ce contrôle rejetait **tout**
- * utilisateur, quel que soit son rôle réel — jamais détecté faute de
- * test HTTP (`RecordStockMovementAction` n'était testée qu'en appel
- * direct). Corrigé vers les rôles réels les plus proches de
- * l'intention d'origine, même patron que `PostFolioChargeRequest`
- * (chantier 5, Lot 3).
+ * Per the project rule (« aucun rôle ne bloque une fonctionnalité,
+ * seules les permissions le font »), FormRequests that mutate stock
+ * check the catalog permission, not a role slug.
  */
 final class RecordStockMovementRequest extends FormRequest
 {
-    use RequiresEstablishmentRole;
-
     public function authorize(): bool
     {
-        return $this->authorizeWithRoles([
-            'director',
-            'stores_manager',
-            'purchasing_manager',
-        ]);
+        $user = $this->user();
+        if ($user === null) {
+            return false;
+        }
+
+        $establishmentId = $this->resolveEstablishmentId();
+        if ($establishmentId === null) {
+            return false;
+        }
+
+        return $user->hasPermissionOnEstablishment(
+            Permission::ESTABLISHMENT_INVENTORY_MOVE->value,
+            $establishmentId,
+        );
     }
 
     public function rules(): array
@@ -54,5 +53,19 @@ final class RecordStockMovementRequest extends FormRequest
             // Chantier 5, Lot 6 — id client (mouvement enregistré hors-ligne).
             'id' => ['nullable', 'uuid'],
         ];
+    }
+
+    private function resolveEstablishmentId(): ?string
+    {
+        $bodyId = $this->input('establishment_id');
+        if (is_string($bodyId) && $bodyId !== '') {
+            return $bodyId;
+        }
+        $headerId = $this->header('X-Establishment-Id');
+        if (is_string($headerId) && $headerId !== '') {
+            return $headerId;
+        }
+        $tenancy = app(\App\Support\Tenancy\Contracts\TenancyContext::class);
+        return $tenancy->currentEstablishmentId();
     }
 }

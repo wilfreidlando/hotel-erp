@@ -43,7 +43,7 @@ class StockInventoryCountLine extends Model
     protected $table = 'stock_inventory_count_lines';
 
     protected $fillable = [
-        'establishment_id', 'count_id', 'stock_item_id',
+        'id', 'establishment_id', 'count_id', 'stock_item_id',
         'theoretical_qty', 'counted_qty',
         'variance_qty', 'unit_cost', 'variance_cost', 'justification',
         'lot_reference',

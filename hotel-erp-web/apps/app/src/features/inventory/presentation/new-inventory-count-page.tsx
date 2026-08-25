@@ -8,11 +8,13 @@ import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   Button, Breadcrumbs, PageHeader, Input,
 } from "@/presentation/primitives";
+import { useToast } from "@/presentation/primitives";
 import { ArrowRight, Warehouse } from "lucide-react";
 import {
   useStockWarehouses, useCreateInventoryCount,
 } from "@/features/inventory/hooks";
-import { WAREHOUSE_KIND_LABELS } from "@/presentation/formatters";
+import { WAREHOUSE_KIND_LABEL } from "@/presentation/status/status-registry";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 export function NewInventoryCountPage() {
   const { session } = useSessionContext();
@@ -20,21 +22,26 @@ export function NewInventoryCountPage() {
   const warehouses = useStockWarehouses({ establishment_id: establishmentId });
   const create = useCreateInventoryCount();
   const router = useRouter();
+  const toast = useToast();
   const [selected, setSelected] = React.useState<string>("");
   const [notes, setNotes] = React.useState("");
 
   const handleStart = async () => {
     if (!selected) return;
-    const result = await create.mutateAsync({
-      establishment_id: establishmentId,
-      warehouse_id: selected,
-      notes: notes || null,
-    });
-    router.push(`/inventory/inventory-counts/${result.id}`);
+    try {
+      const result = await create.mutateAsync({
+        establishment_id: establishmentId,
+        warehouse_id: selected,
+        notes: notes || null,
+      });
+      router.push(`/inventory/inventory-counts/${result.id}`);
+    } catch (err) {
+      toast.error(friendlyApiMessage(err));
+    }
   };
 
   return (
-    <main className="mx-auto max-w-3xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-3xl">
       <Breadcrumbs
         items={[
           { label: "Stocks", href: "/inventory" },
@@ -58,6 +65,11 @@ export function NewInventoryCountPage() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {(warehouses.data?.data ?? []).length === 0 && !warehouses.isLoading && (
+              <p className="col-span-full text-sm italic text-ink-400">
+                Aucun entrepôt actif disponible. Créez un entrepôt avant de démarrer un inventaire.
+              </p>
+            )}
             {warehouses.data?.data?.map((wh) => (
               <button
                 key={wh.id}
@@ -74,7 +86,7 @@ export function NewInventoryCountPage() {
                 </div>
                 <div className="flex-1">
                   <p className="font-medium text-ink-900">{wh.name}</p>
-                  <p className="text-xs text-ink-500">{WAREHOUSE_KIND_LABELS[wh.kind]}</p>
+                  <p className="text-xs text-ink-500">{WAREHOUSE_KIND_LABEL[wh.kind]}</p>
                 </div>
                 {selected === wh.id && (
                   <span className="text-gold-600">✓</span>
@@ -108,11 +120,12 @@ export function NewInventoryCountPage() {
           variant="primary"
           onClick={handleStart}
           disabled={!selected || create.isPending}
+          isLoading={create.isPending}
         >
           Démarrer l'inventaire
           <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
       </div>
-    </main>
+    </div>
   );
 }

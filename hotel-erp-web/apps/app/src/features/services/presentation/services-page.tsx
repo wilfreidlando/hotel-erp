@@ -22,6 +22,7 @@ import { useEstablishmentId } from "@hotel-erp/state";
 import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { useQuery } from "@tanstack/react-query";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 import type {
   ConferenceBooking,
   LaundryOrder,
@@ -172,6 +173,7 @@ function RoomServiceTab({ establishmentId }: { establishmentId: string }) {
 
 function MinibarTab({ establishmentId }: { establishmentId: string }) {
   const { session } = useSessionContext();
+  const fx = useCurrencyConversion();
   const consumptions = useQuery({
     queryKey: ["services", "minibar", "consumptions", establishmentId],
     queryFn: async () => {
@@ -217,7 +219,7 @@ function MinibarTab({ establishmentId }: { establishmentId: string }) {
                   </p>
                 </div>
                 <span className="font-mono text-sm tabular-nums text-ink-900">
-                  {c.consumptions.reduce((sum, x) => sum + parseFloat(x.amount), 0).toFixed(2)} €
+                  {fx.formatBase(c.consumptions.reduce((sum, x) => sum + parseFloat(x.amount), 0))}
                 </span>
               </div>
             ))}

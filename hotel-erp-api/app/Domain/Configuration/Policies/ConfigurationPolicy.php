@@ -29,10 +29,20 @@ final class ConfigurationPolicy
     /**
      * Admin and manager roles can manage all configuration.
      */
+    /**
+     * `admin`/`manager` ne sont pas des slugs de rôle réels (voir
+     * `EstablishmentRole` — les rôles d'administration d'un
+     * établissement sont `administrator`/`director`). Cette
+     * vérification a toujours échoué en pratique, bloquant tout
+     * accès en écriture au module M6 pour un administrateur ou un
+     * directeur d'établissement réel — trouvé par vérification
+     * navigateur réelle (Chantier 30), corrigé pour correspondre à
+     * la fiche M06 « Rôles et permissions ».
+     */
     private function isManager(User $user, string $establishmentId): bool
     {
-        return $user->hasRoleOnEstablishment('admin', $establishmentId)
-            || $user->hasRoleOnEstablishment('manager', $establishmentId);
+        return $user->hasRoleOnEstablishment('administrator', $establishmentId)
+            || $user->hasRoleOnEstablishment('director', $establishmentId);
     }
 
     /**

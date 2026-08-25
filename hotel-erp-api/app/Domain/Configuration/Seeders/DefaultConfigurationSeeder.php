@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Domain\Configuration\Seeders;
 
 use App\Domain\Configuration\Models\CancellationPolicy;
+use App\Domain\Configuration\Models\ChildrenPolicy;
 use App\Domain\Configuration\Models\Currency;
 use App\Domain\Configuration\Models\EarlyLatePolicy;
+use App\Domain\Configuration\Models\GuaranteePolicy;
+use App\Domain\Configuration\Models\ModificationPolicy;
 use App\Domain\Configuration\Models\NoShowPolicy;
 use App\Domain\Configuration\Models\PaymentMethod;
 use App\Domain\Configuration\Models\RatePeriod;
@@ -25,15 +28,55 @@ use App\Domain\Establishment\Models\Establishment;
  * code) already exists it is left untouched. This means a follow-up
  * activation cannot wipe operator-tuned values.
  *
- * Baseline contents:
- *   - 2 currencies (EUR base, USD)
- *   - 2 taxes (VAT 20%, Tourist Tax Paris)
- *   - 1 cancellation policy (48h free, 50% after)
- *   - 1 no-show policy (2h qualification, first night penalty)
- *   - 1 early/late policy (3h grace early, 2h grace late)
- *   - 1 rate period (Haute saison — adjustment +20%)
- *   - 2 supported languages (fr default, en)
- *   - 2 payment methods (cash default, card)
+ * `withoutTenancy()` (pas `::query()`) sur chaque `updateOrCreate` :
+ * ce seeder tourne depuis un listener en file d'attente ou une
+ * commande console, sans `TenancyContext` ambiant — sans ce
+ * contournement, le scope tenant ne retrouve jamais la ligne
+ * existante lors d'un réappel (même défaut que `DefaultWorkflowSeeder`,
+ * Chantier 30, découvert le même jour en constatant qu'aucun des 6
+ * établissements réels de la base de démonstration n'avait jamais
+ * reçu cette configuration — le premier seeding réussissait par
+ * accident, tout réappel/rattrapage échouait).
+ *
+ * Baseline contents (25 août 2026 — revu en audit, voir M06-configuration.md) :
+ *   - 1 devise : celle déjà déclarée sur l'établissement
+ *     (`establishment.currency`), jamais EUR/USD codés en dur —
+ *     décimales et incrément d'arrondi dérivés via
+ *     `Currency::resolveFor()` (D-027/D-032), jamais une constante
+ *   - 2 taxes — TVA (19,25 %, taux camerounais en vigueur, connu et
+ *     public — pas un taux inventé) et taxe de séjour (2 %, valeur de
+ *     départ raisonnable, aucune source officielle unique par
+ *     commune). Arbitrage du porteur produit (25 août 2026, revenant
+ *     sur M6-8quater) : mieux vaut une valeur connue et modifiable
+ *     par l'établissement qu'un onglet vide qui bloque la mise en
+ *     route — la conformité fiscale exacte reste la responsabilité de
+ *     l'établissement, jamais garantie par cette valeur de départ.
+ *     La TVA n'est pas appliquée automatiquement partout : elle doit
+ *     être rattachée à chaque article/service par l'opérateur
+ *     (`PosItem`, `SpaService`, etc. — `TaxResolver::resolveFor()`
+ *     est un pur FK, jamais une résolution par type). La taxe de
+ *     séjour, elle, s'applique automatiquement à chaque nuitée dès
+ *     qu'elle est active (`PostNightlyRoomChargeAction::
+ *     resolveActiveTouristTax()`, résolution par type + statut)
+ *   - 1 politique d'annulation (48h gratuit, 50 % après)
+ *   - 1 politique de garantie — `TYPE_NONE`, permissive par défaut :
+ *     satisfait la contrainte de publication d'un tarif (M6-4/ADR-0044)
+ *     sans jamais exiger de garantie tant que l'opérateur n'en décide
+ *     pas autrement
+ *   - 1 politique de no-show (2h de délai, pénalité première nuit)
+ *   - 1 politique de modification — permissive par défaut : aucun
+ *     frais, aucun délai minimal, tout changement autorisé
+ *   - 1 politique early/late (accueil 15h, départ 11h, sans frais)
+ *   - 1 politique enfants — permissive par défaut : gratuit sous 5
+ *     ans, tarif réduit jusqu'à 12 ans, lit d'appoint sans supplément
+ *   - 1 plage tarifaire (Haute saison — ajustement +20 %)
+ *   - 2 langues (fr par défaut, en)
+ *   - 2 moyens de paiement (espèces par défaut, carte)
+ *
+ * Politiques encore hors périmètre de ce seeder (aucun consommateur
+ * câblé à ce jour) : Animaux, Âge minimum, Caution et dommages,
+ * Transfert/suspension, Overbooking, Groupe, Remboursement — voir
+ * M6-É1.
  */
 final class DefaultConfigurationSeeder
 {
@@ -49,74 +92,65 @@ final class DefaultConfigurationSeeder
 
     private function seedCurrencies(Establishment $establishment): void
     {
-        $currencies = [
-            ['code' => 'EUR', 'name' => 'Euro', 'symbol' => '€', 'is_base' => true, 'exchange_rate_to_base' => '1.000000', 'base_currency' => 'EUR'],
-            ['code' => 'USD', 'name' => 'US Dollar', 'symbol' => '$', 'is_base' => false, 'exchange_rate_to_base' => '1.085000', 'base_currency' => 'EUR'],
-        ];
+        $resolved = Currency::resolveFor($establishment->id, $establishment->currency);
 
-        foreach ($currencies as $data) {
-            Currency::query()->updateOrCreate(
-                [
-                    'establishment_id' => $establishment->id,
-                    'code' => $data['code'],
-                ],
-                array_merge([
-                    'name' => $data['name'],
-                    'symbol' => $data['symbol'],
-                    'decimal_places' => 2,
-                    'decimal_separator' => '.',
-                    'thousands_separator' => ',',
-                    'symbol_position' => Currency::POSITION_AFTER,
-                    'is_base' => $data['is_base'],
-                    'exchange_rate_to_base' => $data['exchange_rate_to_base'],
-                    'base_currency' => $data['base_currency'],
-                    'status' => Currency::STATUS_ACTIVE,
-                ]),
-            );
-        }
+        Currency::withoutTenancy()->updateOrCreate(
+            [
+                'establishment_id' => $establishment->id,
+                'code' => $establishment->currency,
+            ],
+            [
+                'name' => $establishment->currency,
+                'symbol' => $resolved->symbol,
+                'decimal_places' => $resolved->decimal_places,
+                'rounding_increment' => $resolved->rounding_increment,
+                'decimal_separator' => $resolved->decimal_separator,
+                'thousands_separator' => $resolved->thousands_separator,
+                'symbol_position' => $resolved->symbol_position,
+                'is_base' => true,
+                'exchange_rate_to_base' => '1.000000',
+                'base_currency' => $establishment->currency,
+                'status' => Currency::STATUS_ACTIVE,
+            ],
+        );
     }
 
     private function seedTaxes(Establishment $establishment): void
     {
-        $taxes = [
+        Tax::withoutTenancy()->updateOrCreate(
             [
-                'code' => 'VAT20',
-                'name' => 'TVA 20%',
+                'establishment_id' => $establishment->id,
+                'code' => 'VAT_STD',
+            ],
+            [
+                'name' => 'TVA',
                 'type' => Tax::TYPE_VAT,
-                'rate' => '0.2000',
+                'rate' => '0.1925',
                 'applies_to' => 'total',
                 'is_inclusive' => false,
+                'status' => Tax::STATUS_ACTIVE,
+            ],
+        );
+
+        Tax::withoutTenancy()->updateOrCreate(
+            [
+                'establishment_id' => $establishment->id,
+                'code' => 'TOURIST_TAX_STD',
             ],
             [
-                'code' => 'TOURIST_TAX_PARIS',
-                'name' => 'Taxe de séjour Paris',
+                'name' => 'Taxe de séjour',
                 'type' => Tax::TYPE_TOURIST_TAX,
-                'rate' => '0.0800',
+                'rate' => '0.0200',
                 'applies_to' => 'room_rate',
-                'is_inclusive' => true,
+                'is_inclusive' => false,
+                'status' => Tax::STATUS_ACTIVE,
             ],
-        ];
-
-        foreach ($taxes as $data) {
-            Tax::query()->updateOrCreate(
-                [
-                    'establishment_id' => $establishment->id,
-                    'code' => $data['code'],
-                ],
-                array_merge([
-                    'type' => $data['type'],
-                    'rate' => $data['rate'],
-                    'applies_to' => $data['applies_to'],
-                    'is_inclusive' => $data['is_inclusive'],
-                    'status' => Tax::STATUS_ACTIVE,
-                ]),
-            );
-        }
+        );
     }
 
     private function seedPolicies(Establishment $establishment): void
     {
-        CancellationPolicy::query()->updateOrCreate(
+        CancellationPolicy::withoutTenancy()->updateOrCreate(
             [
                 'establishment_id' => $establishment->id,
                 'code' => 'STD_48H_50',
@@ -127,11 +161,26 @@ final class DefaultConfigurationSeeder
                 'penalty_type' => 'percent',
                 'penalty_value' => '50.00',
                 'is_refundable' => true,
-                'status' => 'active',
+                'is_active' => true,
             ],
         );
 
-        NoShowPolicy::query()->updateOrCreate(
+        GuaranteePolicy::withoutTenancy()->updateOrCreate(
+            [
+                'establishment_id' => $establishment->id,
+                'code' => 'STD_NO_GUARANTEE',
+            ],
+            [
+                'name' => 'Aucune garantie requise',
+                'description' => 'Valeur de départ permissive — aucune garantie exigée à la réservation. Satisfait la règle de publication d\'un tarif (M6-4) sans imposer de contrainte tant que l\'établissement n\'en décide pas autrement.',
+                'guarantee_type' => GuaranteePolicy::TYPE_NONE,
+                'amount_value' => '0.00',
+                'take_guarantee_after_hours' => 0,
+                'is_active' => true,
+            ],
+        );
+
+        NoShowPolicy::withoutTenancy()->updateOrCreate(
             [
                 'establishment_id' => $establishment->id,
                 'code' => 'STD_NOSHOW_2H',
@@ -142,11 +191,29 @@ final class DefaultConfigurationSeeder
                 'penalty_type' => 'first_night',
                 'penalty_value' => '0.00',
                 'release_room_for_resale' => true,
-                'status' => 'active',
+                'is_active' => true,
             ],
         );
 
-        EarlyLatePolicy::query()->updateOrCreate(
+        ModificationPolicy::withoutTenancy()->updateOrCreate(
+            [
+                'establishment_id' => $establishment->id,
+                'code' => 'STD_MODIFICATION_LIBRE',
+            ],
+            [
+                'name' => 'Modification libre',
+                'description' => 'Valeur de départ permissive — dates, chambre et catégorie modifiables sans frais ni délai minimal.',
+                'allow_date_change' => true,
+                'allow_room_change' => true,
+                'allow_category_change' => true,
+                'fee_on_modification' => false,
+                'modification_fee' => '0.00',
+                'min_hours_before_checkin' => 0,
+                'is_active' => true,
+            ],
+        );
+
+        EarlyLatePolicy::withoutTenancy()->updateOrCreate(
             [
                 'establishment_id' => $establishment->id,
                 'code' => 'STD_EARLY_LATE',
@@ -160,14 +227,31 @@ final class DefaultConfigurationSeeder
                 'late_checkout_grace_hours' => 2,
                 'late_checkout_fee_per_hour' => '0.00',
                 'late_checkout_fee_percent' => '0.00',
-                'status' => 'active',
+                'is_active' => true,
+            ],
+        );
+
+        ChildrenPolicy::withoutTenancy()->updateOrCreate(
+            [
+                'establishment_id' => $establishment->id,
+                'code' => 'STD_ENFANTS',
+            ],
+            [
+                'name' => 'Politique enfants standard',
+                'description' => 'Valeur de départ permissive — gratuité sous 5 ans, tarif réduit jusqu\'à 12 ans, lit d\'appoint sans supplément.',
+                'free_age_threshold' => 5,
+                'child_age_max' => 12,
+                'child_rate_percent' => '50.00',
+                'max_extra_beds_per_room' => 1,
+                'extra_bed_cost' => '0.00',
+                'is_active' => true,
             ],
         );
     }
 
     private function seedRatePeriod(Establishment $establishment): void
     {
-        RatePeriod::query()->updateOrCreate(
+        RatePeriod::withoutTenancy()->updateOrCreate(
             [
                 'establishment_id' => $establishment->id,
                 'code' => 'HIGH_SEASON_DEFAULT',
@@ -193,7 +277,7 @@ final class DefaultConfigurationSeeder
         ];
 
         foreach ($languages as $data) {
-            SupportedLanguage::query()->updateOrCreate(
+            SupportedLanguage::withoutTenancy()->updateOrCreate(
                 [
                     'establishment_id' => $establishment->id,
                     'code' => $data['code'],
@@ -216,7 +300,7 @@ final class DefaultConfigurationSeeder
         ];
 
         foreach ($methods as $data) {
-            PaymentMethod::query()->updateOrCreate(
+            PaymentMethod::withoutTenancy()->updateOrCreate(
                 [
                     'establishment_id' => $establishment->id,
                     'code' => $data['code'],

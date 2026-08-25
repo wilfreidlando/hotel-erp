@@ -100,8 +100,13 @@ final class ExecuteWorkflowAction extends BaseAction
      */
     private function advanceFromStep(WorkflowExecution $execution, WorkflowStep $step): WorkflowExecution
     {
-        $nextTransition = $step->definition()
-            ->transitions()
+        // Chantier 30 — trouvé en vérifiant réellement un circuit à
+        // plusieurs étapes (jamais exercé jusqu'ici) : `WorkflowStep`
+        // n'a pas de méthode `definition()`, la relation réelle
+        // s'appelle `workflowDefinition()`. `advanceFromStep()` n'a
+        // donc jamais pu faire avancer un circuit au-delà de sa
+        // première étape.
+        $nextTransition = $step->workflowDefinition->transitions()
             ->where('from_step_id', $step->id)
             ->orderBy('id')
             ->first();
@@ -110,7 +115,7 @@ final class ExecuteWorkflowAction extends BaseAction
             // No outgoing transition → end of workflow.
             $execution->transitionTo(
                 WorkflowExecution::STATUS_COMPLETED,
-                currentStepId: null,
+                toStepId: null,
             );
             return $execution;
         }
@@ -119,7 +124,7 @@ final class ExecuteWorkflowAction extends BaseAction
         if ($nextStep === null) {
             $execution->transitionTo(
                 WorkflowExecution::STATUS_FAILED,
-                currentStepId: $step->id,
+                toStepId: $step->id,
             );
             return $execution;
         }
@@ -128,14 +133,14 @@ final class ExecuteWorkflowAction extends BaseAction
             // Wait for operator — stay RUNNING at this step.
             $execution->transitionTo(
                 WorkflowExecution::STATUS_RUNNING,
-                currentStepId: $nextStep->id,
+                toStepId: $nextStep->id,
             );
             return $execution;
         }
 
         $execution->transitionTo(
             WorkflowExecution::STATUS_RUNNING,
-            currentStepId: $nextStep->id,
+            toStepId: $nextStep->id,
         );
 
         return $this->advanceFromStep($execution, $nextStep);

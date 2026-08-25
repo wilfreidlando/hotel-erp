@@ -11,6 +11,7 @@ use App\Domain\Configuration\Actions\Inputs\CreateWorkflowInput;
 use App\Domain\Configuration\Actions\UpdateWorkflowAction;
 use App\Domain\Configuration\Actions\Inputs\UpdateWorkflowInput;
 use App\Domain\Configuration\Models\WorkflowDefinition;
+use App\Domain\Configuration\Models\WorkflowStep;
 use App\Http\Resources\Configuration\WorkflowDefinitionResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,6 +71,36 @@ final class WorkflowController extends ConfigurationController
         $action->execute($workflow);
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Chantier 30 — seul point d'écriture sur une étape. Le catalogue
+     * de workflows est fermé (pas de création/suppression d'étape,
+     * voir `DefaultWorkflowSeeder`) : seuls le rôle approbateur et
+     * l'état actif/inactif d'une étape déjà seedée sont réglables.
+     */
+    public function updateStep(Request $request, string $id, string $stepId): JsonResponse
+    {
+        $workflow = WorkflowDefinition::findOrFail($id);
+        Gate::authorize('updateWorkflow', $workflow);
+
+        $step = $workflow->steps()->where('id', $stepId)->firstOrFail();
+
+        $data = $request->validate([
+            'approver_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'status' => ['sometimes', 'string', 'in:'.WorkflowStep::STATUS_ACTIVE.','.WorkflowStep::STATUS_INACTIVE],
+        ]);
+
+        $step->update($data);
+
+        return response()->json(['data' => [
+            'id' => $step->id,
+            'name' => $step->name,
+            'step_order' => $step->step_order,
+            'approver_type' => $step->approver_type,
+            'approver_id' => $step->approver_id,
+            'status' => $step->status,
+        ]]);
     }
 
     public function evaluate(Request $request, string $id, EvaluateWorkflowAction $action): JsonResponse

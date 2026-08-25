@@ -54,6 +54,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $nights
  * @property int $adults
  * @property int $children
+ * @property array<int,int>|null $child_ages          un âge par enfant, même longueur que `children`
  * @property int $infants
  * @property string|null $room_category_id
  * @property string|null $rate_plan_id
@@ -114,6 +115,7 @@ class Reservation extends Model
         'nights',
         'adults',
         'children',
+        'child_ages',
         'infants',
         'room_category_id',
         'rate_plan_id',
@@ -152,6 +154,7 @@ class Reservation extends Model
         'nights' => 'integer',
         'adults' => 'integer',
         'children' => 'integer',
+        'child_ages' => 'array',
         'infants' => 'integer',
         'status' => ReservationStatus::class,
         'guarantee_taken_at' => 'datetime',

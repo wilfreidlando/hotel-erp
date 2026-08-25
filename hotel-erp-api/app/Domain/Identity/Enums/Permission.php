@@ -595,6 +595,9 @@ enum Permission: string
             self::ESTABLISHMENT_INVENTORY_MOVE => 'Enregistrer un mouvement de stock',
             self::ESTABLISHMENT_INVENTORY_TRANSFER => 'Transférer du stock entre magasins',
             self::ESTABLISHMENT_INVENTORY_COUNT => 'Faire un inventaire',
+            self::ESTABLISHMENT_MEDIA_READ => 'Consulter les médias (photos d\'articles)',
+            self::ESTABLISHMENT_MEDIA_WRITE => 'Déposer un média',
+            self::ESTABLISHMENT_MEDIA_DELETE => 'Supprimer / anonymiser un média',
 
             self::ESTABLISHMENT_PURCHASING_REQUEST => 'Demande d\'achat',
             self::ESTABLISHMENT_PURCHASING_APPROVE => 'Approuver une commande',

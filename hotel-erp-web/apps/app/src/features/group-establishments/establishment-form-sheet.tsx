@@ -18,6 +18,11 @@ import {
 } from "./use-mutations";
 import type { GroupEstablishment } from "@hotel-erp/domain-types";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
+import {
+  COUNTRIES,
+  DEFAULT_COUNTRY_CODE,
+  DEFAULT_CURRENCY_CODE,
+} from "@/presentation/constants/countries";
 
 /**
  * Établissement — formulaire latéral (création / édition).
@@ -30,16 +35,12 @@ import { friendlyApiMessage } from "@/presentation/use-api-error";
  *
  * ⚠️ **Aucun identifiant de groupe n'est passé.** Le périmètre est
  * résolu côté serveur par `EnsureGroupContext`.
+ *
+ * Chantier 29 (suite) — la liste pays/devise vivait ici en triple
+ * (avec deux copies divergentes, sans le Cameroun ni le bon défaut —
+ * voir `add-hotel-sheet.tsx`/`signup-wizard.tsx`). Source unique
+ * désormais dans `@/presentation/constants/countries`.
  */
-
-const COUNTRIES: { code: string; label: string; currency: string; timezone: string }[] = [
-  { code: "CM", label: "Cameroun", currency: "XAF", timezone: "Africa/Douala" },
-  { code: "FR", label: "France", currency: "EUR", timezone: "Europe/Paris" },
-  { code: "SN", label: "Sénégal", currency: "XOF", timezone: "Africa/Dakar" },
-  { code: "CI", label: "Côte d'Ivoire", currency: "XOF", timezone: "Africa/Abidjan" },
-  { code: "MA", label: "Maroc", currency: "MAD", timezone: "Africa/Casablanca" },
-  { code: "TN", label: "Tunisie", currency: "TND", timezone: "Africa/Tunis" },
-];
 
 const CATEGORIES: { code: string; label: string }[] = [
   { code: "hotel", label: "Hôtel" },
@@ -74,9 +75,9 @@ export function EstablishmentFormSheet({
 
   const [name, setName] = React.useState(establishment?.name ?? "");
   const [country, setCountry] = React.useState(
-    establishment?.country_code ?? "CM",
+    establishment?.country_code ?? DEFAULT_COUNTRY_CODE,
   );
-  const [currency, setCurrency] = React.useState(establishment?.currency ?? "XAF");
+  const [currency, setCurrency] = React.useState(establishment?.currency ?? DEFAULT_CURRENCY_CODE);
   const [timezone, setTimezone] = React.useState(
     establishment?.timezone ?? "Africa/Douala",
   );
@@ -87,8 +88,8 @@ export function EstablishmentFormSheet({
   React.useEffect(() => {
     if (!open) return;
     setName(establishment?.name ?? "");
-    setCountry(establishment?.country_code ?? "CM");
-    setCurrency(establishment?.currency ?? "XAF");
+    setCountry(establishment?.country_code ?? DEFAULT_COUNTRY_CODE);
+    setCurrency(establishment?.currency ?? DEFAULT_CURRENCY_CODE);
     setTimezone(establishment?.timezone ?? "Africa/Douala");
     setCategory(establishment?.category ?? "hotel");
   }, [open, establishment]);

@@ -51,6 +51,7 @@ final class CreateStockItemAction extends BaseAction
                 'reorder_qty' => $input->reorder_qty,
                 'valuation_method' => $input->valuation_method,
                 'is_perishable' => $input->is_perishable,
+                'default_expiry_date' => $input->default_expiry_date,
                 'track_lots' => $input->track_lots,
                 'allergens' => $input->allergens,
                 'is_active' => $input->is_active,

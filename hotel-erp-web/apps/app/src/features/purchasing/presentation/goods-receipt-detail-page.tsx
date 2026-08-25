@@ -30,13 +30,13 @@ export function GoodsReceiptDetailPage() {
     enabled: !!session && !!id,
   });
 
-  if (receipt.isLoading) return <main className="p-8"><p className="text-sm">Chargement…</p></main>;
-  if (!receipt.data) return <main className="p-8"><p className="text-sm italic">Réception introuvable.</p></main>;
+  if (receipt.isLoading) return <div className="p-8"><p className="text-sm">Chargement…</p></div>;
+  if (!receipt.data) return <div className="p-8"><p className="text-sm italic">Réception introuvable.</p></div>;
 
   const r = receipt.data;
 
   return (
-    <main className="mx-auto max-w-5xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-5xl">
       <Breadcrumbs
         items={[
           { label: "Approvisionnements", href: "/purchasing" },
@@ -129,6 +129,6 @@ export function GoodsReceiptDetailPage() {
           />
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }

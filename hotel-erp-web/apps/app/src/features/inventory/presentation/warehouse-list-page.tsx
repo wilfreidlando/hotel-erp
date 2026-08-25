@@ -2,19 +2,28 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSessionContext } from "@/application/session/session-provider";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   Button, Badge, Breadcrumbs, StatusBadge,
 } from "@/presentation/primitives";
-import { Warehouse, MapPin, Plus, ArrowRight, Package } from "lucide-react";
+import { Warehouse, MapPin, Plus, ChevronRight } from "lucide-react";
 import { useStockWarehouses } from "@/features/inventory/hooks";
-import { WAREHOUSE_KIND_LABELS } from "@/presentation/formatters";
+import { useToast } from "@/presentation/primitives";
+import { ConfirmDialog } from "@/presentation/primitives";
+import { useDeleteStockWarehouse } from "../hooks";
+import { WAREHOUSE_KIND_LABEL, WAREHOUSE_KIND_VARIANT } from "@/presentation/status/status-registry";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 
 export function WarehouseListPage() {
   const { session } = useSessionContext();
   const establishmentId = session?.establishmentId ?? "";
   const warehouses = useStockWarehouses({ establishment_id: establishmentId });
+  const deleteWh = useDeleteStockWarehouse();
+  const toast = useToast();
+  const router = useRouter();
+  const [confirmDelete, setConfirmDelete] = React.useState<string | null>(null);
 
   const grouped = (warehouses.data?.data ?? []).reduce<Record<string, NonNullable<typeof warehouses.data>['data']>>((acc, wh) => {
     const key = wh.kind;
@@ -24,7 +33,7 @@ export function WarehouseListPage() {
   }, {} as Record<string, NonNullable<typeof warehouses.data>['data'][number][]>);
 
   return (
-    <main className="mx-auto max-w-7xl p-6 lg:p-8">
+    <div className="space-y-6">
       <Breadcrumbs
         items={[
           { label: "Stocks", href: "/inventory" },
@@ -73,13 +82,19 @@ export function WarehouseListPage() {
         <section key={kind} className="mb-8">
           <div className="mb-3 flex items-center gap-2">
             <h2 className="font-display text-lg font-medium text-ink-900">
-              {WAREHOUSE_KIND_LABELS[kind] ?? kind}
+              {WAREHOUSE_KIND_LABEL[kind as keyof typeof WAREHOUSE_KIND_LABEL] ?? kind}
             </h2>
-            <Badge variant="muted">{list.length}</Badge>
+            <Badge variant={WAREHOUSE_KIND_VARIANT[kind as keyof typeof WAREHOUSE_KIND_VARIANT] ?? "muted"}>
+              {list.length}
+            </Badge>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {list.map((wh) => (
-              <Card key={wh.id} className="group transition-all hover:shadow-elevated">
+              <Card
+                key={wh.id}
+                className="group cursor-pointer transition-all hover:border-gold-500 hover:shadow-elevated"
+                onClick={() => router.push(`/inventory/warehouses/${wh.id}`)}
+              >
                 <CardHeader>
                   <div className="flex items-start justify-between">
                     <div className="flex items-start gap-3">
@@ -91,11 +106,14 @@ export function WarehouseListPage() {
                         <p className="mt-1 text-xs text-ink-500">Code {wh.code}</p>
                       </div>
                     </div>
-                    <StatusBadge
-                      label={wh.is_active ? "Actif" : "Inactif"}
-                      variant={wh.is_active ? "success" : "muted"}
-                      dot
-                    />
+                    <div className="flex flex-col items-end gap-1">
+                      <StatusBadge
+                        label={wh.is_active ? "Actif" : "Inactif"}
+                        variant={wh.is_active ? "success" : "muted"}
+                        dot
+                      />
+                      <ChevronRight className="h-4 w-4 text-ink-400 transition-transform group-hover:translate-x-1" />
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent>
@@ -106,14 +124,46 @@ export function WarehouseListPage() {
                     </div>
                   )}
                   <p className="mt-2 text-xs text-ink-500">
-                    Type : <strong className="text-ink-700">{WAREHOUSE_KIND_LABELS[kind]}</strong>
+                    Type : <strong className="text-ink-700">{WAREHOUSE_KIND_LABEL[kind as keyof typeof WAREHOUSE_KIND_LABEL]}</strong>
                   </p>
+                  <div className="mt-3 flex justify-end">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmDelete(wh.id);
+                      }}
+                    >
+                      Supprimer
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}
           </div>
         </section>
       ))}
-    </main>
+
+      <ConfirmDialog
+        open={!!confirmDelete}
+        title="Supprimer cet entrepôt ?"
+        description="Cette action est irréversible. La suppression est bloquée si l'entrepôt contient encore du stock."
+        confirmLabel="Supprimer"
+        variant="destructive"
+        loading={deleteWh.isPending}
+        onConfirm={async () => {
+          if (!confirmDelete) return;
+          try {
+            await deleteWh.mutateAsync(confirmDelete);
+            toast.success("Entrepôt supprimé.");
+            setConfirmDelete(null);
+          } catch (err) {
+            toast.error(friendlyApiMessage(err));
+          }
+        }}
+        onClose={() => setConfirmDelete(null)}
+      />
+    </div>
   );
 }

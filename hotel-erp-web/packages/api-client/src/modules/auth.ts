@@ -178,7 +178,7 @@ export class AuthClient {
   }
 
   /**
-   * GET /auth/me — current user (with roles + establishments when loaded).
+   * GET /establishment/auth/me — current user (with roles + permissions).
    * Étape 1 fondation rôles (chantier 17, 17 août 2026) : la
    * réponse retourne `permissions[]`, `scope` et `perimeter_id`
    * en plus du `UserResource` standard. Le front les hydrate dans
@@ -190,7 +190,7 @@ export class AuthClient {
     scope: import("@hotel-erp/auth").SessionScope;
     perimeter_id: string | null;
   }>> {
-    return this.http.fetchJson("/auth/me");
+    return this.http.fetchJson("/establishment/auth/me");
   }
 
   /** POST /auth/mfa/enable — returns the TOTP secret + otpauth URL. */

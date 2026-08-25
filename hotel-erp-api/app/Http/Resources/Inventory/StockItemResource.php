@@ -36,6 +36,7 @@ final class StockItemResource extends JsonResource
             'reorder_qty' => (string) $this->resource->reorder_qty,
             'valuation_method' => $this->resource->valuation_method,
             'is_perishable' => (bool) $this->resource->is_perishable,
+            'default_expiry_date' => $this->resource->default_expiry_date?->toDateString(),
             'track_lots' => (bool) $this->resource->track_lots,
             'allergens' => $this->resource->allergens,
             'is_active' => (bool) $this->resource->is_active,

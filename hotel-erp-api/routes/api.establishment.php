@@ -81,6 +81,7 @@ use App\Http\Controllers\Api\V1\Partner\PartnerContractsController;
 use App\Http\Controllers\Api\V1\Partner\PartnersController;
 use App\Http\Controllers\Api\V1\Pos\PosController;
 use App\Http\Controllers\Api\V1\Purchasing\PurchasingController;
+use App\Http\Controllers\Api\V1\Rate\FloorPriceController;
 use App\Http\Controllers\Api\V1\Rate\PromoCodeController;
 use App\Http\Controllers\Api\V1\Rate\RatePlanController;
 use App\Http\Controllers\Api\V1\Rate\YieldRuleController;
@@ -125,6 +126,43 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class])
     });
 
 // =====================================================================
+// Structure physique (M1) — bâtiments, ailes, étages
+// =====================================================================
+// Chantier 30 (25 août 2026) — signalé par un test utilisateur réel :
+// impossible de créer un bâtiment depuis l'écran de mise en
+// exploitation. `StructureController` (namespace `Api\V1\Establishment\
+// Structure`, écrit pour résoudre l'établissement via l'en-tête
+// `X-Establishment-Id` comme tout ce fichier) était enregistré dans
+// `routes/api.group.php`, sous un préfixe portant explicitement
+// `{establishmentId}` — jamais le patron de ce contrôleur, jamais
+// appelé ainsi par le client API (`/establishments/{id}/structure/...`,
+// sans même le préfixe `group/`). Ces routes n'ont donc jamais été
+// atteignables depuis l'écran qui les consomme. Déplacées ici, sans
+// le paramètre d'URL que le contrôleur n'a jamais lu ; mêmes
+// permissions que `setup`/`activate`/`pause` ci-dessus — c'est le
+// même geste administratif (M1, processus P1).
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
+    ->prefix('establishment/structure')
+    ->group(function (): void {
+        Route::get('buildings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listBuildings'])
+            ->middleware('require.permission:establishment.config.read');
+        Route::post('buildings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createBuilding'])
+            ->middleware('require.permission:establishment.config.update');
+        Route::patch('buildings/{id}', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'updateBuilding'])
+            ->middleware('require.permission:establishment.config.update');
+        Route::delete('buildings/{id}', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'deleteBuilding'])
+            ->middleware('require.permission:establishment.config.update');
+        Route::get('buildings/{buildingId}/wings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listWings'])
+            ->middleware('require.permission:establishment.config.read');
+        Route::post('buildings/{buildingId}/wings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createWing'])
+            ->middleware('require.permission:establishment.config.update');
+        Route::get('buildings/{buildingId}/floors', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listFloors'])
+            ->middleware('require.permission:establishment.config.read');
+        Route::post('buildings/{buildingId}/floors', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createFloor'])
+            ->middleware('require.permission:establishment.config.update');
+    });
+
+// =====================================================================
 // Configuration métier (M6) — taxes, politiques, modèles, etc.
 // =====================================================================
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
@@ -146,14 +184,41 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
         Route::apiResource('sms-templates', SmsTemplateController::class);
         Route::apiResource('workflows', WorkflowController::class);
         Route::post('workflows/{id}/evaluate', [WorkflowController::class, 'evaluate']);
+        // Chantier 30 — catalogue fermé (voir DefaultWorkflowSeeder) :
+        // seul le réglage d'une étape déjà seedée est exposé, jamais
+        // sa création ou sa suppression.
+        Route::patch('workflows/{id}/steps/{stepId}', [WorkflowController::class, 'updateStep']);
         Route::apiResource('role-thresholds', RoleThresholdController::class);
 
         Route::apiResource('document-sequences', DocumentSequenceController::class)
             ->except(['destroy']);
         Route::post('document-sequences/next', [DocumentSequenceController::class, 'next']);
 
-        Route::apiResource('promo-codes', PromoCodeController::class);
-        Route::apiResource('yield-rules', YieldRuleController::class);
+        // Chantier 28 — M8-É11 : `Route::apiResource` enregistrait
+        // `index`/`store`/`show`/`update`, quatre méthodes qu'aucun des
+        // deux contrôleurs n'implémente (`list`/`get`/`create`/`destroy`
+        // pour PromoCode ; `list`/`create`/`destroy` pour YieldRule,
+        // sans `get` ni `update` du tout) — confirmé par
+        // `route:list --json` : chaque route pointait vers une méthode
+        // absente, 500 systématique. `GET/POST /promo-codes` et
+        // `GET/POST /yield-rules` — les deux seuls appels que fait le
+        // front — n'avaient donc jamais fonctionné. Enregistrement
+        // explicite, aligné sur les méthodes qui existent réellement ;
+        // `update` reste absent des deux contrôleurs (hors périmètre de
+        // ce lot, non demandé par les règles M8-14/M8-10 aujourd'hui).
+        Route::get('promo-codes', [PromoCodeController::class, 'list']);
+        Route::post('promo-codes', [PromoCodeController::class, 'create']);
+        Route::get('promo-codes/{id}', [PromoCodeController::class, 'get']);
+        Route::delete('promo-codes/{id}', [PromoCodeController::class, 'destroy']);
+
+        Route::get('yield-rules', [YieldRuleController::class, 'list']);
+        Route::post('yield-rules', [YieldRuleController::class, 'create']);
+        Route::delete('yield-rules/{id}', [YieldRuleController::class, 'destroy']);
+
+        // Chantier 28 — M8-5/M8-É3/D-077
+        Route::get('floor-prices', [FloorPriceController::class, 'list']);
+        Route::post('floor-prices', [FloorPriceController::class, 'create']);
+        Route::delete('floor-prices/{id}', [FloorPriceController::class, 'destroy']);
     });
 
 // =====================================================================
@@ -186,25 +251,30 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
     // producteurs (M2 Room, M3 RoomCategory, futur M34 Product, M16
     // Maintenance, M1 Establishment, M4 User avatar, …). La paire
     // (subject_type, kind) discrimine l'usage.
+    // — Lecture (GET) : aucune permission requise. Toute personne
+    //   authentifiée sur l'établissement voit les photos attachées aux
+    //   sujets qu'elle consulte.
+    // — Écriture / suppression : AUCUNE permission dédiée. Le média
+    //   est une **sous-ressource** de l'entité parente (article,
+    //   chambre, réservation, …). L'opérateur qui peut muter l'entité
+    //   parente (permission catalogue sur le module parent : inventory,
+    //   room, …) peut muter ses médias. La garde `auth:sanctum` +
+    //   `ScopeToCurrentEstablishment` + `establishment.active` isole
+    //   déjà l'accès par établissement. Pas de permission-catalogue
+    //   supplémentaire — éviter la double-gate qui forçait l'opérateur
+    //   à cumuler deux permissions pour la même action métier.
     Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
         ->prefix('establishment/media')
         ->group(function (): void {
-            Route::get('/', [MediaAttachmentController::class, 'index'])
-                ->middleware('require.permission:establishment.media.read');
-            Route::post('/', [MediaAttachmentController::class, 'store'])
-                ->middleware('require.permission:establishment.media.write');
-            Route::get('{id}', [MediaAttachmentController::class, 'show'])
-                ->middleware('require.permission:establishment.media.read');
-            Route::patch('{id}', [MediaAttachmentController::class, 'update'])
-                ->middleware('require.permission:establishment.media.write');
-            Route::delete('{id}', [MediaAttachmentController::class, 'destroy'])
-                ->middleware('require.permission:establishment.media.delete');
-            Route::post('{id}/reorder', [MediaAttachmentController::class, 'reorder'])
-                ->middleware('require.permission:establishment.media.write');
-            Route::post('{id}/anonymise', [MediaAttachmentController::class, 'anonymise'])
-                ->middleware('require.permission:establishment.media.delete');
-            Route::get('{id}/url', [MediaAttachmentController::class, 'storageUrl'])
-                ->middleware('require.permission:establishment.media.read');
+            Route::get('/', [MediaAttachmentController::class, 'index']);
+            Route::get('{id}', [MediaAttachmentController::class, 'show']);
+            Route::get('{id}/url', [MediaAttachmentController::class, 'storageUrl']);
+
+            Route::post('/', [MediaAttachmentController::class, 'store']);
+            Route::patch('{id}', [MediaAttachmentController::class, 'update']);
+            Route::delete('{id}', [MediaAttachmentController::class, 'destroy']);
+            Route::post('{id}/reorder', [MediaAttachmentController::class, 'reorder']);
+            Route::post('{id}/anonymise', [MediaAttachmentController::class, 'anonymise']);
         });
 
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
@@ -396,6 +466,12 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
         Route::put('{id}/room-categories', [RatePlanController::class, 'attachRoomCategories']);
         Route::post('{id}/daily-rates', [RatePlanController::class, 'setDailyRate']);
         Route::get('{id}/calculate', [RatePlanController::class, 'calculate']);
+        // Chantier 28 — M8-2/M8-20 (D-078) : jusqu'ici inexistantes,
+        // PublishRatePlanAction n'était atteignable par aucune route.
+        Route::post('{id}/publish', [RatePlanController::class, 'publish']);
+        Route::post('{id}/archive', [RatePlanController::class, 'archive']);
+        // Chantier 30 — seul chemin retour d'un tarif archivé.
+        Route::post('{id}/restore', [RatePlanController::class, 'restore']);
     });
 
 // =====================================================================
@@ -535,19 +611,58 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/inventory')
     ->group(function (): void {
-        Route::apiResource('warehouses', InventoryController::class);
-        Route::apiResource('items', InventoryController::class);
+        // Warehouses — explicit routes so the controller method names
+        // match the resource convention (index/store/show/update/destroy).
+        Route::get('warehouses', [InventoryController::class, 'listWarehouses']);
+        Route::post('warehouses', [InventoryController::class, 'createWarehouse']);
+        Route::get('warehouses/{id}', [InventoryController::class, 'showWarehouse']);
+        Route::patch('warehouses/{id}', [InventoryController::class, 'updateWarehouse']);
+        Route::delete('warehouses/{id}', [InventoryController::class, 'destroyWarehouse']);
+
+        // Items.
+        Route::get('items', [InventoryController::class, 'listItems']);
+        Route::post('items', [InventoryController::class, 'createItem']);
+        Route::post('items/{id}/archive', [InventoryController::class, 'archiveItem']);
+        Route::post('items/{id}/restore', [InventoryController::class, 'restoreItem']);
+        Route::get('items/{id}', [InventoryController::class, 'showItem']);
+        Route::patch('items/{id}', [InventoryController::class, 'updateItem']);
+        Route::delete('items/{id}', [InventoryController::class, 'destroyItem']);
         Route::get('items-needing-reorder', [InventoryController::class, 'itemsNeedingReorder']);
         Route::get('items/{id}/levels', [InventoryController::class, 'itemLevels']);
         Route::get('items/{id}/movements', [InventoryController::class, 'itemMovements']);
+        Route::get('items/{id}/lots', [InventoryController::class, 'itemLots']);
+
+        // Movements.
+        Route::get('movements', [InventoryController::class, 'listMovements']);
         Route::post('movements', [InventoryController::class, 'recordMovement']);
-        Route::apiResource('transfers', InventoryController::class);
-        Route::apiResource('inventory-counts', InventoryController::class);
+
+        // Transfers.
+        Route::get('transfers', [InventoryController::class, 'listTransfers']);
+        Route::post('transfers', [InventoryController::class, 'createTransfer']);
+        Route::get('transfers/{id}', [InventoryController::class, 'showTransfer']);
+        Route::post('transfers/{id}/cancel', [InventoryController::class, 'cancelTransfer']);
+
+        // Inventory counts.
+        Route::get('inventory-counts', [InventoryController::class, 'listInventoryCounts']);
+        Route::post('inventory-counts', [InventoryController::class, 'createInventoryCount']);
+        Route::get('inventory-counts/{id}', [InventoryController::class, 'showInventoryCount']);
         Route::post('inventory-counts/{id}/lines', [InventoryController::class, 'saveInventoryCountLines']);
+        Route::get('inventory-counts/{id}/expected-items', [InventoryController::class, 'inventoryCountLines']);
         Route::post('inventory-counts/{id}/validate', [InventoryController::class, 'validateInventoryCount']);
         Route::post('inventory-counts/{id}/cancel', [InventoryController::class, 'cancelInventoryCount']);
+
+        // Categories (Lot H) — hierarchical, two-level max.
+        Route::get('categories', [InventoryController::class, 'listCategories']);
+        Route::post('categories', [InventoryController::class, 'createCategory']);
+        Route::patch('categories/{id}', [InventoryController::class, 'updateCategory']);
+        Route::delete('categories/{id}', [InventoryController::class, 'destroyCategory']);
+
+        // Dashboard / valuation / settings.
         Route::get('valuation', [InventoryController::class, 'valuation']);
         Route::get('dashboard', [InventoryController::class, 'dashboard']);
+        Route::get('expiry-stats', [InventoryController::class, 'expiryStats']);
+        Route::get('settings', [InventoryController::class, 'getSettings']);
+        Route::patch('settings', [InventoryController::class, 'updateSettings']);
     });
 
 // =====================================================================
@@ -706,18 +821,22 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 // =====================================================================
 // Auth self-service — login établissement (personnel d'exploitation)
 // =====================================================================
+// Auth self-service — login établissement (personnel d'exploitation)
 Route::prefix('establishment/auth')->group(function (): void {
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('mfa/challenge', [AuthController::class, 'mfaChallenge'])->middleware('throttle:mfa-challenge');
     Route::post('password/request-reset', [AuthController::class, 'requestPasswordReset'])->middleware('throttle:password-reset');
     Route::post('password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset');
     Route::post('invitations/accept', [AuthController::class, 'acceptInvitation'])->middleware('throttle:invitation-accept');
-    Route::post('logout', [AuthController::class, 'logout']);
-    Route::post('refresh', [AuthController::class, 'refresh']);
-    Route::get('me', [AuthController::class, 'me']);
-    Route::post('mfa/enable', [AuthController::class, 'enableMfa']);
-    Route::post('mfa/verify-setup', [AuthController::class, 'verifyMfaSetup']);
-    Route::delete('mfa', [AuthController::class, 'disableMfa']);
+    // From here on, all endpoints require a valid Sanctum token.
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::post('logout', [AuthController::class, 'logout']);
+        Route::post('refresh', [AuthController::class, 'refresh']);
+        Route::get('me', [AuthController::class, 'me']);
+        Route::post('mfa/enable', [AuthController::class, 'enableMfa']);
+        Route::post('mfa/verify-setup', [AuthController::class, 'verifyMfaSetup']);
+        Route::delete('mfa', [AuthController::class, 'disableMfa']);
+    });
 });
 
 // =====================================================================

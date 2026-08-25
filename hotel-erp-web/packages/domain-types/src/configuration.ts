@@ -75,31 +75,54 @@ export type CreateTaxInput = {
 
 export type UpdateTaxInput = Partial<CreateTaxInput>;
 
+export interface ListTaxesArgs {
+  status?: TaxStatus;
+  per_page?: number;
+}
+
 // ---- Policies ------------------------------------------------------------
 //
-// ADR-0023 : backend has 12 typed policy sub-resources. The frontend
-// can only carry the common fields (`code`, `name`, `description`,
-// `is_active`) plus a `extras` JSON bucket until each sub-resource
-// gets its own typed DTO.
+// Chantier 29 — M6-É8 : la liste précédente (deposit/no_show/child/
+// extra_bed/smoking/pet/tax/service_fee/city_tax/vat) ne correspondait
+// à aucun type réellement enregistré côté backend — seuls
+// cancellation/guarantee coïncidaient. Les 12 clés réelles viennent de
+// `PolicyController::POLICY_TYPES` (chaque type mappe sa propre table
+// dédiée : cancellation_policies, guarantee_policies, no_show_policies,
+// modification_policies, children_policies, pets_policies,
+// age_policies, early_late_policies, damage_deposit_policies,
+// payment_methods, supported_languages, public_holidays).
+//
+// Le formulaire générique (`code`, `name`, `description`, `is_active`
+// + bucket `extras`) reste un pis-aller : chaque type a ses propres
+// champs obligatoires (ex. cancellation exige `free_cancellation_hours`
+// + `penalty_type`), portés par `extras` et aplatis au niveau racine
+// avant envoi (voir `useUpsertPolicy`). Un DTO dédié par type reste à
+// faire — hors périmètre de ce lot de correction de raccordement.
 
 export type PolicyType =
   | "cancellation"
   | "guarantee"
-  | "deposit"
-  | "no_show"
-  | "child"
-  | "extra_bed"
-  | "smoking"
-  | "pet"
-  | "tax"
-  | "service_fee"
-  | "city_tax"
-  | "vat";
+  | "no-show"
+  | "modification"
+  | "children"
+  | "pets"
+  | "age"
+  | "early-late"
+  | "damage-deposit"
+  // Chantier 30 (25 août 2026) — M6-É1 : quatre politiques attendues
+  // depuis l'origine de la fiche M06, jamais construites jusqu'ici.
+  | "transfer-suspension"
+  | "overbooking"
+  | "group-booking"
+  | "refund"
+  | "payment-method"
+  | "language"
+  | "public-holiday";
 
 /**
- * Legacy / placeholder. Returns the common fields every policy
- * resource exposes, plus an `extras` bucket for per-type columns.
- * Will be replaced by 12 distinct DTOs in ADR-0023.
+ * Champs communs à tous les types de politique, plus un bucket
+ * `extras` portant les champs propres au type (aplatis au niveau
+ * racine côté requête HTTP — voir `useUpsertPolicy`).
  */
 export interface Policy {
   id: UUID;
@@ -130,24 +153,34 @@ export type UpdatePolicyInput = Partial<CreatePolicyInput>;
 // `DocumentSequence` uses legacy shape; the wire format below uses the
 // new `reset_strategy` + tighter `BackendDocumentType` enum.
 
+// Chantier 29 — M6-É10 : l'ancienne liste (invoice/receipt/quote/
+// credit_note/proforma/reservation) ne correspondait à aucune valeur
+// acceptée par `DocumentSequenceController` (`in:invoice,credit_note,
+// quote,contract,registration_card`) — "receipt"/"proforma" 422ent à
+// la création, "contract"/"registration_card" étaient inatteignables
+// depuis l'écran. Alignée sur l'énumération réelle.
 export type DocumentType =
   | "invoice"
-  | "receipt"
-  | "quote"
   | "credit_note"
-  | "proforma"
-  | "reservation";
+  | "quote"
+  | "contract"
+  | "registration_card";
 
+// Chantier 29 — M6-É10 : `suffix`/`next_value`/`is_active`/
+// `reset_period` n'existent pas sur `App\Domain\Configuration\Models\
+// DocumentSequence` (colonnes réelles : `prefix`, `padding`,
+// `reset_strategy`, `last_value`, `last_year`) — confirmé par lecture
+// directe du modèle. Le contrôleur sérialise le modèle brut, sans
+// Resource dédiée.
 export interface DocumentSequence {
   id: UUID;
   establishment_id: UUID;
   document_type: DocumentType;
   prefix: string;
-  suffix: string | null;
-  next_value: number;
   padding: number;
-  reset_period: "never" | "yearly" | "monthly";
-  is_active: boolean;
+  reset_strategy: "yearly" | "continuous";
+  last_value: number;
+  last_year: number;
   created_at: ISODateString;
   updated_at: ISODateString;
 }
@@ -172,13 +205,26 @@ export type UpdateDocumentSequenceInput = Partial<CreateDocumentSequenceInput>;
 
 // ---- Payment methods ----------------------------------------------------
 //
-// ⚠ No `PaymentMethodController.php` exists. Wire format below is a
-// placeholder; do NOT ship without backend support.
+// Chantier 29 — M6-É9 : il n'existe aucun `PaymentMethodController` —
+// confirmé (aucune route enregistrée). Le mécanisme réel est le
+// sous-type `payment-method` du dispatch `PolicyController`
+// (table `payment_methods`, modèle `App\Domain\Configuration\Models\
+// PaymentMethod`) — déjà utilisé par ailleurs (garantie, caution…).
+// `provider`/`surcharges` ci-dessous n'ont jamais existé côté serveur ;
+// remplacés par les champs réellement validés par
+// `PolicyController::POLICY_TYPES['payment-method']`.
+//
+// `type` est conservé mais devient optionnel : le check-in
+// (`payment-dialog.tsx`, M14/M30) l'utilise pour classer un moyen de
+// paiement configuré dans l'énumération fermée d'encaissement — mais
+// la table `payment_methods` ne porte aujourd'hui aucune colonne pour
+// cette classification. Liaison M6↔M14/M30 signalée, non tranchée
+// dans ce lot (voir M6-É9 dans la fiche module).
 
 /**
  * SCREAMING_SNAKE_CASE — matches the wire format produced by the
- * backend enum (`PaymentMethodType` PHP-backed enum). Pages use these
- * literals everywhere; keep them in sync with the API resource.
+ * backend `CreatePaymentInput` (M14/M30 encaissement), not the M6
+ * `payment_methods` catalogue (which has no such column today).
  */
 export type PaymentMethodType =
   | "CASH"
@@ -195,14 +241,14 @@ export interface PaymentMethod {
   establishment_id: UUID;
   code: string;
   name: string;
-  type: PaymentMethodType;
-  /** Optional provider integration (e.g. Stripe, Adyen). */
-  provider: string | null;
+  description: string | null;
+  /** Non porté par la table réelle aujourd'hui — voir note ci-dessus. */
+  type?: PaymentMethodType | null;
   is_active: boolean;
+  is_default: boolean;
   /** Display order in selector lists (ascending). */
   display_order: number;
-  /** Surcharge rules — shape varies per provider. */
-  surcharges: Record<string, unknown> | null;
+  settings: Record<string, unknown> | null;
   created_at: ISODateString;
   updated_at: ISODateString;
 }
@@ -210,10 +256,11 @@ export interface PaymentMethod {
 export type CreatePaymentMethodInput = {
   code: string;
   name: string;
-  type: PaymentMethodType;
-  provider?: string | null;
-  surcharges?: Record<string, unknown> | null;
+  description?: string | null;
   is_active?: boolean;
+  is_default?: boolean;
+  display_order?: number;
+  settings?: Record<string, unknown> | null;
 };
 
 export type UpdatePaymentMethodInput = Partial<CreatePaymentMethodInput>;
@@ -344,9 +391,19 @@ export type UpdateDocumentTemplateInput = Partial<CreateDocumentTemplateInput>;
 
 // ---- Role thresholds --------------------------------------------------
 //
-// Mirrors `hotel-erp-api/app/Http/Resources/Configuration/RoleThresholdResource.php`.
-// Drives workflow validation (Module 8 / Module 33) — e.g. "any
-// purchase above X must be approved by Y".
+// Le contrôleur sérialise le modèle `RoleThreshold` brut, sans Resource
+// dédiée (confirmé par lecture directe — pas de
+// `RoleThresholdResource.php`). Drives workflow validation (Module 8 /
+// Module 33) — e.g. "any purchase above X must be approved by Y".
+//
+// Chantier 29 — M6-É11 : `approval_required_above` était typé
+// `boolean` côté front alors que
+// `CreateRoleThresholdInput.php`/`UpdateRoleThresholdInput.php`
+// déclarent `#[Max(64)] ?string`. Corrigé en chaîne pour correspondre
+// au fil réel ; le Switch de l'écran envoie désormais "1"/null au lieu
+// d'un booléen JS. **Signalé, non tranché** : la vraie sémantique de
+// ce champ (identifiant de rôle approbateur ? simple indicateur
+// oui/non stocké en chaîne ?) reste ambiguë côté métier — à arbitrer.
 
 export type ThresholdType = "amount" | "percentage" | "duration" | "count";
 
@@ -355,13 +412,13 @@ export interface RoleThreshold {
   establishment_id: UUID;
   role_code: string;
   permission: string;
-  resource_type: string;
+  resource_type: string | null;
   threshold_type: ThresholdType;
   threshold_value: string | null;
   threshold_min: string | null;
   currency: string | null;
   context: Record<string, unknown> | null;
-  approval_required_above: boolean;
+  approval_required_above: string | null;
   status: "active" | "inactive" | "draft";
   conditions: Record<string, unknown> | null;
   settings: Record<string, unknown> | null;
@@ -372,12 +429,12 @@ export interface RoleThreshold {
 export type CreateRoleThresholdInput = {
   role_code: string;
   permission: string;
-  resource_type: string;
+  resource_type?: string | null;
   threshold_type: ThresholdType;
   threshold_value?: string | null;
   threshold_min?: string | null;
   currency?: string | null;
-  approval_required_above?: boolean;
+  approval_required_above?: string | null;
 };
 
 export type UpdateRoleThresholdInput = Partial<CreateRoleThresholdInput>;
@@ -385,9 +442,15 @@ export type UpdateRoleThresholdInput = Partial<CreateRoleThresholdInput>;
 // ---- Email templates (M6) --------------------------------------------
 //
 // Mirrors `hotel-erp-api/app/Http/Resources/Configuration/EmailTemplateResource.php`.
-// SMS templates have been removed (no external gateway configured).
-// WhatsApp templates live in `whatsapp.ts` (Sprint 3) — frontend
-// stub today, gateway integration to come.
+// Chantier 29 — M6-É14 : le commentaire précédent affirmait que « les
+// modèles SMS ont été retirés (aucune passerelle externe configurée) »
+// — faux : `SmsTemplateController` existe et porte un CRUD complet
+// (`store`/`update` ajoutés par un hotfix Sprint HF1ter CONF-T8),
+// l'authoring d'un gabarit SMS ne dépend d'aucune passerelle (seul
+// l'envoi réel en dépendrait). Type ajouté ci-dessous, jusqu'ici
+// absent côté front malgré un backend prêt. WhatsApp reste
+// légitimement différé (`whatsapp.ts`, Sprint 3) — l'intégration Meta
+// Business, elle, dépend réellement d'une passerelle externe.
 
 export interface EmailTemplate {
   id: UUID;
@@ -434,3 +497,98 @@ export interface ListEmailTemplatesArgs {
   language?: string;
   status?: "active" | "inactive" | "draft";
 }
+
+// ---- SMS templates (M6) -----------------------------------------------
+//
+// Mirrors the inline validation in `SmsTemplateController::store/update`
+// (no dedicated FormRequest / Resource class on the backend).
+
+export interface SmsTemplate {
+  id: UUID;
+  establishment_id: UUID;
+  name: string;
+  trigger: string;
+  content: string;
+  /** BCP-47 language tag, ex. `fr`, `en`. */
+  language: string;
+  status: "draft" | "active" | "archived";
+  variables: Record<string, unknown> | null;
+  conditions: Record<string, unknown> | null;
+  is_default: boolean;
+  settings: Record<string, unknown> | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
+}
+
+export type CreateSmsTemplateInput = {
+  name: string;
+  trigger: string;
+  content: string;
+  language?: string;
+  variables?: Record<string, unknown> | null;
+  conditions?: Record<string, unknown> | null;
+  is_default?: boolean;
+  settings?: Record<string, unknown> | null;
+};
+
+export type UpdateSmsTemplateInput = Partial<CreateSmsTemplateInput> & {
+  status?: "draft" | "active" | "archived";
+};
+
+export interface ListSmsTemplatesArgs {
+  trigger?: string;
+  language?: string;
+  status?: "draft" | "active" | "archived";
+}
+
+// ---- Workflows d'approbation (M6/M33) ------------------------------------
+//
+// Chantier 30 — catalogue FERMÉ : trois workflows seedés à la création
+// de l'établissement (`DefaultWorkflowSeeder`, backend), jamais créés
+// ni supprimés depuis l'écran — un workflow sans point d'accroche
+// câblé dans le code métier ne serait jamais réellement pris en
+// compte. Seuls le seuil (`conditions`), le rôle approbateur d'une
+// étape et son état actif/inactif sont réglables.
+
+export interface WorkflowConditionRule {
+  field: string;
+  operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in" | "not_in" | "contains" | "exists";
+  value: unknown;
+}
+
+export interface WorkflowStep {
+  id: UUID;
+  workflow_definition_id: UUID;
+  name: string;
+  step_order: number;
+  step_type: "approval" | "notification" | "condition" | "action" | "external";
+  approver_type: "role" | "user" | "department_head" | "manager" | "specific" | null;
+  approver_id: string | null;
+  status: "active" | "inactive";
+}
+
+export interface Workflow {
+  id: UUID;
+  establishment_id: UUID;
+  name: string;
+  code: string;
+  entity_type: string;
+  trigger_event: string;
+  description: string | null;
+  status: "draft" | "active" | "archived";
+  conditions: WorkflowConditionRule[] | null;
+  steps?: WorkflowStep[];
+}
+
+export type UpdateWorkflowConditionsInput = {
+  conditions: WorkflowConditionRule[];
+};
+
+export type UpdateWorkflowStatusInput = {
+  status: "draft" | "active" | "archived";
+};
+
+export type UpdateWorkflowStepInput = {
+  approver_id?: string | null;
+  status?: "active" | "inactive";
+};

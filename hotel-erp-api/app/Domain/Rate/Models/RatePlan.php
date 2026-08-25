@@ -45,6 +45,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $max_advance_days
  * @property array<string,mixed> $restrictions
  * @property bool $is_active
+ * @property string|null $description
+ * @property bool $is_public
+ * @property bool $is_sellable_on_ota
+ * @property bool $includes_breakfast
+ * @property string|null $cancellation_policy_id
+ * @property string|null $guarantee_policy_id
+ * @property string $status
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property \Illuminate\Support\Carbon|null $deleted_at
@@ -60,6 +67,19 @@ class RatePlan extends Model
 
     public $incrementing = false;
     protected $keyType = 'string';
+
+    /**
+     * Chantier 28 — M8-20/D-078 : cycle de vie brouillon → actif →
+     * archivé. Remplace le mécanisme `is_published`/`published_at`
+     * qui référençait des colonnes inexistantes (M8-É9). Un tarif
+     * n'est proposable à la vente (sélecteur de réservation) que
+     * `STATUS_ACTIVE` — jamais réglable directement par le client,
+     * seules `PublishRatePlanAction`/`ArchiveRatePlanAction` y
+     * touchent.
+     */
+    public const STATUS_DRAFT = 'draft';
+    public const STATUS_ACTIVE = 'active';
+    public const STATUS_ARCHIVED = 'archived';
 
     protected $fillable = [
         'id',
@@ -79,6 +99,13 @@ class RatePlan extends Model
         'max_advance_days',
         'restrictions',
         'is_active',
+        'description',
+        'is_public',
+        'is_sellable_on_ota',
+        'includes_breakfast',
+        'cancellation_policy_id',
+        'guarantee_policy_id',
+        'status',
     ];
 
     protected $casts = [
@@ -100,6 +127,9 @@ class RatePlan extends Model
         'max_advance_days' => 'integer',
         'restrictions' => 'array',
         'is_active' => 'boolean',
+        'is_public' => 'boolean',
+        'is_sellable_on_ota' => 'boolean',
+        'includes_breakfast' => 'boolean',
     ];
 
     /**
@@ -161,5 +191,22 @@ class RatePlan extends Model
     public function acceptsLengthOfStay(int $nights): bool
     {
         return $nights >= $this->min_stay && $nights <= $this->max_stay;
+    }
+
+    /**
+     * M8-20/D-078 — un tarif n'est proposable à la vente (sélecteur de
+     * réservation, moteur de réservation) qu'à l'état `active`.
+     */
+    public function isPublished(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /**
+     * M8-2 — les deux politiques obligatoires avant publication.
+     */
+    public function hasRequiredPolicies(): bool
+    {
+        return $this->cancellation_policy_id !== null && $this->guarantee_policy_id !== null;
     }
 }

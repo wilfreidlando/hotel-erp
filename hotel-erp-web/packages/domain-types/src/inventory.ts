@@ -9,6 +9,11 @@ import type { ISODateString, UUID } from "./common";
 
 // ---- Warehouses --------------------------------------------------------
 
+/**
+ * Audit M34 Lot K — the legacy WarehouseKind dropped `HOUSEKEEPING` and
+ * `ECONOMAT` from the front-end surface even though both exist on the
+ * backend and are used by the decoupled listeners. They are restored.
+ */
 export type WarehouseKind =
   | "KITCHEN"
   | "BAR"
@@ -16,6 +21,7 @@ export type WarehouseKind =
   | "ECONOMAT"
   | "TECHNIQUE"
   | "MINIBAR_STOCK"
+  | "HOUSEKEEPING"
   | "OTHER";
 
 export interface StockWarehouse {
@@ -41,6 +47,12 @@ export interface CreateStockWarehouseInput {
 
 // ---- Stock items -------------------------------------------------------
 
+/**
+ * Audit M34 Lot K — the canonical list as the backend Laravel enum
+ * (`StockItemKind`). Earlier versions in the front-end surfaced
+ * different values (`ALCOHOL`, `AMENITY`, `CLEANING`,
+ * `MAINTENANCE`) that never existed server-side.
+ */
 export type StockItemKind =
   | "FOOD"
   | "BEVERAGE"
@@ -83,6 +95,7 @@ export interface StockItem {
   reorder_qty: string;
   valuation_method: ValuationMethod;
   is_perishable: boolean;
+  default_expiry_date: string | null;
   track_lots: boolean;
   allergens: string[] | null;
   is_active: boolean;
@@ -110,6 +123,7 @@ export interface CreateStockItemInput {
   reorder_qty?: string;
   valuation_method?: ValuationMethod;
   is_perishable?: boolean;
+  default_expiry_date?: string | null;
   track_lots?: boolean;
   allergens?: string[] | null;
   is_active?: boolean;
@@ -249,8 +263,12 @@ export interface InventoryCount {
   started_at: ISODateString;
   validated_by: UUID | null;
   validated_at: ISODateString | null;
+  cancelled_by: UUID | null;
+  cancelled_at: ISODateString | null;
   total_variance_cost: string;
   notes: string | null;
+  /** Lot C — pre-counted items in the warehouse, used to pre-fill the counting grid. */
+  lines_count?: number;
   lines: Array<{
     id: UUID;
     stock_item_id: UUID;
@@ -262,6 +280,35 @@ export interface InventoryCount {
     justification: string | null;
     lot_reference: string | null;
   }>;
+}
+
+export interface ExpectedInventoryItem {
+  stock_item_id: UUID;
+  sku: string;
+  name: string;
+  /** Wire format — the SQL layer returns the raw `units` string. */
+  unit: string;
+  /** Wire format — the SQL layer returns the raw `kind` enum value. */
+  kind: string;
+  theoretical_qty: string;
+}
+
+export interface StockItemCategory {
+  id: UUID;
+  establishment_id: UUID;
+  parent_id: UUID | null;
+  code: string;
+  name: string;
+  kind: StockItemKind;
+  items_count?: number;
+}
+
+export interface CreateStockItemCategoryInput {
+  establishment_id: UUID;
+  code: string;
+  name: string;
+  kind: StockItemKind;
+  parent_id?: UUID | null;
 }
 
 export interface CreateInventoryCountInput {
@@ -293,6 +340,29 @@ export interface InventoryDashboard {
   low_stock_count: number;
   out_of_stock_count: number;
   pending_inventory_counts: number;
+  /** Lot F — counters surfaced for the manager dashboard. */
+  active_warehouses_count?: number;
+  movements_today_count?: number;
+  /** M34.4 — péremption et rappels. */
+  expiry?: ExpiryStats;
+}
+
+export interface ExpiryStats {
+  count_per_lot: number;
+  count_expiring_7d: number;
+  count_expiring_30d: number;
+  count_expired: number;
+  value_expired: number;
+  lots: Array<{
+    stock_item_id: UUID;
+    sku: string;
+    name: string;
+    warehouse_id: UUID;
+    lot_reference: string;
+    expiry_date: string;
+    quantity_on_hand: string;
+    days_remaining: number;
+  }>;
 }
 
 // ---- List query args ---------------------------------------------------
@@ -303,6 +373,9 @@ export interface ListStockItemsArgs {
   warehouse_id?: UUID;
   low_stock?: boolean;
   search?: string;
+  is_active?: boolean;
+  is_perishable?: boolean;
+  track_lots?: boolean;
   page?: number;
   per_page?: number;
 }
@@ -310,13 +383,21 @@ export interface ListStockItemsArgs {
 export interface ListStockWarehousesArgs {
   establishment_id?: UUID;
   kind?: WarehouseKind;
+  active_only?: boolean;
   page?: number;
   per_page?: number;
 }
 
 export interface ListStockMovementsArgs {
+  establishment_id?: UUID;
   stock_item_id?: UUID;
   warehouse_id?: UUID;
+  type?: StockMovementType | StockMovementType[];
+  source_type?: string;
+  direction?: "in" | "out";
+  date_from?: string;
+  date_to?: string;
+  search?: string;
   page?: number;
   per_page?: number;
 }

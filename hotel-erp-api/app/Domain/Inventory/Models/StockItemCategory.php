@@ -40,7 +40,7 @@ class StockItemCategory extends Model
     protected $table = 'stock_item_categories';
 
     protected $fillable = [
-        'establishment_id', 'parent_id', 'code', 'name', 'kind',
+        'id', 'establishment_id', 'parent_id', 'code', 'name', 'kind',
     ];
 
     protected $casts = [

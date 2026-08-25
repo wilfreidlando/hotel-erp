@@ -35,6 +35,7 @@ final class CreateStockItemRequest extends FormRequest
             'reorder_qty' => ['nullable', 'numeric', 'min:0'],
             'valuation_method' => ['nullable', 'in:AVG_COST,FIFO,LIFO,STANDARD'],
             'is_perishable' => ['nullable', 'boolean'],
+            'default_expiry_date' => ['nullable', 'date', 'after:today'],
             'track_lots' => ['nullable', 'boolean'],
             'allergens' => ['nullable', 'array'],
             'is_active' => ['nullable', 'boolean'],

@@ -6,6 +6,7 @@ namespace App\Domain\Reservation\Actions;
 
 use App\Domain\Guest\Actions\CreateGuestAction;
 use App\Domain\Guest\Actions\Inputs\CreateGuestInput;
+use App\Domain\Rate\Actions\RedeemPromoCodeAction;
 use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
 use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
 use App\Domain\Reservation\Events\GuestBlacklistWaived;
@@ -59,6 +60,7 @@ final class CreateReservationAction extends BaseAction
         private readonly NightHoursResolver $nightHours,
         private readonly EnsureGuestNotBlacklistedAction $ensureNotBlacklisted,
         private readonly CreateGuestAction $createGuest,
+        private readonly RedeemPromoCodeAction $redeemPromoCode,
     ) {}
 
     public function execute(CreateReservationInput $input): Reservation
@@ -223,6 +225,8 @@ final class CreateReservationAction extends BaseAction
                     check_out_date: $input->check_out_date,
                     adults: $input->adults,
                     children: $input->children,
+                    child_ages: $input->child_ages,
+                    promo_code: $input->promo_code,
                 ))
                 : null;
 
@@ -245,6 +249,7 @@ final class CreateReservationAction extends BaseAction
                 'nights' => $nights,
                 'adults' => $input->adults,
                 'children' => $input->children,
+                'child_ages' => $input->child_ages,
                 'infants' => $input->infants,
                 'room_category_id' => $input->room_category_id,
                 'rate_plan_id' => $effectiveRatePlanId,
@@ -314,6 +319,27 @@ final class CreateReservationAction extends BaseAction
             // Skipped entirely for an unpriced draft (no rate_plan_id).
             if ($quoteResult !== null) {
                 $this->persistPricing->apply($reservation->fresh(), $quoteResult);
+
+                // Chantier 28 — M8-14/15 : le quota et la trace d'un
+                // code promo ne sont consommés qu'ici, à la
+                // confirmation effective de la réservation — jamais au
+                // devis, pour qu'un devis abandonné ne décompte rien.
+                if ($quoteResult['promo_code'] !== null) {
+                    $totalAfter = (string) $quoteResult['grand_total'];
+                    // Approximation documentée : le total "avant" ne
+                    // recalcule pas la taxe sur la part remisée — écart
+                    // acceptable pour une trace d'audit, jamais utilisé
+                    // pour un calcul financier en aval.
+                    $totalBefore = bcadd($totalAfter, (string) $quoteResult['discount_total'], 4);
+                    $this->redeemPromoCode->execute(
+                        promoCode: \App\Domain\Rate\Models\PromoCode::findOrFail($quoteResult['promo_code']['id']),
+                        reservationId: $reservation->id,
+                        guestId: $resolvedGuestId,
+                        discountAmount: (string) $quoteResult['discount_total'],
+                        totalBefore: $totalBefore,
+                        totalAfter: $totalAfter,
+                    );
+                }
             }
 
             // M9-27 — la dérogation liste noire n'est tracée par un

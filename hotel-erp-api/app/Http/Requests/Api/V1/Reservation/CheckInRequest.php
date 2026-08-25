@@ -38,7 +38,14 @@ final class CheckInRequest extends FormRequest
 
         $reason = $this->input('guarantee_waiver_reason');
         if (is_string($reason) && trim($reason) !== '') {
-            return $this->authorizeWithRoles(['head_receptionist', 'director']);
+            // Chantier 30 — M9-13 : le rôle habilité vient désormais de
+            // RoleThreshold (`permission = 'waive_guarantee'`) si
+            // l'établissement l'a configuré, sinon repli sur les deux
+            // rôles catalogue historiques.
+            return $this->authorizeWithRolesOrThreshold(
+                ['head_receptionist', 'director'],
+                'waive_guarantee',
+            );
         }
 
         return true;

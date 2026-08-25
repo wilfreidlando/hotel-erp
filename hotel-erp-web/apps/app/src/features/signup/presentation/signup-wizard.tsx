@@ -19,6 +19,11 @@ import { useSignup } from "../use-signup";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { PublicPlan } from "@/application/marketing/public-plan";
 import { formatPrice } from "@/application/marketing/public-plan";
+import {
+  COUNTRIES,
+  DEFAULT_COUNTRY_CODE,
+  DEFAULT_CURRENCY_CODE,
+} from "@/presentation/constants/countries";
 
 /**
  * Public self-service signup wizard (Sprint 6B-1).
@@ -39,29 +44,6 @@ import { formatPrice } from "@/application/marketing/public-plan";
  * returned session and redirects to `/onboarding` (built in
  * 6B-1.1).
  */
-
-const COUNTRIES: { code: string; label: string; currency: string }[] = [
-  { code: "FR", label: "France", currency: "EUR" },
-  { code: "ES", label: "Espagne", currency: "EUR" },
-  { code: "DE", label: "Allemagne", currency: "EUR" },
-  { code: "IT", label: "Italie", currency: "EUR" },
-  { code: "PT", label: "Portugal", currency: "EUR" },
-  { code: "BE", label: "Belgique", currency: "EUR" },
-  { code: "CH", label: "Suisse", currency: "CHF" },
-  { code: "LU", label: "Luxembourg", currency: "EUR" },
-  { code: "NL", label: "Pays-Bas", currency: "EUR" },
-  { code: "AT", label: "Autriche", currency: "EUR" },
-  { code: "GB", label: "Royaume-Uni", currency: "GBP" },
-  { code: "IE", label: "Irlande", currency: "EUR" },
-  { code: "PL", label: "Pologne", currency: "EUR" },
-  { code: "GR", label: "Grèce", currency: "EUR" },
-  { code: "US", label: "États-Unis", currency: "USD" },
-  { code: "CA", label: "Canada", currency: "USD" },
-  { code: "MA", label: "Maroc", currency: "MAD" },
-  { code: "TN", label: "Tunisie", currency: "TND" },
-  { code: "SN", label: "Sénégal", currency: "XOF" },
-  { code: "CI", label: "Côte d'Ivoire", currency: "XOF" },
-];
 
 // ─── Step 1 — Account ───────────────────────────────────────────────────────
 
@@ -211,13 +193,13 @@ function HotelStep({
     formState: { errors },
   } = useForm<HotelValues>({
     resolver: zodResolver(hotelSchema),
-    defaultValues: { hotel_name: "", country_code: "FR", ...defaultValues },
+    defaultValues: { hotel_name: "", country_code: DEFAULT_COUNTRY_CODE, ...defaultValues },
     mode: "onBlur",
   });
 
   const countryCode = watch("country_code");
   const country = COUNTRIES.find((c) => c.code === countryCode);
-  const inferredCurrency = country?.currency ?? defaultValues.currency ?? "EUR";
+  const inferredCurrency = country?.currency ?? defaultValues.currency ?? DEFAULT_CURRENCY_CODE;
 
   return (
     <form onSubmit={handleSubmit(onNext)} className="space-y-5">
@@ -475,7 +457,7 @@ export function SignupWizard({ plans, defaultPlanCode }: SignupWizardProps) {
         name: account.name,
         hotel_name: hotel.hotel_name,
         country_code: hotel.country_code,
-        currency: country?.currency ?? "EUR",
+        currency: country?.currency ?? DEFAULT_CURRENCY_CODE,
         plan_code: planCode,
         locale: "fr",
       },

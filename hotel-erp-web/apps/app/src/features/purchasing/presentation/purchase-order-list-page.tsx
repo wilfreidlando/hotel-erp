@@ -30,7 +30,7 @@ export function PurchaseOrderListPage() {
   };
 
   return (
-    <main className="mx-auto max-w-7xl p-6 lg:p-8">
+    <div className="space-y-6">
       <Breadcrumbs
         items={[
           { label: "Approvisionnements", href: "/purchasing" },
@@ -160,6 +160,6 @@ export function PurchaseOrderListPage() {
           }
         />
       </Card>
-    </main>
+    </div>
   );
 }

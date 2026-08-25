@@ -69,6 +69,22 @@ final readonly class CreateReservationInput
          * avancé (ex. `CONFIRMED`) avant la première synchronisation.
          */
         public ?ReservationStatus $status = null,
+        /**
+         * Chantier 28 — M8-14/15 : code promotionnel optionnel, vérifié
+         * et appliqué par {@see \App\Domain\Rate\Actions\ApplyPromoCodeAction}
+         * (via {@see \App\Domain\Reservation\Actions\QuoteReservationAction}).
+         * `null` = pas de réduction demandée.
+         */
+        public ?string $promo_code = null,
+        /**
+         * Chantier 30 — M9, ChildrenPolicy : un âge par enfant, même
+         * longueur que `children`. `null` si non fourni (repli sans
+         * politique enfants appliquée — y compris tout appelant
+         * antérieur à ce champ, ex. la remontée hors-ligne).
+         *
+         * @var array<int,int>|null
+         */
+        public ?array $child_ages = null,
     ) {}
 
     public static function fromRequest(CreateReservationRequest $request): self
@@ -101,6 +117,10 @@ final readonly class CreateReservationInput
             lamport_seq: (int) $request->validated('lamport_seq', 0),
             blacklist_waiver_reason: $request->validated('blacklist_waiver_reason'),
             id: $request->validated('id'),
+            promo_code: $request->validated('promo_code'),
+            child_ages: is_array($request->validated('child_ages'))
+                ? array_map(static fn (mixed $age): int => (int) $age, $request->validated('child_ages'))
+                : null,
         );
     }
 }

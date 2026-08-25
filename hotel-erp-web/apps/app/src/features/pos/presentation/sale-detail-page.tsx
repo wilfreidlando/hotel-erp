@@ -441,6 +441,7 @@ export function SaleDetailPage() {
       {showAddLine && (
         <AddLineModal
           items={items.data ?? []}
+          currency={s.currency}
           onClose={() => setShowAddLine(false)}
           onAdd={(itemId, qty) => {
             addLine.mutate({ item_id: itemId, quantity: qty });
@@ -549,10 +550,12 @@ function SaleLineRow({
 
 function AddLineModal({
   items,
+  currency,
   onClose,
   onAdd,
 }: {
   items: Array<{ id: string; name: string; price: string; station: string; kind: string }>;
+  currency: string;
   onClose: () => void;
   onAdd: (itemId: string, quantity: number) => void;
 }) {
@@ -584,7 +587,7 @@ function AddLineModal({
             <div>
               <p className="font-medium text-ink-900">{it.name}</p>
               <p className="text-xs text-ink-500">
-                {it.kind === "DRINK" ? "Bar" : "Cuisine"} · {formatCurrency(it.price, "EUR")}
+                {it.kind === "DRINK" ? "Bar" : "Cuisine"} · {formatCurrency(it.price, currency)}
               </p>
             </div>
             {selected === it.id && <ArrowRight className="h-4 w-4 text-gold-600" />}
@@ -678,7 +681,7 @@ function SplitModal({
   onClose,
   onSplit,
 }: {
-  sale: { id: string; lines: { id: string; item_name: string; amount: string }[] };
+  sale: { id: string; currency: string; lines: { id: string; item_name: string; amount: string }[] };
   onClose: () => void;
   onSplit: (splits: Array<{ line_ids: string[] }>) => void;
 }) {
@@ -696,7 +699,7 @@ function SplitModal({
           <div key={line.id} className="flex items-center justify-between rounded border border-ink-100 p-2">
             <span className="text-sm text-ink-900">
               {line.item_name}{" "}
-              <span className="text-xs text-ink-500">({formatCurrency(line.amount, "EUR")})</span>
+              <span className="text-xs text-ink-500">({formatCurrency(line.amount, sale.currency)})</span>
             </span>
             <select
               onChange={(e) => {

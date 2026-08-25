@@ -39,7 +39,7 @@ export function SupplierInvoiceListPage() {
   };
 
   return (
-    <main className="mx-auto max-w-7xl p-6 lg:p-8">
+    <div className="space-y-6">
       <Breadcrumbs
         items={[
           { label: "Approvisionnements", href: "/purchasing" },
@@ -184,6 +184,6 @@ export function SupplierInvoiceListPage() {
           }
         />
       </Card>
-    </main>
+    </div>
   );
 }

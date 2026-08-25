@@ -38,7 +38,10 @@ export const createSupplierInvoiceSchema = z.object({
   due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   total: z.coerce.number().positive(),
   tax_total: z.coerce.number().min(0).default(0),
-  currency: z.string().length(3).default("EUR"),
+  // Chantier 29 (suite) — pas de défaut "EUR" en dur : la devise vient
+  // de l'établissement (`useCurrencyConversion().base`) ou du
+  // fournisseur sélectionné, jamais d'une constante.
+  currency: z.string().length(3, "Devise ISO 4217 requise"),
   lines: z.array(z.object({
     description: z.string().min(1).max(500),
     quantity: z.coerce.number().positive(),

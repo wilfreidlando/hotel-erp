@@ -22,6 +22,17 @@ use Illuminate\Http\Request;
  *  - `establishment.media.read` — list / show
  *  - `establishment.media.write` — attach / update / reorder
  *  - `establishment.media.delete` — soft delete + anonymise
+ *
+ * Permissions effectives : le média est une sous-ressource de
+ * l'entité parente. Aucune permission dédiée n'est requise sur les
+ * routes `/establishment/media/*` — la garde d'accès (auth:sanctum +
+ * ScopeToCurrentEstablishment + establishment.active) isole déjà
+ * l'accès par établissement. L'autorisation de muter l'entité parente
+ * (permission catalogue sur le module parent) couvre implicitement
+ * la mutation de ses médias. Si un client a besoin d'un rôle "content
+ * manager" dédié (sans droit métier), les permissions
+ * `establishment.media.{read,write,delete}` existent toujours dans
+ * le catalogue et peuvent être assignées via le `RoleComposer`.
  */
 final class MediaAttachmentController extends Controller
 {

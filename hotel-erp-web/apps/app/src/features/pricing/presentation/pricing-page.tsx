@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { Plus, Tag, Calendar, TrendingUp, Percent } from "lucide-react";
+import Link from "next/link";
+import { Plus, Tag, TrendingUp, ShieldCheck, CircleAlert, Settings } from "lucide-react";
 import {
   PageHeader,
   Button,
@@ -24,20 +24,30 @@ import {
 } from "@/presentation/primitives";
 import {
   useRatePlanList,
-  useRatePeriodList,
-  useTaxList,
   usePromoCodeList,
   useYieldRuleList,
+  useFloorPriceList,
   useDeleteRatePlan,
-  useDeleteRatePeriod,
-  useDeleteTax,
   useDeletePromoCode,
   useDeleteYieldRule,
+  useDeleteFloorPrice,
+  useCreateRatePlan,
+  usePublishRatePlan,
+  useRestoreRatePlan,
+  useArchiveRatePlan,
+  useCreatePromoCode,
+  useCreateYieldRule,
+  useCreateFloorPrice,
 } from "./use-pricing";
+import { RatePlanCreateDialog } from "./rate-plan-create-dialog";
+import { FloorPriceCreateDialog } from "./floor-price-create-dialog";
+import { PromoCodeCreateDialog } from "./promo-code-create-dialog";
+import { YieldRuleCreateDialog } from "./yield-rule-create-dialog";
 import { useEstablishmentId } from "@hotel-erp/state";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
-import { TAX_STATUS_LABELS, TAX_TYPE_LABELS, YIELD_CONDITION_KIND_LABELS, YIELD_ADJUSTMENT_KIND_LABELS, statusLabel } from "@/presentation/status/status-labels";
-import type { RatePlan, RatePlanStatus, RatePeriodSeason, PromoCode } from "@hotel-erp/domain-types";
+import { YIELD_CONDITION_KIND_LABELS, YIELD_ADJUSTMENT_KIND_LABELS, statusLabel } from "@/presentation/status/status-labels";
+import type { RatePlan, RatePlanStatus, PromoCode, FloorPrice } from "@hotel-erp/domain-types";
 
 const STATUS_VARIANT: Record<RatePlanStatus, "success" | "muted" | "neutral"> = {
   active: "success",
@@ -46,7 +56,7 @@ const STATUS_VARIANT: Record<RatePlanStatus, "success" | "muted" | "neutral"> = 
 };
 
 const STATUS_LABEL: Record<RatePlanStatus, string> = {
-  active: "Actif",
+  active: "Publié",
   draft: "Brouillon",
   archived: "Archivé",
 };
@@ -68,26 +78,31 @@ export function PricingPage() {
       <PageHeader
         kicker="Module 8"
         title="Tarification"
-        description="Plans tarifaires, saisons, taxes et codes promo. Le socle du Revenue Management."
-        actions={
-          <Button variant="gold" leftIcon={<Plus className="h-4 w-4" />}>
-            Nouveau plan tarifaire
-          </Button>
-        }
+        description="Plans tarifaires, prix plancher, codes promo et règles de rendement."
       />
+
+      <Card variant="outline">
+        <CardContent className="flex items-center justify-between gap-4 py-3">
+          <p className="text-sm text-ink-600">
+            Les saisons et les taxes appliquées aux tarifs se règlent dans Configuration — un plan tarifaire les
+            référence, il ne les définit pas.
+          </p>
+          <Button asChild variant="ghost" size="sm" leftIcon={<Settings className="h-3.5 w-3.5" />}>
+            <Link href="/configuration?tab=periods">Ouvrir Configuration</Link>
+          </Button>
+        </CardContent>
+      </Card>
 
       <Tabs defaultValue="plans">
         <TabsList>
           <TabsTrigger value="plans">Plans tarifaires</TabsTrigger>
-          <TabsTrigger value="periods">Saisons</TabsTrigger>
-          <TabsTrigger value="taxes">Taxes</TabsTrigger>
+          <TabsTrigger value="floors">Prix planchers</TabsTrigger>
           <TabsTrigger value="promos">Codes promo</TabsTrigger>
           <TabsTrigger value="yield">Yield rules</TabsTrigger>
         </TabsList>
 
         <TabsContent value="plans"><RatePlansTab /></TabsContent>
-        <TabsContent value="periods"><RatePeriodsTab /></TabsContent>
-        <TabsContent value="taxes"><TaxesTab /></TabsContent>
+        <TabsContent value="floors"><FloorPricesTab /></TabsContent>
         <TabsContent value="promos"><PromoCodesTab /></TabsContent>
         <TabsContent value="yield"><YieldRulesTab /></TabsContent>
       </Tabs>
@@ -96,16 +111,17 @@ export function PricingPage() {
 }
 
 function RatePlansTab() {
-  const establishmentId = useEstablishmentId();
-  const { data, isLoading } = useRatePlanList({ establishment_id: establishmentId ?? undefined });
+  const { data, isLoading } = useRatePlanList({});
   const del = useDeleteRatePlan();
+  const create = useCreateRatePlan();
+  const publish = usePublishRatePlan();
+  const archive = useArchiveRatePlan();
+  const restore = useRestoreRatePlan();
   const toast = useToast();
+  const { base: baseCurrency } = useCurrencyConversion();
   const [deleting, setDeleting] = React.useState<RatePlan | null>(null);
-
-  React.useEffect(() => {
-    if (del.isSuccess) toast.success("Plan tarifaire supprimé.");
-    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
-  }, [del.isSuccess, del.isError, del.error, toast]);
+  const [archiving, setArchiving] = React.useState<RatePlan | null>(null);
+  const [creating, setCreating] = React.useState(false);
 
   if (isLoading) return <PageSpinner label="Chargement des plans tarifaires…" />;
 
@@ -113,6 +129,23 @@ function RatePlansTab() {
 
   return (
     <>
+    <Card className="border-dashed bg-canvas-subtle">
+      <CardContent className="flex items-start gap-3 py-4 text-sm text-ink-600">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-600" />
+        <p>
+          Seul un plan <strong>publié</strong>, avec ses deux politiques rattachées, apparaît au sélecteur de tarif
+          à la création d'une réservation. Un plan en brouillon reste invisible pour la réception tant qu'il n'est
+          pas publié.
+        </p>
+      </CardContent>
+    </Card>
+
+    <div className="mt-4 flex justify-end">
+      <Button variant="gold" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
+        Nouveau plan tarifaire
+      </Button>
+    </div>
+
     <DataTable<RatePlan>
       rowKey={(p) => p.id}
       rows={items}
@@ -120,7 +153,7 @@ function RatePlansTab() {
         {
           key: "code",
           header: "Code",
-          width: "120px",
+          width: "100px",
           cell: (p) => <span className="font-mono text-xs text-ink-900">{p.code}</span>,
         },
         {
@@ -129,16 +162,22 @@ function RatePlansTab() {
           cell: (p) => (
             <div>
               <p className="font-medium text-ink-900">{p.name}</p>
-              <p className="text-xs text-ink-500">{p.type} · {p.currency} · {p.room_categories.length} catégorie{p.room_categories.length > 1 ? "s" : ""}</p>
+              <p className="text-xs text-ink-500">{p.type_label} · {p.currency} · {p.room_category_count ?? 0} catégorie{(p.room_category_count ?? 0) > 1 ? "s" : ""}</p>
             </div>
           ),
         },
         {
+          key: "base_rate",
+          header: "Tarif de base",
+          align: "right",
+          cell: (p) => <span className="font-mono text-sm tabular-nums text-ink-900">{p.base_rate} {p.currency}</span>,
+        },
+        {
           key: "los",
-          header: "LOS",
+          header: "Séjour",
           cell: (p) => (
             <span className="text-xs tabular-nums text-ink-700">
-              {p.min_los}–{p.max_los ?? "∞"} nuits
+              {p.min_stay}–{p.max_stay} nuits
             </span>
           ),
         },
@@ -161,23 +200,70 @@ function RatePlansTab() {
         {
           key: "status",
           header: "Statut",
-          cell: (p) => <Badge variant={STATUS_VARIANT[p.status]}>{STATUS_LABEL[p.status]}</Badge>,
+          cell: (p) => (
+            <div className="flex items-center gap-1.5">
+              <Badge variant={STATUS_VARIANT[p.status]}>{STATUS_LABEL[p.status]}</Badge>
+              {!p.has_required_policies && p.status === "draft" && (
+                <span title="Politiques d'annulation/garantie manquantes — publication impossible">
+                  <CircleAlert className="h-3.5 w-3.5 text-ruby-500" />
+                </span>
+              )}
+            </div>
+          ),
         },
         {
           key: "actions",
           header: "",
           align: "right",
           cell: (p) => (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setDeleting(p);
-              }}
-              className="text-xs font-medium text-ruby-700 hover:text-ruby-800"
-            >
-              Supprimer
-            </button>
+            <div className="flex items-center justify-end gap-3">
+              {p.status === "draft" && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    publish.mutate(p.id);
+                  }}
+                  className="text-xs font-medium text-gold-700 hover:text-gold-800"
+                >
+                  Publier
+                </button>
+              )}
+              {p.status === "active" && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setArchiving(p);
+                  }}
+                  className="text-xs font-medium text-ink-600 hover:text-ink-900"
+                >
+                  Archiver
+                </button>
+              )}
+              {p.status === "archived" && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    restore.mutate(p.id);
+                  }}
+                  className="text-xs font-medium text-gold-700 hover:text-gold-800"
+                >
+                  Remettre en brouillon
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDeleting(p);
+                }}
+                className="text-xs font-medium text-ruby-700 hover:text-ruby-800"
+              >
+                Supprimer
+              </button>
+            </div>
           ),
         },
       ]}
@@ -186,7 +272,7 @@ function RatePlansTab() {
           icon={<Tag className="h-6 w-6" />}
           title="Aucun plan tarifaire"
           description="Créez votre premier plan (BAR, Corporate, OTA…) pour commencer à vendre."
-          action={<Button leftIcon={<Plus className="h-4 w-4" />}>Nouveau plan</Button>}
+          action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>Nouveau plan</Button>}
         />
       }
     />
@@ -203,23 +289,46 @@ function RatePlansTab() {
       }}
       onClose={() => setDeleting(null)}
     />
+    <ConfirmDialog
+      open={!!archiving}
+      title="Archiver ce plan tarifaire ?"
+      description={`« ${archiving?.name ?? ""} » disparaît du sélecteur de réservation. L'historique des réservations qui l'ont utilisé n'est pas modifié.`}
+      confirmLabel="Archiver"
+      loading={archive.isPending}
+      onConfirm={() => {
+        if (archiving) archive.mutate(archiving.id);
+        setArchiving(null);
+      }}
+      onClose={() => setArchiving(null)}
+    />
+    <RatePlanCreateDialog
+      open={creating}
+      onClose={() => setCreating(false)}
+      submitting={create.isPending}
+      defaultCurrency={baseCurrency}
+      onSubmit={async (payload) => {
+        try {
+          await create.mutateAsync(payload);
+          setCreating(false);
+        } catch (err) {
+          toast.error(friendlyApiMessage(err as Error, "la création du plan tarifaire"));
+        }
+      }}
+    />
     </>
   );
 }
 
-function RatePeriodsTab() {
-  const establishmentId = useEstablishmentId();
-  const { data, isLoading } = useRatePeriodList({ establishment_id: establishmentId ?? undefined });
-  const del = useDeleteRatePeriod();
+function FloorPricesTab() {
+  const { data, isLoading } = useFloorPriceList();
+  const del = useDeleteFloorPrice();
+  const create = useCreateFloorPrice();
   const toast = useToast();
-  const [deleting, setDeleting] = React.useState<{ id: string; label: string } | null>(null);
+  const { base: baseCurrency } = useCurrencyConversion();
+  const [deleting, setDeleting] = React.useState<FloorPrice | null>(null);
+  const [creating, setCreating] = React.useState(false);
 
-  React.useEffect(() => {
-    if (del.isSuccess) toast.success("Période supprimée.");
-    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
-  }, [del.isSuccess, del.isError, del.error, toast]);
-
-  if (isLoading) return <PageSpinner label="Chargement des saisons…" />;
+  if (isLoading) return <PageSpinner label="Chargement des prix planchers…" />;
 
   const items = data?.data ?? [];
 
@@ -228,120 +337,49 @@ function RatePeriodsTab() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Saisons</CardTitle>
-            <CardDescription>Périodes de l&apos;année servant de multiplicateur aux tarifs de base.</CardDescription>
+            <CardTitle>Prix planchers</CardTitle>
+            <CardDescription>
+              Seuil de rentabilité (M8-5) — un tarif de base, ajusté par une saison ou une règle de rendement,
+              réduit par une promotion, ne descend jamais sous ce seuil.
+            </CardDescription>
           </div>
-          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />}>
-            Nouvelle saison
+          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
+            Nouveau plancher
           </Button>
         </CardHeader>
         <CardContent>
           {items.length === 0 ? (
             <EmptyState
-              icon={<Calendar className="h-6 w-6" />}
-              title="Aucune saison"
-              description="Définissez vos périodes tarifaires (haute, basse, événementielle)."
+              icon={<ShieldCheck className="h-6 w-6" />}
+              title="Aucun prix plancher"
+              description="Sans plancher, une règle de rendement ou une promotion peut réduire un tarif sous son seuil de rentabilité."
+              action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>Nouveau plancher</Button>}
             />
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {items.map((p) => (
-                <div
-                  key={p.id}
-                  className="rounded-lg border border-ink-100 p-4 transition-colors hover:border-ink-200"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="font-display text-base text-ink-900">{p.name}</p>
-                      <p className="mt-1 font-mono text-xs uppercase tracking-wider text-ink-500">{p.season}</p>
-                    </div>
-                    <Badge variant={p.adjustment_percent === "0.00" || p.adjustment_percent === "0" ? "neutral" : parseFloat(p.adjustment_percent) > 0 ? "warning" : "success"}>
-                      {parseFloat(p.adjustment_percent) >= 0 ? "+" : ""}{p.adjustment_percent}%
-                    </Badge>
-                  </div>
-                  <p className="mt-2 font-mono text-xs text-ink-500">
-                    {p.start_date ?? "—"} → {p.end_date ?? "—"}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setDeleting({ id: p.id, label: p.name })}
-                    className="mt-2 text-xs text-ruby-600 hover:text-ruby-700"
-                  >
-                    Supprimer
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      <ConfirmDialog
-        open={!!deleting}
-        title="Supprimer cette saison ?"
-        description={`« ${deleting?.label ?? ""} » sera retirée. Les tarifs restent calculables sur les autres périodes."}`}
-        confirmLabel="Supprimer"
-        variant="destructive"
-        loading={del.isPending}
-        onConfirm={() => {
-          if (deleting) del.mutate(deleting.id);
-          setDeleting(null);
-        }}
-        onClose={() => setDeleting(null)}
-      />
-    </div>
-  );
-}
-
-function TaxesTab() {
-  const establishmentId = useEstablishmentId();
-  const { data, isLoading } = useTaxList({ establishment_id: establishmentId ?? undefined });
-  const del = useDeleteTax();
-  const toast = useToast();
-  const [deleting, setDeleting] = React.useState<{ id: string; label: string } | null>(null);
-
-  React.useEffect(() => {
-    if (del.isSuccess) toast.success("Taxe supprimée.");
-    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
-  }, [del.isSuccess, del.isError, del.error, toast]);
-
-  if (isLoading) return <PageSpinner label="Chargement des taxes…" />;
-
-  const items = data?.data ?? [];
-
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Taxes</CardTitle>
-            <CardDescription>TVA, taxe de séjour, frais de service.</CardDescription>
-          </div>
-          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />}>
-            Nouvelle taxe
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {items.length === 0 ? (
-            <EmptyState
-              icon={<Percent className="h-6 w-6" />}
-              title="Aucune taxe"
-              description="Configurez TVA et taxe de séjour applicables."
-            />
-          ) : (
-            <DataTable
-              rowKey={(t) => t.id}
+            <DataTable<FloorPrice>
+              rowKey={(f) => f.id}
               rows={items}
               columns={[
-                { key: "code", header: "Code", cell: (t) => <span className="font-mono text-xs text-ink-900">{t.code}</span> },
-                { key: "name", header: "Libellé", cell: (t) => <span className="text-sm text-ink-900">{t.name}</span> },
-                { key: "type", header: "Type", cell: (t) => <Badge variant="muted">{statusLabel(TAX_TYPE_LABELS, t.type)}</Badge> },
-                { key: "rate", header: "Taux", align: "right", cell: (t) => <span className="font-mono text-sm tabular-nums text-ink-900">{(parseFloat(t.rate) * 100).toFixed(2)} %</span> },
-                { key: "status", header: "Statut", cell: (t) => <Badge variant={t.status === "active" ? "success" : "muted"}>{statusLabel(TAX_STATUS_LABELS, t.status)}</Badge> },
-                { key: "inclusive", header: "Inclus", cell: (t) => t.is_inclusive ? <Badge variant="info">Inclus</Badge> : <span className="text-xs text-ink-400">—</span> },
                 {
-                  key: "actions", header: "", align: "right", cell: (t) => (
+                  key: "scope",
+                  header: "Portée",
+                  cell: (f) => (
+                    <span className="text-xs text-ink-700">
+                      {f.rate_period_id ? "Plage tarifaire" : "Toute l'année"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "amount",
+                  header: "Plancher",
+                  align: "right",
+                  cell: (f) => <span className="font-mono text-sm tabular-nums text-ink-900">{f.floor_price} {f.currency}</span>,
+                },
+                {
+                  key: "actions", header: "", align: "right", cell: (f) => (
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); setDeleting({ id: t.id, label: t.name }); }}
+                      onClick={(e) => { e.stopPropagation(); setDeleting(f); }}
                       className="text-xs text-ruby-600 hover:text-ruby-700"
                     >
                       Supprimer
@@ -355,8 +393,8 @@ function TaxesTab() {
       </Card>
       <ConfirmDialog
         open={!!deleting}
-        title="Supprimer cette taxe ?"
-        description={`« ${deleting?.label ?? ""} » sera retirée. Les factures existantes ne sont pas recalculées.`}
+        title="Supprimer ce prix plancher ?"
+        description="Plus aucun seuil ne protégera cette catégorie sur cette plage."
         confirmLabel="Supprimer"
         variant="destructive"
         loading={del.isPending}
@@ -366,20 +404,36 @@ function TaxesTab() {
         }}
         onClose={() => setDeleting(null)}
       />
+      <FloorPriceCreateDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        submitting={create.isPending}
+        defaultCurrency={baseCurrency}
+        onSubmit={async (payload) => {
+          try {
+            await create.mutateAsync(payload);
+            setCreating(false);
+          } catch (err) {
+            toast.error(friendlyApiMessage(err as Error, "l'enregistrement du prix plancher"));
+          }
+        }}
+      />
     </div>
   );
 }
 
 function PromoCodesTab() {
-  const establishmentId = useEstablishmentId();
-  const { data, isLoading } = usePromoCodeList({ establishment_id: establishmentId ?? undefined });
+  const { data, isLoading } = usePromoCodeList({});
   const del = useDeletePromoCode();
+  const create = useCreatePromoCode();
   const toast = useToast();
+  const { base: baseCurrency } = useCurrencyConversion();
   const [deleting, setDeleting] = React.useState<{ id: string; label: string } | null>(null);
+  const [creating, setCreating] = React.useState(false);
 
   React.useEffect(() => {
     if (del.isSuccess) toast.success("Code promo supprimé.");
-    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
+    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du code promo"));
   }, [del.isSuccess, del.isError, del.error, toast]);
 
   if (isLoading) return <PageSpinner label="Chargement des codes promo…" />;
@@ -392,9 +446,12 @@ function PromoCodesTab() {
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle>Codes promo</CardTitle>
-            <CardDescription>Offres promotionnelles et campagnes marketing.</CardDescription>
+            <CardDescription>
+              Réduisent un devis réel (M9) — saisis à la création d&apos;une réservation. Le quota se décompte à la
+              confirmation, jamais à un devis abandonné.
+            </CardDescription>
           </div>
-          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />}>
+          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
             Nouveau code promo
           </Button>
         </CardHeader>
@@ -404,6 +461,7 @@ function PromoCodesTab() {
               icon={<Tag className="h-6 w-6" />}
               title="Aucun code promo"
               description="Créez des campagnes saisonnières (-15 % séjour 3 nuits, etc.)."
+              action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>Nouveau code promo</Button>}
             />
           ) : (
             <DataTable<PromoCode>
@@ -423,7 +481,13 @@ function PromoCodesTab() {
                 },
                 { key: "validity", header: "Validité", cell: (p) => <span className="font-mono text-xs text-ink-700">{p.valid_from} → {p.valid_until}</span> },
                 { key: "uses", header: "Utilisations", align: "right", cell: (p) => <span className="font-mono text-xs tabular-nums text-ink-700">{p.current_uses}{p.max_total_uses ? `/${p.max_total_uses}` : ""}</span> },
-                { key: "status", header: "Statut", cell: (p) => <Badge variant={p.is_active ? "success" : "muted"}>{p.is_active ? "Actif" : "Inactif"}</Badge> },
+                {
+                  key: "status", header: "Statut", cell: (p) => (
+                    <Badge variant={p.is_active && p.is_valid_now ? "success" : "muted"}>
+                      {!p.is_active ? "Inactif" : p.is_valid_now ? "Actif" : "Hors période"}
+                    </Badge>
+                  ),
+                },
                 {
                   key: "actions", header: "", align: "right", cell: (p) => (
                     <button
@@ -453,21 +517,31 @@ function PromoCodesTab() {
         }}
         onClose={() => setDeleting(null)}
       />
+      <PromoCodeCreateDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        submitting={create.isPending}
+        defaultCurrency={baseCurrency}
+        onSubmit={async (payload) => {
+          try {
+            await create.mutateAsync(payload);
+            setCreating(false);
+          } catch (err) {
+            toast.error(friendlyApiMessage(err as Error, "la création du code promo"));
+          }
+        }}
+      />
     </div>
   );
 }
 
 function YieldRulesTab() {
-  const establishmentId = useEstablishmentId();
-  const { data, isLoading } = useYieldRuleList({ establishment_id: establishmentId ?? undefined });
+  const { data, isLoading } = useYieldRuleList({});
   const del = useDeleteYieldRule();
+  const create = useCreateYieldRule();
   const toast = useToast();
   const [deleting, setDeleting] = React.useState<{ id: string; label: string } | null>(null);
-
-  React.useEffect(() => {
-    if (del.isSuccess) toast.success("Règle supprimée.");
-    if (del.isError && del.error) toast.error(friendlyApiMessage(del.error, "la suppression du plan tarifaire"));
-  }, [del.isSuccess, del.isError, del.error, toast]);
+  const [creating, setCreating] = React.useState(false);
 
   if (isLoading) return <PageSpinner label="Chargement des règles de yield…" />;
 
@@ -479,9 +553,12 @@ function YieldRulesTab() {
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle>Règles de yield</CardTitle>
-            <CardDescription>Ajustements tarifaires automatiques selon occupation ou délai avant arrivée.</CardDescription>
+            <CardDescription>
+              Ajustements tarifaires automatiques selon occupation ou délai avant arrivée — appliqués en direct à
+              chaque devis (M9), pas de délai à attendre.
+            </CardDescription>
           </div>
-          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />}>
+          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
             Nouvelle règle
           </Button>
         </CardHeader>
@@ -491,6 +568,7 @@ function YieldRulesTab() {
               icon={<TrendingUp className="h-6 w-6" />}
               title="Aucune règle de yield"
               description="Automatisez les hausses tarifaires sur les périodes de forte demande."
+              action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>Nouvelle règle</Button>}
             />
           ) : (
             <div className="space-y-2">
@@ -498,9 +576,9 @@ function YieldRulesTab() {
                 <div key={r.id} className="flex items-center justify-between rounded-md border border-ink-100 bg-canvas p-3">
                   <div>
                     <p className="text-sm font-medium text-ink-900">{r.name}</p>
-<p className="font-mono text-xs text-ink-500">
-  {statusLabel(YIELD_CONDITION_KIND_LABELS, r.condition.kind)} {r.condition.threshold} → {statusLabel(YIELD_ADJUSTMENT_KIND_LABELS, r.adjustment.kind)}{r.adjustment.kind.startsWith("PERCENT") ? `${r.adjustment.value} %` : r.adjustment.value}
-</p>
+                    <p className="font-mono text-xs text-ink-500">
+                      {statusLabel(YIELD_CONDITION_KIND_LABELS, r.condition.kind)} {r.condition.threshold} → {statusLabel(YIELD_ADJUSTMENT_KIND_LABELS, r.adjustment.kind)}{r.adjustment.kind.startsWith("PERCENT") ? `${r.adjustment.value} %` : r.adjustment.value}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant={r.is_active ? "success" : "muted"}>
@@ -532,6 +610,19 @@ function YieldRulesTab() {
           setDeleting(null);
         }}
         onClose={() => setDeleting(null)}
+      />
+      <YieldRuleCreateDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        submitting={create.isPending}
+        onSubmit={async (payload) => {
+          try {
+            await create.mutateAsync(payload);
+            setCreating(false);
+          } catch (err) {
+            toast.error(friendlyApiMessage(err as Error, "la création de la règle"));
+          }
+        }}
       />
     </div>
   );

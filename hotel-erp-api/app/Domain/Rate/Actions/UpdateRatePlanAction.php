@@ -55,6 +55,12 @@ final class UpdateRatePlanAction extends BaseAction
                 'min_advance_days' => $input->min_advance_days,
                 'max_advance_days' => $input->max_advance_days,
                 'is_active' => $input->is_active,
+                'description' => $input->description,
+                'is_public' => $input->is_public,
+                'is_sellable_on_ota' => $input->is_sellable_on_ota,
+                'includes_breakfast' => $input->includes_breakfast,
+                'cancellation_policy_id' => $input->cancellation_policy_id,
+                'guarantee_policy_id' => $input->guarantee_policy_id,
             ], static fn ($v) => $v !== null);
 
             // `array_filter` keeps keys with literal null values; we

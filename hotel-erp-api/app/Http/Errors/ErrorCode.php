@@ -61,6 +61,10 @@ enum ErrorCode: string
     case FOLIO_ALREADY_CLOSED = 'FOLIO_ALREADY_CLOSED';
     case INSUFFICIENT_GUARANTEE = 'INSUFFICIENT_GUARANTEE';
     case GUARANTEE_REQUIRED = 'GUARANTEE_REQUIRED';
+    case GUARANTEE_TYPE_NOT_ALLOWED = 'GUARANTEE_TYPE_NOT_ALLOWED';
+    case MODIFICATION_NOT_ALLOWED = 'MODIFICATION_NOT_ALLOWED';
+    case PAYMENT_NOT_REFUNDABLE = 'PAYMENT_NOT_REFUNDABLE';
+    case REFUND_METHOD_NOT_ALLOWED = 'REFUND_METHOD_NOT_ALLOWED';
 
     // --- Integrations ---
     case INTEGRATION_CONNECTION_FAILED = 'INTEGRATION_CONNECTION_FAILED';
@@ -78,6 +82,7 @@ enum ErrorCode: string
     // --- Purchasing (M33) ---
     case THREE_WAY_MATCH_FAILED = 'THREE_WAY_MATCH_FAILED';
     case PURCHASE_ORDER_IMMUTABLE = 'PURCHASE_ORDER_IMMUTABLE';
+    case WORKFLOW_STEP_APPROVAL_NOT_AUTHORIZED = 'WORKFLOW_STEP_APPROVAL_NOT_AUTHORIZED';
     case SUPPLIER_DUPLICATE = 'SUPPLIER_DUPLICATE';
 
     // --- Room / POS (HOTFIX Sprint HF1 T13) ---
@@ -95,6 +100,10 @@ enum ErrorCode: string
     // --- Chantier 4 — Folio → facture : la chaîne du revenu ---
     case UNIMPUTED_CONSUMPTION = 'UNIMPUTED_CONSUMPTION';
     case INVOICE_IMMUTABLE = 'INVOICE_IMMUTABLE';
+
+    // --- Chantier 28 — Tarification de bout en bout (M8) ---
+    case INVALID_PROMO_CODE = 'INVALID_PROMO_CODE';
+    case PROMO_CODE_BELOW_FLOOR = 'PROMO_CODE_BELOW_FLOOR';
 
     public function httpStatus(): int
     {
@@ -118,6 +127,10 @@ enum ErrorCode: string
             self::FOLIO_ALREADY_CLOSED => 409,
             self::INSUFFICIENT_GUARANTEE => 402,
             self::GUARANTEE_REQUIRED => 422,
+            self::GUARANTEE_TYPE_NOT_ALLOWED => 422,
+            self::MODIFICATION_NOT_ALLOWED => 422,
+            self::PAYMENT_NOT_REFUNDABLE => 422,
+            self::REFUND_METHOD_NOT_ALLOWED => 422,
             self::INTEGRATION_CONNECTION_FAILED => 502,
             self::INTEGRATION_NOT_FOUND => 404,
             self::INTEGRATION_TYPE_NOT_SUPPORTED => 422,
@@ -133,6 +146,7 @@ enum ErrorCode: string
             self::STOCK_RECONCILIATION_ALERT => 200,
             self::THREE_WAY_MATCH_FAILED => 409,
             self::PURCHASE_ORDER_IMMUTABLE => 409,
+            self::WORKFLOW_STEP_APPROVAL_NOT_AUTHORIZED => 403,
             self::SUPPLIER_DUPLICATE => 409,
             self::ROOM_NOT_ASSIGNABLE => 422,
             self::POS_LINE_INVALID_TRANSITION => 409,
@@ -142,6 +156,8 @@ enum ErrorCode: string
             self::HOUSEKEEPING_SELF_INSPECTION_FORBIDDEN => 422,
             self::UNIMPUTED_CONSUMPTION => 409,
             self::INVOICE_IMMUTABLE => 409,
+            self::INVALID_PROMO_CODE => 422,
+            self::PROMO_CODE_BELOW_FLOOR => 422,
         };
     }
 }

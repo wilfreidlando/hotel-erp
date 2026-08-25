@@ -69,7 +69,7 @@ export function PurchaseRequestDetailPage() {
   const pr = request.data;
 
   return (
-    <main className="mx-auto max-w-5xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-5xl">
       <Breadcrumbs
         items={[
           { label: "Approvisionnements", href: "/purchasing" },
@@ -232,6 +232,6 @@ export function PurchaseRequestDetailPage() {
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }

@@ -41,6 +41,10 @@ import {
 import { useCurrentSubscription } from "@/features/subscription/hooks";
 import { AddHotelSheet } from "./add-hotel-sheet";
 import {
+  DEFAULT_COUNTRY_CODE,
+  DEFAULT_CURRENCY_CODE,
+} from "@/presentation/constants/countries";
+import {
   ESTABLISHMENT_STATUS_VARIANTS as STATUS_VARIANTS,
 } from "../status-variants";
 import type {
@@ -387,9 +391,9 @@ function EstablishmentSheet({
 
   const [name, setName] = React.useState(initial?.name ?? "");
   const [legalName, setLegalName] = React.useState(initial?.legal_name ?? "");
-  const [country, setCountry] = React.useState(initial?.country_code ?? "FR");
-  const [timezone, setTimezone] = React.useState(initial?.timezone ?? "Europe/Paris");
-  const [currency, setCurrency] = React.useState(initial?.currency ?? "EUR");
+  const [country, setCountry] = React.useState(initial?.country_code ?? DEFAULT_COUNTRY_CODE);
+  const [timezone, setTimezone] = React.useState(initial?.timezone ?? "Africa/Douala");
+  const [currency, setCurrency] = React.useState(initial?.currency ?? DEFAULT_CURRENCY_CODE);
   const [category, setCategory] = React.useState<EstablishmentCategory | "">(
     initial?.category ?? "",
   );

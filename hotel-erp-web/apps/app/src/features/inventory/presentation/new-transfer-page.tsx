@@ -2,47 +2,67 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSessionContext } from "@/application/session/session-provider";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   Button, Breadcrumbs, PageHeader, Input,
 } from "@/presentation/primitives";
+import { useToast } from "@/presentation/primitives";
 import { ArrowRight, ArrowLeftRight, Warehouse } from "lucide-react";
 import {
   useStockWarehouses, useStockItems, useCreateStockTransfer,
 } from "@/features/inventory/hooks";
+import { formatQuantity } from "@/presentation/formatters";
 import {
-  formatQuantity, formatCurrency,
-  STOCK_ITEM_KIND_LABELS, UNIT_LABELS, WAREHOUSE_KIND_LABELS,
-} from "@/presentation/formatters";
+  STOCK_ITEM_KIND_LABEL,
+  UNIT_LABEL,
+  WAREHOUSE_KIND_LABEL,
+} from "@/presentation/status/status-registry";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { UUID } from "@hotel-erp/domain-types";
 
 export function NewTransferPage() {
   const { session } = useSessionContext();
   const establishmentId = session?.establishmentId ?? "";
-  const warehouses = useStockWarehouses({ establishment_id: establishmentId });
-  const items = useStockItems({ establishment_id: establishmentId });
-  const create = useCreateStockTransfer();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const preselectedItem = searchParams.get("item") ?? "";
+  const toast = useToast();
+
+  const warehouses = useStockWarehouses({ establishment_id: establishmentId });
+  const items = useStockItems({ establishment_id: establishmentId, per_page: 200 });
+  const create = useCreateStockTransfer();
 
   const [sourceId, setSourceId] = React.useState<string>("");
   const [targetId, setTargetId] = React.useState<string>("");
   const [reason, setReason] = React.useState("");
   const [lines, setLines] = React.useState<Array<{ item_id: string; quantity: string }>>([]);
-  const [newItemId, setNewItemId] = React.useState("");
+  const [newItemId, setNewItemId] = React.useState(preselectedItem);
   const [newQty, setNewQty] = React.useState("");
+
+  // Pre-select the item from the URL ?item=…
+  React.useEffect(() => {
+    if (preselectedItem && newItemId === "" && lines.length === 0) {
+      setNewItemId(preselectedItem);
+    }
+  }, [preselectedItem, newItemId, lines.length]);
 
   const sourceWarehouse = warehouses.data?.data?.find((w) => w.id === sourceId);
   const targetWarehouse = warehouses.data?.data?.find((w) => w.id === targetId);
 
-  // BAR ↔ KITCHEN segregation rule: only same-kind transfers
+  // BAR ↔ KITCHEN segregation rule: only same-kind transfers.
   const isCompatible = sourceWarehouse && targetWarehouse
     ? sourceWarehouse.kind === targetWarehouse.kind
     : true;
 
   const handleAddLine = () => {
     if (!newItemId || !newQty) return;
+    const qty = Number(newQty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      toast.error("La quantité doit être un nombre positif.");
+      return;
+    }
     setLines([...lines, { item_id: newItemId, quantity: newQty }]);
     setNewItemId("");
     setNewQty("");
@@ -50,21 +70,25 @@ export function NewTransferPage() {
 
   const handleSubmit = async () => {
     if (!sourceId || !targetId || lines.length === 0) return;
-    const result = await create.mutateAsync({
-      establishment_id: establishmentId,
-      source_warehouse_id: sourceId,
-      target_warehouse_id: targetId,
-      reason: reason || null,
-      lines: lines.map((l) => ({
-        stock_item_id: l.item_id,
-        quantity: l.quantity,
-      })),
-    });
-    router.push(`/inventory/transfers/${result.id}`);
+    try {
+      const result = await create.mutateAsync({
+        establishment_id: establishmentId,
+        source_warehouse_id: sourceId,
+        target_warehouse_id: targetId,
+        reason: reason || null,
+        lines: lines.map((l) => ({
+          stock_item_id: l.item_id,
+          quantity: l.quantity,
+        })),
+      });
+      router.push(`/inventory/transfers/${result.id}`);
+    } catch (err) {
+      toast.error(friendlyApiMessage(err));
+    }
   };
 
   return (
-    <main className="mx-auto max-w-4xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-4xl">
       <Breadcrumbs
         items={[
           { label: "Stocks", href: "/inventory" },
@@ -101,7 +125,7 @@ export function NewTransferPage() {
                 <option value="">— Choisir —</option>
                 {warehouses.data?.data?.map((wh) => (
                   <option key={wh.id} value={wh.id}>
-                    {wh.name} ({WAREHOUSE_KIND_LABELS[wh.kind]})
+                    {wh.name} ({WAREHOUSE_KIND_LABEL[wh.kind]})
                   </option>
                 ))}
               </select>
@@ -123,7 +147,7 @@ export function NewTransferPage() {
                   ?.filter((w) => w.id !== sourceId)
                   .map((wh) => (
                     <option key={wh.id} value={wh.id}>
-                      {wh.name} ({WAREHOUSE_KIND_LABELS[wh.kind]})
+                      {wh.name} ({WAREHOUSE_KIND_LABEL[wh.kind]})
                     </option>
                   ))}
               </select>
@@ -131,7 +155,7 @@ export function NewTransferPage() {
           </div>
           {!isCompatible && sourceWarehouse && targetWarehouse && (
             <div className="mt-4 rounded-md bg-ruby-50 p-3 text-sm text-ruby-700">
-              ⚠ Le transfert entre {WAREHOUSE_KIND_LABELS[sourceWarehouse.kind]} et {WAREHOUSE_KIND_LABELS[targetWarehouse.kind]} n'est pas autorisé pour respecter la séparation cuisine/bar.
+              ⚠ Le transfert entre {WAREHOUSE_KIND_LABEL[sourceWarehouse.kind]} et {WAREHOUSE_KIND_LABEL[targetWarehouse.kind]} n'est pas autorisé pour respecter la séparation cuisine/bar.
             </div>
           )}
         </CardContent>
@@ -142,7 +166,7 @@ export function NewTransferPage() {
         <CardHeader>
           <CardTitle>Articles à transférer</CardTitle>
           <CardDescription>
-            Sélectionnez les articles et les quantités à déplacer.
+            Sélectionnez les articles et les quantities à à déplacer.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -185,12 +209,12 @@ export function NewTransferPage() {
                     <div>
                       <p className="font-medium text-ink-900">{item?.name}</p>
                       <p className="text-xs text-ink-500">
-                        {STOCK_ITEM_KIND_LABELS[item?.kind ?? "OTHER"]} — {item?.sku}
+                        {STOCK_ITEM_KIND_LABEL[item?.kind as keyof typeof STOCK_ITEM_KIND_LABEL] ?? "Autre"} — {item?.sku}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="font-medium text-ink-900">
-                        {formatQuantity(line.quantity, UNIT_LABELS[item?.unit ?? "UNIT"])}
+                        {formatQuantity(line.quantity, UNIT_LABEL[item?.unit as keyof typeof UNIT_LABEL] ?? "UNIT")}
                       </span>
                       <button
                         type="button"
@@ -232,11 +256,12 @@ export function NewTransferPage() {
           variant="primary"
           onClick={handleSubmit}
           disabled={!sourceId || !targetId || !isCompatible || lines.length === 0 || create.isPending}
+          isLoading={create.isPending}
         >
           Effectuer le transfert
           <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
       </div>
-    </main>
+    </div>
   );
 }

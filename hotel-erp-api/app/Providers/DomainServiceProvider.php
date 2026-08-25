@@ -10,6 +10,7 @@ use App\Domain\Billing\Models\CreditNote;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Configuration\Models\Currency;
+use App\Domain\Configuration\Policies\ConfigurationPolicy;
 use App\Domain\Configuration\Models\DocumentTemplate;
 use App\Domain\Configuration\Models\EmailTemplate;
 use App\Domain\Configuration\Models\RatePeriod;
@@ -103,10 +104,13 @@ use App\Listeners\Inventory\DecrementStockFromMinibarListener;
 use App\Listeners\Inventory\DecrementStockFromPosSaleListener;
 use App\Listeners\Inventory\NotifyLowStockListener;
 use App\Listeners\Inventory\NotifyOutOfStockListener;
+use App\Listeners\Inventory\NotifyExpiringLotsListener;
+use App\Listeners\Inventory\PostVarianceToAccountingListener;
 use App\Listeners\Support\SendSupportEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event as EventFacade;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -221,6 +225,25 @@ class DomainServiceProvider extends ServiceProvider
         \App\Domain\Media\Models\MediaAttachment::class,
     ];
 
+    /**
+     * Modèles couverts par `ConfigurationPolicy` (module M6) — une
+     * classe de policy partagée avec des noms d'habilité personnalisés
+     * (`updateTax`, `updateWorkflow`, …), que l'auto-découverte de
+     * Laravel ne peut pas relier à ces modèles (elle ne cherche que
+     * `Models\X` → `Policies\XPolicy`). Voir enregistrement explicite
+     * dans `boot()`.
+     */
+    private const CONFIGURATION_POLICY_MODELS = [
+        Tax::class,
+        Currency::class,
+        RatePeriod::class,
+        DocumentTemplate::class,
+        EmailTemplate::class,
+        SmsTemplate::class,
+        WorkflowDefinition::class,
+        RoleThreshold::class,
+    ];
+
     public function register(): void
     {
         $this->app->singleton(TenancyContext::class, RequestTenancyContext::class);
@@ -239,6 +262,24 @@ class DomainServiceProvider extends ServiceProvider
         $observer = app(AuditTrailObserver::class);
         foreach (self::AUDITED_MODELS as $modelClass) {
             $modelClass::observe($observer);
+        }
+
+        // `ConfigurationPolicy` couvre plusieurs modèles du module M6
+        // (Tax, Currency, RatePeriod, EmailTemplate, DocumentTemplate,
+        // RoleThreshold, SmsTemplate, WorkflowDefinition) sous une
+        // classe unique avec des noms d'habilité personnalisés
+        // (`updateTax`, `updateWorkflow`, …) — la convention
+        // d'auto-découverte de Laravel (`Models\X` → `Policies\XPolicy`)
+        // ne peut donc trouver aucune de ces classes. Sans cet
+        // enregistrement explicite, `Gate::authorize()` échouait
+        // silencieusement pour les 8 modèles — TOUTE écriture sur le
+        // module Configuration était refusée (403) à tout utilisateur
+        // réel, quel que soit son rôle. Trouvé par vérification
+        // navigateur réelle sur l'onglet Approbations (Chantier 30) —
+        // preuve que même après avoir corrigé `ConfigurationPolicy::
+        // isManager()`, l'appel n'atteignait jamais la policy.
+        foreach (self::CONFIGURATION_POLICY_MODELS as $modelClass) {
+            Gate::policy($modelClass, ConfigurationPolicy::class);
         }
 
         // `Builder::withoutTenancy()` — removes the TenantScope global
@@ -303,6 +344,34 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(HousekeepingTaskCompleted::class, DecrementStockFromHousekeepingListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockLevelLow::class, NotifyLowStockListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockOutOfStock::class, NotifyOutOfStockListener::class);
+        // M34.4 — péremption & rappels (cf. Audit M34.4). Le listener
+        // implémente `subscribe()` pour s'abonner aux quatre events
+        // (lots expire bientôt / déjà expiré + articles périssables
+        // sans lot expire bientôt / déjà expirés) — Laravel route
+        // l'invocation vers la bonne méthode via le hook `subscribe()`.
+        EventFacade::listen(
+            \App\Domain\Inventory\Events\StockLotExpiringSoon::class,
+            [NotifyExpiringLotsListener::class, 'handle'],
+        );
+        EventFacade::listen(
+            \App\Domain\Inventory\Events\StockLotExpired::class,
+            [NotifyExpiringLotsListener::class, 'handleExpired'],
+        );
+        EventFacade::listen(
+            \App\Domain\Inventory\Events\StockItemExpiringSoon::class,
+            [NotifyExpiringLotsListener::class, 'handleItem'],
+        );
+        EventFacade::listen(
+            \App\Domain\Inventory\Events\StockItemExpired::class,
+            [NotifyExpiringLotsListener::class, 'handleItemExpired'],
+        );
+        // Audit M34 Lot J — push inventory variance to accounting
+        // (M32). Listener is inline (NOT queued) per ADR-0029 §1:
+        // the journal entry must commit with the validation.
+        EventFacade::listen(
+            \App\Domain\Inventory\Events\InventoryCountValidated::class,
+            PostVarianceToAccountingListener::class,
+        );
 
         // Chantier 7 — Module 24, annuaire de correspondance
         // (D-009/D-035) : propose automatiquement un cluster de
@@ -391,6 +460,14 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(
             \App\Domain\Establishment\Events\EstablishmentCreated::class,
             \App\Listeners\Configuration\SeedDefaultConfigurationOnEstablishmentCreated::class,
+        );
+
+        // Chantier 30 — catalogue de workflows par défaut (M33 Achats),
+        // même patron que le seeder de configuration ci-dessus, en
+        // écoute séparée (un échec de l'un ne bloque jamais l'autre).
+        EventFacade::listen(
+            \App\Domain\Establishment\Events\EstablishmentCreated::class,
+            \App\Listeners\Configuration\SeedDefaultWorkflowsOnEstablishmentCreated::class,
         );
 
         // SA-É2 (SA-11) — la validation/le refus d'un établissement en

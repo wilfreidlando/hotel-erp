@@ -16,7 +16,8 @@ final class CreatePromoCodeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'establishment_id' => ['required', 'uuid'],
+            // Chantier 28 — M8-É11 : voir la même note dans
+            // CreateYieldRuleRequest.
             'code' => ['required', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:255'],
             'discount_kind' => ['required', 'in:PERCENT,FIXED_AMOUNT'],

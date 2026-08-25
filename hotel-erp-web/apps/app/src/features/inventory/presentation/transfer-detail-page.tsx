@@ -2,63 +2,65 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useSessionContext } from "@/application/session/session-provider";
-import { useQuery } from "@tanstack/react-query";
-import { createApiClient } from "@hotel-erp/auth";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   Breadcrumbs, StatusBadge, PageHeader, DataTable,
+  Button, ConfirmDialog,
 } from "@/presentation/primitives";
+import { useToast } from "@/presentation/primitives";
+import { formatDateTime, formatQuantity } from "@/presentation/formatters";
 import {
-  formatDateTime, formatQuantity,
-  WAREHOUSE_KIND_LABELS, UNIT_LABELS,
-} from "@/presentation/formatters";
-import { ArrowLeftRight, ArrowUpRight, ArrowDownRight } from "lucide-react";
-import type { StockTransfer, StockItem, StockWarehouse, PaginatedResult, UUID } from "@hotel-erp/domain-types";
+  WAREHOUSE_KIND_LABEL,
+  UNIT_LABEL,
+  STOCK_TRANSFER_STATUS_LABEL,
+  STOCK_TRANSFER_STATUS_VARIANT,
+} from "@/presentation/status/status-registry";
+import { ArrowLeftRight, ArrowDownRight, Ban } from "lucide-react";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
+import {
+  useStockTransfer,
+  useStockWarehouses,
+  useStockItem,
+  useCancelStockTransfer,
+} from "../hooks";
+import type { UUID } from "@hotel-erp/domain-types";
 
 export function TransferDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id as UUID;
+  const router = useRouter();
   const { session } = useSessionContext();
+  const toast = useToast();
+  const transfer = useStockTransfer(id);
+  const warehouses = useStockWarehouses({ establishment_id: session?.establishmentId ?? "" });
+  const cancel = useCancelStockTransfer();
+  const [confirmCancel, setConfirmCancel] = React.useState(false);
 
-  const transfer = useQuery<StockTransfer>({
-    queryKey: ["stock-transfer", id],
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      const res = await client.inventory.getTransfer(id);
-      return res.data;
-    },
-    enabled: !!session && !!id,
-  });
-
-  const items = useQuery<PaginatedResult<StockItem>>({
-    queryKey: ["stock-items-for-transfer"],
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      return client.inventory.listItems({ per_page: 200 });
-    },
-    enabled: !!session,
-  });
-
-  const warehouses = useQuery<PaginatedResult<StockWarehouse>>({
-    queryKey: ["warehouses-for-transfer"],
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      return client.inventory.listWarehouses({ per_page: 50 });
-    },
-    enabled: !!session,
-  });
-
-  if (transfer.isLoading) return <main className="p-8"><p className="text-sm">Chargement…</p></main>;
-  if (!transfer.data) return <main className="p-8"><p className="text-sm italic">Transfert introuvable.</p></main>;
+  if (transfer.isLoading) {
+    return <p className="text-sm text-ink-500">Chargement…</p>;
+  }
+  if (!transfer.data) {
+    return <p className="text-sm italic text-ink-500">Transfert introuvable.</p>;
+  }
 
   const t = transfer.data;
   const sourceWh = warehouses.data?.data?.find((w) => w.id === t.source_warehouse_id);
   const targetWh = warehouses.data?.data?.find((w) => w.id === t.target_warehouse_id);
 
+  const handleCancel = async () => {
+    try {
+      await cancel.mutateAsync(id);
+      setConfirmCancel(false);
+      toast.success("Transfert annulé.");
+    } catch (err) {
+      toast.error(friendlyApiMessage(err));
+    }
+  };
+
   return (
-    <main className="mx-auto max-w-5xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-5xl">
       <Breadcrumbs
         items={[
           { label: "Stocks", href: "/inventory" },
@@ -73,11 +75,19 @@ export function TransferDetailPage() {
         title={t.reference}
         description={`Effectué le ${formatDateTime(t.requested_at)}`}
         actions={
-          <StatusBadge
-            label={t.status === "COMPLETED" ? "Effectué" : t.status === "CANCELLED" ? "Annulé" : "En cours"}
-            variant={t.status === "COMPLETED" ? "success" : "muted"}
-            dot
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge
+              label={STOCK_TRANSFER_STATUS_LABEL[t.status] ?? t.status}
+              variant={STOCK_TRANSFER_STATUS_VARIANT[t.status]}
+              dot
+            />
+            {t.status === "DRAFT" && (
+              <Button variant="outline" onClick={() => setConfirmCancel(true)}>
+                <Ban className="mr-2 h-4 w-4" />
+                Annuler
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -90,7 +100,7 @@ export function TransferDetailPage() {
             <div className="rounded-md bg-canvas-subtle p-4">
               <p className="text-xs text-ink-500">Source</p>
               <p className="font-medium text-ink-900">{sourceWh?.name ?? "—"}</p>
-              {sourceWh && <p className="text-xs text-ink-500">{WAREHOUSE_KIND_LABELS[sourceWh.kind]}</p>}
+              {sourceWh && <p className="text-xs text-ink-500">{WAREHOUSE_KIND_LABEL[sourceWh.kind]}</p>}
             </div>
             <div className="flex items-center justify-center">
               <ArrowLeftRight className="h-5 w-5 text-ink-400" />
@@ -98,7 +108,7 @@ export function TransferDetailPage() {
             <div className="rounded-md bg-canvas-subtle p-4">
               <p className="text-xs text-ink-500">Destination</p>
               <p className="font-medium text-ink-900">{targetWh?.name ?? "—"}</p>
-              {targetWh && <p className="text-xs text-ink-500">{WAREHOUSE_KIND_LABELS[targetWh.kind]}</p>}
+              {targetWh && <p className="text-xs text-ink-500">{WAREHOUSE_KIND_LABEL[targetWh.kind]}</p>}
             </div>
           </div>
         </CardContent>
@@ -116,29 +126,13 @@ export function TransferDetailPage() {
               {
                 key: "item",
                 header: "Article",
-                cell: (row) => {
-                  const item = items.data?.data?.find((i) => i.id === row.stock_item_id);
-                  return (
-                    <Link href={`/inventory/items/${row.stock_item_id}`} className="hover:text-gold-700">
-                      <p className="font-medium text-ink-900">{item?.name ?? "Article"}</p>
-                      <p className="text-xs text-ink-500">{item?.sku}</p>
-                    </Link>
-                  );
-                },
+                cell: (row) => <ItemCell stockItemId={row.stock_item_id} />,
               },
               {
                 key: "qty",
                 header: "Quantité",
                 align: "right",
-                cell: (row) => {
-                  const item = items.data?.data?.find((i) => i.id === row.stock_item_id);
-                  return (
-                    <span className="inline-flex items-center gap-1 font-medium text-ink-900">
-                      <ArrowDownRight className="h-3.5 w-3.5 text-ruby-700" />
-                      {formatQuantity(row.quantity, UNIT_LABELS[item?.unit ?? "UNIT"])}
-                    </span>
-                  );
-                },
+                cell: (row) => <ItemQuantity stockItemId={row.stock_item_id} quantity={row.quantity} />,
               },
               {
                 key: "lot",
@@ -162,6 +156,37 @@ export function TransferDetailPage() {
           </CardContent>
         </Card>
       )}
-    </main>
+
+      <ConfirmDialog
+        open={confirmCancel}
+        title="Annuler ce transfert ?"
+        description="Un transfert annulé ne génère aucune écriture de stock."
+        confirmLabel="Annuler"
+        variant="destructive"
+        loading={cancel.isPending}
+        onConfirm={handleCancel}
+        onClose={() => setConfirmCancel(false)}
+      />
+    </div>
+  );
+}
+
+function ItemCell({ stockItemId }: { stockItemId: UUID }) {
+  const item = useStockItem(stockItemId);
+  return (
+    <Link href={`/inventory/items/${stockItemId}`} className="hover:text-gold-700">
+      <p className="font-medium text-ink-900">{item.data?.name ?? "Article"}</p>
+      <p className="text-xs text-ink-500">{item.data?.sku}</p>
+    </Link>
+  );
+}
+
+function ItemQuantity({ stockItemId, quantity }: { stockItemId: UUID; quantity: string }) {
+  const it = useStockItem(stockItemId);
+  return (
+    <span className="inline-flex items-center gap-1 font-medium text-ink-900">
+      <ArrowDownRight className="h-3.5 w-3.5 text-ruby-700" />
+      {formatQuantity(quantity, it.data ? UNIT_LABEL[it.data.unit] : "UNIT")}
+    </span>
   );
 }

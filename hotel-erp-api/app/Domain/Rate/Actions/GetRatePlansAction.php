@@ -21,11 +21,20 @@ final class GetRatePlansAction
     /**
      * @return LengthAwarePaginator<RatePlan>
      */
-    public function execute(?bool $isActive = null, ?string $type = null, int $perPage = 20): LengthAwarePaginator
-    {
+    public function execute(
+        ?bool $isActive = null,
+        ?string $type = null,
+        int $perPage = 20,
+        // Chantier 28 — M8-É9 : ce filtre n'existait pas du tout —
+        // RatePlanSection (création de réservation) envoie déjà
+        // `{status: "active"}` depuis toujours, silencieusement
+        // ignoré jusqu'ici, laissant proposer tout tarif, publié ou non.
+        ?string $status = null,
+    ): LengthAwarePaginator {
         return RatePlan::query()
             ->when($isActive !== null, fn ($q) => $q->where('is_active', $isActive))
             ->when($type !== null, fn ($q) => $q->where('type', $type))
+            ->when($status !== null, fn ($q) => $q->where('status', $status))
             ->with(['roomCategories'])
             ->withCount('dailyRates')
             ->orderBy('name')

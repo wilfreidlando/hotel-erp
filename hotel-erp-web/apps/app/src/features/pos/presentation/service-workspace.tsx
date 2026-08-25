@@ -11,6 +11,7 @@ import {
 } from "@/presentation/primitives";
 import { BrandMark } from "@/presentation/branding/brand-mark";
 import { formatCurrency, formatRelative } from "@/presentation/formatters";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 import {
   UtensilsCrossed, GlassWater, Plus, Clock, Users, ChefHat, ChevronRight,
 } from "lucide-react";
@@ -75,6 +76,7 @@ const SERVICE_META: Record<ServiceVariant, ServiceMeta> = {
 
 export function ServiceWorkspace({ variant }: ServiceWorkspaceProps) {
   const { session } = useSessionContext();
+  const fx = useCurrencyConversion();
   const establishmentId = session?.establishmentId ?? "";
   const meta = SERVICE_META[variant];
 
@@ -184,7 +186,7 @@ export function ServiceWorkspace({ variant }: ServiceWorkspaceProps) {
               Recettes du jour
             </p>
             <p className="mt-3 font-display text-3xl text-ink-900">
-              {formatCurrency(todaysRevenue, "EUR")}
+              {fx.formatBase(todaysRevenue)}
             </p>
             <p className="mt-1 text-xs text-ink-500">Ventes encaissées aujourd'hui</p>
           </CardContent>

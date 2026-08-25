@@ -45,7 +45,7 @@ class StockTransfer extends Model
     protected $table = 'stock_transfers';
 
     protected $fillable = [
-        'establishment_id', 'source_warehouse_id', 'target_warehouse_id',
+        'id', 'establishment_id', 'source_warehouse_id', 'target_warehouse_id',
         'reference', 'status', 'requested_by', 'requested_at',
         'completed_by', 'completed_at', 'reason',
     ];

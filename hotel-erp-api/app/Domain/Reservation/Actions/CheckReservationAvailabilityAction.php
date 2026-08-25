@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Configuration\Models\OverbookingPolicy;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
@@ -22,15 +23,18 @@ use Carbon\CarbonImmutable;
  * ligne soit lui-même protégé, aurait laissé le double-booking par le
  * chemin le plus emprunté.
  *
- * Algorithme (le seul non ambigu tant que M9-É2/M9-É3 — allotements,
- * overbooking — restent hors périmètre, donc aucune tolérance de
- * dépassement n'existe encore) :
+ * Algorithme :
  *
- *   disponible = (chambres de la catégorie)
+ *   vendable   = (chambres de la catégorie)
  *              - (chambres bloquées/hors-service dont le blocage
  *                 recouvre le séjour demandé)
+ *   disponible = vendable + tolérance d'overbooking (Chantier 30,
+ *                M6-É1 — `OverbookingPolicy` active et effective à la
+ *                date d'arrivée ; absente = 0, comportement inchangé)
  *              - (réservations actives — ni annulées ni no-show — de
  *                 la même catégorie dont le séjour recouvre celui demandé)
+ *
+ * M9-É2 (allotements) reste hors périmètre.
  *
  * Une réservation ne porte qu'une **catégorie** à la création (M9-3) —
  * la chambre précise n'est attribuée qu'au check-in. La disponibilité
@@ -94,6 +98,33 @@ final class CheckReservationAvailabilityAction
             )
             ->count();
 
-        return ($totalRooms - $blockedRooms - $overlappingReservations) > 0;
+        $sellable = $totalRooms - $blockedRooms;
+        $overbookingAllowance = $this->resolveOverbookingAllowance($establishmentId, $sellable, $checkInDate);
+
+        return ($sellable + $overbookingAllowance - $overlappingReservations) > 0;
+    }
+
+    /**
+     * Nombre de chambres supplémentaires vendables au-delà du parc
+     * physique, selon la politique d'overbooking active de
+     * l'établissement à la date d'arrivée. 0 si aucune politique
+     * active/effective — comportement strictement inchangé (M9-6/M9-7).
+     */
+    private function resolveOverbookingAllowance(
+        string $establishmentId,
+        int $sellable,
+        CarbonImmutable $checkInDate,
+    ): int {
+        $policy = OverbookingPolicy::query()
+            ->where('establishment_id', $establishmentId)
+            ->where('is_active', true)
+            ->get()
+            ->first(fn (OverbookingPolicy $p) => $p->isEffectiveOn($checkInDate));
+
+        if ($policy === null) {
+            return 0;
+        }
+
+        return (int) floor($sellable * (float) $policy->max_overbooking_percent / 100);
     }
 }

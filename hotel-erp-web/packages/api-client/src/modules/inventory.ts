@@ -41,6 +41,8 @@ import type {
   Supplier,
   SupplierInvoice,
   SupplierInvoiceStatus,
+  StockItemCategory,
+  CreateStockItemCategoryInput,
   WarehouseKind,
   UUID,
 } from "@hotel-erp/domain-types";
@@ -76,6 +78,12 @@ export class InventoryClient {
     });
   }
 
+  public async deleteWarehouse(id: UUID): Promise<ApiResponse<{ deleted: boolean }>> {
+    return this.http.fetchJson<ApiResponse<{ deleted: boolean }>>(`/establishment/inventory/warehouses/${id}`, {
+      method: "DELETE",
+    });
+  }
+
   // ---- Items -------------------------------------------------------------
 
   public async listItems(args?: ListStockItemsArgs): Promise<PaginatedResult<StockItem>> {
@@ -104,6 +112,24 @@ export class InventoryClient {
     });
   }
 
+  public async archiveItem(id: UUID): Promise<ApiResponse<StockItem>> {
+    return this.http.fetchJson<ApiResponse<StockItem>>(`/establishment/inventory/items/${id}/archive`, {
+      method: "POST",
+    });
+  }
+
+  public async restoreItem(id: UUID): Promise<ApiResponse<StockItem>> {
+    return this.http.fetchJson<ApiResponse<StockItem>>(`/establishment/inventory/items/${id}/restore`, {
+      method: "POST",
+    });
+  }
+
+  public async deleteItem(id: UUID): Promise<ApiResponse<{ deleted: boolean }>> {
+    return this.http.fetchJson<ApiResponse<{ deleted: boolean }>>(`/establishment/inventory/items/${id}`, {
+      method: "DELETE",
+    });
+  }
+
   public async getItemLevels(id: UUID): Promise<PaginatedResult<StockLevel>> {
     return this.http.fetchJson<PaginatedResult<StockLevel>>(`/establishment/inventory/items/${id}/levels`);
   }
@@ -113,6 +139,12 @@ export class InventoryClient {
       `/establishment/inventory/items/${id}/movements`,
       {},
       { params: args as Record<string, unknown> },
+    );
+  }
+
+  public async getItemLots(id: UUID): Promise<{ data: Array<{ lot_reference: string; quantity: string; expiry_date: string | null }> }> {
+    return this.http.fetchJson<{ data: Array<{ lot_reference: string; quantity: string; expiry_date: string | null }> }>(
+      `/establishment/inventory/items/${id}/lots`,
     );
   }
 
@@ -126,6 +158,14 @@ export class InventoryClient {
 
   // ---- Movements ---------------------------------------------------------
 
+  public async listMovements(args: ListStockMovementsArgs): Promise<PaginatedResult<StockMovement>> {
+    return this.http.fetchJson<PaginatedResult<StockMovement>>(
+      "/establishment/inventory/movements",
+      {},
+      { params: args as Record<string, unknown> },
+    );
+  }
+
   public async recordMovement(input: RecordStockMovementInput): Promise<ApiResponse<StockMovement>> {
     return this.http.fetchJson<ApiResponse<StockMovement>>("/establishment/inventory/movements", {
       method: "POST",
@@ -135,11 +175,11 @@ export class InventoryClient {
 
   // ---- Transfers ---------------------------------------------------------
 
-  public async listTransfers(establishmentId: UUID): Promise<PaginatedResult<StockTransfer>> {
+  public async listTransfers(establishmentId: UUID, args?: { status?: string }): Promise<PaginatedResult<StockTransfer>> {
     return this.http.fetchJson<PaginatedResult<StockTransfer>>(
       "/establishment/inventory/transfers",
       {},
-      { params: { establishment_id: establishmentId } },
+      { params: { establishment_id: establishmentId, ...(args ?? {}) } },
     );
   }
 
@@ -154,13 +194,22 @@ export class InventoryClient {
     return this.http.fetchJson<ApiResponse<StockTransfer>>(`/establishment/inventory/transfers/${id}`);
   }
 
+  public async cancelTransfer(id: UUID): Promise<ApiResponse<StockTransfer>> {
+    return this.http.fetchJson<ApiResponse<StockTransfer>>(`/establishment/inventory/transfers/${id}/cancel`, {
+      method: "POST",
+    });
+  }
+
   // ---- Inventory counts --------------------------------------------------
 
-  public async listInventoryCounts(establishmentId: UUID): Promise<PaginatedResult<InventoryCount>> {
+  public async listInventoryCounts(
+    establishmentId: UUID,
+    args?: { warehouse_id?: UUID; status?: string },
+  ): Promise<PaginatedResult<InventoryCount>> {
     return this.http.fetchJson<PaginatedResult<InventoryCount>>(
       "/establishment/inventory/inventory-counts",
       {},
-      { params: { establishment_id: establishmentId } },
+      { params: { establishment_id: establishmentId, ...(args ?? {}) } },
     );
   }
 
@@ -173,6 +222,26 @@ export class InventoryClient {
 
   public async getInventoryCount(id: UUID): Promise<ApiResponse<InventoryCount>> {
     return this.http.fetchJson<ApiResponse<InventoryCount>>(`/establishment/inventory/inventory-counts/${id}`);
+  }
+
+public async getExpectedItems(id: UUID): Promise<ApiResponse<Array<{
+    stock_item_id: UUID;
+    sku: string;
+    name: string;
+    unit: string;
+    kind: string;
+    theoretical_qty: string;
+  }>>> {
+    return this.http.fetchJson<ApiResponse<Array<{
+      stock_item_id: UUID;
+      sku: string;
+      name: string;
+      unit: string;
+      kind: string;
+      theoretical_qty: string;
+    }>>>(
+      `/establishment/inventory/inventory-counts/${id}/expected-items`,
+    );
   }
 
   public async saveInventoryCountLines(
@@ -214,6 +283,75 @@ export class InventoryClient {
       { params: { establishment_id: establishmentId } },
     );
   }
+
+  public async getExpiryStats(establishmentId: UUID): Promise<ApiResponse<{
+    count_per_lot: number;
+    count_expiring_7d: number;
+    count_expiring_30d: number;
+    count_expired: number;
+    value_expired: number;
+    lots: Array<{
+      stock_item_id: UUID;
+      sku: string;
+      name: string;
+      warehouse_id: UUID;
+      lot_reference: string;
+      expiry_date: string;
+      quantity_on_hand: string;
+      days_remaining: number;
+    }>;
+  }>> {
+    return this.http.fetchJson<ApiResponse<{
+      count_per_lot: number;
+      count_expiring_7d: number;
+      count_expiring_30d: number;
+      count_expired: number;
+      value_expired: number;
+      lots: Array<{
+        stock_item_id: UUID;
+        sku: string;
+        name: string;
+        warehouse_id: UUID;
+        lot_reference: string;
+        expiry_date: string;
+        quantity_on_hand: string;
+        days_remaining: number;
+      }>;
+    }>>(`/establishment/inventory/expiry-stats`, {}, {
+      params: { establishment_id: establishmentId },
+    });
+  }
+
+  // ---- Categories (Lot H) -------------------------------------------
+
+  public async listCategories(establishmentId: UUID): Promise<{ data: StockItemCategory[] }> {
+    return this.http.fetchJson<{ data: StockItemCategory[] }>(
+      "/establishment/inventory/categories",
+      {},
+      { params: { establishment_id: establishmentId } },
+    );
+  }
+
+  public async createCategory(input: CreateStockItemCategoryInput): Promise<ApiResponse<StockItemCategory>> {
+    return this.http.fetchJson<ApiResponse<StockItemCategory>>(
+      "/establishment/inventory/categories",
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  public async updateCategory(id: UUID, patch: Partial<{ name: string; parent_id: UUID | null }>): Promise<ApiResponse<StockItemCategory>> {
+    return this.http.fetchJson<ApiResponse<StockItemCategory>>(
+      `/establishment/inventory/categories/${id}`,
+      { method: "PATCH", body: JSON.stringify(patch) },
+    );
+  }
+
+  public async deleteCategory(id: UUID): Promise<ApiResponse<{ deleted: boolean }>> {
+    return this.http.fetchJson<ApiResponse<{ deleted: boolean }>>(
+      `/establishment/inventory/categories/${id}`,
+      { method: "DELETE" },
+    );
+  }
 }
 
 // Re-exported for ergonomic imports — single barrel endpoint.
@@ -222,6 +360,7 @@ export type {
   InventoryDashboard,
   InventoryValuation,
   StockItem,
+  StockItemCategory,
   StockItemKind,
   StockLevel,
   StockMovement,

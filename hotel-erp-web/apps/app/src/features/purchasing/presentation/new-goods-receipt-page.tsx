@@ -94,7 +94,7 @@ export function NewGoodsReceiptPage() {
   };
 
   return (
-    <main className="mx-auto max-w-4xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-4xl">
       <Breadcrumbs
         items={[
           { label: "Approvisionnements", href: "/purchasing" },
@@ -210,6 +210,6 @@ export function NewGoodsReceiptPage() {
           Valider la réception
         </Button>
       </div>
-    </main>
+    </div>
   );
 }

@@ -6,6 +6,7 @@ namespace App\Domain\Inventory\Services;
 
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockLevel;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ADR-0027 §6 — Inventory valuation (AVG_COST).
@@ -15,13 +16,24 @@ use App\Domain\Inventory\Models\StockLevel;
  *
  * V1: only AVG_COST is implemented. FIFO/LIFO require
  * stock_lot_movements and are reserved for V2.
+ *
+ * Audit M34 Lot F — the original `valueEstablishment()` materialised
+ * every StockItem then every StockLevel inside a PHP loop, yielding
+ * O(N_items × M_warehouses) DB round-trips. The new path does a
+ * single aggregated SQL query per scope (item or establishment) and
+ * keeps the per-item shape for callers that need it.
  */
 final class StockValuationService
 {
+    /**
+     * Per-item valuation — preserves the original shape (by_warehouse
+     * array) so existing API consumers stay compatible.
+     */
     public function value(StockItem $item): array
     {
         $levels = StockLevel::query()
             ->where('stock_item_id', $item->id)
+            ->orderBy('warehouse_id')
             ->get();
 
         $totalQty = 0.0;
@@ -52,29 +64,43 @@ final class StockValuationService
         ];
     }
 
+    /**
+     * Establishment-wide valuation in a single SQL query.
+     *
+     * The previous implementation fetched every StockItem and every
+     * StockLevel into PHP memory then summed them — O(N_items) round
+     * trips. The new SQL aggregates per `kind` and overall in one
+     * round-trip.
+     */
     public function valueEstablishment(string $establishmentId): array
     {
-        $items = StockItem::query()
-            ->where('establishment_id', $establishmentId)
-            ->where('is_active', true)
+        $row = DB::table('stock_levels as sl')
+            ->join('stock_items as si', 'si.id', '=', 'sl.stock_item_id')
+            ->where('si.establishment_id', $establishmentId)
+            ->where('si.is_active', true)
+            ->selectRaw('
+                COALESCE(SUM(sl.quantity_on_hand), 0)::numeric AS total_qty,
+                COALESCE(SUM(sl.quantity_on_hand * sl.average_cost), 0)::numeric AS total_value
+            ')
+            ->first();
+
+        $byKindRows = DB::table('stock_levels as sl')
+            ->join('stock_items as si', 'si.id', '=', 'sl.stock_item_id')
+            ->where('si.establishment_id', $establishmentId)
+            ->where('si.is_active', true)
+            ->groupBy('si.kind')
+            ->selectRaw('si.kind, COALESCE(SUM(sl.quantity_on_hand * sl.average_cost), 0)::numeric AS value')
             ->get();
 
-        $totalValue = 0.0;
-        $totalQty = 0.0;
         $byKind = [];
-
-        foreach ($items as $item) {
-            $valuation = $this->value($item);
-            $totalValue += $valuation['total_value'];
-            $totalQty += $valuation['total_quantity'];
-            $kind = $item->kind->value;
-            $byKind[$kind] = ($byKind[$kind] ?? 0.0) + $valuation['total_value'];
+        foreach ($byKindRows as $r) {
+            $byKind[$r->kind] = round((float) $r->value, 2);
         }
 
         return [
             'establishment_id' => $establishmentId,
-            'total_quantity' => round($totalQty, 3),
-            'total_value' => round($totalValue, 2),
+            'total_quantity' => round((float) ($row->total_qty ?? 0), 3),
+            'total_value' => round((float) ($row->total_value ?? 0), 2),
             'by_kind' => array_map(fn ($v) => round($v, 2), $byKind),
         ];
     }

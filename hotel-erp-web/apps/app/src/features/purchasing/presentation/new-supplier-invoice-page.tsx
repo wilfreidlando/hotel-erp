@@ -11,6 +11,7 @@ import { useCreateSupplierInvoice } from "@/features/purchasing/hooks";
 import { useSuppliersQuery } from "@/features/purchasing/hooks";
 import { Receipt, Save } from "lucide-react";
 import { formatCurrency } from "@/presentation/formatters";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 
 export function NewSupplierInvoicePage() {
   const { session } = useSessionContext();
@@ -18,6 +19,7 @@ export function NewSupplierInvoicePage() {
   const router = useRouter();
   const create = useCreateSupplierInvoice();
   const suppliers = useSuppliersQuery({ establishment_id: establishmentId });
+  const fx = useCurrencyConversion();
 
   const [form, setForm] = React.useState({
     supplier_id: "",
@@ -28,8 +30,18 @@ export function NewSupplierInvoicePage() {
     subtotal: "0",
     tax_total: "0",
     total: "0",
-    currency: "EUR",
+    currency: "",
   });
+
+  // La devise du fournisseur suit celle de l'établissement tant que
+  // l'opérateur ne l'a pas modifiée explicitement (facture en devise
+  // étrangère, cas réel en achat international).
+  const [currencyTouched, setCurrencyTouched] = React.useState(false);
+  React.useEffect(() => {
+    if (!currencyTouched && fx.base) {
+      setForm((f) => ({ ...f, currency: fx.base }));
+    }
+  }, [fx.base, currencyTouched]);
 
   const handleSubmit = async () => {
     if (!form.supplier_id || !form.invoice_number || !form.due_date) {
@@ -60,7 +72,7 @@ export function NewSupplierInvoicePage() {
   };
 
   return (
-    <main className="mx-auto max-w-3xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-3xl">
       <Breadcrumbs
         items={[
           { label: "Approvisionnements", href: "/purchasing" },
@@ -89,6 +101,7 @@ export function NewSupplierInvoicePage() {
                   update("supplier_id", e.target.value);
                   const supplier = suppliers.data?.data?.find((s) => s.id === e.target.value);
                   if (supplier) {
+                    setCurrencyTouched(true);
                     setForm((f) => ({ ...f, currency: supplier.currency }));
                   }
                 }}
@@ -172,7 +185,10 @@ export function NewSupplierInvoicePage() {
           <Field
             label="Devise"
             value={form.currency}
-            onChange={(v) => update("currency", v.toUpperCase())}
+            onChange={(v) => {
+              setCurrencyTouched(true);
+              update("currency", v.toUpperCase());
+            }}
             maxLength={3}
           />
         </CardContent>
@@ -196,7 +212,7 @@ export function NewSupplierInvoicePage() {
           Enregistrer la facture
         </Button>
       </div>
-    </main>
+    </div>
   );
 }
 

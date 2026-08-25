@@ -13,7 +13,6 @@ import {
   EmptyState,
   Modal,
   Field,
-  Switch,
   PageError,
   ConfirmDialog,
 } from "@/presentation/primitives";
@@ -22,8 +21,10 @@ import {
   useUpsertRoleThreshold,
   useDeleteRoleThreshold,
 } from "@/features/configuration/hooks";
+import { useEstablishmentRoles } from "@/features/identity/role-hooks";
 import type { RoleThreshold, ThresholdType } from "@hotel-erp/domain-types";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 
 const TYPES: ThresholdType[] = ["amount", "percentage", "duration", "count"];
 const TYPE_LABEL: Record<ThresholdType, string> = {
@@ -36,10 +37,13 @@ const TYPE_LABEL: Record<ThresholdType, string> = {
 export function RoleThresholdsTab() {
   const { data, isLoading, error } = useRoleThresholdList();
   const del = useDeleteRoleThreshold();
+  const { roles } = useEstablishmentRoles();
   const [editing, setEditing] = React.useState<RoleThreshold | null>(null);
   const [open, setOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState<RoleThreshold | null>(null);
   const items = data?.data ?? [];
+  const roleName = (slug: string | null) =>
+    slug ? (roles.find((r) => r.slug === slug)?.name ?? slug) : null;
 
   return (
     <Card>
@@ -93,9 +97,11 @@ export function RoleThresholdsTab() {
                   </td>
                   <td className="px-3 py-3">
                     {t.approval_required_above ? (
-                      <Badge variant="warning">Au-dessus du seuil</Badge>
+                      <Badge variant="warning">
+                        Au-dessus du seuil : {roleName(t.approval_required_above)}
+                      </Badge>
                     ) : (
-                      <Badge variant="muted">Toujours</Badge>
+                      <Badge variant="muted">Aucune escalade</Badge>
                     )}
                   </td>
                   <td className="px-3 py-3 text-right">
@@ -147,13 +153,28 @@ function RoleThresholdSheet({
   onClose: () => void;
 }) {
   const upsert = useUpsertRoleThreshold();
+  // Chantier 30 (25 août 2026) — sémantique tranchée par le porteur
+  // produit (M06-É11/Q5) : `approval_required_above` porte
+  // l'identifiant du rôle qui doit approuver au-dessus du seuil
+  // (une escalade), distinct de `role_code` (le rôle auquel ce seuil
+  // s'applique). Colonne déjà `?string` côté backend depuis le
+  // Chantier 29 — seul l'écran (un Switch oui/non) restait à refaire
+  // en sélecteur de rôle.
+  const fx = useCurrencyConversion();
+  const { roles } = useEstablishmentRoles();
+  // Doublons de slug (anglais + français pour le même rôle) —
+  // signalé, non tranché (M06-É19). Un rôle ne doit apparaître
+  // qu'une fois dans ce sélecteur.
+  const roleOptions = roles.filter(
+    (r, i) => roles.findIndex((x) => x.name === r.name) === i,
+  );
   const [roleCode, setRoleCode] = React.useState("");
   const [permission, setPermission] = React.useState("");
   const [resourceType, setResourceType] = React.useState("");
   const [thresholdType, setThresholdType] = React.useState<ThresholdType>("amount");
   const [thresholdValue, setThresholdValue] = React.useState("");
-  const [currency, setCurrency] = React.useState("EUR");
-  const [approvalRequiredAbove, setApprovalRequiredAbove] = React.useState(true);
+  const [currency, setCurrency] = React.useState(fx.base);
+  const [approvalRequiredAbove, setApprovalRequiredAbove] = React.useState("");
 
   React.useEffect(() => {
     if (open) {
@@ -162,10 +183,10 @@ function RoleThresholdSheet({
       setResourceType(editing?.resource_type ?? "");
       setThresholdType(editing?.threshold_type ?? "amount");
       setThresholdValue(editing?.threshold_value ?? "");
-      setCurrency(editing?.currency ?? "EUR");
-      setApprovalRequiredAbove(editing?.approval_required_above ?? true);
+      setCurrency(editing?.currency ?? fx.base);
+      setApprovalRequiredAbove(editing?.approval_required_above ?? "");
     }
-  }, [open, editing]);
+  }, [open, editing, fx.base]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,11 +196,11 @@ function RoleThresholdSheet({
         input: {
           role_code: roleCode.trim().toLowerCase(),
           permission: permission.trim(),
-          resource_type: resourceType.trim(),
+          resource_type: resourceType.trim() || null,
           threshold_type: thresholdType,
           threshold_value: thresholdValue || null,
           currency: currency || null,
-          approval_required_above: approvalRequiredAbove,
+          approval_required_above: approvalRequiredAbove || null,
         },
       },
       { onSuccess: onClose },
@@ -215,10 +236,20 @@ function RoleThresholdSheet({
             <Input value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={3} />
           </Field>
         </div>
-        <div className="flex items-center gap-2 text-sm">
-          <Switch checked={approvalRequiredAbove} onChange={setApprovalRequiredAbove} />
-          <span>Approbation requise au-dessus du seuil</span>
-        </div>
+        <Field
+          label="Approbateur au-dessus du seuil"
+          hint="Rôle qui doit valider une fois le seuil dépassé. Laissez vide si le seuil ne déclenche aucune escalade."
+        >
+          <Select
+            value={approvalRequiredAbove}
+            onChange={(e) => setApprovalRequiredAbove(e.target.value)}
+          >
+            <option value="">— Aucune escalade —</option>
+            {roleOptions.map((r) => (
+              <option key={r.slug} value={r.slug}>{r.name}</option>
+            ))}
+          </Select>
+        </Field>
         <div className="mt-2 flex items-center justify-end gap-3">
           <Button type="button" variant="outline" leftIcon={<X className="h-4 w-4" />} onClick={onClose}>Annuler</Button>
           <Button type="submit" variant="primary" isLoading={upsert.isPending}>

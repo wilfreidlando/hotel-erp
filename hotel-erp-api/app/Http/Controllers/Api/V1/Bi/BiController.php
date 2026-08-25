@@ -81,12 +81,14 @@ final class BiController extends Controller
                     'occupancy_pct' => $kpis->count() > 0
                         ? round($kpis->avg('occupancy_pct') ?? 0, 2)
                         : 0,
+                    // ADR-0005 : un montant ne se cast jamais en float —
+                    // chaîne, comme `KpiSnapshotResource::adr_cents`.
                     'adr_cents' => $kpis->count() > 0
-                        ? round($kpis->avg('adr_cents') ?? 0, 2)
-                        : 0,
+                        ? number_format((float) ($kpis->avg('adr_cents') ?? 0), 2, '.', '')
+                        : '0.00',
                     'revpar_cents' => $kpis->count() > 0
-                        ? round($kpis->avg('revpar_cents') ?? 0, 2)
-                        : 0,
+                        ? number_format((float) ($kpis->avg('revpar_cents') ?? 0), 2, '.', '')
+                        : '0.00',
                 ],
             ],
         ]);

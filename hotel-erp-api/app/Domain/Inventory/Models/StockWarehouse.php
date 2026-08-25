@@ -41,7 +41,7 @@ class StockWarehouse extends Model
     protected $table = 'stock_warehouses';
 
     protected $fillable = [
-        'establishment_id', 'code', 'name', 'kind', 'address', 'is_active',
+        'id', 'establishment_id', 'code', 'name', 'kind', 'address', 'is_active',
     ];
 
     protected $casts = [

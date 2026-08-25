@@ -23,6 +23,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *   DAYS_BEFORE_ARRIVAL_BELOW   : last-minute discount
  *   DAYS_BEFORE_ARRIVAL_ABOVE   : early-bird premium
  *   LOS_ABOVE                    : long-stay incentive
+ *
+ * @property string $id
+ * @property string $establishment_id
+ * @property string $name
+ * @property array<int,string>|null $room_category_ids
+ * @property string $condition_kind
+ * @property string $condition_threshold
+ * @property string $adjustment_kind
+ * @property string $adjustment_value
+ * @property int $priority
+ * @property bool $is_active
  */
 class YieldRule extends Model
 {
@@ -53,8 +64,12 @@ class YieldRule extends Model
 
     protected $casts = [
         'room_category_ids' => 'array',
+        // condition_threshold n'est pas un montant (occupation en %,
+        // jours, nuits) — pas concerné par M8-É7.
         'condition_threshold' => 'decimal:2',
-        'adjustment_value' => 'decimal:2',
+        // adjustment_value l'est parfois (AMOUNT_INCREASE/DECREASE) —
+        // Chantier 28, même note que RatePlan::$casts.
+        'adjustment_value' => 'decimal:4',
         'priority' => 'integer',
         'is_active' => 'boolean',
     ];

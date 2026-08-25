@@ -21,10 +21,12 @@ import {
   PageSpinner,
   EmptyState,
   ConfirmDialog,
+  Switch,
 } from "@/presentation/primitives";
 import {
   POLICY_TYPES,
   POLICY_LABEL,
+  POLICY_EXTRAS_HINT,
   usePolicies,
   useUpsertPolicy,
   useDeletePolicy,
@@ -39,14 +41,12 @@ import {
   useDeletePaymentMethod,
   DOCUMENT_TYPES,
   DOCUMENT_TYPE_LABEL,
-  PAYMENT_METHOD_TYPES,
-  PAYMENT_METHOD_LABEL,
+  RESET_STRATEGY_LABEL,
 } from "@/features/configuration/hooks";
 import type {
   DocumentSequence,
   DocumentType,
   PaymentMethod,
-  PaymentMethodType,
   Policy,
   PolicyType,
   Tax,
@@ -275,7 +275,7 @@ function PolicySheet({
         <Field
           label="Champs spécifiques (JSON)"
           optional
-          hint="Champs propres à ce type de politique (selon le type choisi)."
+          hint={`Champs propres à « ${POLICY_LABEL[type]} » — envoyés tels quels au serveur : ${POLICY_EXTRAS_HINT[type]}.`}
         >
           <Textarea
             value={extrasJson}
@@ -347,7 +347,7 @@ export function DocumentSequencesTab() {
                   Préfixe
                 </th>
                 <th className="px-3 py-2 text-right text-xs font-medium uppercase tracking-wider text-ink-500">
-                  Prochain
+                  Dernier numéro émis
                 </th>
                 <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-ink-500">
                   Réinit.
@@ -400,12 +400,15 @@ function DocumentSequenceRow({
       </td>
       <td className="px-3 py-3 font-mono text-xs uppercase text-ink-700">
         {sequence.prefix}
-        {sequence.suffix ?? ""}
       </td>
       <td className="px-3 py-3 text-right font-mono text-sm tabular-nums">
-        {String(sequence.next_value).padStart(sequence.padding, "0")}
+        {sequence.last_value > 0
+          ? String(sequence.last_value).padStart(sequence.padding, "0")
+          : "—"}
       </td>
-      <td className="px-3 py-3 text-xs text-ink-500">{sequence.reset_period}</td>
+      <td className="px-3 py-3 text-xs text-ink-500">
+        {RESET_STRATEGY_LABEL[sequence.reset_strategy]}
+      </td>
       <td className="px-3 py-3">
         <div className="flex items-center justify-end gap-2">
           <Button variant="ghost" size="sm" leftIcon={<Pencil className="h-3 w-3" />} onClick={onEdit}>
@@ -452,9 +455,11 @@ function DocumentSequenceSheet({
     initial?.document_type ?? "invoice",
   );
   const [prefix, setPrefix] = React.useState(initial?.prefix ?? "INV-");
-  const [suffix, setSuffix] = React.useState(initial?.suffix ?? "");
   const [padding, setPadding] = React.useState<string>(
     String(initial?.padding ?? 6),
+  );
+  const [resetStrategy, setResetStrategy] = React.useState<"yearly" | "continuous">(
+    initial?.reset_strategy ?? "yearly",
   );
 
   const submit = (e: React.FormEvent) => {
@@ -463,13 +468,10 @@ function DocumentSequenceSheet({
       {
         id: initial?.id,
         input: {
-          document_type:
-            documentType === "reservation"
-              ? "registration_card"
-              : (documentType as "invoice" | "credit_note" | "quote"),
+          document_type: documentType,
           prefix,
           padding: Number(padding),
-          reset_strategy: "yearly",
+          reset_strategy: resetStrategy,
         },
       },
       { onSuccess: () => onClose() },
@@ -497,32 +499,32 @@ function DocumentSequenceSheet({
             <Input
               value={prefix}
               onChange={(e) => setPrefix(e.target.value)}
-              maxLength={16}
+              maxLength={8}
             />
           </Field>
-          <Field label="Suffixe" optional>
-            <Input
-              value={suffix}
-              onChange={(e) => setSuffix(e.target.value)}
-              maxLength={16}
-            />
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
           <Field label="Nombre de chiffres" hint="Nombre de chiffres de la séquence (ex. 000123)">
             <Input
               type="number"
-              min={2}
-              max={12}
+              min={3}
+              max={10}
               value={padding}
               onChange={(e) => setPadding(e.target.value)}
             />
           </Field>
-          {/* Drift : backend uses `reset_strategy` (yearly|continuous)
-              whereas the legacy resource used `reset_period`
-              (never|yearly|monthly). UI keeps the friendlier labels
-              and we remap on submit. */}
         </div>
+        <Field
+          label="Remise à zéro"
+          required
+          hint="Annuelle : la numérotation repart à 1 chaque année. Continue : elle ne s'arrête jamais."
+        >
+          <Select
+            value={resetStrategy}
+            onChange={(e) => setResetStrategy(e.target.value as "yearly" | "continuous")}
+          >
+            <option value="yearly">Annuelle</option>
+            <option value="continuous">Continue</option>
+          </Select>
+        </Field>
         <div className="mt-2 flex items-center justify-end gap-3">
           <Button type="button" variant="outline" onClick={onClose}>
             Annuler
@@ -617,7 +619,7 @@ function TaxRow({ tax, onEdit }: { tax: Tax; onEdit: () => void }) {
       </td>
       <td className="px-3 py-3 text-sm text-ink-900">{tax.name}</td>
       <td className="px-3 py-3 text-right font-mono text-sm tabular-nums">
-        {rate.toFixed(2)} %
+        {(rate * 100).toFixed(2)} %
       </td>
       <td className="px-3 py-3 text-xs text-ink-500">
         {tax.is_inclusive ? "Oui" : "Non"}
@@ -817,7 +819,7 @@ export function PaymentMethodsTab() {
                   Nom
                 </th>
                 <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-ink-500">
-                  Type
+                  Défaut
                 </th>
                 <th className="px-3 py-2 text-right text-xs font-medium uppercase tracking-wider text-ink-500">
                   Actions
@@ -857,7 +859,7 @@ function PaymentMethodRow({
       </td>
       <td className="px-3 py-3 text-sm text-ink-900">{method.name}</td>
       <td className="px-3 py-3 text-xs text-ink-500">
-        {PAYMENT_METHOD_LABEL[method.type]}
+        {method.is_default ? "Oui" : "Non"}
       </td>
       <td className="px-3 py-3">
         <div className="flex items-center justify-end gap-2">
@@ -908,23 +910,19 @@ function PaymentMethodSheet({
   const upsert = useUpsertPaymentMethod();
   const [code, setCode] = React.useState(initial?.code ?? "");
   const [name, setName] = React.useState(initial?.name ?? "");
-  const [type, setType] = React.useState<PaymentMethodType>(
-    initial?.type ?? "CASH",
-  );
-  const [provider, setProvider] = React.useState(initial?.provider ?? "");
+  const [description, setDescription] = React.useState(initial?.description ?? "");
+  const [isDefault, setIsDefault] = React.useState(initial?.is_default ?? false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    // ⚠ No `PaymentMethodController.php` exists — this fails 404 in prod.
     upsert.mutate(
       {
         id: initial?.id,
         input: {
           code: code.trim().toUpperCase(),
           name: name.trim(),
-          type,
-          provider: provider.trim() || null,
-          surcharges: null,
+          description: description.trim() || null,
+          is_default: isDefault,
           is_active: true,
         },
       },
@@ -935,7 +933,7 @@ function PaymentMethodSheet({
   return (
     <Modal size="lg" open onClose={onClose} title={initial ? "Modifier le moyen" : "Nouveau moyen"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
-        <Field label="Code" required>
+        <Field label="Code" required hint="Identifiant court, ex. CASH_FRONT, MOBILE_MONEY_MTN">
           <Input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -946,27 +944,20 @@ function PaymentMethodSheet({
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
+            placeholder="Mobile Money MTN"
             required
           />
         </Field>
-        <Field label="Type" required>
-          <Select
-            value={type}
-            onChange={(e) => setType(e.target.value as PaymentMethodType)}
-          >
-            {PAYMENT_METHOD_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {PAYMENT_METHOD_LABEL[t]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Provider (optionnel)" hint="Stripe, Adyen, etc.">
+        <Field label="Description" optional>
           <Input
-            value={provider}
-            onChange={(e) => setProvider(e.target.value)}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
           />
         </Field>
+        <div className="flex items-center gap-2 text-sm">
+          <Switch checked={isDefault} onChange={setIsDefault} />
+          <span>Moyen de paiement par défaut à l'encaissement</span>
+        </div>
         <div className="mt-2 flex items-center justify-end gap-3">
           <Button type="button" variant="outline" onClick={onClose}>
             Annuler

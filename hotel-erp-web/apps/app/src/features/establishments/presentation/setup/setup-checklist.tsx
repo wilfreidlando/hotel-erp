@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { StatusBadge } from "@/presentation/primitives";
+import { Card, CardContent, StatusBadge } from "@/presentation/primitives";
 import {
   REQUIREMENT_STATE_LABELS,
   REQUIREMENT_STATE_VARIANTS,
@@ -11,23 +11,26 @@ import type { EstablishmentSetupView } from "@hotel-erp/api-client";
 type SetupRequirement = EstablishmentSetupView["checklist"][number];
 
 /**
- * Chantier 16 — Vague 3 (UI premium).
+ * Chantier 16 — Vague 3 (UI premium). Retouche visuelle (25 août
+ * 2026, retour utilisateur : « pas de card sur les sections »).
  *
  * Élément signature de la page : la **timeline verticale** des six
- * pré-requis P1. Chaque ligne porte :
+ * pré-requis P1 — numéro d'étape en chasse fixe, rail continu quand
+ * l'étape précédente est remplie, pointillé sinon. Chaque étape est
+ * désormais **une carte à part entière**, dont le poids visuel porte
+ * l'état plutôt qu'une simple couleur de puce :
  *
- *  - Un numéro d'étape (01..06) en chasse fixe, saillant.
- *  - Un état visuel (fait / à faire / bloqué), signalé par un trait
- *    vertical et une coche discrète — la couleur saturée est
- *    réservée à l'état « fait » (D-041 §3.1).
- *  - Un titre, une description en langage métier, des compteurs
- *    (ex : « 3 bâtiments · 12 étages ») en chasse fixe.
- *  - Un lien direct vers l'écran de configuration pré-requis.
+ *  - **À renseigner** (l'action attendue) : carte pleine — contour et
+ *    ombre visibles, celle qui attire l'œil.
+ *  - **Renseigné** : carte `flat` — reçue, sans relief, l'attention
+ *    doit passer à la suite.
+ *  - **Bloqué** : carte `outline` — presque transparente, signale que
+ *    l'étape n'est pas encore atteignable.
  *
- * Le rail vertical qui relie les étapes est continu quand toutes les
- * étapes sont remplies, pointillé sinon. C'est ce rail qui rend la
- * page reconnaissable au premier coup d'œil — l'ordre P1 est
- * visualisé, pas simplement listé.
+ * Aucune couleur saturée nouvelle : gold/coral restent réservés à
+ * l'action primaire et au compteur de progression (D-041/D-044,
+ * `setup-header.tsx`) — le relief vient de l'épaisseur de la carte,
+ * pas d'un accent de couleur supplémentaire.
  *
  * Référence : ADR-0043 §3.3, processus P1 §3-8.
  */
@@ -85,8 +88,10 @@ function ChecklistRow({
     ? "bg-[repeating-linear-gradient(to_bottom,var(--line)_0_4px,transparent_4px_8px)]"
     : "bg-line";
 
+  const cardVariant = isComplete ? "flat" : isBlocked ? "outline" : "default";
+
   return (
-    <li className="relative grid grid-cols-[3rem_1fr] gap-x-6 pb-8 last:pb-0">
+    <li className="relative grid grid-cols-[3rem_1fr] gap-x-6 pb-6 last:pb-0">
       <div className="relative flex flex-col items-center">
         <StepBadge stepNumber={item.stepNumber} state={item.state} />
         {!isLast ? (
@@ -97,69 +102,71 @@ function ChecklistRow({
         ) : null}
       </div>
 
-      <div className="pt-1.5 pb-1 group">
-        <div className="flex items-start justify-between gap-6">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-3 flex-wrap">
-              <h3
-                className={`text-section-title transition-colors ${
-                  isComplete ? "text-ink-900" : "text-ink-800 group-hover:text-ink-900"
-                }`}
-              >
-                {item.title}
-              </h3>
-              <StatusBadge
-                label={
-                  REQUIREMENT_STATE_LABELS[item.state] ?? item.state
-                }
-                variant={
-                  REQUIREMENT_STATE_VARIANTS[item.state] ?? "neutral"
-                }
-                dot
-              />
+      <Card variant={cardVariant} className="group">
+        <CardContent className="py-5">
+          <div className="flex items-start justify-between gap-6">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-3 flex-wrap">
+                <h3
+                  className={`text-section-title transition-colors ${
+                    isComplete ? "text-ink-900" : "text-ink-800 group-hover:text-ink-900"
+                  }`}
+                >
+                  {item.title}
+                </h3>
+                <StatusBadge
+                  label={
+                    REQUIREMENT_STATE_LABELS[item.state] ?? item.state
+                  }
+                  variant={
+                    REQUIREMENT_STATE_VARIANTS[item.state] ?? "neutral"
+                  }
+                  dot
+                />
+              </div>
+              <p className="mt-1.5 text-body text-ink-muted max-w-2xl">
+                {item.description}
+              </p>
+
+              {item.counters.length > 0 ? (
+                <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
+                  {item.counters.map((counter) => (
+                    <div key={counter.label}>
+                      <dt className="text-mention uppercase tracking-[0.06em] text-ink-muted">
+                        {counter.label}
+                      </dt>
+                      <dd className="mt-0.5 font-mono text-figure-lg text-ink-900 tabular-nums">
+                        {counter.value}
+                        {counter.hint ? (
+                          <span className="ml-1.5 text-mention text-ink-500 font-sans font-normal">
+                            {counter.hint}
+                          </span>
+                        ) : null}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
             </div>
-            <p className="mt-1.5 text-body text-ink-muted max-w-2xl">
-              {item.description}
-            </p>
 
-            {item.counters.length > 0 ? (
-              <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
-                {item.counters.map((counter) => (
-                  <div key={counter.label}>
-                    <dt className="text-mention uppercase tracking-[0.06em] text-ink-muted">
-                      {counter.label}
-                    </dt>
-                    <dd className="mt-0.5 font-mono text-figure-lg text-ink-900 tabular-nums">
-                      {counter.value}
-                      {counter.hint ? (
-                        <span className="ml-1.5 text-mention text-ink-500 font-sans font-normal">
-                          {counter.hint}
-                        </span>
-                      ) : null}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
+            <Link
+              href={item.actionHref}
+              aria-disabled={isBlocked}
+              tabIndex={isBlocked ? -1 : undefined}
+              className={`shrink-0 h-10 px-4 rounded-md border text-label font-medium inline-flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-paper transition-colors ${
+                isComplete
+                  ? "border-line text-ink-700 hover:bg-paper-sunken"
+                  : isBlocked
+                  ? "border-line text-ink-400 bg-paper-sunken cursor-not-allowed pointer-events-none"
+                  : "border-gold-500/40 text-gold-700 hover:bg-gold-50"
+              }`}
+            >
+              {item.actionLabel}
+              <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+            </Link>
           </div>
-
-          <Link
-            href={item.actionHref}
-            aria-disabled={isBlocked}
-            tabIndex={isBlocked ? -1 : undefined}
-            className={`shrink-0 h-10 px-4 rounded-md border text-label font-medium inline-flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 focus-visible:ring-offset-paper transition-colors ${
-              isComplete
-                ? "border-line text-ink-700 hover:bg-paper-sunken"
-                : isBlocked
-                ? "border-line text-ink-400 bg-paper-sunken cursor-not-allowed pointer-events-none"
-                : "border-gold-500/40 text-gold-700 hover:bg-gold-50"
-            }`}
-          >
-            {item.actionLabel}
-            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     </li>
   );
 }

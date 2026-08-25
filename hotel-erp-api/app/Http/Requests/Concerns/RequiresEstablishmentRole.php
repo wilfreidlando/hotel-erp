@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Concerns;
 
+use App\Domain\Configuration\Models\RoleThreshold;
 use App\Domain\Identity\Models\Role;
 use Illuminate\Http\Request;
 
@@ -48,6 +49,48 @@ trait RequiresEstablishmentRole
         if ($establishmentId === null) {
             return false;
         }
+
+        foreach ($roleCodes as $code) {
+            if ($user->hasRoleOnEstablishment($code, $establishmentId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Chantier 30 — même contrôle que `authorizeWithRoles()`, mais les
+     * rôles autorisés viennent d'abord de `RoleThreshold`
+     * (`permission` donné, `status = active`) configuré par
+     * l'établissement, au lieu d'un littéral figé dans le code. Si
+     * l'établissement n'a configuré aucun `RoleThreshold` pour cette
+     * permission, `$defaultRoleCodes` sert de repli — un établissement
+     * qui n'a jamais touché ce réglage garde le comportement actuel,
+     * jamais une porte qui se ferme silencieusement.
+     *
+     * @param  array<int, string>  $defaultRoleCodes  repli si aucun RoleThreshold configuré
+     */
+    protected function authorizeWithRolesOrThreshold(array $defaultRoleCodes, string $permission): bool
+    {
+        $user = $this->user();
+        if ($user === null) {
+            return false;
+        }
+
+        $establishmentId = $this->resolveEstablishmentId();
+        if ($establishmentId === null) {
+            return false;
+        }
+
+        $configuredRoles = RoleThreshold::query()
+            ->where('establishment_id', $establishmentId)
+            ->where('permission', $permission)
+            ->where('status', RoleThreshold::STATUS_ACTIVE)
+            ->pluck('role_code')
+            ->all();
+
+        $roleCodes = $configuredRoles !== [] ? $configuredRoles : $defaultRoleCodes;
 
         foreach ($roleCodes as $code) {
             if ($user->hasRoleOnEstablishment($code, $establishmentId)) {

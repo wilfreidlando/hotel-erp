@@ -4,13 +4,21 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Configuration\Models\ModificationPolicy;
 use App\Domain\Establishment\Support\NightCalculator;
 use App\Domain\Establishment\Support\NightHoursResolver;
+use App\Domain\Folio\Actions\Inputs\OpenFolioInput;
+use App\Domain\Folio\Actions\Inputs\PostChargeInput;
+use App\Domain\Folio\Actions\OpenFolioAction;
+use App\Domain\Folio\Actions\PostChargeAction;
+use App\Domain\Folio\Enums\FolioChargeSource;
 use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
 use App\Domain\Reservation\Events\StayExtended;
+use App\Domain\Reservation\Exceptions\ModificationNotAllowedException;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationStatus;
 use App\Domain\Support\BaseAction;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 
 /**
@@ -25,6 +33,14 @@ use Carbon\CarbonImmutable;
  * **Pricing is now re-quoted on extension** (Sprint B2) so the
  * reservation's `total_amount` and the line's `line_total` reflect
  * the new nights. The caller does NOT need to re-quote themselves.
+ *
+ * Chantier 30 — jusqu'ici, une prolongation n'était jamais refusée
+ * ni facturée, quelle que soit la `ModificationPolicy` active de
+ * l'établissement. Consulte désormais `allow_date_change` (refus si
+ * faux) et `min_hours_before_checkin` (refus si la prolongation est
+ * demandée trop près de l'arrivée), et poste `modification_fee` au
+ * folio si `fee_on_modification` — même patron que la pénalité
+ * d'annulation dans `CancelReservationAction`.
  */
 final class ExtendStayAction extends BaseAction
 {
@@ -32,6 +48,8 @@ final class ExtendStayAction extends BaseAction
         private readonly QuoteReservationAction $quote,
         private readonly PersistReservationPricingAction $persistPricing,
         private readonly NightHoursResolver $nightHours,
+        private readonly OpenFolioAction $openFolio,
+        private readonly PostChargeAction $postCharge,
     ) {}
 
     public function execute(
@@ -49,6 +67,9 @@ final class ExtendStayAction extends BaseAction
                     "Cannot extend a reservation in terminal state '{$reservation->status->value}'."
                 );
             }
+
+            $policy = $this->activeModificationPolicy($reservation);
+            $this->assertDateChangeAllowed($reservation, $policy);
 
             $previous = $reservation->check_out_date->toDateString();
             $newCheckout = CarbonImmutable::parse($reservation->check_out_date)
@@ -93,11 +114,14 @@ final class ExtendStayAction extends BaseAction
                     check_out_date: $newCheckout,
                     adults: $reservation->adults,
                     children: $reservation->children,
+                    child_ages: $reservation->child_ages,
                 ));
                 $this->persistPricing->apply($reservation->fresh(), $quote);
             }
 
             $fresh = $reservation->fresh('lines');
+
+            $this->postModificationFee($fresh, $policy, $actorId);
 
             $this->emit(new StayExtended(
                 reservation: $fresh,
@@ -109,5 +133,101 @@ final class ExtendStayAction extends BaseAction
 
             return $fresh;
         });
+    }
+
+    private function activeModificationPolicy(Reservation $reservation): ?ModificationPolicy
+    {
+        return ModificationPolicy::query()
+            ->where('establishment_id', $reservation->establishment_id)
+            ->where('is_active', true)
+            ->first();
+    }
+
+    private function assertDateChangeAllowed(Reservation $reservation, ?ModificationPolicy $policy): void
+    {
+        if ($policy === null) {
+            return;
+        }
+
+        if (! $policy->allow_date_change) {
+            throw new ModificationNotAllowedException(
+                'Le changement de dates n\'est pas autorisé par la politique de modification de cet établissement.',
+            );
+        }
+
+        if ($this->isWithinModificationDeadline($reservation, $policy)) {
+            throw new ModificationNotAllowedException(sprintf(
+                'Cette modification doit intervenir au moins %d heure(s) avant l\'arrivée.',
+                $policy->min_hours_before_checkin,
+            ));
+        }
+    }
+
+    private function isWithinModificationDeadline(Reservation $reservation, ModificationPolicy $policy): bool
+    {
+        if ($policy->min_hours_before_checkin <= 0) {
+            return false;
+        }
+
+        return $this->hoursBeforeArrival($reservation) < $policy->min_hours_before_checkin;
+    }
+
+    /**
+     * Whole hours between now and the reservation's check-in date.
+     * Zero (not negative) once the arrival date has passed. Même
+     * calcul que `CancelReservationAction::hoursBeforeArrival()`
+     * (`diffInHours()` renvoie un float fractionnaire avec cette
+     * version de Carbon — `floor()` avant le cast int est
+     * nécessaire, pas une note de style).
+     */
+    private function hoursBeforeArrival(Reservation $reservation): int
+    {
+        $now = Carbon::now();
+        $checkIn = Carbon::parse($reservation->check_in_date)->startOfDay();
+
+        if ($now->greaterThanOrEqualTo($checkIn)) {
+            return 0;
+        }
+
+        return (int) floor($now->diffInHours($checkIn));
+    }
+
+    private function postModificationFee(?Reservation $reservation, ?ModificationPolicy $policy, string $actorId): void
+    {
+        if ($reservation === null || $policy === null || ! $policy->fee_on_modification) {
+            return;
+        }
+
+        $feeCents = (int) round(((float) $policy->modification_fee) * 100);
+        if ($feeCents <= 0) {
+            return;
+        }
+
+        $folio = $reservation->folios()->first();
+        if ($folio === null) {
+            $folio = $this->openFolio->execute(new OpenFolioInput(
+                establishment_id: $reservation->establishment_id,
+                reservation_id: $reservation->id,
+                guest_id: $reservation->guest_id,
+                currency: $reservation->currency,
+                opened_by_user_id: $actorId,
+                idempotency_key: sprintf('modification:%s:%s', $reservation->id, now()->toIso8601String()),
+            ));
+        }
+
+        $line = $reservation->lines()->whereNotNull('room_id')->first()
+            ?? $reservation->lines()->first();
+
+        $this->postCharge->execute(new PostChargeInput(
+            folio_id: $folio->id,
+            description: sprintf('Frais de modification (%s)', $policy->code),
+            unit_price_cents: $feeCents,
+            quantity: 1,
+            tax_id: null,
+            source: FolioChargeSource::MANUAL,
+            source_reference: 'modification:'.Carbon::now()->toDateString(),
+            source_refs: $line !== null ? ['reservation_line_id' => $line->id] : [],
+            posted_by_user_id: $actorId,
+        ));
     }
 }

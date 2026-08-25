@@ -18,4 +18,6 @@ export * from "./skeleton";
 export * from "./confirm-dialog";
 export * from "./alert";
 export * from "./page-error";
+export * from "./tooltip";
+export * from "./combobox";
 export * from "./types";

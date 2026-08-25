@@ -39,7 +39,7 @@ class StockTransferLine extends Model
     protected $table = 'stock_transfer_lines';
 
     protected $fillable = [
-        'establishment_id', 'transfer_id', 'stock_item_id',
+        'id', 'establishment_id', 'transfer_id', 'stock_item_id',
         'quantity', 'unit_cost', 'lot_reference',
     ];
 

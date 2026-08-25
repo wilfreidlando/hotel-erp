@@ -1,22 +1,38 @@
 /**
  * Module 8 — Tarification client.
  *
- * Mirrors `hotel-erp-api/routes/api.php` lines 292-307:
- *   /rate-plans
- *   /configuration/rate-periods
- *   /configuration/taxes
+ * Mirrors `hotel-erp-api/routes/api.establishment.php` :
+ *   /establishment/rate-plans
+ *   /establishment/configuration/rate-periods
+ *   /establishment/configuration/taxes
+ *   /establishment/configuration/promo-codes
+ *   /establishment/configuration/yield-rules
+ *   /establishment/configuration/floor-prices
+ *
+ * Chantier 28 — `Route::apiResource('promo-codes'/'yield-rules', ...)`
+ * pointait vers des méthodes de contrôleur qui n'existent pas
+ * (`index`/`store`/`show`/`update`, alors que les contrôleurs
+ * n'ont que `list`/`create`/`destroy`, `get` pour PromoCode seul) —
+ * confirmé par `route:list --json`, réenregistré explicitement côté
+ * serveur. `updatePromoCode`/`updateYieldRule` retirés d'ici : aucune
+ * route ni méthode de contrôleur ne les sert, aucun appelant front
+ * ne les utilisait (confirmé par recherche exhaustive) — plutôt que
+ * les laisser pointer vers un 404.
  */
 
 import type { HttpClient } from "../http-client";
 import type {
   ApiResponse,
   CreateDailyRateInput,
+  CreateFloorPriceInput,
   CreatePromoCodeInput,
   CreateRatePeriodInput,
   CreateRatePlanInput,
   CreateTaxInput,
   CreateYieldRuleInput,
   DailyRate,
+  FloorPrice,
+  ListFloorPricesArgs,
   ListPromoCodesArgs,
   ListRatePeriodsArgs,
   ListRatePlansArgs,
@@ -26,9 +42,7 @@ import type {
   PromoCode,
   RatePeriod,
   RatePlan,
-  SetBulkDailyRatesInput,
   Tax,
-  UpdatePromoCodeInput,
   UpdateRatePeriodInput,
   UpdateRatePlanInput,
   UpdateTaxInput,
@@ -61,6 +75,18 @@ export class RatePlansClient {
   public async delete(id: UUID): Promise<void> {
     await this.http.fetchJson<null>(`/establishment/rate-plans/${id}`, { method: "DELETE" });
   }
+  /** M8-2/M8-20 (D-078) — refuse si les deux politiques ne sont pas rattachées. */
+  public async publish(id: UUID): Promise<ApiResponse<RatePlan>> {
+    return this.http.fetchJson<ApiResponse<RatePlan>>(`/establishment/rate-plans/${id}/publish`, { method: "POST" });
+  }
+  /** M8-20 (D-078) — retire le tarif de la vente sans le supprimer. */
+  public async archive(id: UUID): Promise<ApiResponse<RatePlan>> {
+    return this.http.fetchJson<ApiResponse<RatePlan>>(`/establishment/rate-plans/${id}/archive`, { method: "POST" });
+  }
+  /** Chantier 30 — seul chemin retour d'un tarif archivé (archivé → brouillon). */
+  public async restore(id: UUID): Promise<ApiResponse<RatePlan>> {
+    return this.http.fetchJson<ApiResponse<RatePlan>>(`/establishment/rate-plans/${id}/restore`, { method: "POST" });
+  }
   public async attachRoomCategories(id: UUID, roomCategoryIds: UUID[]): Promise<ApiResponse<RatePlan>> {
     return this.http.fetchJson<ApiResponse<RatePlan>>(`/establishment/rate-plans/${id}/room-categories`, {
       method: "PUT",
@@ -71,24 +97,6 @@ export class RatePlansClient {
     return this.http.fetchJson<ApiResponse<DailyRate>>(
       `/establishment/rate-plans/${ratePlanId}/daily-rates`,
       { method: "POST", body: JSON.stringify(payload) },
-    );
-  }
-  public async setBulkDailyRates(
-    ratePlanId: UUID,
-    payload: SetBulkDailyRatesInput,
-  ): Promise<ApiResponse<DailyRate[]>> {
-    return this.http.fetchJson<ApiResponse<DailyRate[]>>(
-      `/establishment/rate-plans/${ratePlanId}/daily-rates/bulk`,
-      { method: "POST", body: JSON.stringify(payload) },
-    );
-  }
-  public async calculate(
-    ratePlanId: UUID,
-    request: { check_in_date: string; check_out_date: string; room_category_id: UUID; adults: number; children?: number },
-  ): Promise<ApiResponse<unknown>> {
-    return this.http.fetchJson<ApiResponse<unknown>>(
-      `/establishment/rate-plans/${ratePlanId}/calculate`,
-      { method: "POST", body: JSON.stringify(request) },
     );
   }
 
@@ -140,7 +148,7 @@ export class RatePlansClient {
     await this.http.fetchJson<null>(`/establishment/configuration/taxes/${id}`, { method: "DELETE" });
   }
 
-  // ---- Promo codes ------------------------------------------------------
+  // ---- Promo codes (M8-14/15) ---------------------------------------------
   public async listPromoCodes(args?: ListPromoCodesArgs): Promise<PaginatedResult<PromoCode>> {
     return this.http.fetchJson<PaginatedResult<PromoCode>>(
       "/establishment/configuration/promo-codes",
@@ -157,17 +165,11 @@ export class RatePlansClient {
       body: JSON.stringify(input),
     });
   }
-  public async updatePromoCode(id: UUID, input: UpdatePromoCodeInput): Promise<ApiResponse<PromoCode>> {
-    return this.http.fetchJson<ApiResponse<PromoCode>>(`/establishment/configuration/promo-codes/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(input),
-    });
-  }
   public async deletePromoCode(id: UUID): Promise<void> {
     await this.http.fetchJson<null>(`/establishment/configuration/promo-codes/${id}`, { method: "DELETE" });
   }
 
-  // ---- Yield rules ------------------------------------------------------
+  // ---- Yield rules (M8-10/11) ----------------------------------------------
   public async listYieldRules(args?: ListYieldRulesArgs): Promise<PaginatedResult<YieldRule>> {
     return this.http.fetchJson<PaginatedResult<YieldRule>>(
       "/establishment/configuration/yield-rules",
@@ -181,13 +183,25 @@ export class RatePlansClient {
       body: JSON.stringify(input),
     });
   }
-  public async updateYieldRule(id: UUID, input: Partial<CreateYieldRuleInput>): Promise<ApiResponse<YieldRule>> {
-    return this.http.fetchJson<ApiResponse<YieldRule>>(`/establishment/configuration/yield-rules/${id}`, {
-      method: "PATCH",
+  public async deleteYieldRule(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/establishment/configuration/yield-rules/${id}`, { method: "DELETE" });
+  }
+
+  // ---- Prix plancher (M8-5/D-077) ------------------------------------------
+  public async listFloorPrices(args?: ListFloorPricesArgs): Promise<PaginatedResult<FloorPrice>> {
+    return this.http.fetchJson<PaginatedResult<FloorPrice>>(
+      "/establishment/configuration/floor-prices",
+      {},
+      { params: args as Record<string, unknown> },
+    );
+  }
+  public async createFloorPrice(input: CreateFloorPriceInput): Promise<ApiResponse<FloorPrice>> {
+    return this.http.fetchJson<ApiResponse<FloorPrice>>(`/establishment/configuration/floor-prices`, {
+      method: "POST",
       body: JSON.stringify(input),
     });
   }
-  public async deleteYieldRule(id: UUID): Promise<void> {
-    await this.http.fetchJson<null>(`/establishment/configuration/yield-rules/${id}`, { method: "DELETE" });
+  public async deleteFloorPrice(id: UUID): Promise<void> {
+    await this.http.fetchJson<null>(`/establishment/configuration/floor-prices/${id}`, { method: "DELETE" });
   }
 }

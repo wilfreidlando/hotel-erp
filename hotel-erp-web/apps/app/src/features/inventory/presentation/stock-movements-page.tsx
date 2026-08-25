@@ -3,75 +3,59 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSessionContext } from "@/application/session/session-provider";
-import { useQuery } from "@tanstack/react-query";
-import { createApiClient } from "@hotel-erp/auth";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
-  Badge, Breadcrumbs, DataTable, PageHeader,
+  Badge, Breadcrumbs, DataTable, PageHeader, Select,
 } from "@/presentation/primitives";
 import {
   ScrollText, ArrowUpRight, ArrowDownRight, Package,
 } from "lucide-react";
 import {
-  useStockWarehouses,
+  useStockMovements, useStockWarehouses,
 } from "@/features/inventory/hooks";
 import {
   formatDate, formatDateTime, formatQuantity,
-  STOCK_MOVEMENT_LABELS, UNIT_LABELS, WAREHOUSE_KIND_LABELS,
 } from "@/presentation/formatters";
+import {
+  STOCK_MOVEMENT_LABEL,
+  STOCK_MOVEMENT_VARIANT,
+  UNIT_LABEL,
+  WAREHOUSE_KIND_LABEL,
+  stockMovementVariant,
+  stockMovementDirection,
+} from "@/presentation/status/status-registry";
 import type {
-  StockItem, StockMovement, StockWarehouse,
-  PaginatedResult, UUID,
+  StockMovement,
+  UUID,
 } from "@hotel-erp/domain-types";
 
+/**
+ * Global movement log.
+ *
+ * Lot F — the previous version of this page issued 1 + N + N
+ * requests (`listItems` + one `getItemMovements` per article) which
+ * made it unusable beyond a few dozen items. It now uses the global
+ * `/establishment/inventory/movements` endpoint that filters and
+ * paginates server-side.
+ */
 export function StockMovementsPage() {
   const { session } = useSessionContext();
   const establishmentId = session?.establishmentId ?? "";
   const [warehouseFilter, setWarehouseFilter] = React.useState<string>("");
+  const [typeFilter, setTypeFilter] = React.useState<string>("");
   const [direction, setDirection] = React.useState<"all" | "in" | "out">("all");
 
   const warehouses = useStockWarehouses({ establishment_id: establishmentId });
-
-  // We need to fetch all items then their movements for the global view.
-  // This is a simplification — for production with many items, a dedicated
-  // GET /inventory/movements should be added to the controller.
-  const items = useQuery<PaginatedResult<StockItem>>({
-    queryKey: ["stock-items-all", establishmentId],
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      return client.inventory.listItems({ establishment_id: establishmentId, per_page: 100 } as { establishment_id: UUID });
-    },
-    enabled: !!session,
-  });
-
-  const movements = useQuery<Array<{ movement: StockMovement; item: StockItem }>>({
-    queryKey: ["stock-movements-all", establishmentId, items.data?.data?.length],
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      const list = items.data?.data ?? [];
-      const results = await Promise.all(
-        list.map(async (item) => {
-          const res = await client.inventory.getItemMovements(item.id, { per_page: 50 });
-          return res.data.map((m) => ({ movement: m, item }));
-        }),
-      );
-      return results.flat().sort((a, b) =>
-        new Date(b.movement.occurred_at).getTime() - new Date(a.movement.occurred_at).getTime(),
-      );
-    },
-    enabled: !!session && !!items.data,
-  });
-
-  const filtered = (movements.data ?? []).filter((entry) => {
-    const qty = Number(entry.movement.quantity);
-    if (warehouseFilter && entry.movement.warehouse_id !== warehouseFilter) return false;
-    if (direction === "in" && qty <= 0) return false;
-    if (direction === "out" && qty >= 0) return false;
-    return true;
+  const movements = useStockMovements({
+    establishment_id: establishmentId,
+    warehouse_id: warehouseFilter || undefined,
+    type: typeFilter ? (typeFilter as StockMovement["type"]) : undefined,
+    direction: direction === "all" ? undefined : direction,
+    per_page: 100,
   });
 
   return (
-    <main className="mx-auto max-w-7xl p-6 lg:p-8">
+    <div className="space-y-6">
       <Breadcrumbs
         items={[
           { label: "Stocks", href: "/inventory" },
@@ -111,7 +95,7 @@ export function StockMovementsPage() {
             </div>
             <div className="flex flex-1 items-center gap-2">
               <span className="text-xs uppercase tracking-[0.15em] text-ink-500">Entrepôt</span>
-              <select
+              <Select
                 value={warehouseFilter}
                 onChange={(e) => setWarehouseFilter(e.target.value)}
                 className="rounded-md border border-ink-200 px-3 py-1.5 text-sm"
@@ -120,7 +104,20 @@ export function StockMovementsPage() {
                 {warehouses.data?.data?.map((wh) => (
                   <option key={wh.id} value={wh.id}>{wh.name}</option>
                 ))}
-              </select>
+              </Select>
+            </div>
+            <div className="flex flex-1 items-center gap-2">
+              <span className="text-xs uppercase tracking-[0.15em] text-ink-500">Type</span>
+              <Select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="rounded-md border border-ink-200 px-3 py-1.5 text-sm"
+              >
+                <option value="">Tous</option>
+                {Object.keys(STOCK_MOVEMENT_LABEL).map((t) => (
+                  <option key={t} value={t}>{STOCK_MOVEMENT_LABEL[t as keyof typeof STOCK_MOVEMENT_LABEL]}</option>
+                ))}
+              </Select>
             </div>
           </div>
         </CardContent>
@@ -128,87 +125,80 @@ export function StockMovementsPage() {
 
       <Card>
         <CardContent>
-          <DataTable
-            rowKey={(r) => r.movement.id}
-            rows={filtered}
-            columns={[
-              {
-                key: "date",
-                header: "Date",
-                cell: (row) => (
-                  <span className="text-sm text-ink-700">{formatDateTime(row.movement.occurred_at)}</span>
-                ),
-              },
-              {
-                key: "type",
-                header: "Type",
-                cell: (row) => (
-                  <Badge variant={Number(row.movement.quantity) > 0 ? "success" : "warning"}>
-                    {STOCK_MOVEMENT_LABELS[row.movement.type] ?? row.movement.type}
-                  </Badge>
-                ),
-              },
-              {
-                key: "item",
-                header: "Article",
-                cell: (row) => (
-                  <Link
-                    href={`/inventory/items/${row.item.id}`}
-                    className="text-sm font-medium text-ink-900 hover:text-gold-700"
-                  >
-                    {row.item.name}
-                  </Link>
-                ),
-              },
-              {
-                key: "warehouse",
-                header: "Entrepôt",
-                cell: (row) => {
-                  const wh = warehouses.data?.data?.find((w) => w.id === row.movement.warehouse_id);
-                  return (
-                    <div>
-                      <span className="text-sm text-ink-700">{wh?.name ?? "—"}</span>
-                      {wh && (
-                        <p className="text-xs text-ink-500">{WAREHOUSE_KIND_LABELS[wh.kind]}</p>
-                      )}
-                    </div>
-                  );
+          {movements.isLoading ? (
+            <p className="py-12 text-center text-sm text-ink-500">Chargement…</p>
+          ) : (
+            <DataTable
+              rowKey={(r) => r.id}
+              rows={movements.data?.data ?? []}
+              columns={[
+                {
+                  key: "date",
+                  header: "Date",
+                  cell: (row) => (
+                    <span className="text-sm text-ink-700">{formatDateTime(row.occurred_at)}</span>
+                  ),
                 },
-              },
-              {
-                key: "qty",
-                header: "Quantité",
-                align: "right",
-                cell: (row) => {
-                  const q = Number(row.movement.quantity);
-                  const isIn = q > 0;
-                  return (
-                    <span className={`inline-flex items-center gap-1 font-medium ${isIn ? "text-emerald-700" : "text-ruby-700"}`}>
-                      {isIn ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
-                      {formatQuantity(Math.abs(q), UNIT_LABELS[row.item.unit])}
-                    </span>
-                  );
+                {
+                  key: "type",
+                  header: "Type",
+                  cell: (row) => (
+                    <Badge variant={STOCK_MOVEMENT_VARIANT[row.type] ?? "muted"}>
+                      {STOCK_MOVEMENT_LABEL[row.type] ?? row.type}
+                    </Badge>
+                  ),
                 },
-              },
-              {
-                key: "reason",
-                header: "Origine",
-                cell: (row) => (
-                  <span className="text-xs text-ink-500">{row.movement.reason ?? "—"}</span>
-                ),
-              },
-            ]}
-            emptyState={
-              <div className="flex flex-col items-center gap-2 py-12">
-                <ScrollText className="h-8 w-8 text-ink-300" />
-                <p className="text-sm italic text-ink-400">
-                  Aucun mouvement ne correspond à ces filtres.
-                </p>
-              </div>
-            }
-          />
+                {
+                  key: "warehouse",
+                  header: "Entrepôt",
+                  cell: (row) => {
+                    const wh = warehouses.data?.data?.find((w) => w.id === row.warehouse_id);
+                    return (
+                      <div>
+                        <span className="text-sm text-ink-700">{wh?.name ?? "—"}</span>
+                        {wh && (
+                          <p className="text-xs text-ink-500">{WAREHOUSE_KIND_LABEL[wh.kind]}</p>
+                        )}
+                      </div>
+                    );
+                  },
+                },
+                {
+                  key: "qty",
+                  header: "Quantité",
+                  align: "right",
+                  cell: (row) => {
+                    const dir = stockMovementDirection(row.quantity);
+                    return (
+                      <span className={`inline-flex items-center gap-1 font-medium ${
+                        dir === "in" ? "text-emerald-700" : dir === "out" ? "text-ruby-700" : "text-ink-500"
+                      }`}>
+                        {dir === "in" ? "↑" : dir === "out" ? "↓" : "·"}
+                        {formatQuantity(Math.abs(Number(row.quantity)))}
+                      </span>
+                    );
+                  },
+                },
+                {
+                  key: "reason",
+                  header: "Origine",
+                  cell: (row) => (
+                    <span className="text-xs text-ink-500">{row.reason ?? "—"}</span>
+                  ),
+                },
+              ]}
+              emptyState={
+                <div className="flex flex-col items-center gap-2 py-12">
+                  <ScrollText className="h-8 w-8 text-ink-300" />
+                  <p className="text-sm italic text-ink-400">
+                    Aucun mouvement ne correspond à ces filtres.
+                  </p>
+                </div>
+              }
+            />
+          )}
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }

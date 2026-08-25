@@ -256,6 +256,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 \App\Domain\Billing\Exceptions\InvoiceImmutableException::class => ErrorCode::INVOICE_IMMUTABLE,
                 // Reservation
                 \App\Domain\Reservation\Exceptions\GuaranteeRequiredException::class => ErrorCode::GUARANTEE_REQUIRED,
+                \App\Domain\Reservation\Exceptions\GuaranteeTypeNotAllowedException::class => ErrorCode::GUARANTEE_TYPE_NOT_ALLOWED,
+                \App\Domain\Reservation\Exceptions\ModificationNotAllowedException::class => ErrorCode::MODIFICATION_NOT_ALLOWED,
+                \App\Domain\Billing\Exceptions\PaymentNotRefundableException::class => ErrorCode::PAYMENT_NOT_REFUNDABLE,
+                \App\Domain\Billing\Exceptions\RefundMethodNotAllowedException::class => ErrorCode::REFUND_METHOD_NOT_ALLOWED,
+                \App\Domain\Purchasing\Exceptions\WorkflowStepApprovalNotAuthorizedException::class => ErrorCode::WORKFLOW_STEP_APPROVAL_NOT_AUTHORIZED,
                 \App\Domain\Reservation\Exceptions\InvalidReservationTransitionException::class => ErrorCode::INVALID_TRANSITION,
                 // M9-27 — client en liste noire, sans dérogation managériale tracée.
                 \App\Domain\Reservation\Exceptions\BlacklistedGuestException::class => ErrorCode::BLACKLISTED_GUEST,
@@ -275,6 +280,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 \App\Domain\Room\Exceptions\RoomWithoutStructureException::class => ErrorCode::ROOM_WITHOUT_STRUCTURE,
                 // Chantier 16 — P1-6 (annulation + garantie obligatoires pour publier)
                 \App\Domain\Rate\Exceptions\RatePlanMissingPoliciesException::class => ErrorCode::RATE_PLAN_MISSING_POLICIES,
+                // Chantier 28 — M8-14/M8-15 (codes promo réellement appliqués)
+                \App\Domain\Rate\Exceptions\InvalidPromoCodeException::class => ErrorCode::INVALID_PROMO_CODE,
+                \App\Domain\Rate\Exceptions\PromoCodeFloorViolationException::class => ErrorCode::PROMO_CODE_BELOW_FLOOR,
             ];
             foreach ($domainErrorMap as $exceptionClass => $errorCode) {
                 if ($e instanceof $exceptionClass) {

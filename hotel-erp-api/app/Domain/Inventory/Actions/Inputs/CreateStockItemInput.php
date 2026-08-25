@@ -26,6 +26,7 @@ final readonly class CreateStockItemInput
         public string $reorder_qty = '0',
         public string $valuation_method = 'AVG_COST',
         public bool $is_perishable = false,
+        public ?string $default_expiry_date = null,
         public bool $track_lots = false,
         public ?array $allergens = null,
         public bool $is_active = true,
@@ -53,6 +54,9 @@ final readonly class CreateStockItemInput
             reorder_qty: (string) ($data['reorder_qty'] ?? '0'),
             valuation_method: $data['valuation_method'] ?? 'AVG_COST',
             is_perishable: (bool) ($data['is_perishable'] ?? false),
+            default_expiry_date: isset($data['default_expiry_date']) && $data['default_expiry_date'] !== ''
+                ? (string) $data['default_expiry_date']
+                : null,
             track_lots: (bool) ($data['track_lots'] ?? false),
             allergens: $data['allergens'] ?? null,
             is_active: (bool) ($data['is_active'] ?? true),

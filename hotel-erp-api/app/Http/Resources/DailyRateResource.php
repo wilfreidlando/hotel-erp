@@ -25,7 +25,9 @@ final class DailyRateResource extends JsonResource
             'room_category_id' => $rate->room_category_id,
             'establishment_id' => $rate->establishment_id,
             'rate_date' => $rate->rate_date?->toDateString(),
-            'price' => (float) $rate->price,
+            // Chantier 28 — M8-É8/ADR-0005 : même défaut que
+            // RatePlanResource::base_rate, corrigé au passage.
+            'price' => (string) $rate->price,
             'currency' => $rate->currency,
             'metadata' => $rate->metadata,
             'created_at' => $rate->created_at?->toIso8601String(),

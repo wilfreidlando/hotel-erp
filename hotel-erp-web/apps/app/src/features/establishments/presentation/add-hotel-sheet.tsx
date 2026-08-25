@@ -21,6 +21,11 @@ import {
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useAddHotelToGroup } from "../hooks";
+import {
+  COUNTRIES,
+  DEFAULT_COUNTRY_CODE,
+  DEFAULT_CURRENCY_CODE,
+} from "@/presentation/constants/countries";
 
 /**
  * AddHotelSheet — chain-friendly creation modal (Sprint 6B-1.2).
@@ -37,29 +42,6 @@ import { useAddHotelToGroup } from "../hooks";
  *   - 422 validation: field-level errors
  *   - other: toast + keep the sheet open
  */
-
-const COUNTRIES: { code: string; label: string; currency: string }[] = [
-  { code: "FR", label: "France", currency: "EUR" },
-  { code: "ES", label: "Espagne", currency: "EUR" },
-  { code: "DE", label: "Allemagne", currency: "EUR" },
-  { code: "IT", label: "Italie", currency: "EUR" },
-  { code: "PT", label: "Portugal", currency: "EUR" },
-  { code: "BE", label: "Belgique", currency: "EUR" },
-  { code: "CH", label: "Suisse", currency: "CHF" },
-  { code: "LU", label: "Luxembourg", currency: "EUR" },
-  { code: "NL", label: "Pays-Bas", currency: "EUR" },
-  { code: "AT", label: "Autriche", currency: "EUR" },
-  { code: "GB", label: "Royaume-Uni", currency: "GBP" },
-  { code: "IE", label: "Irlande", currency: "EUR" },
-  { code: "PL", label: "Pologne", currency: "EUR" },
-  { code: "GR", label: "Grèce", currency: "EUR" },
-  { code: "US", label: "États-Unis", currency: "USD" },
-  { code: "CA", label: "Canada", currency: "USD" },
-  { code: "MA", label: "Maroc", currency: "MAD" },
-  { code: "TN", label: "Tunisie", currency: "TND" },
-  { code: "SN", label: "Sénégal", currency: "XOF" },
-  { code: "CI", label: "Côte d'Ivoire", currency: "XOF" },
-];
 
 const CATEGORIES: { code: string; label: string }[] = [
   { code: "hotel", label: "Hôtel" },
@@ -116,8 +98,8 @@ export function AddHotelSheet({
     resolver: zodResolver(addHotelSchema),
     defaultValues: {
       name: "",
-      country_code: "FR",
-      currency: "EUR",
+      country_code: DEFAULT_COUNTRY_CODE,
+      currency: DEFAULT_CURRENCY_CODE,
       star_rating: undefined,
       category: "hotel",
       plan_code: currentPlanCode as AddHotelValues["plan_code"],
@@ -135,8 +117,8 @@ export function AddHotelSheet({
     if (open) {
       reset({
         name: "",
-        country_code: "FR",
-        currency: "EUR",
+        country_code: DEFAULT_COUNTRY_CODE,
+        currency: DEFAULT_CURRENCY_CODE,
         star_rating: undefined,
         category: "hotel",
         plan_code: currentPlanCode as AddHotelValues["plan_code"],
@@ -217,7 +199,7 @@ export function AddHotelSheet({
           <Field label="Devise" required error={errors.currency?.message}>
             <Input
               {...register("currency")}
-              placeholder="EUR"
+              placeholder={DEFAULT_CURRENCY_CODE}
               maxLength={3}
               invalid={!!errors.currency}
               className="font-mono uppercase"

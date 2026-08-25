@@ -46,15 +46,15 @@ export function SupplierDetailPage() {
     enabled: !!session && !!id,
   });
 
-  if (supplier.isLoading) return <main className="p-8"><p className="text-sm text-ink-500">Chargement…</p></main>;
-  if (!supplier.data) return <main className="p-8"><p className="text-sm italic text-ink-500">Fournisseur introuvable.</p></main>;
+  if (supplier.isLoading) return <div className="p-8"><p className="text-sm">Chargement…</p></div>;
+  if (!supplier.data) return <div className="p-8"><p className="text-sm">Fournisseur introuvable.</p></div>;
 
   const s = supplier.data;
   const totalSpent = (orders.data ?? []).reduce((sum, o) => sum + Number(o.total), 0);
   const address = s.address as Record<string, string> | null;
 
   return (
-    <main className="mx-auto max-w-6xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-6xl">
       <Breadcrumbs
         items={[
           { label: "Approvisionnements", href: "/purchasing" },
@@ -193,7 +193,7 @@ export function SupplierDetailPage() {
           </CardContent>
         </Card>
       )}
-    </main>
+    </div>
   );
 }
 

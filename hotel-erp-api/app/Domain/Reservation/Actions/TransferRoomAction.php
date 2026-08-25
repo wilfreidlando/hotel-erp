@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Configuration\Models\ModificationPolicy;
+use App\Domain\Folio\Actions\Inputs\OpenFolioInput;
+use App\Domain\Folio\Actions\Inputs\PostChargeInput;
+use App\Domain\Folio\Actions\OpenFolioAction;
+use App\Domain\Folio\Actions\PostChargeAction;
+use App\Domain\Folio\Enums\FolioChargeSource;
 use App\Domain\Reservation\Events\RoomTransferred;
+use App\Domain\Reservation\Exceptions\ModificationNotAllowedException;
 use App\Domain\Reservation\Exceptions\ReservationUnavailableException;
 use App\Domain\Reservation\Models\Reservation;
 use App\Domain\Reservation\Models\ReservationLine;
@@ -14,6 +21,7 @@ use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use App\Domain\Support\BaseAction;
 use App\Support\Lamport\LamportClock;
+use Carbon\Carbon;
 
 /**
  * Module 9 — Transfer a reservation to a different room (rehousing).
@@ -29,12 +37,23 @@ use App\Support\Lamport\LamportClock;
  *
  * Targets a single {@see ReservationLine}; on a group booking only
  * the affected line is moved, the master is left alone.
+ *
+ * Chantier 30 — consulte désormais `ModificationPolicy.allow_room_change`
+ * (refus si faux) et `min_hours_before_checkin`, et poste
+ * `modification_fee` si `fee_on_modification` — même patron que
+ * `ExtendStayAction`. Un transfert motivé par une défaillance de
+ * l'hôtel (panne, plainte) reste possible : c'est à l'opérateur de
+ * désactiver la politique ou d'y renoncer au cas par cas si elle est
+ * mal calibrée pour ce genre de situation — cette Action ne distingue
+ * pas la cause du transfert, seule la politique le fait.
  */
 final class TransferRoomAction extends BaseAction
 {
     public function __construct(
         private readonly ChangeRoomStatusAction $changeRoomStatus,
         private readonly LamportClock $lamportClock,
+        private readonly OpenFolioAction $openFolio,
+        private readonly PostChargeAction $postCharge,
     ) {}
 
     public function execute(
@@ -49,6 +68,12 @@ final class TransferRoomAction extends BaseAction
             if ($line === null) {
                 throw new \DomainException("Reservation {$reservation->id} has no line to transfer.");
             }
+
+            $policy = ModificationPolicy::query()
+                ->where('establishment_id', $reservation->establishment_id)
+                ->where('is_active', true)
+                ->first();
+            $this->assertRoomChangeAllowed($reservation, $policy);
 
             $previousRoomId = $line->room_id;
 
@@ -122,6 +147,8 @@ final class TransferRoomAction extends BaseAction
 
             $fresh = $reservation->fresh('lines');
 
+            $this->postModificationFee($fresh, $policy, $actorId);
+
             $this->emit(new RoomTransferred(
                 reservation: $fresh,
                 previousRoomId: (string) ($previousRoomId ?? ''),
@@ -132,5 +159,80 @@ final class TransferRoomAction extends BaseAction
 
             return $fresh;
         });
+    }
+
+    private function assertRoomChangeAllowed(Reservation $reservation, ?ModificationPolicy $policy): void
+    {
+        if ($policy === null) {
+            return;
+        }
+
+        if (! $policy->allow_room_change) {
+            throw new ModificationNotAllowedException(
+                'Le changement de chambre n\'est pas autorisé par la politique de modification de cet établissement.',
+            );
+        }
+
+        if ($policy->min_hours_before_checkin > 0 && $this->hoursBeforeArrival($reservation) < $policy->min_hours_before_checkin) {
+            throw new ModificationNotAllowedException(sprintf(
+                'Cette modification doit intervenir au moins %d heure(s) avant l\'arrivée.',
+                $policy->min_hours_before_checkin,
+            ));
+        }
+    }
+
+    /**
+     * Whole hours between now and the reservation's check-in date.
+     * Même calcul que `CancelReservationAction`/`ExtendStayAction`.
+     */
+    private function hoursBeforeArrival(Reservation $reservation): int
+    {
+        $now = Carbon::now();
+        $checkIn = Carbon::parse($reservation->check_in_date)->startOfDay();
+
+        if ($now->greaterThanOrEqualTo($checkIn)) {
+            return 0;
+        }
+
+        return (int) floor($now->diffInHours($checkIn));
+    }
+
+    private function postModificationFee(?Reservation $reservation, ?ModificationPolicy $policy, string $actorId): void
+    {
+        if ($reservation === null || $policy === null || ! $policy->fee_on_modification) {
+            return;
+        }
+
+        $feeCents = (int) round(((float) $policy->modification_fee) * 100);
+        if ($feeCents <= 0) {
+            return;
+        }
+
+        $folio = $reservation->folios()->first();
+        if ($folio === null) {
+            $folio = $this->openFolio->execute(new OpenFolioInput(
+                establishment_id: $reservation->establishment_id,
+                reservation_id: $reservation->id,
+                guest_id: $reservation->guest_id,
+                currency: $reservation->currency,
+                opened_by_user_id: $actorId,
+                idempotency_key: sprintf('modification:%s:%s', $reservation->id, now()->toIso8601String()),
+            ));
+        }
+
+        $line = $reservation->lines()->whereNotNull('room_id')->first()
+            ?? $reservation->lines()->first();
+
+        $this->postCharge->execute(new PostChargeInput(
+            folio_id: $folio->id,
+            description: sprintf('Frais de modification (%s)', $policy->code),
+            unit_price_cents: $feeCents,
+            quantity: 1,
+            tax_id: null,
+            source: FolioChargeSource::MANUAL,
+            source_reference: 'modification:'.Carbon::now()->toDateString(),
+            source_refs: $line !== null ? ['reservation_line_id' => $line->id] : [],
+            posted_by_user_id: $actorId,
+        ));
     }
 }

@@ -68,8 +68,29 @@ export function BrandProvider({ children, initialCharter = null }: BrandProvider
     queryFn: async (): Promise<BrandCharter | null> => {
       if (!session || !establishmentId) return null;
       const client = createApiClient({ session });
-      const estRes = await client.establishments.getEstablishment(establishmentId);
-      const est = estRes.data;
+      // The /establishments/{id} endpoint lives in the GROUP scope
+      // (admin only). Operators in the establishment scope don't
+      // have it. The brand charter is only meaningful for the
+      // platform view, so a 404 is silently ignored here — the
+      // dashboard falls back to the default charter baked into the
+      // shell.
+      type EstForCharter = {
+        name: string;
+        country_code: string;
+        currency: string;
+        address: unknown;
+        star_rating: number | null;
+        brand_id: string | null;
+      };
+      let est: EstForCharter | null = null;
+      try {
+        const estRes = await client.establishments.getEstablishment(establishmentId);
+        const data = estRes.data as unknown as EstForCharter | null;
+        if (!data) return null;
+        est = data;
+      } catch {
+        return null;
+      }
 
       let charter: { logo_url?: string | null; primary_color?: string | null; secondary_color?: string | null } | null = null;
       if (est.brand_id) {

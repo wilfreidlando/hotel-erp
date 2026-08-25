@@ -10,7 +10,8 @@ import {
 } from "@/presentation/primitives";
 import { BrandMark } from "@/presentation/branding/brand-mark";
 import { Wine, Plus, Receipt, Bed } from "lucide-react";
-import { formatDate, formatCurrency } from "@/presentation/formatters";
+import { formatDate } from "@/presentation/formatters";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 
 interface MinibarConsumption {
   id: string;
@@ -25,6 +26,7 @@ interface MinibarConsumption {
 export function MinibarPage() {
   const { session } = useSessionContext();
   const establishmentId = session?.establishmentId ?? "";
+  const fx = useCurrencyConversion();
   const consumptions = useQuery({
     queryKey: ["minibar-consumptions", establishmentId],
     queryFn: async () => {
@@ -94,7 +96,7 @@ export function MinibarPage() {
                   );
                   return (
                     <span className="font-medium text-ink-900">
-                      {formatCurrency(total.toFixed(2), "EUR")}
+                      {fx.formatBase(total)}
                     </span>
                   );
                 },

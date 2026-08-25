@@ -28,6 +28,14 @@ final readonly class UpdateRatePlanInput
         public ?int $max_advance_days,
         public ?bool $is_active,
         public string $actor_id,
+        // Chantier 28 — M8-20/21/22 (D-078). `status` reste hors de ce
+        // DTO — voir CreateRatePlanInput.
+        public ?string $description = null,
+        public ?bool $is_public = null,
+        public ?bool $is_sellable_on_ota = null,
+        public ?bool $includes_breakfast = null,
+        public ?string $cancellation_policy_id = null,
+        public ?string $guarantee_policy_id = null,
     ) {}
 
     public static function fromRequest(UpdateRatePlanRequest $request): self
@@ -64,6 +72,12 @@ final readonly class UpdateRatePlanInput
                 ? (bool) $request->validated('is_active')
                 : null,
             actor_id: (string) $request->user()?->getAuthIdentifier(),
+            description: $request->has('description') ? $request->validated('description') : null,
+            is_public: $request->has('is_public') ? (bool) $request->validated('is_public') : null,
+            is_sellable_on_ota: $request->has('is_sellable_on_ota') ? (bool) $request->validated('is_sellable_on_ota') : null,
+            includes_breakfast: $request->has('includes_breakfast') ? (bool) $request->validated('includes_breakfast') : null,
+            cancellation_policy_id: $request->has('cancellation_policy_id') ? $request->validated('cancellation_policy_id') : null,
+            guarantee_policy_id: $request->has('guarantee_policy_id') ? $request->validated('guarantee_policy_id') : null,
         );
     }
 }

@@ -16,7 +16,11 @@ final class CreateYieldRuleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'establishment_id' => ['required', 'uuid'],
+            // Chantier 28 — M8-É11 : establishment_id n'est plus un
+            // champ client (résolu par TenancyContext, voir
+            // CreateYieldRuleInput::fromArray()) — un établissement
+            // arbitraire fourni ici aurait pu écrire une règle pour un
+            // autre tenant.
             'name' => ['required', 'string', 'max:128'],
             'condition_kind' => ['required', 'in:OCCUPANCY_ABOVE,OCCUPANCY_BELOW,DAYS_BEFORE_ARRIVAL_BELOW,DAYS_BEFORE_ARRIVAL_ABOVE,LOS_ABOVE'],
             'condition_threshold' => ['required', 'numeric'],

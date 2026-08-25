@@ -44,6 +44,19 @@ final class RatePlanResource extends JsonResource
             'restrictions' => $plan->restrictions,
             'is_active' => (bool) $plan->is_active,
             'is_publicly_bookable' => $plan->typeEnum()->isPubliclyBookable(),
+            // Chantier 28 — M8-20/21/22 (D-078) : statut de cycle de
+            // vie (remplace le mécanisme is_published/published_at
+            // cassé, M8-É9) et champs canal/pension, jusqu'ici posés
+            // en base sans jamais être exposés (M8-É10).
+            'status' => $plan->status,
+            'is_published' => $plan->isPublished(),
+            'description' => $plan->description,
+            'is_public' => (bool) $plan->is_public,
+            'is_sellable_on_ota' => (bool) $plan->is_sellable_on_ota,
+            'includes_breakfast' => (bool) $plan->includes_breakfast,
+            'cancellation_policy_id' => $plan->cancellation_policy_id,
+            'guarantee_policy_id' => $plan->guarantee_policy_id,
+            'has_required_policies' => $plan->hasRequiredPolicies(),
             'room_categories' => $plan->relationLoaded('roomCategories')
                 ? $plan->roomCategories->map(fn ($c) => [
                     'id' => $c->id,

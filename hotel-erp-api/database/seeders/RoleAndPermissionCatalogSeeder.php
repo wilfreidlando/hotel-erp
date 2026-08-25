@@ -840,6 +840,13 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
             Permission::ESTABLISHMENT_GUEST_READ->value,
             Permission::ESTABLISHMENT_GUEST_LIST->value,
             Permission::ESTABLISHMENT_AUDIT_LOG_READ->value,
+            // Inventaire (M34) — l'administrateur doit pouvoir gérer
+            // les articles, les magasins, les mouvements et les
+            // inventaires sur son établissement (chantier audit M34).
+            Permission::ESTABLISHMENT_INVENTORY_READ->value,
+            Permission::ESTABLISHMENT_INVENTORY_MOVE->value,
+            Permission::ESTABLISHMENT_INVENTORY_TRANSFER->value,
+            Permission::ESTABLISHMENT_INVENTORY_COUNT->value,
         ];
     }
 }

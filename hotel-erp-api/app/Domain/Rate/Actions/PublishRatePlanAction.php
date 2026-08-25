@@ -10,25 +10,39 @@ use App\Domain\Rate\Models\RatePlan;
 use App\Domain\Support\BaseAction;
 
 /**
- * Chantier 16 — Outillage M1 (P1 étape 6 — un tarif ne peut pas
- * être publié sans politique d'annulation ET de garantie).
+ * M8-2/M8-20 (D-078) — un tarif ne peut pas être publié sans
+ * politique d'annulation ET de garantie.
  *
  * Action pure : prend un `RatePlan` existant, vérifie la présence
  * des deux FK obligatoires (`cancellation_policy_id` et
- * `guarantee_policy_id`), et passe `is_published = true`. Émet
+ * `guarantee_policy_id`), et fait passer `status` à `active`. Émet
  * `RatePlanPublished`.
  *
  * Idempotente : un tarif déjà publié est retourné tel quel (pas de
- * nouvel événement).
+ * nouvel événement). Un tarif archivé ne peut pas être republié
+ * directement — repasser par brouillon d'abord (pas de raccourci
+ * archivé → actif, pour qu'un archivage reste une décision délibérée).
  *
- * Référence : ADR-0044, processus P1 étape 6.
+ * Chantier 28 — réécrite : référençait `is_published`/`published_at`,
+ * deux colonnes qui n'ont jamais existé dans le dépôt (M8-É9). Tout
+ * appel échouait avec une `QueryException`. Pilote désormais `status`
+ * (M8-20), le mécanisme réel posé par D-078.
+ *
+ * Référence : ADR-0044, M8-2, D-078.
  */
 final class PublishRatePlanAction extends BaseAction
 {
     public function execute(RatePlan $plan, ?string $actorId = null): RatePlan
     {
-        if ($plan->is_published) {
+        if ($plan->status === RatePlan::STATUS_ACTIVE) {
             return $plan;
+        }
+
+        if ($plan->status === RatePlan::STATUS_ARCHIVED) {
+            throw new \DomainException(sprintf(
+                "Rate plan '%s' is archived — move it back to draft before publishing again.",
+                $plan->id,
+            ));
         }
 
         // Garde dure — ADR-0044 §3.2. On n'utilise pas de messages
@@ -45,8 +59,7 @@ final class PublishRatePlanAction extends BaseAction
             );
         }
 
-        $plan->is_published = true;
-        $plan->published_at = now();
+        $plan->status = RatePlan::STATUS_ACTIVE;
         $plan->save();
 
         $this->emit(new RatePlanPublished(

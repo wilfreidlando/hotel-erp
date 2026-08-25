@@ -120,14 +120,20 @@ export function PaymentDialog({ folioId, reservationId, onClose, onPaid, onFully
   // methods from the tenant's PaymentMethod configuration (is_active=true,
   // sorted by display_order). Falls back to the hardcoded list when
   // the tenant hasn't configured anything yet.
+  // Chantier 29 — M6-É9 : la table `payment_methods` réelle ne porte
+  // aucune colonne classant un moyen configuré dans l'énumération
+  // fermée d'encaissement (CASH/CARD/…) — `m.type` reste donc absent
+  // tant que cette liaison M6↔M14/M30 n'est pas tranchée. On ignore
+  // les entrées sans classification connue plutôt que d'envoyer une
+  // méthode `undefined` au serveur.
   const configuredMethods = (paymentMethodsQuery.data ?? [])
-    .filter((m) => m.is_active)
+    .filter((m) => m.is_active && m.type)
     .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
 
   const availableMethods =
     configuredMethods.length > 0
       ? configuredMethods.map((m) => ({
-          type: m.type,
+          type: m.type as PaymentMethodType,
           label: m.name,
         }))
       : FALLBACK_METHODS;

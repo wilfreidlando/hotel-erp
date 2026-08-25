@@ -147,17 +147,16 @@ Route::middleware(['auth:sanctum', 'group.context'])
             ->middleware('require.permission:group.establishment.revoke_director');
 
         // Structure physique des établissements (bâtiments, ailes, étages)
-        Route::prefix('establishments/{establishmentId}/structure')->group(function (): void {
-            Route::get('buildings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listBuildings']);
-            Route::post('buildings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createBuilding']);
-            Route::patch('buildings/{id}', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'updateBuilding']);
-            Route::delete('buildings/{id}', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'deleteBuilding']);
-            Route::get('buildings/{buildingId}/wings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listWings']);
-            Route::post('buildings/{buildingId}/wings', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createWing']);
-            Route::get('buildings/{buildingId}/floors', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'listFloors']);
-            Route::post('buildings/{buildingId}/floors', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'createFloor']);
-            Route::get('cartography', [\App\Http\Controllers\Api\V1\Establishment\Structure\StructureController::class, 'cartography']);
-        });
+        // — retirée d'ici le 25 août 2026 : `StructureController` ne lit
+        // jamais `{establishmentId}` (résout l'établissement via l'en-tête
+        // comme le reste du portail Établissement), donc ces routes
+        // n'étaient jamais atteignables depuis ce préfixe. Déplacées vers
+        // `routes/api.establishment.php` (`establishment/structure/*`),
+        // là où l'écran qui les consomme les appelle réellement. La route
+        // `cartography` n'a pas été déplacée : `establishment/rooms/
+        // cartography` (RoomController) reste l'implémentation active,
+        // cette seconde version étant restée non branchée — écart
+        // distinct, signalé, non traité ici.
 
         // Départements (organisation interne) — visibilité groupe
         Route::get('departments', [DepartmentController::class, 'index']);

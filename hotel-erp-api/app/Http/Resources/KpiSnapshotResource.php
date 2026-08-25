@@ -31,8 +31,11 @@ final class KpiSnapshotResource extends JsonResource
             'check_outs' => $this->check_outs,
             'no_shows' => $this->no_shows,
             'cancellations' => $this->cancellations,
-            'adr_cents' => (float) $this->adr_cents,
-            'revpar_cents' => (float) $this->revpar_cents,
+            // ADR-0005 : jamais de cast float sur un montant — perte de
+            // précision silencieuse. `decimal:2` côté modèle retourne déjà
+            // une chaîne, on la laisse telle quelle.
+            'adr_cents' => (string) $this->adr_cents,
+            'revpar_cents' => (string) $this->revpar_cents,
         ];
     }
 }

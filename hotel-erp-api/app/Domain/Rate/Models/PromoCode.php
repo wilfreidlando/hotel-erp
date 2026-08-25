@@ -26,6 +26,24 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *   - Optional min_nights / min_total floor
  *   - Optional max_uses_per_booking / max_total_uses ceiling
  *   - Optional scoping to specific room categories or rate plans
+ *
+ * @property string $id
+ * @property string $establishment_id
+ * @property string $code
+ * @property string|null $description
+ * @property string $discount_kind
+ * @property string $discount_value
+ * @property string $currency
+ * @property int $min_nights
+ * @property string|null $min_total
+ * @property \Illuminate\Support\Carbon $valid_from
+ * @property \Illuminate\Support\Carbon $valid_until
+ * @property int|null $max_uses_per_booking
+ * @property int|null $max_total_uses
+ * @property int $current_uses
+ * @property array<int,string>|null $room_category_ids
+ * @property array<int,string>|null $rate_plan_ids
+ * @property bool $is_active
  */
 class PromoCode extends Model
 {
@@ -49,9 +67,10 @@ class PromoCode extends Model
     ];
 
     protected $casts = [
-        'discount_value' => 'decimal:2',
+        // Chantier 28 — M8-É7 : voir la note dans RatePlan::$casts.
+        'discount_value' => 'decimal:4',
         'min_nights' => 'integer',
-        'min_total' => 'decimal:2',
+        'min_total' => 'decimal:4',
         'max_uses_per_booking' => 'integer',
         'max_total_uses' => 'integer',
         'current_uses' => 'integer',

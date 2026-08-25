@@ -79,11 +79,11 @@ final class EstablishmentSetupResource
             ->count();
         $publishedRatePlans = (int) RatePlan::query()
             ->where('establishment_id', $e->id)
-            ->where('is_published', true)
+            ->where('status', RatePlan::STATUS_ACTIVE)
             ->count();
         $configuredSequences = (int) DocumentSequence::query()
             ->where('establishment_id', $e->id)
-            ->whereIn('type', [
+            ->whereIn('document_type', [
                 DocumentSequence::TYPE_INVOICE,
                 DocumentSequence::TYPE_CREDIT_NOTE,
                 DocumentSequence::TYPE_REGISTRATION_CARD,
@@ -91,8 +91,9 @@ final class EstablishmentSetupResource
             ->count();
         $adminUsers = (int) \DB::table('user_roles')
             ->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->where('roles.code', 'establishment_admin')
+            ->where('roles.slug', 'administrator')
             ->where('user_roles.establishment_id', $e->id)
+            ->whereNull('user_roles.revoked_at')
             ->count();
 
         $structureComplete = $buildingCount > 0 && $floorCount > 0 && $roomCount > 0;

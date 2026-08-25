@@ -22,3 +22,22 @@ Schedule::command('establishments:reactivate-paused')
     ->withoutOverlapping()
     ->runInBackground();
 
+// Chantier 30 — M9, `NoShowPolicy.qualification_delay_hours`. Cadence
+// horaire : assez réactif pour qu'une chambre non honorée libère sa
+// pénalité et (si configuré) sa disponibilité dans l'heure suivant le
+// délai, sans scanner en continu.
+Schedule::command('reservations:requalify-overdue-no-shows')
+    ->hourly()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+// M34.4 — péremption & rappels (M34 audit, lot "péremption et rappels").
+// Scan quotidien : lots arrivant à péremption (J-30, J-15, J-7) et lots
+// déjà périmés. Émet `StockLotExpiringSoon` / `StockLotExpired` qu'un
+// listener dédié relaie vers l'email et le canal Reverb du portail.
+// Lancée à 03:00, après la nuit d'audit (02:15) et avant l'audit BI (04:00).
+Schedule::command('inventory:scan-expiry')
+    ->dailyAt('03:00')
+    ->withoutOverlapping()
+    ->runInBackground();
+

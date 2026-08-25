@@ -38,7 +38,14 @@ final class CreateReservationRequest extends FormRequest
 
         $reason = $this->input('blacklist_waiver_reason');
         if (is_string($reason) && trim($reason) !== '') {
-            return $this->authorizeWithRoles(['head_receptionist', 'director']);
+            // Chantier 30 — M9-27 : le rôle habilité vient désormais de
+            // RoleThreshold (`permission = 'waive_blacklist'`) si
+            // l'établissement l'a configuré, sinon repli sur les deux
+            // rôles catalogue historiques.
+            return $this->authorizeWithRolesOrThreshold(
+                ['head_receptionist', 'director'],
+                'waive_blacklist',
+            );
         }
 
         return true;
@@ -77,6 +84,11 @@ final class CreateReservationRequest extends FormRequest
             'check_out_date' => ['required', 'date', 'after:check_in_date'],
             'adults' => ['nullable', 'integer', 'min:1', 'max:20'],
             'children' => ['nullable', 'integer', 'min:0', 'max:20'],
+            // Chantier 30 — M9, ChildrenPolicy : un âge par enfant.
+            // La cohérence avec `children` se vérifie dans
+            // `withValidator()`.
+            'child_ages' => ['nullable', 'array'],
+            'child_ages.*' => ['integer', 'min:0', 'max:17'],
             'infants' => ['nullable', 'integer', 'min:0', 'max:20'],
             'room_category_id' => ['nullable', 'uuid', 'exists:room_categories,id'],
             'rate_plan_id' => ['nullable', 'uuid', 'exists:rate_plans,id'],
@@ -94,6 +106,28 @@ final class CreateReservationRequest extends FormRequest
             // client en liste noire (`guest_id` fourni) est refusée
             // (422, BLACKLISTED_GUEST).
             'blacklist_waiver_reason' => ['nullable', 'string', 'max:200'],
+            // Chantier 28 — M8-14/15 : validité/quota/plancher vérifiés
+            // par ApplyPromoCodeAction (via QuoteReservationAction),
+            // pas ici.
+            'promo_code' => ['nullable', 'string', 'max:64'],
         ];
+    }
+
+    public function withValidator(\Illuminate\Validation\Validator $validator): void
+    {
+        $validator->after(function (\Illuminate\Validation\Validator $v): void {
+            $ages = $this->input('child_ages');
+            if (! is_array($ages)) {
+                return;
+            }
+            $childrenInput = $this->input('children');
+            $expected = is_numeric($childrenInput) ? (int) $childrenInput : 0;
+            if (count($ages) !== $expected) {
+                $v->errors()->add(
+                    'child_ages',
+                    "Le nombre d'âges fournis doit correspondre au nombre d'enfants ({$expected}).",
+                );
+            }
+        });
     }
 }

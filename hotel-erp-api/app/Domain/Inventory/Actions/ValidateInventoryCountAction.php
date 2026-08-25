@@ -45,7 +45,7 @@ final class ValidateInventoryCountAction extends BaseAction
                     continue;
                 }
                 $signedVariance = (float) $line->variance_qty;
-                $opId = 'inv-count-' . $session->id . '-' . $line->stock_item_id;
+                $opId = UuidV7::generate();
 
                 $this->recordMovement->execute(new RecordStockMovementInput(
                     establishment_id: $session->establishment_id,

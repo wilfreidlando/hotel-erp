@@ -2,27 +2,32 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSessionContext } from "@/application/session/session-provider";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   Button, Breadcrumbs, StatusBadge, PageHeader, DataTable,
 } from "@/presentation/primitives";
-import { ClipboardList, Plus, PackageOpen, CheckCircle2 } from "lucide-react";
+import { ClipboardList, Plus, PackageOpen } from "lucide-react";
 import {
   useInventoryCounts,
 } from "@/features/inventory/hooks";
 import {
   formatDate, formatCurrency,
-  INVENTORY_COUNT_STATUS_LABELS, inventoryCountStatusVariant,
 } from "@/presentation/formatters";
+import {
+  INVENTORY_COUNT_STATUS_LABEL,
+  INVENTORY_COUNT_STATUS_VARIANT,
+} from "@/presentation/status/status-registry";
 
 export function InventoryCountListPage() {
   const { session } = useSessionContext();
   const establishmentId = session?.establishmentId ?? "";
+  const router = useRouter();
   const counts = useInventoryCounts(establishmentId);
 
   return (
-    <main className="mx-auto max-w-7xl p-6 lg:p-8">
+    <div className="space-y-6">
       <Breadcrumbs
         items={[
           { label: "Stocks", href: "/inventory" },
@@ -50,7 +55,7 @@ export function InventoryCountListPage() {
             rowKey={(r) => r.id}
             rows={counts.data?.data ?? []}
             onRowClick={(row) => {
-              window.location.href = `/inventory/inventory-counts/${row.id}`;
+              router.push(`/inventory/inventory-counts/${row.id}`);
             }}
             columns={[
               {
@@ -65,8 +70,8 @@ export function InventoryCountListPage() {
                 header: "Statut",
                 cell: (row) => (
                   <StatusBadge
-                    label={INVENTORY_COUNT_STATUS_LABELS[row.status] ?? row.status}
-                    variant={inventoryCountStatusVariant(row.status)}
+                    label={INVENTORY_COUNT_STATUS_LABEL[row.status] ?? row.status}
+                    variant={INVENTORY_COUNT_STATUS_VARIANT[row.status]}
                     dot
                   />
                 ),
@@ -106,7 +111,7 @@ export function InventoryCountListPage() {
                 header: "Articles",
                 align: "right",
                 cell: (row) => (
-                  <span className="text-sm text-ink-700">{row.lines.length}</span>
+                  <span className="text-sm text-ink-700">{row.lines_count ?? row.lines?.length ?? 0}</span>
                 ),
               },
             ]}
@@ -129,6 +134,6 @@ export function InventoryCountListPage() {
           />
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }

@@ -43,14 +43,14 @@ export function SupplierInvoiceDetailPage() {
   const approve = useApproveSupplierInvoice();
   const pay = usePaySupplierInvoice();
 
-  if (invoice.isLoading) return <main className="p-8"><p className="text-sm text-ink-500">Chargement…</p></main>;
-  if (!invoice.data) return <main className="p-8"><p className="text-sm italic text-ink-500">Facture introuvable.</p></main>;
+  if (invoice.isLoading) return <div className="p-8"><p className="text-sm">Chargement…</p></div>;
+  if (!invoice.data) return <div className="p-8"><p className="text-sm">Facture introuvable.</p></div>;
 
   const inv = invoice.data;
   const overdue = new Date(inv.due_date) < new Date() && inv.status !== "PAID";
 
   return (
-    <main className="mx-auto max-w-5xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-5xl">
       <Breadcrumbs
         items={[
           { label: "Approvisionnements", href: "/purchasing" },
@@ -240,6 +240,6 @@ export function SupplierInvoiceDetailPage() {
           }}
         />
       )}
-    </main>
+    </div>
   );
 }

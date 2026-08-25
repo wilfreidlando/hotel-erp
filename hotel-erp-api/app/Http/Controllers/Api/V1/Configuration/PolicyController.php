@@ -9,13 +9,17 @@ use App\Domain\Configuration\Models\CancellationPolicy;
 use App\Domain\Configuration\Models\ChildrenPolicy;
 use App\Domain\Configuration\Models\DamageDepositPolicy;
 use App\Domain\Configuration\Models\EarlyLatePolicy;
+use App\Domain\Configuration\Models\GroupBookingPolicy;
 use App\Domain\Configuration\Models\GuaranteePolicy;
 use App\Domain\Configuration\Models\ModificationPolicy;
 use App\Domain\Configuration\Models\NoShowPolicy;
+use App\Domain\Configuration\Models\OverbookingPolicy;
 use App\Domain\Configuration\Models\PaymentMethod;
 use App\Domain\Configuration\Models\PetsPolicy;
 use App\Domain\Configuration\Models\PublicHoliday;
+use App\Domain\Configuration\Models\RefundPolicy;
 use App\Domain\Configuration\Models\SupportedLanguage;
+use App\Domain\Configuration\Models\TransferSuspensionPolicy;
 use App\Http\Controllers\Controller;
 use App\Support\Tenancy\Contracts\TenancyContext;
 use Illuminate\Http\JsonResponse;
@@ -175,6 +179,63 @@ final class PolicyController extends Controller
             ],
             'damage_deposit_policies',
         ],
+        // Chantier 30 (25 août 2026) — M6-É1 : quatre politiques
+        // attendues depuis l'origine de la fiche M06, jamais
+        // construites. Ajoutées ici même patron que les neuf autres,
+        // jamais créées par défaut (M6-1 : objet nommé que
+        // l'opérateur crée quand il en a besoin).
+        'transfer-suspension' => [
+            TransferSuspensionPolicy::class,
+            [
+                'code' => ['required', 'string', 'min:2', 'max:64'],
+                'name' => ['required', 'string', 'min:2', 'max:128'],
+                'description' => ['nullable', 'string', 'max:1024'],
+                'allow_cross_establishment_transfer' => ['nullable', 'boolean'],
+                'max_suspension_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+                'suspension_requires_reason' => ['nullable', 'boolean'],
+                'is_active' => ['nullable', 'boolean'],
+            ],
+            'transfer_suspension_policies',
+        ],
+        'overbooking' => [
+            OverbookingPolicy::class,
+            [
+                'code' => ['required', 'string', 'min:2', 'max:64'],
+                'name' => ['required', 'string', 'min:2', 'max:128'],
+                'description' => ['nullable', 'string', 'max:1024'],
+                'max_overbooking_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+                'effective_from' => ['nullable', 'date'],
+                'effective_until' => ['nullable', 'date', 'after_or_equal:effective_from'],
+                'is_active' => ['nullable', 'boolean'],
+            ],
+            'overbooking_policies',
+        ],
+        'group-booking' => [
+            GroupBookingPolicy::class,
+            [
+                'code' => ['required', 'string', 'min:2', 'max:64'],
+                'name' => ['required', 'string', 'min:2', 'max:128'],
+                'description' => ['nullable', 'string', 'max:1024'],
+                'min_rooms_for_group_rate' => ['nullable', 'integer', 'min:1', 'max:1000'],
+                'deposit_required_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+                'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+                'is_active' => ['nullable', 'boolean'],
+            ],
+            'group_booking_policies',
+        ],
+        'refund' => [
+            RefundPolicy::class,
+            [
+                'code' => ['required', 'string', 'min:2', 'max:64'],
+                'name' => ['required', 'string', 'min:2', 'max:128'],
+                'description' => ['nullable', 'string', 'max:1024'],
+                'processing_delay_days' => ['nullable', 'integer', 'min:0', 'max:90'],
+                'allowed_refund_methods' => ['nullable', 'array'],
+                'allowed_refund_methods.*' => ['string', 'max:64'],
+                'is_active' => ['nullable', 'boolean'],
+            ],
+            'refund_policies',
+        ],
         'payment-method' => [
             PaymentMethod::class,
             [
@@ -224,9 +285,14 @@ final class PolicyController extends Controller
         }
         $this->authorizePolicy('policies.read', $establishmentId);
         [$modelClass] = $this->resolveType($type);
+        // `public_holidays` n'a pas de colonne `code` (contrairement
+        // aux 11 autres types) — trouvé en 500 par un test utilisateur
+        // réel : `orderBy('code')` était appliqué sans distinction à
+        // tous les types.
+        $orderColumn = $type === 'public-holiday' ? 'date' : 'code';
         $rows = $modelClass::query()
             ->where('establishment_id', $establishmentId)
-            ->orderBy('code')
+            ->orderBy($orderColumn)
             ->get();
 
         return response()->json(['data' => $rows]);
@@ -357,6 +423,21 @@ final class PolicyController extends Controller
         }
 
         if ($user->isPlatformAdmin()) {
+            return;
+        }
+
+        // Même passe-droit que `ConfigurationPolicy::isManager()` (M6
+        // — Chantier 30) : un administrateur ou un directeur
+        // d'établissement gère toute la configuration métier sans
+        // dépendre d'une permission RBAC granulaire jamais accordée
+        // par le catalogue par défaut. Absent ici jusqu'au 25 août
+        // 2026 : cet écran (12 types de politique + moyens de
+        // paiement) refusait l'accès en lecture à tout administrateur
+        // réel — trouvé par test utilisateur réel.
+        if (
+            $user->hasRoleOnEstablishment('administrator', $establishmentId)
+            || $user->hasRoleOnEstablishment('director', $establishmentId)
+        ) {
             return;
         }
 

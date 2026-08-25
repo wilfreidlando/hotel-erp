@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Rate;
 
+use App\Domain\Rate\Actions\ArchiveRatePlanAction;
 use App\Domain\Rate\Actions\AttachRoomCategoriesAction;
 use App\Domain\Rate\Actions\CalculateRateAction;
 use App\Domain\Rate\Actions\CreateRatePlanAction;
 use App\Domain\Rate\Actions\DeleteRatePlanAction;
 use App\Domain\Rate\Actions\GetRatePlansAction;
+use App\Domain\Rate\Actions\PublishRatePlanAction;
+use App\Domain\Rate\Actions\RestoreRatePlanToDraftAction;
 use App\Domain\Rate\Actions\Inputs\AttachRoomCategoriesInput;
 use App\Domain\Rate\Actions\Inputs\CalculateRateInput;
 use App\Domain\Rate\Actions\Inputs\CreateRatePlanInput;
@@ -42,6 +45,7 @@ final class RatePlanController extends Controller
     {
         $isActive = $request->query('is_active');
         $type = $request->query('type');
+        $status = $request->query('status');
         $perPage = (int) $request->query('per_page', 20);
 
         $isActiveFilter = $isActive === null ? null : filter_var($isActive, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
@@ -50,6 +54,7 @@ final class RatePlanController extends Controller
             isActive: $isActiveFilter,
             type: $type !== null ? (string) $type : null,
             perPage: $perPage,
+            status: $status !== null ? (string) $status : null,
         );
 
         return RatePlanResource::collection($paginator)->response();
@@ -93,6 +98,44 @@ final class RatePlanController extends Controller
         $action->execute($plan, (string) $request->user()?->getAuthIdentifier());
 
         return response()->json(null, 204);
+    }
+
+    public function publish(
+        Request $request,
+        string $id,
+        PublishRatePlanAction $action,
+    ): JsonResponse {
+        $plan = RatePlan::findOrFail($id);
+        $updated = $action->execute($plan, (string) $request->user()?->getAuthIdentifier());
+
+        return (new RatePlanResource($updated))->response();
+    }
+
+    public function archive(
+        Request $request,
+        string $id,
+        ArchiveRatePlanAction $action,
+    ): JsonResponse {
+        $plan = RatePlan::findOrFail($id);
+        $updated = $action->execute($plan, (string) $request->user()?->getAuthIdentifier());
+
+        return (new RatePlanResource($updated))->response();
+    }
+
+    /**
+     * Chantier 30 — seul chemin retour pour un tarif archivé
+     * (archivé → brouillon). Republier repasse ensuite par `publish()`
+     * ci-dessus, qui revérifie les politiques obligatoires.
+     */
+    public function restore(
+        Request $request,
+        string $id,
+        RestoreRatePlanToDraftAction $action,
+    ): JsonResponse {
+        $plan = RatePlan::findOrFail($id);
+        $updated = $action->execute($plan, (string) $request->user()?->getAuthIdentifier());
+
+        return (new RatePlanResource($updated))->response();
     }
 
     public function attachRoomCategories(

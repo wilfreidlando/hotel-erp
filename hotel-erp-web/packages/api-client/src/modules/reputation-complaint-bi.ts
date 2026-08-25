@@ -63,8 +63,10 @@ export interface KpiSnapshotDTO {
   check_outs: number;
   no_shows: number;
   cancellations: number;
-  adr_cents: number;
-  revpar_cents: number;
+  // Chantier 29 (suite) — ADR-0005 : jamais de float sur un montant.
+  // Le backend renvoie désormais une chaîne (`KpiSnapshotResource`).
+  adr_cents: string;
+  revpar_cents: string;
 }
 
 export class ReputationComplaintBiClient {
@@ -202,7 +204,7 @@ export class ReputationComplaintBiClient {
       check_outs: number;
       cancellations: number;
     };
-    averages: { occupancy_pct: number; adr_cents: number; revpar_cents: number };
+    averages: { occupancy_pct: number; adr_cents: string; revpar_cents: string };
   }>> {
     const params: Record<string, string> = {};
     if (opts.from) params.from = opts.from;

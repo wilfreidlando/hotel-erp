@@ -117,6 +117,17 @@ final class DocumentSequenceController extends Controller
         if ($user->isPlatformAdmin()) {
             return;
         }
+        // Même passe-droit que `ConfigurationPolicy::isManager()` et
+        // `PolicyController::authorizePolicy()` (M6 — Chantier 30,
+        // 25 août 2026) : administrateur/directeur gèrent toute la
+        // configuration sans dépendre d'une permission RBAC jamais
+        // accordée par le catalogue par défaut.
+        if (
+            $user->hasRoleOnEstablishment('administrator', $establishmentId)
+            || $user->hasRoleOnEstablishment('director', $establishmentId)
+        ) {
+            return;
+        }
         $permission = match ($ability) {
             'document_sequences.read' => 'configuration.view',
             'document_sequences.write' => 'configuration.tax.manage',

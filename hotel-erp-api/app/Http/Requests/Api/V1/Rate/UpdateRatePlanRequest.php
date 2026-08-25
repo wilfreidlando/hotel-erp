@@ -60,6 +60,14 @@ final class UpdateRatePlanRequest extends FormRequest
             'min_advance_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:3650'],
             'max_advance_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:3650'],
             'is_active' => ['sometimes', 'boolean'],
+            // Chantier 28 — M8-20/21/22 (D-078). `status` reste hors
+            // de cette liste — voir CreateRatePlanRequest.
+            'description' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'is_public' => ['sometimes', 'boolean'],
+            'is_sellable_on_ota' => ['sometimes', 'boolean'],
+            'includes_breakfast' => ['sometimes', 'boolean'],
+            'cancellation_policy_id' => ['sometimes', 'nullable', 'uuid', 'exists:cancellation_policies,id'],
+            'guarantee_policy_id' => ['sometimes', 'nullable', 'uuid', 'exists:guarantee_policies,id'],
         ];
     }
 }

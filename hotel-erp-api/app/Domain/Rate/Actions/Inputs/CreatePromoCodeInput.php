@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Rate\Actions\Inputs;
 
-use App\Domain\Establishment\Models\Establishment;
+use App\Support\Tenancy\Contracts\TenancyContext;
 
 final readonly class CreatePromoCodeInput
 {
@@ -28,13 +28,20 @@ final readonly class CreatePromoCodeInput
         public bool $is_active = true,
     ) {}
 
+    /**
+     * Chantier 28 — M8-É11 : même défaut que `CreateYieldRuleInput` —
+     * voir sa note. `establishment_id` n'est plus un champ que le
+     * client peut fournir.
+     */
     public static function fromArray(array $data): self
     {
-        /** @var Establishment $est */
-        $est = $data['establishment'];
+        $establishmentId = app(TenancyContext::class)->currentEstablishmentId();
+        if ($establishmentId === null) {
+            throw new \RuntimeException('CreatePromoCodeInput requires an active TenancyContext establishment_id.');
+        }
 
         return new self(
-            establishment_id: $est->id,
+            establishment_id: $establishmentId,
             code: strtoupper(trim((string) $data['code'])),
             description: $data['description'] ?? null,
             discount_kind: $data['discount_kind'] ?? 'PERCENT',

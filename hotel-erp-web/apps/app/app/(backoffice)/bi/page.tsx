@@ -23,10 +23,12 @@ import {
 import type {
   KpiSnapshotDTO,
 } from "@hotel-erp/api-client/modules/reputation-complaint-bi";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 
 export default function BiDashboardPage() {
   const { session } = useSessionContext();
   const toast = useToast();
+  const fx = useCurrencyConversion();
   const [days, setDays] = React.useState<number>(30);
 
   const kpis = useQuery({
@@ -123,7 +125,7 @@ export default function BiDashboardPage() {
             label="ADR (Avg Daily Rate)"
             value={
               breakdown.data.averages?.adr_cents !== undefined
-                ? `${(breakdown.data.averages.adr_cents / 100).toFixed(2)} €`
+                ? fx.formatBase(Number(breakdown.data.averages.adr_cents))
                 : "—"
             }
           />
@@ -178,7 +180,7 @@ export default function BiDashboardPage() {
                       {k.rooms_sold} / {k.rooms_available}
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-xs">
-                      {(Number(k.revpar_cents) / 100).toFixed(2)} €
+                      {fx.formatBase(Number(k.revpar_cents))}
                     </td>
                   </tr>
                 ))}

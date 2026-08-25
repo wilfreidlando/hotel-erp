@@ -35,6 +35,18 @@ final readonly class CreateRatePlanInput
         public ?int $max_advance_days,
         public array $room_category_ids,
         public string $actor_id,
+        // Chantier 28 — M8-20/21/22 (D-078) : champs réels, ajoutés
+        // par une migration du 16 juillet 2026 jamais raccordée
+        // jusqu'ici (M8-É10). `status` n'en fait volontairement pas
+        // partie — un tarif naît toujours en brouillon
+        // (`CreateRatePlanAction`), seule `PublishRatePlanAction` le
+        // fait passer à `active`.
+        public ?string $description = null,
+        public bool $is_public = true,
+        public bool $is_sellable_on_ota = true,
+        public bool $includes_breakfast = false,
+        public ?string $cancellation_policy_id = null,
+        public ?string $guarantee_policy_id = null,
     ) {}
 
     public static function fromRequest(CreateRatePlanRequest $request): self
@@ -69,6 +81,12 @@ final readonly class CreateRatePlanInput
                 (array) $request->validated('room_category_ids', [])
             )),
             actor_id: (string) $request->user()?->getAuthIdentifier(),
+            description: $request->validated('description'),
+            is_public: (bool) $request->validated('is_public', true),
+            is_sellable_on_ota: (bool) $request->validated('is_sellable_on_ota', true),
+            includes_breakfast: (bool) $request->validated('includes_breakfast', false),
+            cancellation_policy_id: $request->validated('cancellation_policy_id'),
+            guarantee_policy_id: $request->validated('guarantee_policy_id'),
         );
     }
 }

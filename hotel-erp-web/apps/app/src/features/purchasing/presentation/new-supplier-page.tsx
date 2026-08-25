@@ -9,12 +9,14 @@ import {
 } from "@/presentation/primitives";
 import { useCreateSupplier } from "@/features/purchasing/hooks";
 import { Plus, Building2, Mail, Phone, FileText } from "lucide-react";
+import { useCurrencyConversion } from "@/presentation/use-currency-conversion";
 
 export function NewSupplierPage() {
   const { session } = useSessionContext();
   const establishmentId = session?.establishmentId ?? "";
   const router = useRouter();
   const create = useCreateSupplier();
+  const fx = useCurrencyConversion();
 
   const [form, setForm] = React.useState({
     code: "",
@@ -25,9 +27,18 @@ export function NewSupplierPage() {
     email: "",
     phone: "",
     payment_terms_days: "30",
-    currency: "EUR",
+    currency: "",
     notes: "",
   });
+
+  // Le fournisseur est facturé dans la devise de l'établissement par
+  // défaut — modifiable pour un fournisseur international.
+  const [currencyTouched, setCurrencyTouched] = React.useState(false);
+  React.useEffect(() => {
+    if (!currencyTouched && fx.base) {
+      setForm((f) => ({ ...f, currency: fx.base }));
+    }
+  }, [fx.base, currencyTouched]);
 
   const handleSubmit = async () => {
     if (!form.code || !form.name) {
@@ -54,7 +65,7 @@ export function NewSupplierPage() {
     setForm((f) => ({ ...f, [field]: value }));
 
   return (
-    <main className="mx-auto max-w-3xl p-6 lg:p-8">
+    <div className="space-y-6 max-w-3xl">
       <Breadcrumbs
         items={[
           { label: "Approvisionnements", href: "/purchasing" },
@@ -144,7 +155,10 @@ export function NewSupplierPage() {
             <Field
               label="Devise"
               value={form.currency}
-              onChange={(v) => update("currency", v.toUpperCase())}
+              onChange={(v) => {
+                setCurrencyTouched(true);
+                update("currency", v.toUpperCase());
+              }}
               maxLength={3}
             />
             <div className="flex items-end">
@@ -178,7 +192,7 @@ export function NewSupplierPage() {
           Créer le fournisseur
         </Button>
       </div>
-    </main>
+    </div>
   );
 }
 

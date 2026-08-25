@@ -47,7 +47,7 @@ export default function BuildingsTreeviewPage() {
       if (!session) return [];
       const client = createApiClient({ session });
       client.setEstablishment(establishmentId);
-      const res = await client.structure.listBuildings(establishmentId);
+      const res = await client.structure.listBuildings();
       return res.data ?? [];
     },
   });
@@ -57,7 +57,7 @@ export default function BuildingsTreeviewPage() {
       if (!session) throw new Error("not authenticated");
       const client = createApiClient({ session });
       client.setEstablishment(establishmentId);
-      return client.structure.createBuilding(establishmentId, input);
+      return client.structure.createBuilding(input);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["structure", "buildings", establishmentId] });
@@ -198,6 +198,9 @@ function BuildingNode({
   const [creatingWing, setCreatingWing] = React.useState(false);
   const [wingCode, setWingCode] = React.useState("");
   const [wingName, setWingName] = React.useState("");
+  const [creatingFloor, setCreatingFloor] = React.useState(false);
+  const [floorLevel, setFloorLevel] = React.useState("");
+  const [floorName, setFloorName] = React.useState("");
 
   const wings = useQuery({
     queryKey: ["structure", "wings", building.id],
@@ -206,10 +209,7 @@ function BuildingNode({
       if (!session) return [];
       const client = createApiClient({ session });
       client.setEstablishment(building.establishment_id);
-      const res = await client.structure.listWings(
-        building.establishment_id,
-        building.id,
-      );
+      const res = await client.structure.listWings(building.id);
       return res.data ?? [];
     },
   });
@@ -221,10 +221,7 @@ function BuildingNode({
       if (!session) return [];
       const client = createApiClient({ session });
       client.setEstablishment(building.establishment_id);
-      const res = await client.structure.listFloors(
-        building.establishment_id,
-        building.id,
-      );
+      const res = await client.structure.listFloors(building.id);
       return res.data ?? [];
     },
   });
@@ -234,7 +231,7 @@ function BuildingNode({
       if (!session) throw new Error("not authenticated");
       const client = createApiClient({ session });
       client.setEstablishment(building.establishment_id);
-      return client.structure.createWing(building.establishment_id, building.id, {
+      return client.structure.createWing(building.id, {
         code: wingCode,
         name: wingName,
       });
@@ -245,6 +242,25 @@ function BuildingNode({
       setWingName("");
       setCreatingWing(false);
       toast.success("Aile créée.");
+    },
+  });
+
+  const createFloor = useMutation({
+    mutationFn: async () => {
+      if (!session) throw new Error("not authenticated");
+      const client = createApiClient({ session });
+      client.setEstablishment(building.establishment_id);
+      return client.structure.createFloor(building.id, {
+        level: Number(floorLevel),
+        name: floorName || null,
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["structure", "floors", building.id] });
+      setFloorLevel("");
+      setFloorName("");
+      setCreatingFloor(false);
+      toast.success("Étage créé.");
     },
   });
 
@@ -349,16 +365,63 @@ function BuildingNode({
 
           {/* Floors */}
           <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-500">
-              Étages
-            </p>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-medium uppercase tracking-wider text-ink-500">
+                Étages
+              </p>
+              {!creatingFloor && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setCreatingFloor(true)}
+                  leftIcon={<Plus className="h-3 w-3" />}
+                >
+                  Ajouter
+                </Button>
+              )}
+            </div>
+            {creatingFloor && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (floorLevel !== "") createFloor.mutate();
+                }}
+                className="mb-3 flex items-center gap-2"
+              >
+                <Input
+                  type="number"
+                  placeholder="Niveau (0 = RDC, -1 = sous-sol)"
+                  value={floorLevel}
+                  onChange={(e) => setFloorLevel(e.target.value)}
+                  className="w-56"
+                />
+                <Input
+                  placeholder="Nom (facultatif)"
+                  value={floorName}
+                  onChange={(e) => setFloorName(e.target.value)}
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  isLoading={createFloor.isPending}
+                  disabled={floorLevel === ""}
+                >
+                  Ajouter
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setCreatingFloor(false)}
+                >
+                  Annuler
+                </Button>
+              </form>
+            )}
             {(floors.data ?? []).length === 0 ? (
               <p className="text-sm text-ink-500">
-                Aucun étage — créez-en un depuis la console admin ou via l&apos;API
-                <code className="ml-1 rounded bg-canvas px-1 font-mono text-xs">
-                  POST /buildings/{building.id}/floors
-                </code>
-                .
+                Aucun étage déclaré pour ce bâtiment.
               </p>
             ) : (
               <ul className="space-y-1">

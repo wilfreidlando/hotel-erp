@@ -38,6 +38,13 @@ import type {
   ReservationStatus,
   RoomStatus,
   SaasSubscriptionStatus,
+  StockItemKind,
+  StockMovementType,
+  StockTransferStatus,
+  InventoryCountStatus,
+  WarehouseKind,
+  Unit,
+  ValuationMethod,
 } from "@hotel-erp/domain-types";
 
 /** Generic helper: pick a label that may be a string or a `t()` callback. */
@@ -425,4 +432,155 @@ export const RESERVATION_CHANNEL_VARIANT: Record<ReservationSource, Variant> = {
   WALK_IN: "success",
   CORPORATE: "info",
   TRAVEL_AGENT: "info",
+};
+
+// ============================================================================
+// Inventory (Module 34)
+// ============================================================================
+
+/**
+ * Audit M34 — every label / variant for the inventory module lives here.
+ * Pages consume via `@/presentation/status/status-registry`, never by
+ * re-declaring local `STOCK_MOVEMENT_LABELS` objects. The four
+ * previous local registries (`STOCK_MOVEMENT_LABELS`,
+ * `WAREHOUSE_KIND_LABELS`, `STOCK_ITEM_KIND_LABELS`,
+ * `INVENTORY_COUNT_STATUS_LABELS`) lived in
+ * `presentation/formatters.ts`; that file kept the legacy constants
+ * exported as deprecated proxies for the few non-status callers
+ * (icons, currency formatters) until every consumer is migrated.
+ */
+
+export const STOCK_ITEM_KIND_LABEL: Record<StockItemKind, string> = {
+  FOOD: "Alimentation",
+  BEVERAGE: "Boisson",
+  CONSUMABLE: "Consommable",
+  SPARE_PART: "Pièce détachée",
+  LINEN: "Linge",
+  OTHER: "Autre",
+};
+
+export const STOCK_ITEM_KIND_VARIANT: Record<StockItemKind, Variant> = {
+  FOOD: "success",
+  BEVERAGE: "info",
+  CONSUMABLE: "neutral",
+  SPARE_PART: "warning",
+  LINEN: "muted",
+  OTHER: "muted",
+};
+
+export const UNIT_LABEL: Record<Unit, string> = {
+  KG: "kg",
+  G: "g",
+  L: "L",
+  CL: "cl",
+  UNIT: "unité",
+  BOTTLE: "bouteille",
+  CASE: "carton",
+  HOUR: "heure",
+  OTHER: "—",
+};
+
+export const WAREHOUSE_KIND_LABEL: Record<WarehouseKind, string> = {
+  KITCHEN: "Cuisine",
+  BAR: "Bar",
+  PASTRY: "Pâtisserie",
+  ECONOMAT: "Économat",
+  TECHNIQUE: "Stock technique",
+  MINIBAR_STOCK: "Stock minibar",
+  HOUSEKEEPING: "Housekeeping",
+  OTHER: "Autre",
+};
+
+export const WAREHOUSE_KIND_VARIANT: Record<WarehouseKind, Variant> = {
+  KITCHEN: "success",
+  BAR: "info",
+  PASTRY: "gold",
+  ECONOMAT: "neutral",
+  TECHNIQUE: "warning",
+  MINIBAR_STOCK: "info",
+  HOUSEKEEPING: "muted",
+  OTHER: "muted",
+};
+
+export const STOCK_MOVEMENT_LABEL: Record<StockMovementType, string> = {
+  PURCHASE_RECEIPT: "Réception fournisseur",
+  SALE_CONSUMPTION: "Vente",
+  MINIBAR_CONSUMPTION: "Minibar",
+  MAINTENANCE_CONSUMPTION: "Maintenance",
+  ROOM_SERVICE_CONSUMPTION: "Room service",
+  TRANSFER_OUT: "Transfert sortant",
+  TRANSFER_IN: "Transfert entrant",
+  INVENTORY_ADJUSTMENT: "Ajustement inventaire",
+  WASTAGE: "Perte / casse",
+  RETURN_TO_SUPPLIER: "Retour fournisseur",
+  OPENING_BALANCE: "Stock initial",
+};
+
+export const STOCK_MOVEMENT_VARIANT: Record<StockMovementType, Variant> = {
+  PURCHASE_RECEIPT: "success",
+  SALE_CONSUMPTION: "info",
+  MINIBAR_CONSUMPTION: "info",
+  MAINTENANCE_CONSUMPTION: "warning",
+  ROOM_SERVICE_CONSUMPTION: "info",
+  TRANSFER_OUT: "neutral",
+  TRANSFER_IN: "neutral",
+  INVENTORY_ADJUSTMENT: "warning",
+  WASTAGE: "danger",
+  RETURN_TO_SUPPLIER: "danger",
+  OPENING_BALANCE: "muted",
+};
+
+/**
+ * Returns "in" or "out" depending on the signed quantity of a movement.
+ * Centralised so dashboards and badge columns never disagree.
+ */
+export function stockMovementDirection(
+  quantity: string | number,
+): "in" | "out" | "neutral" {
+  const v = Number(quantity);
+  if (v > 0) return "in";
+  if (v < 0) return "out";
+  return "neutral";
+}
+
+export function stockMovementVariant(quantity: string | number): Variant {
+  const dir = stockMovementDirection(quantity);
+  return dir === "in" ? "success" : dir === "out" ? "warning" : "muted";
+}
+
+export const STOCK_TRANSFER_STATUS_LABEL: Record<StockTransferStatus, string> = {
+  DRAFT: "Brouillon",
+  IN_TRANSIT: "En cours",
+  COMPLETED: "Effectué",
+  CANCELLED: "Annulé",
+};
+
+export const STOCK_TRANSFER_STATUS_VARIANT: Record<StockTransferStatus, Variant> = {
+  DRAFT: "muted",
+  IN_TRANSIT: "info",
+  COMPLETED: "success",
+  CANCELLED: "danger",
+};
+
+export const INVENTORY_COUNT_STATUS_LABEL: Record<InventoryCountStatus, string> = {
+  DRAFT: "Brouillon",
+  IN_PROGRESS: "Saisie en cours",
+  AWAITING_VALIDATION: "À valider",
+  VALIDATED: "Validé",
+  CANCELLED: "Annulé",
+};
+
+export const INVENTORY_COUNT_STATUS_VARIANT: Record<InventoryCountStatus, Variant> = {
+  DRAFT: "muted",
+  IN_PROGRESS: "info",
+  AWAITING_VALIDATION: "warning",
+  VALIDATED: "success",
+  CANCELLED: "danger",
+};
+
+export const VALUATION_METHOD_LABEL: Record<ValuationMethod, string> = {
+  AVG_COST: "Coût moyen pondéré",
+  FIFO: "Premier entré, premier sorti",
+  LIFO: "Dernier entré, premier sorti",
+  STANDARD: "Coût standard",
 };

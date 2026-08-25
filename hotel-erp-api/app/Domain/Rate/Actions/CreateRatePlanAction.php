@@ -114,6 +114,16 @@ final class CreateRatePlanAction extends BaseAction
                 'max_advance_days' => $input->max_advance_days ?? 365,
                 'restrictions' => [],
                 'is_active' => true,
+                'description' => $input->description,
+                'is_public' => $input->is_public,
+                'is_sellable_on_ota' => $input->is_sellable_on_ota,
+                'includes_breakfast' => $input->includes_breakfast,
+                'cancellation_policy_id' => $input->cancellation_policy_id,
+                'guarantee_policy_id' => $input->guarantee_policy_id,
+                // M8-20/D-078 — un tarif naît toujours en brouillon,
+                // quoi qu'envoie l'appelant ; seule
+                // PublishRatePlanAction le fait passer à `active`.
+                'status' => RatePlan::STATUS_DRAFT,
             ]);
 
             // Sync the pivot with establishment_id stamped on every

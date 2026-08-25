@@ -100,7 +100,7 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-canvas-subtle">
+    <div className="flex min-h-screen bg-canvas-subtle">
       <Sidebar
         collapsed={collapsed}
         onToggle={() => setCollapsed((v) => !v)}
@@ -110,12 +110,7 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
         onCloseMobile={() => setMobileNavOpen(false)}
       />
 
-      <div
-        className={cn(
-          "transition-[padding] duration-300 ease-elegant",
-          collapsed ? "md:pl-[68px]" : "md:pl-64",
-        )}
-      >
+      <div className="flex min-h-screen flex-1 flex-col transition-[padding] duration-300 ease-elegant">
         <Topbar
           user={{
             name: session.user.name,
@@ -126,7 +121,7 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
           beforeActions={<EstablishmentSwitcher />}
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
-        <main className="px-6 py-8 lg:px-8">
+        <main className="flex-1 px-6 py-8 lg:px-8">
           {children}
         </main>
       </div>

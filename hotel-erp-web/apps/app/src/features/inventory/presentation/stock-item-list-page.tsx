@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSessionContext } from "@/application/session/session-provider";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
@@ -10,11 +11,17 @@ import {
 } from "@/presentation/primitives";
 import { useQuery } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
-import { Package, Search, Plus, AlertTriangle, Filter } from "lucide-react";
+import { Package, Search, Plus, AlertTriangle, Filter, Archive } from "lucide-react";
 import {
   formatCurrency, formatQuantity,
-  STOCK_ITEM_KIND_LABELS, UNIT_LABELS,
 } from "@/presentation/formatters";
+import {
+  STOCK_ITEM_KIND_LABEL,
+  STOCK_ITEM_KIND_VARIANT,
+  UNIT_LABEL,
+  WAREHOUSE_KIND_LABEL,
+} from "@/presentation/status/status-registry";
+import { useStockItems, useStockWarehouses } from "../hooks";
 import type {
   StockItem, StockLevel, StockWarehouse,
   PaginatedResult, UUID,
@@ -23,30 +30,25 @@ import type {
 export function StockItemListPage() {
   const { session } = useSessionContext();
   const establishmentId = session?.establishmentId ?? "";
+  const router = useRouter();
+
   const [search, setSearch] = React.useState("");
   const [activeKind, setActiveKind] = React.useState<string | null>(null);
+  const [activeOnly, setActiveOnly] = React.useState(true);
+  const [lowStockOnly, setLowStockOnly] = React.useState(false);
 
-  const items = useQuery<PaginatedResult<StockItem>>({
-    queryKey: ["stock-items", establishmentId, search, activeKind],
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      const params: Record<string, string> = { establishment_id: establishmentId };
-      if (search) params.search = search;
-      if (activeKind) params.kind = activeKind;
-      return client.inventory.listItems(params as { establishment_id: UUID });
-    },
-    enabled: !!session,
+  const items = useStockItems({
+    establishment_id: establishmentId,
+    search: search || undefined,
+    kind: (activeKind ?? undefined) as StockItem["kind"] | undefined,
+    is_active: activeOnly ? true : undefined,
+    low_stock: lowStockOnly,
+    per_page: 200,
   });
 
-  const warehouses = useQuery<PaginatedResult<StockWarehouse>>({
-    queryKey: ["stock-warehouses", establishmentId],
-    queryFn: async () => {
-      const client = createApiClient({ session });
-      return client.inventory.listWarehouses({ establishment_id: establishmentId } as { establishment_id: UUID });
-    },
-    enabled: !!session,
-  });
+  const warehouses = useStockWarehouses({ establishment_id: establishmentId });
 
+  // Lot F — include levels inline so we don't issue N+1 follow-ups.
   const itemIds = (items.data?.data ?? []).map((i) => i.id).join(",");
   const levels = useQuery<Record<string, StockLevel | undefined>>({
     queryKey: ["stock-levels", establishmentId, itemIds],
@@ -56,23 +58,23 @@ export function StockItemListPage() {
       const list = items.data?.data ?? [];
       await Promise.all(
         list.map(async (item) => {
-          const levels = await client.inventory.getItemLevels(item.id);
-          // Take the level for the default warehouse
+          const lvls = await client.inventory.getItemLevels(item.id);
           const def = item.default_warehouse_id
-            ? levels.data.find((l) => l.warehouse_id === item.default_warehouse_id)
-            : levels.data[0];
+            ? lvls.data.find((l) => l.warehouse_id === item.default_warehouse_id)
+            : lvls.data[0];
           result[item.id] = def;
         }),
       );
       return result;
     },
     enabled: !!session && itemIds.length > 0,
+    staleTime: 10_000,
   });
 
-  const kindList = Object.keys(STOCK_ITEM_KIND_LABELS);
+  const kindList = Object.keys(STOCK_ITEM_KIND_LABEL);
 
   return (
-    <main className="mx-auto max-w-7xl p-6 lg:p-8">
+    <div className="space-y-6">
       <Breadcrumbs
         items={[
           { label: "Stocks", href: "/inventory" },
@@ -131,10 +133,28 @@ export function StockItemListPage() {
                       : "bg-canvas-subtle text-ink-700 hover:bg-ink-100"
                   }`}
                 >
-                  {STOCK_ITEM_KIND_LABELS[kind]}
+                  {STOCK_ITEM_KIND_LABEL[kind as keyof typeof STOCK_ITEM_KIND_LABEL] ?? kind}
                 </button>
               ))}
             </div>
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-700">
+              <input
+                type="checkbox"
+                checked={activeOnly}
+                onChange={(e) => setActiveOnly(e.target.checked)}
+                className="h-4 w-4 rounded border-ink-200"
+              />
+              Actifs uniquement
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-700">
+              <input
+                type="checkbox"
+                checked={lowStockOnly}
+                onChange={(e) => setLowStockOnly(e.target.checked)}
+                className="h-4 w-4 rounded border-ink-200"
+              />
+              Sous le seuil
+            </label>
           </div>
         </CardContent>
       </Card>
@@ -156,7 +176,7 @@ export function StockItemListPage() {
         rowKey={(r) => r.id}
         rows={items.data?.data ?? []}
         onRowClick={(row) => {
-          window.location.href = `/inventory/items/${row.id}`;
+          router.push(`/inventory/items/${row.id}`);
         }}
         columns={[
           {
@@ -179,6 +199,11 @@ export function StockItemListPage() {
                   {row.description && (
                     <p className="text-xs text-ink-500">{row.description}</p>
                   )}
+                  {!row.is_active && (
+                    <span className="mt-1 inline-flex items-center gap-1 text-xs text-ink-400">
+                      <Archive className="h-3 w-3" /> Archivé
+                    </span>
+                  )}
                 </div>
               </div>
             ),
@@ -187,8 +212,8 @@ export function StockItemListPage() {
             key: "kind",
             header: "Catégorie",
             cell: (row) => (
-              <Badge variant="muted">
-                {STOCK_ITEM_KIND_LABELS[row.kind] ?? row.kind}
+              <Badge variant={STOCK_ITEM_KIND_VARIANT[row.kind] ?? "muted"}>
+                {STOCK_ITEM_KIND_LABEL[row.kind] ?? row.kind}
               </Badge>
             ),
           },
@@ -198,7 +223,10 @@ export function StockItemListPage() {
             cell: (row) => {
               const wh = warehouses.data?.data?.find((w) => w.id === row.default_warehouse_id);
               return wh ? (
-                <span className="text-sm text-ink-700">{wh.name}</span>
+                <div>
+                  <span className="text-sm text-ink-700">{wh.name}</span>
+                  <p className="text-xs text-ink-500">{WAREHOUSE_KIND_LABEL[wh.kind]}</p>
+                </div>
               ) : (
                 <span className="text-xs italic text-ink-400">Non assigné</span>
               );
@@ -218,7 +246,7 @@ export function StockItemListPage() {
                 <div className="flex items-center justify-end gap-2">
                   <Dot variant={variant} />
                   <span className="font-medium text-ink-900">
-                    {formatQuantity(onHand, UNIT_LABELS[row.unit])}
+                    {formatQuantity(onHand, UNIT_LABEL[row.unit])}
                   </span>
                 </div>
               );
@@ -231,7 +259,7 @@ export function StockItemListPage() {
             cell: (row) => (
               <span className="text-xs text-ink-500">
                 {Number(row.min_stock) > 0
-                  ? formatQuantity(row.min_stock, UNIT_LABELS[row.unit])
+                  ? formatQuantity(row.min_stock, UNIT_LABEL[row.unit])
                   : "—"}
               </span>
             ),
@@ -256,6 +284,6 @@ export function StockItemListPage() {
           </div>
         }
       />
-    </main>
+    </div>
   );
 }

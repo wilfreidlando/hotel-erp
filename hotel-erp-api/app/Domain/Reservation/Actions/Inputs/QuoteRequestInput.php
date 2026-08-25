@@ -27,6 +27,22 @@ final readonly class QuoteRequestInput
         public CarbonImmutable $check_out_date,
         public int $adults,
         public int $children,
+        /**
+         * Chantier 30 — M9, ChildrenPolicy : un âge par enfant, même
+         * longueur que `children`. `null`/vide si aucun âge fourni —
+         * la politique enfants ne s'applique alors pas (repli sans
+         * surcoût, plutôt qu'une erreur bloquante sur une réservation
+         * existante créée avant l'ajout de ce champ).
+         *
+         * @var array<int,int>|null
+         */
+        public ?array $child_ages = null,
+        /**
+         * Chantier 28 — M8-14/15 : code promotionnel optionnel, vérifié
+         * et appliqué par {@see ApplyPromoCodeAction}. `null` = pas de
+         * réduction demandée.
+         */
+        public ?string $promo_code = null,
     ) {}
 
     /**
@@ -45,6 +61,12 @@ final readonly class QuoteRequestInput
             check_out_date: CarbonImmutable::parse((string) $row['check_out_date']),
             adults: (int) ($row['adults'] ?? 1),
             children: (int) ($row['children'] ?? 0),
+            child_ages: isset($row['child_ages']) && is_array($row['child_ages'])
+                ? array_map(static fn (mixed $age): int => (int) $age, $row['child_ages'])
+                : null,
+            promo_code: isset($row['promo_code']) && trim((string) $row['promo_code']) !== ''
+                ? trim((string) $row['promo_code'])
+                : null,
         );
     }
 

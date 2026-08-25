@@ -96,14 +96,49 @@ it('throws insufficient stock when outbound exceeds on hand', function (): void 
 
     $action = app(RecordStockMovementAction::class);
 
+    // SALE_CONSUMPTION now opts in to `allow_negative` by default
+    // (ADR-0029 §5). Use a strict-by-default type to verify the
+    // error path is still raised when the establishment has not
+    // opted in to the relaxed rule.
     expect(fn () => $action->execute(new RecordStockMovementInput(
         establishment_id: $warehouse->establishment_id,
         stock_item_id: $item->id,
         warehouse_id: $warehouse->id,
-        type: StockMovementType::SALE_CONSUMPTION,
+        type: StockMovementType::WASTAGE,
         quantity: '-5',
         actor_user_id: null,
     )))->toThrow(InsufficientStockException::class);
+});
+
+it('honors allow_negative per type when establishment has opted in', function (): void {
+    $warehouse = StockWarehouseFactory::new()->kitchen()->create();
+    $item = StockItemFactory::new()->food()->create([
+        'establishment_id' => $warehouse->establishment_id,
+        'default_warehouse_id' => $warehouse->id,
+    ]);
+
+    // Audit M34 Lot G — opt in to allow_negative for MAINTENANCE_CONSUMPTION.
+    \App\Domain\Inventory\Models\EstablishmentInventorySettings::query()->updateOrCreate(
+        ['establishment_id' => $warehouse->establishment_id],
+        ['allow_negative_maintenance_consumption' => true],
+    );
+
+    $action = app(RecordStockMovementAction::class);
+    $movement = $action->execute(new RecordStockMovementInput(
+        establishment_id: $warehouse->establishment_id,
+        stock_item_id: $item->id,
+        warehouse_id: $warehouse->id,
+        type: StockMovementType::MAINTENANCE_CONSUMPTION,
+        quantity: '-3',
+        actor_user_id: null,
+    ));
+    expect($movement)->not->toBeNull();
+    expect((float) $movement->quantity)->toBe(-3.0);
+
+    $level = \App\Domain\Inventory\Models\StockLevel::query()
+        ->where('stock_item_id', $item->id)
+        ->firstOrFail();
+    expect((float) $level->quantity_on_hand)->toBe(-3.0);
 });
 
 it('is idempotent on stock_operation_id', function (): void {

@@ -10,8 +10,10 @@ use App\Domain\Inventory\Events\StockLevelLow;
 use App\Domain\Inventory\Events\StockMovementRecorded;
 use App\Domain\Inventory\Events\StockOutOfStock;
 use App\Domain\Inventory\Exceptions\InsufficientStockException;
+use App\Domain\Inventory\Models\EstablishmentInventorySettings;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockLevel;
+use App\Domain\Inventory\Models\StockLotMovement;
 use App\Domain\Inventory\Models\StockMovement;
 use App\Domain\Support\BaseAction;
 use App\Support\Lamport\LamportClock;
@@ -85,15 +87,30 @@ final class RecordStockMovementAction extends BaseAction
             // 3. Compute new quantity_on_hand + average_cost
             $newQty = (float) $level->quantity_on_hand + (float) $input->quantity;
 
-            // For OUT movements, check sufficient stock (unless pure stock count adjustment)
+            // For OUT movements, check sufficient stock. Lot G (M34 audit) —
+            // three policy levels, in order of precedence:
+            //   1. INVENTORY_ADJUSTMENT is always accepted (it's how an operator
+            //      reconciles the physical count to the system).
+            //   2. Per-type `allow_negative_*` flag on
+            //      `establishment_inventory_settings` overrides the default.
+            //   3. Default (no flag set) = strict, raise InsufficientStockException.
+            //      ADR-0029 §5 only allowed this for the POS flow, but the audit
+            //      extended the rule per type so an establishment can opt-in for
+            //      maintenance / housekeeping / room service when its operational
+            //      policy is to alert on shortage rather than block (M34-18).
             if ((float) $input->quantity < 0 && abs((float) $input->quantity) > (float) $level->quantity_on_hand) {
-                if ($input->type !== StockMovementType::INVENTORY_ADJUSTMENT) {
-                    throw new InsufficientStockException(
-                        $input->stock_item_id,
-                        $input->warehouse_id,
-                        abs((float) $input->quantity),
-                        (float) $level->quantity_on_hand,
-                    );
+                if ($input->type === StockMovementType::INVENTORY_ADJUSTMENT) {
+                    // Always allowed.
+                } else {
+                    $settings = EstablishmentInventorySettings::forEstablishment($input->establishment_id);
+                    if (! $settings->allowsNegative($input->type->value)) {
+                        throw new InsufficientStockException(
+                            $input->stock_item_id,
+                            $input->warehouse_id,
+                            abs((float) $input->quantity),
+                            (float) $level->quantity_on_hand,
+                        );
+                    }
                 }
             }
 
@@ -167,11 +184,35 @@ final class RecordStockMovementAction extends BaseAction
                         ->update(['cost_price' => $input->unit_cost]);
                 }
 
-                // 8. Emit domain event
+                // 8. Audit Lot C — record the per-lot breakdown.
+                //    Every INBOUND movement (PURCHASE_RECEIPT,
+                //    OPENING_BALANCE, RETURN_TO_SUPPLIER positive)
+                //    writes a `stock_lot_movements` row carrying the
+                //    lot_reference + expiry_date. If the article is
+                //    lot-tracked but the operator did not provide a
+                //    reference, we auto-generate one — refusing to
+                    //    silently drop the row was the whole point of
+                //    M34-15 (HACCP).
+                $item = StockItem::find($input->stock_item_id);
+                if ($item !== null && $this->isInbound($input->type, (float) $input->quantity)) {
+                    $lotReference = $input->lot_reference
+                        ?? $this->generateLotReference($item, $input);
+                    $expiryDate = $input->expiry_date;
+                    StockLotMovement::create([
+                        'id' => UuidV7::generate(),
+                        'establishment_id' => $input->establishment_id,
+                        'movement_id' => $movement->id,
+                        'stock_item_id' => $input->stock_item_id,
+                        'lot_reference' => $lotReference,
+                        'quantity' => (string) abs((float) $input->quantity),
+                        'expiry_date' => $expiryDate,
+                    ]);
+                }
+
+                // 9. Emit domain event
                 $this->emit(new StockMovementRecorded($movement, $input->actor_user_id ?? 'system'));
 
-                // 9. Threshold checks
-                $item = StockItem::find($input->stock_item_id);
+                // 10. Threshold checks
                 $warehouse = \App\Domain\Inventory\Models\StockWarehouse::find($input->warehouse_id);
                 if ($item && $warehouse) {
                     if ($newQty <= 0.0005) {
@@ -184,6 +225,42 @@ final class RecordStockMovementAction extends BaseAction
 
             return $movement->fresh();
         });
+    }
+
+    /**
+     * Inbound direction = strictly positive quantity for receipts
+     * and opening balances, strictly negative quantity for OUTBOUND
+     * types when we want to record a return to stock. Anything else
+     * is a pure movement (no lot to track).
+     */
+    private function isInbound(StockMovementType $type, float $quantity): bool
+    {
+        if ($quantity > 0 && in_array($type, [
+            StockMovementType::PURCHASE_RECEIPT,
+            StockMovementType::OPENING_BALANCE,
+            StockMovementType::INVENTORY_ADJUSTMENT,
+        ], true)) {
+            return true;
+        }
+        // RETURN_TO_SUPPLIER can be either direction; we only
+        // generate a lot when the supplier returns stock to us.
+        return $type === StockMovementType::RETURN_TO_SUPPLIER && $quantity < 0;
+    }
+
+    /**
+     * Generate a default lot reference when the operator did not
+     * provide one. Format:
+     *   `LOT-{SKU}-{YYYYMMDD}-{seq}`
+     * where `seq` is the count of existing lots for this article + 1.
+     */
+    private function generateLotReference(StockItem $item, RecordStockMovementInput $input): string
+    {
+        $base = sprintf('LOT-%s-%s', $item->sku, now()->format('Ymd'));
+        $existing = StockLotMovement::query()
+            ->where('stock_item_id', $item->id)
+            ->where('lot_reference', 'like', $base . '%')
+            ->count();
+        return $existing > 0 ? sprintf('%s-%d', $base, $existing + 1) : $base;
     }
 
     private function computeNewAverageCost(

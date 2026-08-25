@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Inventory;
 
-use App\Domain\Inventory\Enums\InventoryCountStatus;
 use App\Domain\Inventory\Models\StockInventoryCount;
 use App\Domain\Inventory\Models\StockInventoryCountLine;
 use Illuminate\Http\Request;
@@ -31,6 +30,13 @@ final class StockInventoryCountResource extends JsonResource
             'cancelled_at' => $this->resource->cancelled_at?->toIso8601String(),
             'total_variance_cost' => (string) $this->resource->total_variance_cost,
             'notes' => $this->resource->notes,
+            // Audit M34 Lot C — expose `lines_count` even when lines
+            // are not eager-loaded, so list pages can show the number
+            // of counted items.
+            'lines_count' => (int) (
+                $this->resource->lines_count
+                ?? ($this->resource->relationLoaded('lines') ? $this->resource->lines->count() : null)
+            ),
             'lines' => $this->resource->relationLoaded('lines')
                 ? $this->resource->lines->map(fn (StockInventoryCountLine $l) => [
                     'id' => $l->id,

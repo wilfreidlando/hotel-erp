@@ -5,7 +5,60 @@
  * render currency, dates, statuses, and quantities in a human-
  * friendly way. We never expose raw technical fields (UUIDs,
  * timestamps, server statuses).
+ *
+ * Audit M34 — every status-related constant (`STOCK_MOVEMENT_LABELS`,
+ * `STOCK_ITEM_KIND_LABELS`, `WAREHOUSE_KIND_LABELS`,
+ * `INVENTORY_COUNT_STATUS_LABELS`, `UNIT_LABELS`, `STOCK_TRANSFER_STATUS_LABELS`)
+ * has moved to `@/presentation/status/status-registry`. The names
+ * below remain as deprecated proxies to preserve the import surface
+ * for any non-registry consumer (callers that need `.toLowerCase()`,
+ * chain variants, etc.). All new code MUST import from
+ * `@/presentation/status/status-registry`.
  */
+
+import {
+  INVENTORY_COUNT_STATUS_LABEL,
+  INVENTORY_COUNT_STATUS_VARIANT,
+  STOCK_ITEM_KIND_LABEL,
+  STOCK_MOVEMENT_LABEL,
+  STOCK_MOVEMENT_VARIANT,
+  STOCK_TRANSFER_STATUS_LABEL,
+  STOCK_TRANSFER_STATUS_VARIANT,
+  UNIT_LABEL,
+  WAREHOUSE_KIND_LABEL,
+  WAREHOUSE_KIND_VARIANT,
+  stockMovementVariant,
+} from "@/presentation/status/status-registry";
+
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const STOCK_MOVEMENT_LABELS: Record<string, string> = STOCK_MOVEMENT_LABEL;
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const STOCK_MOVEMENT_VARIANTS: Record<string, string> = STOCK_MOVEMENT_VARIANT;
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const WAREHOUSE_KIND_LABELS: Record<string, string> = WAREHOUSE_KIND_LABEL;
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const WAREHOUSE_KIND_VARIANTS: Record<string, string> = WAREHOUSE_KIND_VARIANT;
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const STOCK_ITEM_KIND_LABELS: Record<string, string> = STOCK_ITEM_KIND_LABEL;
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const UNIT_LABELS: Record<string, string> = UNIT_LABEL;
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const INVENTORY_COUNT_STATUS_LABELS: Record<string, string> = INVENTORY_COUNT_STATUS_LABEL;
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const INVENTORY_COUNT_STATUS_VARIANTS: Record<string, string> = INVENTORY_COUNT_STATUS_VARIANT;
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const STOCK_TRANSFER_STATUS_LABELS: Record<string, string> = STOCK_TRANSFER_STATUS_LABEL;
+/** @deprecated — import from `@/presentation/status/status-registry` */
+export const STOCK_TRANSFER_STATUS_VARIANTS: Record<string, string> = STOCK_TRANSFER_STATUS_VARIANT;
+
+/** @deprecated — use `stockMovementVariant(quantity)` from the registry. */
+export function inventoryMovementVariant(qty: number | string): string {
+  return stockMovementVariant(qty);
+}
+
+/** @deprecated — use `INVENTORY_COUNT_STATUS_VARIANT[status]` from the registry. */
+// Re-export so the deprecated symbol resolves to the registry entry.
+export { INVENTORY_COUNT_STATUS_VARIANT };
 
 const CURRENCY_FORMATTERS = new Map<string, Intl.NumberFormat>();
 
@@ -20,14 +73,25 @@ export function formatCurrency(amount: string | number | null | undefined, curre
   if (amount === null || amount === undefined || amount === "") return "—";
   const num = typeof amount === "string" ? Number(amount) : amount;
   if (!Number.isFinite(num)) return "—";
-  const key = currency;
+  const key = currency || "XAF";
   let fmt = CURRENCY_FORMATTERS.get(key);
   if (!fmt) {
-    fmt = new Intl.NumberFormat("fr-FR", {
-      style: "currency",
-      currency,
-      currencyDisplay: "symbol",
-    });
+    try {
+      fmt = new Intl.NumberFormat("fr-FR", {
+        style: "currency",
+        currency: key,
+        currencyDisplay: "symbol",
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      });
+    } catch {
+      // Invalid currency code (ISO 4217) — fall back to a plain
+      // number formatter with the same locale conventions.
+      fmt = new Intl.NumberFormat("fr-FR", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      });
+    }
     CURRENCY_FORMATTERS.set(key, fmt);
   }
   return fmt.format(num);
@@ -196,20 +260,14 @@ export function formatRelative(iso: string | null | undefined): string {
 // ============================================================
 // Status translation tables
 // ============================================================
-
-export const STOCK_MOVEMENT_LABELS: Record<string, string> = {
-  PURCHASE_RECEIPT: "Réception fournisseur",
-  SALE_CONSUMPTION: "Vente",
-  MINIBAR_CONSUMPTION: "Minibar",
-  MAINTENANCE_CONSUMPTION: "Maintenance",
-  ROOM_SERVICE_CONSUMPTION: "Room service",
-  TRANSFER_OUT: "Transfert sortant",
-  TRANSFER_IN: "Transfert entrant",
-  INVENTORY_ADJUSTMENT: "Ajustement inventaire",
-  WASTAGE: "Perte / casse",
-  RETURN_TO_SUPPLIER: "Retour fournisseur",
-  OPENING_BALANCE: "Stock initial",
-};
+//
+// Audit M34 — every status constant for inventory now lives in
+// `@/presentation/status/status-registry`. The exports above
+// (`STOCK_MOVEMENT_LABELS`, `WAREHOUSE_KIND_LABELS`, ...) are
+// re-exports kept for callers that still import them from this file.
+//
+// Purchasing & POS remain in this file for now; they will move in a
+// follow-up. Only the inventory-block has been migrated here.
 
 export const PURCHASE_REQUEST_STATUS_LABELS: Record<string, string> = {
   DRAFT: "Brouillon",
@@ -249,14 +307,6 @@ export const SUPPLIER_INVOICE_STATUS_LABELS: Record<string, string> = {
   CANCELLED: "Annulée",
 };
 
-export const INVENTORY_COUNT_STATUS_LABELS: Record<string, string> = {
-  DRAFT: "Brouillon",
-  IN_PROGRESS: "En cours",
-  AWAITING_VALIDATION: "À valider",
-  VALIDATED: "Validé",
-  CANCELLED: "Annulé",
-};
-
 export const POS_SALE_STATUS_LABELS: Record<string, string> = {
   open: "En cours",
   transferred_to_folio: "Reportée sur la chambre",
@@ -271,37 +321,6 @@ export const POS_LINE_STATUS_LABELS: Record<string, string> = {
   ready: "Prêt à servir",
   served: "Servi",
   voided: "Annulé",
-};
-
-export const WAREHOUSE_KIND_LABELS: Record<string, string> = {
-  KITCHEN: "Cuisine",
-  BAR: "Bar",
-  PASTRY: "Pâtisserie",
-  ECONOMAT: "Économat",
-  TECHNIQUE: "Stock technique",
-  MINIBAR_STOCK: "Stock minibar",
-  OTHER: "Autre",
-};
-
-export const STOCK_ITEM_KIND_LABELS: Record<string, string> = {
-  FOOD: "Alimentation",
-  BEVERAGE: "Boisson",
-  CONSUMABLE: "Consommable",
-  SPARE_PART: "Pièce détachée",
-  LINEN: "Linge",
-  OTHER: "Autre",
-};
-
-export const UNIT_LABELS: Record<string, string> = {
-  KG: "kg",
-  G: "g",
-  L: "L",
-  CL: "cl",
-  UNIT: "unité",
-  BOTTLE: "bouteille",
-  CASE: "carton",
-  HOUR: "heure",
-  OTHER: "—",
 };
 
 // ============================================================
@@ -335,16 +354,6 @@ export function supplierInvoiceStatusVariant(status: string): "success" | "warni
     case "THREE_WAY_MATCHED": case "TWO_WAY_MATCHED": return "info";
     case "PENDING_MATCH": return "warning";
     case "DISPUTED": return "danger";
-    case "CANCELLED": return "muted";
-    default: return "neutral";
-  }
-}
-
-export function inventoryCountStatusVariant(status: string): "success" | "warning" | "danger" | "info" | "neutral" | "muted" {
-  switch (status) {
-    case "VALIDATED": return "success";
-    case "IN_PROGRESS": return "info";
-    case "AWAITING_VALIDATION": return "warning";
     case "CANCELLED": return "muted";
     default: return "neutral";
   }

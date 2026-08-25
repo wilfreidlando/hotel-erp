@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Billing;
 use App\Domain\Billing\Actions\GenerateInvoicePdfAction;
 use App\Domain\Billing\Actions\Inputs\CreatePaymentInput;
 use App\Domain\Billing\Actions\RecordPaymentAction;
+use App\Domain\Billing\Actions\RefundPaymentAction;
 use App\Domain\Billing\Actions\SplitFolioByServiceAction;
 use App\Domain\Billing\Events\InvoiceIssued;
 use App\Domain\Billing\Models\CityLedgerAccount;
@@ -162,15 +163,25 @@ final class BillingController extends Controller
         return (new PaymentResource($payment))->response()->setStatusCode(201);
     }
 
-    public function refundPayment(string $id, Request $request): JsonResponse
+    /**
+     * Chantier 30 (25 août 2026) — remplace l'ancienne implémentation
+     * qui mutait le paiement d'origine (`status` écrasé en place) :
+     * violation directe de « écrire un fait, jamais un solde ». Le
+     * paiement d'origine reste `CAPTURED`, inchangé ; le remboursement
+     * est une nouvelle ligne. Voir `RefundPaymentAction`.
+     */
+    public function refundPayment(string $id, Request $request, RefundPaymentAction $action): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
-        $payment->update([
-            'status' => Payment::STATUS_REFUNDED,
-            'kind' => Payment::KIND_REFUND,
-            'notes' => trim(($payment->notes ?? '') . "\n[REFUND] " . ($request->input('reason', ''))),
-        ]);
-        return (new PaymentResource($payment->fresh()))->response();
+        $original = Payment::findOrFail($id);
+        $refund = $action->execute(
+            original: $original,
+            reason: (string) $request->input('reason', ''),
+            actorId: (string) $request->user()?->getAuthIdentifier(),
+            amount: $request->input('amount') !== null ? (string) $request->input('amount') : null,
+            method: $request->input('method'),
+        );
+
+        return (new PaymentResource($refund))->response()->setStatusCode(201);
     }
 
     // ---- Credit notes (avoirs) ---------------------------------------------

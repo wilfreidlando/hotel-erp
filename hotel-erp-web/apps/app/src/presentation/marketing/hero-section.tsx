@@ -56,7 +56,7 @@ export function HeroSection() {
           </h1>
 
           <p className="mt-8 max-w-lg text-base leading-relaxed text-ivory-200 sm:text-lg">
-            Maison est l&apos;ERP hôtelier qui pense comme un réceptionniste,
+            MyHotel237 est l&apos;ERP hôtelier qui pense comme un réceptionniste,
             pas comme une base de données. Réservations, opérations,
             facturation — orchestrés d&apos;un seul geste, offline-first,
             conçu pour les hôteliers qui veulent briller en salle, pas

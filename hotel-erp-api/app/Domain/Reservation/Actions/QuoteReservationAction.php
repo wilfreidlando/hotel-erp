@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Configuration\Models\ChildrenPolicy;
 use App\Domain\Configuration\Models\Tax;
 use App\Domain\Establishment\Support\NightCalculator;
 use App\Domain\Establishment\Support\NightHoursResolver;
+use App\Domain\Rate\Actions\ApplyPromoCodeAction;
 use App\Domain\Rate\Actions\CalculateRateAction;
 use App\Domain\Rate\Actions\Inputs\CalculateRateInput;
+use App\Domain\Rate\Models\PromoCode;
 use App\Domain\Rate\Models\RatePlan;
 use App\Domain\Rate\Models\RatePlanType;
 use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
@@ -63,6 +66,7 @@ final class QuoteReservationAction extends BaseAction
     public function __construct(
         private readonly CalculateRateAction $calculateRate,
         private readonly NightHoursResolver $nightHours,
+        private readonly ApplyPromoCodeAction $applyPromoCode,
     ) {}
 
     /**
@@ -72,6 +76,8 @@ final class QuoteReservationAction extends BaseAction
      *     rate_plan: array{id:string,code:string,name:string,type:string},
      *     nights_breakdown: array<int, array<string,mixed>>,
      *     subtotal: string,
+     *     promo_code: ?array{id:string,code:string},
+     *     discount_total: string,
      *     taxes: array<int, array<string,mixed>>,
      *     tax_total: string,
      *     grand_total: string
@@ -97,8 +103,70 @@ final class QuoteReservationAction extends BaseAction
         $currency = $rateRows[0]['currency'] ?? $plan->currency;
 
         $nightsSubtotal = '0.0000';
+        $floorSum = '0.0000';
         foreach ($rateRows as $row) {
             $nightsSubtotal = bcadd($nightsSubtotal, (string) $row['price'], self::CALC_SCALE);
+            if ($row['floor_price'] !== null) {
+                $floorSum = bcadd($floorSum, (string) $row['floor_price'], self::CALC_SCALE);
+            }
+        }
+
+        // Chantier 30 — M9/M8, ChildrenPolicy jusqu'ici jamais
+        // consultée : les enfants comptés (`children`) n'influençaient
+        // jamais le prix. Un enfant sous `free_age_threshold` reste
+        // gratuit ; entre le seuil et `child_age_max`, un supplément
+        // de `child_rate_percent` % du tarif adulte de CHAQUE nuit
+        // s'ajoute au sous-total, avant remise promo et taxes (même
+        // base que le tarif adulte qu'il complète). Sans âges fournis
+        // (`child_ages` absent — cas d'un appelant antérieur à ce
+        // champ), aucun supplément n'est calculé : silencieux plutôt
+        // que de deviner un âge. Le lit d'appoint (`extra_bed_cost`,
+        // `max_extra_beds_per_room`) n'est volontairement pas câblé
+        // ici — la règle de calcul du nombre de lits nécessaires
+        // (occupation totale vs capacité de base de la catégorie)
+        // n'est pas tranchée, signalé au porteur produit plutôt que
+        // décidé seul.
+        if ($input->child_ages !== null && $input->child_ages !== []) {
+            $policy = ChildrenPolicy::query()
+                ->where('establishment_id', $plan->establishment_id)
+                ->where('is_active', true)
+                ->first();
+
+            if ($policy !== null) {
+                foreach ($rateRows as $row) {
+                    foreach ($input->child_ages as $age) {
+                        $nightsSubtotal = bcadd(
+                            $nightsSubtotal,
+                            $policy->childSurchargeForNight((int) $age, (string) $row['price']),
+                            self::CALC_SCALE,
+                        );
+                    }
+                }
+            }
+        }
+
+        // Chantier 28 — M8-14/15 : un code promo réduit le sous-total
+        // des nuitées (le "sous-total éligible" du modèle PromoCode),
+        // avant que les taxes ne soient calculées — la taxe de séjour
+        // porte sur ce qui est effectivement facturé, pas sur un prix
+        // catalogue jamais demandé au client. ApplyPromoCodeAction
+        // refuse elle-même (PromoCodeFloorViolationException) si le
+        // résultat descend sous la somme des planchers du séjour.
+        $promoCodeInfo = null;
+        $discountTotal = '0.0000';
+        if ($input->promo_code !== null) {
+            /** @var PromoCode $resolvedPromo */
+            ['promo_code' => $resolvedPromo, 'discount' => $discountTotal] = $this->applyPromoCode->execute(
+                establishmentId: (string) $plan->establishment_id,
+                code: $input->promo_code,
+                nights: count($rateRows),
+                eligibleSubtotal: $nightsSubtotal,
+                ratePlanId: $input->rate_plan_id,
+                roomCategoryId: $input->room_category_id,
+                floorSum: $floorSum,
+            );
+            $nightsSubtotal = bcsub($nightsSubtotal, $discountTotal, self::CALC_SCALE);
+            $promoCodeInfo = ['id' => $resolvedPromo->id, 'code' => $resolvedPromo->code];
         }
 
         // Extras breakdown (food / beverage / other) — future use, V1
@@ -172,6 +240,8 @@ final class QuoteReservationAction extends BaseAction
             ],
             'nights_breakdown' => $rateRows,
             'subtotal' => $subtotal,
+            'promo_code' => $promoCodeInfo,
+            'discount_total' => $discountTotal,
             'taxes' => $taxLines,
             'tax_total' => $taxTotal,
             'grand_total' => $grand,

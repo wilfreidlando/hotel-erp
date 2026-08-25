@@ -35,7 +35,7 @@ class PurchaseRequestLine extends Model
     protected $table = 'purchase_request_lines';
 
     protected $fillable = [
-        'request_id', 'stock_item_id', 'description', 'quantity', 'unit',
+        'establishment_id', 'request_id', 'stock_item_id', 'description', 'quantity', 'unit',
         'estimated_unit_cost', 'estimated_total', 'preferred_supplier_id', 'notes',
     ];
 

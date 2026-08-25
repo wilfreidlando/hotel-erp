@@ -68,6 +68,16 @@ final class CreateRatePlanRequest extends FormRequest
             'max_advance_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'room_category_ids' => ['required', 'array', 'min:1'],
             'room_category_ids.*' => ['required', 'string', 'uuid', 'exists:room_categories,id'],
+            // Chantier 28 — M8-20/21/22 (D-078). `status` n'est
+            // délibérément pas validable ici — un tarif naît toujours
+            // en brouillon (CreateRatePlanAction), seule
+            // PublishRatePlanAction le publie.
+            'description' => ['nullable', 'string', 'max:255'],
+            'is_public' => ['nullable', 'boolean'],
+            'is_sellable_on_ota' => ['nullable', 'boolean'],
+            'includes_breakfast' => ['nullable', 'boolean'],
+            'cancellation_policy_id' => ['nullable', 'uuid', 'exists:cancellation_policies,id'],
+            'guarantee_policy_id' => ['nullable', 'uuid', 'exists:guarantee_policies,id'],
         ];
     }
 }

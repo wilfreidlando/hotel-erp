@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reservation\Actions;
 
+use App\Domain\Configuration\Models\GuaranteePolicy;
 use App\Domain\Reservation\Events\GuaranteeWaived;
 use App\Domain\Reservation\Exceptions\GuaranteeRequiredException;
 use App\Domain\Reservation\Models\Reservation;
@@ -17,7 +18,16 @@ use App\Domain\Support\BaseAction;
  * (folio, room status, line assignment) so a refusal never leaves a
  * partial check-in behind.
  *
- * Three outcomes:
+ * Chantier 30 — la règle M9-13 s'appliquait jusqu'ici uniformément à
+ * tous les établissements, même ceux dont la `GuaranteePolicy` active
+ * porte `guarantee_type = none` (aucune garantie exigée par choix de
+ * l'établissement — cas réel : petite structure familiale). Consulte
+ * désormais la politique : pas de garantie exigée du tout si aucune
+ * politique active n'existe, ou si elle porte explicitement `none`.
+ *
+ * Four outcomes:
+ *   - The establishment's active `GuaranteePolicy` requires no
+ *     guarantee at all (absente, ou `guarantee_type = none`) → no-op.
  *   - The reservation already carries a valid guarantee
  *     ({@see Reservation::isGuaranteed()}) → no-op, returns the
  *     reservation unchanged.
@@ -45,6 +55,15 @@ final class EnsureCheckInGuaranteeAction extends BaseAction
         string $actorId,
         ?string $waiverReason = null,
     ): Reservation {
+        $policy = GuaranteePolicy::query()
+            ->where('establishment_id', $reservation->establishment_id)
+            ->where('is_active', true)
+            ->first();
+
+        if ($policy === null || $policy->guarantee_type === GuaranteePolicy::TYPE_NONE) {
+            return $reservation;
+        }
+
         if ($reservation->isGuaranteed()) {
             return $reservation;
         }

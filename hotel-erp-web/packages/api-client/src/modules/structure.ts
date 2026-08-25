@@ -5,6 +5,17 @@
  * on the backend. Used by the establishments/[id]/buildings page
  * (Sprint C3.3) and the rooms/cartography view (replaces the flat
  * RoomController::cartography endpoint).
+ *
+ * Chantier 30 (25 août 2026) — les URLs pointaient vers
+ * `/establishments/{id}/structure/...`, un chemin qui n'a jamais
+ * existé côté serveur (les routes réelles vivent sous
+ * `establishment/structure/*`, résolues via l'établissement courant
+ * de la session — voir `routes/api.establishment.php`). Aucune
+ * méthode de ce client n'a donc jamais pu créer un bâtiment, une aile
+ * ou un étage. `establishmentId` reste inutile en paramètre d'URL ;
+ * l'appelant continue de fixer l'établissement courant via
+ * `client.setEstablishment(establishmentId)` avant chaque appel,
+ * comme pour tout le reste du client établissement.
  */
 import type { HttpClient } from "../http-client";
 import type { ApiResponse } from "@hotel-erp/domain-types";
@@ -63,14 +74,13 @@ export class StructureClient {
 
   // ─── Buildings ───────────────────────────────────────────────────
 
-  public async listBuildings(establishmentId: string): Promise<ApiResponse<BuildingDTO[]>> {
+  public async listBuildings(): Promise<ApiResponse<BuildingDTO[]>> {
     return this.http.fetchJson<ApiResponse<BuildingDTO[]>>(
-      `/establishments/${establishmentId}/structure/buildings`,
+      `/establishment/structure/buildings`,
     );
   }
 
   public async createBuilding(
-    establishmentId: string,
     input: {
       code: string;
       name: string;
@@ -81,13 +91,12 @@ export class StructureClient {
     },
   ): Promise<ApiResponse<BuildingDTO>> {
     return this.http.fetchJson<ApiResponse<BuildingDTO>>(
-      `/establishments/${establishmentId}/structure/buildings`,
+      `/establishment/structure/buildings`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
 
   public async updateBuilding(
-    establishmentId: string,
     id: string,
     input: Partial<{
       code: string;
@@ -99,63 +108,59 @@ export class StructureClient {
     }>,
   ): Promise<ApiResponse<BuildingDTO>> {
     return this.http.fetchJson<ApiResponse<BuildingDTO>>(
-      `/establishments/${establishmentId}/structure/buildings/${id}`,
+      `/establishment/structure/buildings/${id}`,
       { method: "PATCH", body: JSON.stringify(input) },
     );
   }
 
-  public async deleteBuilding(establishmentId: string, id: string): Promise<{ data: { deleted: boolean } }> {
+  public async deleteBuilding(id: string): Promise<{ data: { deleted: boolean } }> {
     return this.http.fetchJson<{ data: { deleted: boolean } }>(
-      `/establishments/${establishmentId}/structure/buildings/${id}`,
+      `/establishment/structure/buildings/${id}`,
       { method: "DELETE" },
     );
   }
 
   // ─── Wings ────────────────────────────────────────────────────────
 
-  public async listWings(
-    establishmentId: string,
-    buildingId: string,
-  ): Promise<ApiResponse<WingDTO[]>> {
+  public async listWings(buildingId: string): Promise<ApiResponse<WingDTO[]>> {
     return this.http.fetchJson<ApiResponse<WingDTO[]>>(
-      `/establishments/${establishmentId}/structure/buildings/${buildingId}/wings`,
+      `/establishment/structure/buildings/${buildingId}/wings`,
     );
   }
 
   public async createWing(
-    establishmentId: string,
     buildingId: string,
     input: { code: string; name: string; notes?: string | null },
   ): Promise<ApiResponse<WingDTO>> {
     return this.http.fetchJson<ApiResponse<WingDTO>>(
-      `/establishments/${establishmentId}/structure/buildings/${buildingId}/wings`,
+      `/establishment/structure/buildings/${buildingId}/wings`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
 
   // ─── Floors ──────────────────────────────────────────────────────
 
-  public async listFloors(
-    establishmentId: string,
-    buildingId: string,
-  ): Promise<ApiResponse<FloorDTO[]>> {
+  public async listFloors(buildingId: string): Promise<ApiResponse<FloorDTO[]>> {
     return this.http.fetchJson<ApiResponse<FloorDTO[]>>(
-      `/establishments/${establishmentId}/structure/buildings/${buildingId}/floors`,
+      `/establishment/structure/buildings/${buildingId}/floors`,
     );
   }
 
   public async createFloor(
-    establishmentId: string,
     buildingId: string,
     input: { level: number; wing_id?: string | null; name?: string | null; notes?: string | null },
   ): Promise<ApiResponse<FloorDTO>> {
     return this.http.fetchJson<ApiResponse<FloorDTO>>(
-      `/establishments/${establishmentId}/structure/buildings/${buildingId}/floors`,
+      `/establishment/structure/buildings/${buildingId}/floors`,
       { method: "POST", body: JSON.stringify(input) },
     );
   }
 
   // ─── Cartography ────────────────────────────────────────────────
+  //
+  // Non déplacée : `establishment/rooms/cartography` (RoomController)
+  // reste l'implémentation active, celle-ci n'a jamais été branchée
+  // côté routes — écart distinct, signalé, non traité ici.
 
   public async cartography(establishmentId: string): Promise<ApiResponse<CartographyNode[]>> {
     return this.http.fetchJson<ApiResponse<CartographyNode[]>>(

@@ -47,7 +47,7 @@ class StockInventoryCount extends Model
     protected $table = 'stock_inventory_counts';
 
     protected $fillable = [
-        'establishment_id', 'warehouse_id', 'reference', 'status',
+        'id', 'establishment_id', 'warehouse_id', 'reference', 'status',
         'started_by', 'started_at', 'validated_by', 'validated_at',
         'cancelled_by', 'cancelled_at', 'total_variance_cost', 'notes',
     ];

@@ -43,6 +43,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $reorder_qty
  * @property string $valuation_method
  * @property bool $is_perishable
+ * @property string|null $default_expiry_date
  * @property bool $track_lots
  * @property array|null $allergens
  * @property bool $is_active
@@ -58,11 +59,11 @@ class StockItem extends Model
     protected $table = 'stock_items';
 
     protected $fillable = [
-        'establishment_id', 'category_id', 'default_warehouse_id',
+        'id', 'establishment_id', 'category_id', 'default_warehouse_id',
         'default_supplier_id', 'tax_id', 'sku', 'name', 'description',
         'kind', 'unit', 'barcode', 'cost_price', 'sale_price', 'tax_rate',
         'min_stock', 'max_stock', 'reorder_qty', 'valuation_method',
-        'is_perishable', 'track_lots', 'allergens', 'is_active',
+        'is_perishable', 'default_expiry_date', 'track_lots', 'allergens', 'is_active',
     ];
 
     protected $casts = [
@@ -74,6 +75,7 @@ class StockItem extends Model
         'max_stock' => 'decimal:3',
         'reorder_qty' => 'decimal:3',
         'is_perishable' => 'boolean',
+        'default_expiry_date' => 'date',
         'track_lots' => 'boolean',
         'is_active' => 'boolean',
         'allergens' => 'array',

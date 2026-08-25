@@ -35,6 +35,34 @@ final class QuoteReservationRequest extends FormRequest
             'check_out_date' => ['required', 'date', 'after:check_in_date'],
             'adults' => ['nullable', 'integer', 'min:1', 'max:20'],
             'children' => ['nullable', 'integer', 'min:0', 'max:20'],
+            // Chantier 30 — M9, ChildrenPolicy : un âge par enfant.
+            // La cohérence avec `children` se vérifie dans
+            // `withValidator()` — `size:` ne compare qu'à une valeur
+            // littérale, pas à un autre champ.
+            'child_ages' => ['nullable', 'array'],
+            'child_ages.*' => ['integer', 'min:0', 'max:17'],
+            // Chantier 28 — M8-14/15 : validité/quota/plancher vérifiés
+            // par ApplyPromoCodeAction, pas ici (règle métier, pas une
+            // règle de forme).
+            'promo_code' => ['nullable', 'string', 'max:64'],
         ];
+    }
+
+    public function withValidator(\Illuminate\Validation\Validator $validator): void
+    {
+        $validator->after(function (\Illuminate\Validation\Validator $v): void {
+            $ages = $this->input('child_ages');
+            if (! is_array($ages)) {
+                return;
+            }
+            $childrenInput = $this->input('children');
+            $expected = is_numeric($childrenInput) ? (int) $childrenInput : 0;
+            if (count($ages) !== $expected) {
+                $v->errors()->add(
+                    'child_ages',
+                    "Le nombre d'âges fournis doit correspondre au nombre d'enfants ({$expected}).",
+                );
+            }
+        });
     }
 }

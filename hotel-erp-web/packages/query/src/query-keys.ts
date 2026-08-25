@@ -126,6 +126,7 @@ export const queryKeys = {
     transfers: (p?: Record<string, unknown>) => ["inventory", "transfers", p ?? {}] as const,
     inventoryCounts: (p?: Record<string, unknown>) => ["inventory", "inventory-counts", p ?? {}] as const,
     dashboard: (id: string) => ["inventory", "dashboard", id] as const,
+    itemsNeedingReorder: (id: string) => ["inventory", "items-needing-reorder", id] as const,
   },
   purchasing: {
     all: ["purchasing"] as const,

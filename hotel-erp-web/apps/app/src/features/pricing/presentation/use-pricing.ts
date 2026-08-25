@@ -7,11 +7,14 @@ import { ApiError } from "@hotel-erp/api-client";
 import { useToast } from "@/presentation/primitives";
 import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type {
+  CreateFloorPriceInput,
   CreatePromoCodeInput,
   CreateRatePeriodInput,
   CreateRatePlanInput,
   CreateTaxInput,
   CreateYieldRuleInput,
+  FloorPrice,
+  ListFloorPricesArgs,
   ListPromoCodesArgs,
   ListRatePeriodsArgs,
   ListRatePlansArgs,
@@ -21,7 +24,6 @@ import type {
   RatePeriod,
   RatePlan,
   Tax,
-  UpdatePromoCodeInput,
   UpdateRatePeriodInput,
   UpdateRatePlanInput,
   UpdateTaxInput,
@@ -110,6 +112,70 @@ export function useDeleteRatePlan() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["rate-plans", "list"] });
       toast.success("Plan tarifaire supprimé.");
+    },
+    onError: (err) => toast.error(friendlyApiMessage(err)),
+  });
+}
+
+/** M8-2/M8-20 (D-078) — refuse si les deux politiques ne sont pas rattachées. */
+export function usePublishRatePlan() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<RatePlan, ApiError, UUID>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      const res = await client.ratePlans.publish(id);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["rate-plans", "list"] });
+      qc.invalidateQueries({ queryKey: ["rate-plans", "detail", data.id] });
+      toast.success(`Plan ${data.name} publié — visible à la vente.`);
+    },
+    onError: (err) => toast.error(friendlyApiMessage(err, "la publication du plan tarifaire")),
+  });
+}
+
+/** M8-20 (D-078) — retire le tarif de la vente sans le supprimer. */
+export function useArchiveRatePlan() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<RatePlan, ApiError, UUID>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      const res = await client.ratePlans.archive(id);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["rate-plans", "list"] });
+      qc.invalidateQueries({ queryKey: ["rate-plans", "detail", data.id] });
+      toast.success(`Plan ${data.name} archivé — retiré de la vente.`);
+    },
+    onError: (err) => toast.error(friendlyApiMessage(err)),
+  });
+}
+
+/**
+ * Chantier 30 — seul chemin retour d'un tarif archivé (archivé →
+ * brouillon). Republier ensuite repasse par `usePublishRatePlan`, qui
+ * revérifie les deux politiques obligatoires.
+ */
+export function useRestoreRatePlan() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<RatePlan, ApiError, UUID>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      const res = await client.ratePlans.restore(id);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["rate-plans", "list"] });
+      qc.invalidateQueries({ queryKey: ["rate-plans", "detail", data.id] });
+      toast.success(`Plan ${data.name} remis en brouillon.`);
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),
   });
@@ -314,6 +380,57 @@ export function useDeleteYieldRule() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["yield-rules", "list"] });
       toast.success("Règle supprimée.");
+    },
+    onError: (err) => toast.error(friendlyApiMessage(err)),
+  });
+}
+
+// =====================================================================
+// Prix plancher (M8-5/D-077)
+// =====================================================================
+
+export function useFloorPriceList(args?: ListFloorPricesArgs) {
+  const { session } = useSessionContext();
+  return useQuery<PaginatedResult<FloorPrice>>({
+    queryKey: ["floor-prices", "list", args],
+    queryFn: async () => {
+      const client = createApiClient({ session });
+      return client.ratePlans.listFloorPrices(args);
+    },
+    enabled: !!session,
+  });
+}
+
+export function useCreateFloorPrice() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<FloorPrice, ApiError, CreateFloorPriceInput>({
+    mutationFn: async (input) => {
+      const client = createApiClient({ session });
+      const res = await client.ratePlans.createFloorPrice(input);
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["floor-prices", "list"] });
+      toast.success("Prix plancher enregistré.");
+    },
+    onError: (err) => toast.error(friendlyApiMessage(err, "l'enregistrement du prix plancher")),
+  });
+}
+
+export function useDeleteFloorPrice() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<void, ApiError, UUID>({
+    mutationFn: async (id) => {
+      const client = createApiClient({ session });
+      await client.ratePlans.deleteFloorPrice(id);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["floor-prices", "list"] });
+      toast.success("Prix plancher supprimé.");
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),
   });

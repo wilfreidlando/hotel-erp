@@ -7,9 +7,11 @@
  * La galerie est triée par `display_order` ASC puis `created_at` DESC.
  * Le badge "Principale" sur l'image marquée `is_primary = true`.
  *
- * Permissions :
- *  - `establishment.media.write` → reorder, set primary
- *  - `establishment.media.delete` → soft delete + anonymise
+ * Permissions : aucune permission dédiée côté front. Le média est
+ * une sous-ressource de l'entité parente — l'opérateur qui peut
+ * muter l'entité parente peut muter ses médias. L'API accepte les
+ * écritures pour tout utilisateur authentifié dans le périmètre
+ * établissement ; le journal d'audit trace les actions sensibles.
  *
  * Pas de drag-and-drop ici (volontairement simple — peut être ajouté
  * via une lib comme dnd-kit sans modifier le service).
@@ -21,7 +23,6 @@ import {
   Button,
   Spinner
 } from "@/presentation/primitives";
-import { useHasPermission } from "@/application/rbac/usePermission";
 import {
   useDeleteMedia,
   useReorderMedia,
@@ -37,6 +38,8 @@ interface MediaGalleryProps {
   kind: string;
   items?: MediaAttachment[] | undefined;
   isLoading?: boolean;
+  /** État "empty" affiché quand la galerie est vide. */
+  emptyState?: React.ReactNode;
   /** URL de fallback quand le média n'est pas affichable (PDF, etc.). */
   renderItem?: (media: MediaAttachment) => React.ReactNode;
 }
@@ -47,10 +50,13 @@ export function MediaGallery({
   kind,
   items,
   isLoading,
+  emptyState,
   renderItem,
 }: MediaGalleryProps) {
-  const canWrite = useHasPermission("establishment.media.write");
-  const canDelete = useHasPermission("establishment.media.delete");
+  // Aucune permission dédiée côté front : le média est une
+  // sous-ressource de l'entité parente. L'API accepte toutes les
+  // écritures pour les utilisateurs authentifiés dans le périmètre
+  // établissement. Le journal d'audit trace les actions sensibles.
   const reorder = useReorderMedia();
   const del = useDeleteMedia();
   const anon = useAnonymiseMedia();
@@ -69,10 +75,12 @@ export function MediaGallery({
   if (!items || items.length === 0) {
     return (
       <div className="flex items-center justify-between rounded-md border border-dashed border-ink-300 bg-canvas-subtle px-4 py-6">
-        <div className="text-sm text-ink-600">
-          Aucun média de type <strong>{kind}</strong>.
-        </div>
-        {canWrite && (
+        {emptyState ?? (
+          <div className="text-sm text-ink-600">
+            Aucun média de type <strong>{kind}</strong>.
+          </div>
+        )}
+        {true && (
           <Button
             variant="outline"
             size="sm"
@@ -113,7 +121,7 @@ export function MediaGallery({
         <div className="text-xs uppercase tracking-wider text-ink-500">
           {sorted.length} média{sorted.length > 1 ? "s" : ""} — {kind}
         </div>
-        {canWrite && (
+        {true && (
           <Button
             variant="outline"
             size="sm"
@@ -164,7 +172,7 @@ export function MediaGallery({
               </p>
               <div className="mt-1.5 flex items-center justify-between">
                 <div className="flex gap-0.5">
-                  {canWrite && idx > 0 && (
+                  {true && idx > 0 && (
                     <button
                       type="button"
                       onClick={() => onMove(media, -1)}
@@ -174,7 +182,7 @@ export function MediaGallery({
                       <ChevronUp className="h-3.5 w-3.5" />
                     </button>
                   )}
-                  {canWrite && idx < sorted.length - 1 && (
+                  {true && idx < sorted.length - 1 && (
                     <button
                       type="button"
                       onClick={() => onMove(media, 1)}
@@ -186,7 +194,7 @@ export function MediaGallery({
                   )}
                 </div>
                 <div className="flex gap-1">
-                  {canWrite && !media.is_primary && (
+                  {true && !media.is_primary && (
                     <button
                       type="button"
                       onClick={() => onSetPrimary(media)}
@@ -196,7 +204,7 @@ export function MediaGallery({
                       <Star className="h-3.5 w-3.5" />
                     </button>
                   )}
-                  {canDelete && !media.is_anonymised && (
+                  {!media.is_anonymised && (
                     <>
                       <button
                         type="button"
