@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Domain\Billing\Actions;
 
 use App\Domain\Billing\Actions\Inputs\CreateInvoiceInput;
+use App\Domain\Billing\Models\CityLedgerAccount;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Folio\Enums\FolioChargeSource;
 use App\Domain\Folio\Models\Folio;
 use App\Domain\Support\BaseAction;
+use Illuminate\Support\Carbon;
 
 /**
  * Sprint B3 — Split-billing by service.
@@ -30,15 +32,20 @@ final class SplitFolioByServiceAction extends BaseAction
 {
     public function __construct(
         private readonly CreateInvoiceAction $createInvoice,
+        private readonly EnsureCreditLimitNotExceededAction $ensureCreditLimit,
     ) {}
 
     /**
      * @param  string  $grouping  'service' | 'room' | 'guest'
      * @return array<int, Invoice>
      */
-    public function execute(string $folioId, string $grouping = 'service'): array
-    {
-        return $this->transaction(function () use ($folioId, $grouping): array {
+    public function execute(
+        string $folioId,
+        string $grouping = 'service',
+        ?string $actorId = null,
+        ?string $creditLimitOverrideReason = null,
+    ): array {
+        return $this->transaction(function () use ($folioId, $grouping, $actorId, $creditLimitOverrideReason): array {
             $folio = Folio::query()
                 ->where('id', $folioId)
                 ->with('charges', 'reservation.guest', 'reservation')
@@ -50,6 +57,19 @@ final class SplitFolioByServiceAction extends BaseAction
                 'guest' => $this->bucketByGuest($folio),
                 default => throw new \InvalidArgumentException("Unknown grouping '{$grouping}'"),
             };
+
+            // ADR-0063 — les factures scindées héritent toutes du
+            // rattachement compte débiteur de LEUR folio d'origine
+            // (jamais reconstruit ailleurs) : soit toutes sur le
+            // compte, soit aucune, puisqu'elles partagent le même
+            // folio source.
+            /** @var CityLedgerAccount|null $account */
+            $account = $folio->city_ledger_account_id !== null
+                ? CityLedgerAccount::query()->find($folio->city_ledger_account_id)
+                : null;
+            $dueAt = $account !== null
+                ? Carbon::now()->addDays($account->payment_terms_days)->toIso8601String()
+                : null;
 
             $invoices = [];
             foreach ($buckets as $bucket) {
@@ -68,8 +88,8 @@ final class SplitFolioByServiceAction extends BaseAction
                     folio_id: $folio->id,
                     reservation_id: $folio->reservation_id,
                     scope: $bucket['scope'],
-                    due_at: null,
-                    city_ledger_account_id: null,
+                    due_at: $dueAt,
+                    city_ledger_account_id: $account?->id,
                     notes: "Split by {$grouping}: {$bucket['label']}",
                     lines: array_map(fn ($charge) => [
                         'source' => $charge->source?->value,
@@ -81,6 +101,26 @@ final class SplitFolioByServiceAction extends BaseAction
                         'service_date' => $charge->occurred_at?->toDateString(),
                     ], $bucket['charges']),
                 ));
+            }
+
+            // ADR-0063 / M12-12 — un seul contrôle de limite de crédit
+            // portant sur la somme des factures scindées (elles vont
+            // toutes sur le même compte) plutôt qu'un contrôle par
+            // facture, qui laisserait passer un dépassement réparti
+            // sur plusieurs petites factures.
+            if ($account !== null && $invoices !== []) {
+                $total = array_reduce(
+                    $invoices,
+                    fn (string $sum, Invoice $inv): string => bcadd($sum, (string) $inv->total, 2),
+                    '0.00',
+                );
+                $this->ensureCreditLimit->execute(
+                    account: $account,
+                    additionalAmount: $total,
+                    actorId: (string) $actorId,
+                    overrideReason: $creditLimitOverrideReason,
+                );
+                $account->recomputeBalance();
             }
 
             return $invoices;

@@ -628,12 +628,14 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
                 Permission::ESTABLISHMENT_CASHIER_CLOSE_SESSION->value,
                 Permission::ESTABLISHMENT_CASHIER_DECLARE_GAP->value,
                 Permission::ESTABLISHMENT_CASHIER_Z_REPORT->value,
+                Permission::ESTABLISHMENT_ROOM_SERVICE_CREATE->value,
             ],
             EstablishmentRole::SERVER => [
                 Permission::ESTABLISHMENT_POS_OPEN_SALE->value,
                 Permission::ESTABLISHMENT_POS_ADD_LINE->value,
                 Permission::ESTABLISHMENT_POS_SETTLE->value,
                 Permission::ESTABLISHMENT_POS_TRANSFER_TO_FOLIO->value,
+                Permission::ESTABLISHMENT_ROOM_SERVICE_CREATE->value,
             ],
             EstablishmentRole::FINANCE_DIRECTOR => [
                 Permission::ESTABLISHMENT_PAYMENT_RECORD->value,

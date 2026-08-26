@@ -9,6 +9,7 @@ import {
   Plus,
   Repeat,
   ShieldCheck,
+  Users,
   UserX,
   XCircle,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import { CancelReservationDialog } from "./cancel-reservation-dialog";
 import { GuaranteeStep } from "./reservation-create/reservation-create-guarantee-step";
 import { RoomMoveDialog } from "@/features/reservation-actions/presentation/room-move-dialog";
 import { ReservationCreateSheet } from "./reservation-create/reservation-create-sheet";
+import { GroupReservationCreateSheet } from "./reservation-create/group-reservation-create-sheet";
 import type { Reservation, ReservationStatus, Room, RoomStatus } from "@hotel-erp/domain-types";
 import {
   RESERVATION_STATUS_LABEL,
@@ -70,6 +72,7 @@ export function ReservationListPage() {
   // pattern déjà utilisé pour check-in/check-out plutôt qu'une
   // nouvelle route dédiée.
   const [showCreate, setShowCreate] = React.useState(false);
+  const [showCreateGroup, setShowCreateGroup] = React.useState(false);
 
   // Chantier 22 (M9-É14) — confirmer une réservation n'est ni
   // destructif ni financier (M9-1) : appel direct au clic, comme
@@ -116,6 +119,13 @@ export function ReservationListPage() {
         actions={
           <>
             <Button variant="outline">Export</Button>
+            <Button
+              variant="outline"
+              leftIcon={<Users className="h-4 w-4" />}
+              onClick={() => setShowCreateGroup(true)}
+            >
+              Réservation de groupe
+            </Button>
             <Button
               variant="gold"
               leftIcon={<Plus className="h-4 w-4" />}
@@ -387,6 +397,13 @@ export function ReservationListPage() {
         <ReservationCreateSheet
           onClose={() => setShowCreate(false)}
           onSuccess={() => setShowCreate(false)}
+        />
+      )}
+
+      {showCreateGroup && (
+        <GroupReservationCreateSheet
+          onClose={() => setShowCreateGroup(false)}
+          onSuccess={() => setShowCreateGroup(false)}
         />
       )}
     </div>

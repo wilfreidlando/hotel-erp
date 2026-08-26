@@ -6,11 +6,13 @@ namespace App\Domain\Services\Actions;
 
 use App\Domain\Configuration\Services\TaxResolver;
 use App\Domain\Establishment\Models\Establishment;
+use App\Domain\Kds\Actions\MirrorRoomServiceLinesToKdsAction;
 use App\Domain\Services\Actions\Inputs\CreateRoomServiceOrderInput;
 use App\Domain\Services\Events\RoomServiceOrderCreated;
 use App\Domain\Services\Models\RoomServiceItem;
 use App\Domain\Services\Models\ServiceOrder;
 use App\Domain\Services\Models\ServiceOrderLine;
+use App\Domain\Settlement\Services\CurrencyResolver;
 use App\Domain\Support\BaseAction;
 use Illuminate\Support\Carbon;
 
@@ -29,6 +31,11 @@ use Illuminate\Support\Carbon;
  */
 final class CreateRoomServiceOrderAction extends BaseAction
 {
+    public function __construct(
+        private readonly CurrencyResolver $currencyResolver,
+        private readonly MirrorRoomServiceLinesToKdsAction $mirrorToKds,
+    ) {}
+
     public function execute(CreateRoomServiceOrderInput $input, string $actorUserId): ServiceOrder
     {
         return $this->transaction(function () use ($input, $actorUserId): ServiceOrder {
@@ -58,7 +65,7 @@ final class CreateRoomServiceOrderAction extends BaseAction
                 'subtotal' => 0,
                 'tax_amount' => 0,
                 'total' => 0,
-                'currency' => $est->currency ?? 'EUR',
+                'currency' => $this->currencyResolver->resolve($input->establishment_id),
                 'notes' => $input->notes,
                 'requested_for' => $input->requested_for,
                 'created_by_user_id' => $actorUserId,
@@ -73,8 +80,11 @@ final class CreateRoomServiceOrderAction extends BaseAction
                 $item = RoomServiceItem::findOrFail($lineData['item_id']);
 
                 $amount = round((float) $item->price * $lineData['quantity'], 2);
-                // Reuse the centralized tax resolver — see TaxResolver.
-                $taxRate = (float) TaxResolver::snapshotRate(TaxResolver::resolveFor($item));
+                // M6-M2 — snapshot tax on the line, not just on the
+                // aggregate. Persisting tax_id / tax_rate / tax_amount
+                // here closes M6-M2 for room service.
+                $tax = TaxResolver::resolveFor($item);
+                $taxRate = (float) TaxResolver::snapshotRate($tax);
                 $taxAmount = round($amount * $taxRate, 2);
 
                 ServiceOrderLine::create([
@@ -84,6 +94,11 @@ final class CreateRoomServiceOrderAction extends BaseAction
                     'unit_price' => $item->price,
                     'quantity' => $lineData['quantity'],
                     'amount' => $amount,
+                    'tax_id' => $tax?->id,
+                    'tax_rate' => $taxRate,
+                    'tax_amount' => $taxAmount,
+                    'currency' => $order->currency ?? $this->currencyResolver->resolve($input->establishment_id),
+                    'stock_item_id' => $item->stock_item_id, // M19-14 wiring for PR #3.2 stock decrement
                     'modifiers' => $lineData['modifiers'] ?: null,
                     'notes' => $lineData['notes'] ?? null,
                     'sort_order' => $sortOrder,
@@ -98,6 +113,14 @@ final class CreateRoomServiceOrderAction extends BaseAction
                 'tax_amount' => $taxTotal,
                 'total' => $subtotal + $taxTotal,
             ]);
+
+            // PR #3.2 — KDS mirror. Lines whose item carries a station
+            // (BAR / KITCHEN / PASTRY) are mirrored into a shadow
+            // PosSale so the kitchen display sees them. Idempotent
+            // (shadow sale is keyed by `mirror:<reference>`). Runs
+            // BEFORE the event emission so the kitchen ticket is
+            // already on the screen when downstream listeners fire.
+            $this->mirrorToKds->execute($order->fresh(['lines']));
 
             $this->emit(new RoomServiceOrderCreated($order));
 

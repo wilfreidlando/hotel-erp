@@ -72,6 +72,28 @@ const BUSINESS_ERROR_MESSAGES: Record<string, { kind: ApiErrorKind; title: strin
     message:
       "Ce client est signalé en liste noire de l'établissement. Une dérogation motivée du chef de réception ou du directeur est nécessaire pour confirmer la réservation.",
   },
+  // ADR-0063 / M12-12 — EnsureCreditLimitNotExceededAction refuse de
+  // facturer sur un compte débiteur au-delà de sa limite de crédit
+  // sans motif de dérogation. L'écran de check-out propose déjà le
+  // champ de motif à qui de droit (voir CheckOutSheet) — ce message
+  // ne sert que de filet.
+  CREDIT_LIMIT_EXCEEDED: {
+    kind: "validation",
+    title: "Limite de crédit dépassée",
+    message:
+      "Cette facturation dépasserait la limite de crédit du compte débiteur de l'entreprise. Un directeur financier ou un directeur doit fournir un motif de dérogation pour confirmer malgré tout.",
+  },
+  // ADR-0063 — GroupDepositRequiredException : la politique de groupe
+  // active exige un dépôt avant de créer la réservation. L'écran de
+  // création de groupe révèle déjà le champ de montant à qui de
+  // droit (voir GroupReservationCreateSheet) — ce message ne sert
+  // que de filet.
+  GROUP_DEPOSIT_REQUIRED: {
+    kind: "validation",
+    title: "Dépôt requis pour ce groupe",
+    message:
+      "La politique de groupe de l'établissement exige un dépôt avant de confirmer cette réservation. Indiquez le montant encaissé et le moyen de paiement.",
+  },
 };
 
 function classify(hint: ApiErrorHint | Error | null | undefined): {

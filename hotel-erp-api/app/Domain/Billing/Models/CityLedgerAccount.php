@@ -74,4 +74,25 @@ class CityLedgerAccount extends Model
     {
         return (float) $this->balance > (float) $this->credit_limit;
     }
+
+    /**
+     * ADR-0063 — `balance` n'est jamais incrémenté/décrémenté en
+     * place (« écrire un fait, jamais un solde », même règle déjà
+     * appliquée à `Payment`/`Invoice::recomputeTotals()`). Recalculé
+     * comme la somme des soldes des factures non annulées et non
+     * soldées rattachées à ce compte — jamais muté directement
+     * ailleurs. Persiste le résultat (comme `Invoice::recomputeTotals()`)
+     * pour une lecture rapide, mais la valeur stockée n'est jamais que
+     * le dernier calcul.
+     */
+    public function recomputeBalance(): void
+    {
+        $balance = (float) Invoice::query()
+            ->where('city_ledger_account_id', $this->id)
+            ->whereNotIn('status', [Invoice::STATUS_CANCELLED, Invoice::STATUS_PAID, Invoice::STATUS_CREDITED])
+            ->get()
+            ->sum(fn (Invoice $invoice): float => (float) $invoice->balance);
+
+        $this->update(['balance' => $balance]);
+    }
 }

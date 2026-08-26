@@ -51,7 +51,7 @@ class FolioCharge extends Model
         'pos_sale_line_id', 'reservation_line_id',
         'spa_booking_id', 'minibar_consumption_id', 'service_order_id',
         'description', 'quantity', 'unit_price_cents', 'total_cents',
-        'tax_id', 'occurred_at', 'posted_by_user_id',
+        'currency', 'tax_id', 'occurred_at', 'posted_by_user_id',
         'source', 'source_reference', 'lamport_seq', 'idempotency_key',
     ];
 
@@ -59,6 +59,7 @@ class FolioCharge extends Model
         'quantity' => 'decimal:3',
         'unit_price_cents' => 'integer',
         'total_cents' => 'integer',
+        'currency' => 'string',
         'occurred_at' => 'datetime',
         'source' => FolioChargeSource::class,
         'lamport_seq' => 'integer',

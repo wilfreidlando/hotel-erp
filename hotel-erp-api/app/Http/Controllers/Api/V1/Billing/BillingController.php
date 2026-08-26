@@ -95,7 +95,12 @@ final class BillingController extends Controller
     public function splitFolio(Request $request, string $id): JsonResponse
     {
         $grouping = $request->query('grouping', 'service');
-        $invoices = $this->splitFolio->execute($id, $grouping);
+        $invoices = $this->splitFolio->execute(
+            $id,
+            $grouping,
+            (string) $request->user()?->getAuthIdentifier(),
+            $request->query('credit_limit_override_reason'),
+        );
         return response()->json([
             'data' => $invoices,
             'meta' => [

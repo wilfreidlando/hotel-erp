@@ -209,14 +209,19 @@ final class CreateReservationAction extends BaseAction
             // l'appelant. Sans contrat actif, le tarif fourni (ou
             // l'absence de tarif — devis libre) reste inchangé.
             $effectiveRatePlanId = $input->rate_plan_id;
+            $partnerRateApplied = false;
             if ($input->partner_id !== null) {
                 $activeContract = Partner::find($input->partner_id)
                     ?->activeContractFor($input->check_in_date);
                 if ($activeContract?->rate_plan_id !== null) {
                     $effectiveRatePlanId = $activeContract->rate_plan_id;
+                    $partnerRateApplied = true;
                 }
             }
 
+            // ADR-0063 — le tarif négocié d'un partenaire prime
+            // toujours : une remise de groupe ne s'applique jamais
+            // par-dessus un prix déjà spécifiquement négocié.
             $quoteResult = $effectiveRatePlanId !== null
                 ? $this->quote->execute(new QuoteRequestInput(
                     rate_plan_id: $effectiveRatePlanId,
@@ -227,13 +232,18 @@ final class CreateReservationAction extends BaseAction
                     children: $input->children,
                     child_ages: $input->child_ages,
                     promo_code: $input->promo_code,
+                    group_discount_percent: $partnerRateApplied ? null : $input->group_discount_percent,
                 ))
                 : null;
 
             $reservation = Reservation::create([
                 ...($input->id !== null ? ['id' => $input->id] : []),
                 'establishment_id' => $establishmentId,
-                'is_master' => true,
+                // ADR-0063 — une réservation fille d'un groupe
+                // (`parent_reservation_id` fourni) n'est jamais elle-
+                // même "mère" ; toute autre création reste inchangée.
+                'is_master' => $input->parent_reservation_id === null,
+                'parent_reservation_id' => $input->parent_reservation_id,
                 'reference' => $input->reference,
                 'source' => $input->source,
                 'channel' => $input->channel,

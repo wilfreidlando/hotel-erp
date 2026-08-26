@@ -8,8 +8,10 @@
 import type { HttpClient } from "../http-client";
 import type {
   AddPosLineInput,
+  ApplyPosAdjustmentInput,
   ApiResponse,
   CashSession,
+  CashSessionDetail,
   CloseCashSessionInput,
   CreatePosItemInput,
   CreatePosTableInput,
@@ -184,6 +186,22 @@ public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<
       body: JSON.stringify({ target_table_id: targetTableId }),
     });
   }
+
+  /**
+   * Apply a manager adjustment (DISCOUNT | COMP | GRATUITY | TIP) to a
+   * sale. M19-12 / M6-C4 — the backend enforces the RoleThreshold
+   * via {@see AdjustmentThresholdGuard}; an over-threshold adjustment
+   * with a non-pos_lead actor returns 422.
+   */
+  public async applyAdjustment(
+    input: ApplyPosAdjustmentInput,
+  ): Promise<ApiResponse<PosSale>> {
+    return this.http.fetchJson<ApiResponse<PosSale>>(
+      `/establishment/pos/sales/${input.sale_id}/adjustments`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
   public async cancelSale(saleId: UUID, reason: string): Promise<ApiResponse<PosSale>> {
     return this.http.fetchJson<ApiResponse<PosSale>>(`/establishment/pos/sales/${saleId}/cancel`, {
       method: "POST",
@@ -225,6 +243,53 @@ public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<
     return this.http.fetchJson<ApiResponse<unknown>>(`/establishment/pos/cash-session/${id}/z-report`);
   }
 
+  // ---- Cash session workspace (Lot 4 — comptage par coupure,
+  //      mouvements hors encaissement, rendu monnaie arrondi) ------
+  // Routes sous `/establishment/cash-session/{id}/*` — séparées du
+  // namespace POS pour ne pas casser les routes existantes.
+  public async getCashSessionDetail(id: UUID): Promise<ApiResponse<CashSessionDetail>> {
+    return this.http.fetchJson<ApiResponse<CashSessionDetail>>(
+      `/establishment/cash-session/${id}`,
+    );
+  }
+
+  public async declareCashCounts(
+    id: UUID,
+    counts: Array<{ denomination_value: number; count: number; notes?: string | null }>,
+  ): Promise<ApiResponse<{ id: UUID; counted_total: number }>> {
+    return this.http.fetchJson<ApiResponse<{ id: UUID; counted_total: number }>>(
+      `/establishment/cash-session/${id}/counts`,
+      { method: "POST", body: JSON.stringify({ counts }) },
+    );
+  }
+
+  public async declareCashMovement(
+    id: UUID,
+    input: {
+      direction: "IN" | "OUT";
+      kind: "TOPUP" | "WITHDRAWAL" | "SAFE_DROP" | "SAFE_PICKUP" | "ADJUSTMENT";
+      currency: string;
+      amount: number;
+      reason?: string | null;
+    },
+  ): Promise<ApiResponse<{ id: UUID; direction: string; kind: string; amount: number; currency: string; declared_at: string }>> {
+    return this.http.fetchJson<ApiResponse<{
+      id: UUID; direction: string; kind: string; amount: number; currency: string; declared_at: string;
+    }>>(`/establishment/cash-session/${id}/movements`, {
+      method: "POST", body: JSON.stringify(input),
+    });
+  }
+
+  public async computeRoundChange(
+    id: UUID,
+    input: { exact_total: number; amount_tendered: number; currency?: string },
+  ): Promise<ApiResponse<{ rounded_total: number; change: number; adjustment_cents: number }>> {
+    return this.http.fetchJson<ApiResponse<{ rounded_total: number; change: number; adjustment_cents: number }>>(
+      `/establishment/cash-session/${id}/round-change`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
   // ---- Kitchen Display System ---------------------------------------
   //
   // Le backend renvoie l'enveloppe paginée standard
@@ -233,11 +298,19 @@ public async sendLineToKitchen(saleId: UUID, lineId: UUID): Promise<ApiResponse<
   // était faux — le code consommateur lisait `.data` directement et
   // plantait (`(tickets.data ?? []).map is not a function`). Voir
   // écart F5 de l'audit portail 2026-08-21.
-  public async listKitchenTickets(station?: string): Promise<PaginatedResult<KitchenTicket>> {
+  public async listKitchenTickets(
+    station?: string,
+    establishmentId?: UUID,
+  ): Promise<PaginatedResult<KitchenTicket>> {
     return this.http.fetchJson<PaginatedResult<KitchenTicket>>(
       "/establishment/pos/kitchen/tickets",
       {},
-      { params: station ? { station, establishment_id: "" /* set by caller */ } : undefined },
+      {
+        params: {
+          ...(station ? { station } : {}),
+          ...(establishmentId ? { establishment_id: establishmentId } : {}),
+        },
+      },
     );
   }
 

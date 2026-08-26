@@ -45,9 +45,13 @@ final class DeclareMinibarConsumptionAction extends BaseAction
                 /** @var MinibarInventoryItem $item */
                 $item = MinibarInventoryItem::findOrFail($i['inventory_item_id']);
                 $lineAmount = round((float) $item->unit_price * $i['quantity'], 2);
-                $taxRate = (float) TaxResolver::snapshotRate(TaxResolver::resolveFor($item));
-                // Note: amount here excludes tax — taxes are aggregated at
-                // the invoice level by Configuration\Models\Tax.
+                // M6-M2 — snapshot tax on the line, not just on the
+                // aggregate. Persisting tax_id / tax_rate / tax_amount
+                // here closes M6-M2 for minibar.
+                $tax = TaxResolver::resolveFor($item);
+                $taxRate = (float) TaxResolver::snapshotRate($tax);
+                $taxAmount = round($lineAmount * $taxRate, 2);
+
                 MinibarConsumptionLine::create([
                     'consumption_id' => $consumption->id,
                     'inventory_item_id' => $item->id,
@@ -55,6 +59,10 @@ final class DeclareMinibarConsumptionAction extends BaseAction
                     'quantity' => $i['quantity'],
                     'unit_price' => $item->unit_price,
                     'amount' => $lineAmount,
+                    'tax_id' => $tax?->id,
+                    'tax_rate' => $taxRate,
+                    'tax_amount' => $taxAmount,
+                    'currency' => $consumption->establishment?->currency ?? 'XAF',
                 ]);
                 $total += $lineAmount;
             }

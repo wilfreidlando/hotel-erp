@@ -2,12 +2,42 @@
 
 > **Statut** : lot 11 — soumis à validation
 > **Prérequis** : [M15](M15-housekeeping.md), [M30](M30-facturation.md) *(lot 14)*, [M34](M34-stocks.md) *(lot 14)*
+>
+> **Note 25 août 2026** : M18 couvre **uniquement le linge de l'hôtel**
+> (draps, serviettes, nappes — un actif en rotation). Le **linge du
+> client** (pressing à l'unité) est un **service générique** vendu par
+> l'établissement : il passe par [M-services-config](M-services-config.md)
+> (catégorie `LAUNDRY`), pas par M18. La distinction est portée par
+> le porteur produit du 25 août 2026.
 
 ---
 
 ## Objectif
 
-> Traiter deux flux de linge que tout oppose — **le linge de l'hôtel**, qui est un actif à faire tourner, et **le linge du client**, qui est un service à facturer et à ne jamais perdre.
+> Traiter **le linge de l'hôtel** — un actif en rotation (draps,
+> serviettes, nappes) à faire tourner entre la buanderie, les
+> chambres, le stockage. Le **linge du client** (pressing à l'unité)
+> est un **service générique** vendu par l'hôtel, géré par
+> [M-services-config](M-services-config.md) (catégorie `LAUNDRY`) —
+> **pas** par M18.
+
+### Distinction claire (25 août 2026)
+
+| Type de linge | Module responsable | Cycle de vie | Qui gère |
+|---|---|---|---|
+| **Linge de l'hôtel** (draps, serviettes, nappes) | **M18** (ce module) | Stock en rotation — comptage, usure, remplacement | Gouvernante, housekeeping lead, directeur |
+| **Linge du client** (pressing à l'unité) | **[M-services-config](M-services-config.md)** (catégorie `LAUNDRY`) | Vente à la volée — comptoir ou room service | Serveur, réceptionniste, voiturier |
+
+> **Conséquence** : un client qui dépose une chemise au pressing
+> **n'est pas un flux M18**. C'est une vente de service générique
+> (M-services-config), avec un mode de règlement direct (cash,
+> mobile money, ou imputation au folio si résident).
+>
+> Si l'établissement veut un **pressing sur mesure** (commande
+> déposée → en traitement → prête → livrée), c'est un futur module
+> `M-new-laundry-workflow` à part — la V1 du M-services-config gère
+> seulement le **pressing à prix fixe** (ex : « pressing chemise
+> 2 500 XAF »).
 
 ## Niveaux concernés
 
@@ -21,20 +51,39 @@
 
 | # | Règle | Source |
 |---|---|---|
-| **M18-1** | Le **linge hôtel** — draps, serviettes, nappes — et le **linge client** — pressing — sont deux flux **distincts**, aux règles différentes | Specs V1 M18, confirmé |
+| **M18-1** | M18 couvre **uniquement le linge de l'hôtel** — draps, serviettes, nappes — qui est un stock en rotation. Le **linge du client** (pressing à l'unité) est un **service générique** géré par [M-services-config](M-services-config.md) (catégorie `LAUNDRY`) | Décision 25 août 2026 (porteur produit) |
 | **M18-2** | Le linge hôtel est un **stock en rotation** : il se compte, s'use, se remplace | Déduit de M18-1 et [M34](M34-stocks.md), à valider |
-| **M18-3** | Le linge client est une **prestation facturée**, avec engagement de délai et de restitution | Specs V1 M18, confirmé |
+| **M18-3** | *(Supprimé — absorbé par M-services-config §Q7)* Le pressing à l'unité est désormais un service générique. Le **pressing sur mesure** (commande déposée → en traitement → prête → livrée → payée) reste un futur module `M-new-laundry-workflow` à part | Décision 25 août 2026 |
 
-### Linge client
+### Linge client (supprimé — absorbé par M-services-config + futur M-new-laundry-workflow)
 
-| # | Règle | Source |
+**Décision 25 août 2026 (porteur produit)** : le linge du client
+(pressing) n'est plus dans le périmètre de M18. Il est traité en
+deux temps :
+
+1. **Pressing à l'unité** (chemise 2 500 XAF, costume 5 000 XAF,
+   robe 4 500 XAF) — géré comme **service générique** par
+   [M-services-config](M-services-config.md) (catégorie `LAUNDRY`).
+   Le client paie au comptoir ou impute sur son folio. Cycle de
+   vie simple : vendu → encaissé.
+
+2. **Pressing sur mesure** (commande déposée → en traitement →
+   prête → livrée → payée, avec suivi qualité et procédure de
+   dédommagement) — futur module `M-new-laundry-workflow` à part.
+   La V1 du M-services-config ne couvre pas ce workflow.
+
+Anciennes règles M18 (M18-4 à M18-9) **archivées** — à reprendre au
+moment de l'implémentation du M-new-laundry-workflow si le marché le
+demande :
+
+| # | Règle archivée | Source |
 |---|---|---|
-| **M18-4** | Une demande de pressing est enregistrée avec le **détail des articles** et le **délai souhaité** | Specs V1 M18, confirmé |
-| **M18-5** | Le linge est envoyé en traitement — interne ou prestataire — puis **retourné à la chambre** | Specs V1 M18, confirmé |
-| **M18-6** | La prestation est facturée **automatiquement sur le folio** du client | Specs V1 M18, confirmé |
-| **M18-7** | Un article **perdu ou endommagé** suit une procédure de dédommagement définie contractuellement | Specs V1 M18, confirmé |
-| **M18-8** | Le suivi des cycles et des délais permet de savoir à tout instant **où se trouve le linge d'un client** | Specs V1 M18, confirmé |
-| **M18-9** | Un client ne peut pas partir sans que son linge lui ait été restitué ou qu'une décision explicite ait été prise | Déduit de M18-7, à valider — voir Q2 |
+| **M18-4** *(archivée)* | Une demande de pressing est enregistrée avec le **détail des articles** et le **délai souhaité** | Specs V1 M18, confirmé |
+| **M18-5** *(archivée)* | Le linge est envoyé en traitement — interne ou prestataire — puis **retourné à la chambre** | Specs V1 M18, confirmé |
+| **M18-6** *(archivée)* | La prestation est facturée **automatiquement sur le folio** du client | Specs V1 M18, confirmé |
+| **M18-7** *(archivée)* | Un article **perdu ou endommagé** suit une procédure de dédommagement définie contractuellement | Specs V1 M18, confirmé |
+| **M18-8** *(archivée)* | Le suivi des cycles et des délais permet de savoir à tout instant **où se trouve le linge d'un client** | Specs V1 M18, confirmé |
+| **M18-9** *(archivée)* | Un client ne peut pas partir sans que son linge lui ait été restitué ou qu'une décision explicite ait été prise | Déduit de M18-7, à valider — voir Q2 |
 
 ### Prestataire externe
 

@@ -85,6 +85,27 @@ final readonly class CreateReservationInput
          * @var array<int,int>|null
          */
         public ?array $child_ages = null,
+        /**
+         * ADR-0063 — remise de tarif de groupe, transmise uniquement
+         * par `CreateGroupReservationAction` quand le groupe atteint
+         * `min_rooms_for_group_rate`. `null` pour toute création hors
+         * groupe (comportement inchangé). Ignorée par
+         * `CreateReservationAction` si un contrat partenaire actif
+         * impose déjà son propre tarif négocié — jamais cumulée.
+         */
+        public ?string $group_discount_percent = null,
+        /**
+         * ADR-0063 — non nul uniquement quand cette réservation est
+         * une chambre d'un groupe créée par
+         * `CreateGroupReservationAction` : la ligne devient fille
+         * (`is_master=false`) de la réservation mère référencée,
+         * réutilisant le schéma `Reservation.is_master`/
+         * `parent_reservation_id` anticipé depuis l'origine mais
+         * jamais câblé jusqu'ici. `null` (le défaut) — création d'une
+         * réservation autonome, `is_master=true`, comportement
+         * strictement inchangé.
+         */
+        public ?string $parent_reservation_id = null,
     ) {}
 
     public static function fromRequest(CreateReservationRequest $request): self

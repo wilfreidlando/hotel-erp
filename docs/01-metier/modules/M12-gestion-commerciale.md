@@ -1,6 +1,6 @@
 # M12 — Gestion commerciale (agences, tours-opérateurs, entreprises)
 
-> **Statut** : Chantier 14 engagé le 23 août 2026 — partenaires, contrats et priorité du tarif négocié livrés ; commission, production et contrat-cadre groupe restent ouverts
+> **Statut** : Chantier 14 (23 août 2026) — partenaires, contrats et priorité du tarif négocié livrés. ADR-0063 (25 août 2026) — circuit compte débiteur (facturation à terme, M12-11/M12-12) fermé, jusque-là entièrement absent du code. Commission, production et contrat-cadre groupe restent ouverts
 > **⬆ Priorité commerciale n° 1** — passe avant les allotements de M9 ([D-031](../../00-vision/journal-decisions.md#d-031--le-b2b-contractuel-passe-avant-les-allotements))
 > **Prérequis** : [M8](M08-tarification.md), [M9](M09-reservations.md), [M30](M30-facturation.md) *(lot 14)*
 
@@ -122,11 +122,32 @@ La gestion contractuelle est un usage de back-office commercial, sans urgence de
 | **M12-É4** | Aucun tarif négocié par partenaire, donc aucune priorité sur les tarifs publics | **Élevée** | **Fermé** — `CreateReservationAction` résout le contrat actif du partenaire à la date d'arrivée (`Partner::activeContractFor()`) et impose son `rate_plan_id`, avant même de considérer le tarif transmis par l'appelant. Vérifié par exécution réelle (tinker) : un partenaire sous contrat à 45 000 XAF/nuit obtient une réservation à 90 000 XAF pour 2 nuits, alors que le tarif public (BAR) de l'établissement est à 65 000 XAF/nuit |
 | **M12-É5** | Aucun suivi de production par partenaire | **Moyenne** | Ouvert — non engagé dans ce lot |
 | **M12-É6** | Aucun contrat-cadre de niveau groupe | **Moyenne** | Ouvert — non engagé dans ce lot, dépend du niveau Groupe (voir [Chantier 7](../../05-execution/plan.md)) |
+| **M12-É7** *(critique)* | **Le circuit « facturer sur compte débiteur, payer plus tard » (M12-11/M12-12) n'existait structurellement nulle part** — trouvé en auditant si la réservation de groupe fonctionnait pour une entreprise. `CityLedgerAccount.balance` n'était jamais mis à jour (colonne morte) ; `isOverLimit()` n'était utilisé qu'à l'affichage, jamais vérifié avant de facturer (M12-12 non appliquée) ; les deux seuls points réels de création de facture (`ConsolidateFolioIntoInvoiceAction` au check-out, `SplitFolioByServiceAction`) codaient `city_ledger_account_id: null` en dur, quel que soit le folio d'origine — un folio `CITY` ouvert via l'écran `FolioTypeSelector` (déjà fonctionnel, M3 multi-folios) perdait son rattachement au moment de facturer, et si plusieurs folios existaient sur une même réservation, seul le plus récemment clos était même consolidé, les autres jamais facturés ; `Payment::METHOD_CITY_LEDGER` déclaré, jamais utilisé ; `Receivable::create()` n'apparaissait nulle part — les créances que l'écran Facturation affiche et permet de relancer ne pouvaient jamais être alimentées | **Critique** | ✅ **Fermé (ADR-0063, 25 août 2026)**. `CityLedgerAccount::recomputeBalance()` — solde **calculé**, jamais muté (somme des factures ouvertes rattachées), même discipline que `Invoice::recomputeTotals()`. `ConsolidateFolioIntoInvoiceAction` consolide désormais **tous** les folios clos (plus seulement le dernier), chaque facture héritant du rattachement de **son** folio — jamais reconstruit depuis `reservation.partner_id`, l'opérateur choisit explicitement, folio par folio, ce qui va sur le compte de l'entreprise (tout le séjour, ou une seule consommation). `SplitFolioByServiceAction` propage de la même façon. Facturer à un compte n'est pas un paiement : la facture reste `issued`, non soldée, avec une échéance = `payment_terms_days` du compte. Nouvelle `EnsureCreditLimitNotExceededAction` (même patron que la dérogation liste noire M9-27) refuse tout dépassement de la limite de crédit sauf motif de dérogation fourni par un rôle habilité (`RoleThreshold permission=waive_credit_limit`, repli `finance_director`/`director`) — exposé sur `CheckOutRequest.credit_limit_override_reason`. Nouvelle commande planifiée `billing:flag-overdue-receivables` (quotidienne) crée enfin une `Receivable` quand une facture rattachée dépasse son échéance, conforme au docblock du modèle jamais respecté jusqu'ici ; réglée automatiquement (`STATUS_SETTLED`) quand la facture est soldée. Prouvé par tests (`CityLedgerCreditLimitTest`, `ConsolidateFolioIntoInvoiceActionTest`) : solde recalculé jamais incrémenté, dépassement refusé/autorisé avec motif, facture multi-folios entièrement consolidée, rattachement jamais perdu |
+
+> **Audit UX du 25 août 2026** : voir [`audit-ux-fb-service-2026-08-25.md` §7.2](../audit-ux-fb-service-2026-08-25.md#12-décisions-arbitrées-25-août-2026) pour le diagnostic complet du folio groupe et des chantiers à reporter (folio partagé mère/filles, paiement groupé, navigation mère↔filles, services walk-in). Le câblage backend M12-7 est complet ; les chantiers restants sont côté UI et côté flux de règlement progressif.
 
 **Ce qui a été construit (Chantier 14)** :
 - Backend : migrations `partners`/`partner_contracts` + liaison `city_ledger_accounts.partner_id`/`reservations.partner_id` (RLS posée, conforme à la convention [D-072](../../00-vision/journal-decisions.md#d-072)) · modèles `Partner`/`PartnerContract` · Actions CRUD (`Create`/`UpdatePartnerAction`, `Create`/`UpdatePartnerContractAction`) · contrôleurs `PartnersController`/`PartnerContractsController` sous `establishment/partners` · 7 permissions RBAC (`establishment.partner.*`, `establishment.partner_contract.*`) attribuées à `SALES` (créer partenaire/contrat), `REVENUE_MANAGER` (négocier une grille), `FINANCE_DIRECTOR`/`DIRECTEUR_FINANCIER` (lecture, pour le compte débiteur) et `DIRECTOR` (catalogue complet) — conforme au tableau « Rôles et permissions » ci-dessus.
 - Frontend : écran back-office `/partners` (liste, création/modification de partenaire, gestion des contrats par partenaire), gardé par les six états d'écran obligatoires (chargement, vide, erreur, droit refusé — vérifiés par exécution navigateur réelle) ; entrée de navigation « Partenaires ».
 - **Non fait dans ce lot** : aucun écran ne permet encore de **rattacher** un partenaire à une réservation en cours de création (le champ `partner_id` existe côté API/DTO et est consommé par `CreateReservationAction`, mais aucun sélecteur de partenaire n'a été ajouté à l'écran de création de réservation) — à faire au prochain chantier touchant cet écran.
+
+---
+
+## Workflow B2B entreprise (chantier à ouvrir)
+
+Le cycle de vente B2B complet — **bon de commande → proforma → bons de
+livraison → facture** — est documenté dans
+[`M12-B2B-workflow.md`](M12-B2B-workflow.md). Il s'appuie sur l'existant
+(Partner, PartnerContract, CityLedgerAccount, Invoice, DocumentSequence)
+et ne nécessite qu'un **fil conducteur** qui les relie. La proforma
+n'est pas un document isolé — c'est un état du cycle.
+
+> **Invariant** (porteur produit, 25 août 2026) : la proforma est
+> **strictement B2B**. Une proforma a **toujours** un `partner_id`
+> (NOT NULL). Pour un client en séjour, un walk-in ou un service
+> ponctuel, c'est une **facture ordinaire** (M30) — pas une
+> proforma. La proforma est le document B2B, pas un document
+> universel.
 
 ---
 

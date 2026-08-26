@@ -102,6 +102,7 @@ use App\Listeners\Inventory\DecrementStockFromHousekeepingListener;
 use App\Listeners\Inventory\DecrementStockFromMaintenanceListener;
 use App\Listeners\Inventory\DecrementStockFromMinibarListener;
 use App\Listeners\Inventory\DecrementStockFromPosSaleListener;
+use App\Domain\Notifications\Listeners\NotifyRoomServiceOrderReadyListener;
 use App\Listeners\Inventory\NotifyLowStockListener;
 use App\Listeners\Inventory\NotifyOutOfStockListener;
 use App\Listeners\Inventory\NotifyExpiringLotsListener;
@@ -344,6 +345,46 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(HousekeepingTaskCompleted::class, DecrementStockFromHousekeepingListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockLevelLow::class, NotifyLowStockListener::class);
         EventFacade::listen(\App\Domain\Inventory\Events\StockOutOfStock::class, NotifyOutOfStockListener::class);
+
+        // Settlement (ADR-0062) — generic folio listener. Closes F2,
+        // F3, F4 by turning every consumption event into a
+        // FolioCharge. Inline (NOT queued) — same rationale as the
+        // stock listeners above: the post-charge must commit with
+        // the source event or roll back together.
+        EventFacade::listen(
+            \App\Domain\Pos\Events\PosSaleTransferredToFolio::class,
+            [\App\Domain\Settlement\Listeners\PostServiceOrderToFolioListener::class, 'onPosSaleTransferred'],
+        );
+        EventFacade::listen(
+            \App\Domain\Services\Events\RoomServiceOrderCreated::class,
+            [\App\Domain\Settlement\Listeners\PostServiceOrderToFolioListener::class, 'onRoomServiceOrderCreated'],
+        );
+        EventFacade::listen(
+            \App\Domain\Services\Events\MinibarConsumptionDeclared::class,
+            [\App\Domain\Settlement\Listeners\PostServiceOrderToFolioListener::class, 'onMinibarConsumptionDeclared'],
+        );
+
+        // Room Service → Inventory (F8). Stock decrement wired at
+        // order creation — Room Service is implicitly settled via
+        // the folio (ADR-0029 §1 — "settle-time" means the moment
+        // the order is bound to a folio, which is at creation when
+        // the order has a `reservation_id`). Routing per line by
+        // station (BAR → BAR, KITCHEN → KITCHEN, …) via
+        // StockConsumptionService.
+        EventFacade::listen(
+            \App\Domain\Services\Events\RoomServiceOrderCreated::class,
+            [\App\Listeners\Inventory\DecrementStockFromRoomServiceListener::class, 'handle'],
+        );
+
+        // Room Service → Floor staff (M41 — "commande prête à livrer").
+        // Notifies the assigned runner (or anyone in the
+        // floor-staff role) when a room service order is fully
+        // paid. The notification channel is established in
+        // `Establishment.notification_channels` (V1: structured log).
+        EventFacade::listen(
+            \App\Domain\Services\Events\RoomServiceOrderSettled::class,
+            \App\Domain\Notifications\Listeners\NotifyRoomServiceOrderReadyListener::class,
+        );
         // M34.4 — péremption & rappels (cf. Audit M34.4). Le listener
         // implémente `subscribe()` pour s'abonner aux quatre events
         // (lots expire bientôt / déjà expiré + articles périssables
@@ -468,6 +509,15 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(
             \App\Domain\Establishment\Events\EstablishmentCreated::class,
             \App\Listeners\Configuration\SeedDefaultWorkflowsOnEstablishmentCreated::class,
+        );
+
+        // ADR-0063 — un règlement qui solde une facture rattachée à un
+        // compte débiteur clôt sa créance ouverte (le cas échéant) et
+        // recalcule le solde du compte. Synchrone : reste dans la
+        // transaction du règlement, pas un fait différé.
+        EventFacade::listen(
+            \App\Domain\Billing\Events\PaymentRecorded::class,
+            \App\Listeners\Billing\SettleReceivableOnPaymentRecorded::class,
         );
 
         // SA-É2 (SA-11) — la validation/le refus d'un établissement en

@@ -9,6 +9,7 @@ use App\Domain\Pos\Actions\Inputs\OpenPosSaleInput;
 use App\Domain\Pos\Events\PosSaleOpened;
 use App\Domain\Pos\Models\PosSale;
 use App\Domain\Pos\Models\PosTable;
+use App\Domain\Settlement\Services\CurrencyResolver;
 use App\Domain\Support\BaseAction;
 use App\Support\Ids\UuidV7;
 use App\Support\Sequences\DocumentSequence;
@@ -23,6 +24,10 @@ use Illuminate\Support\Carbon;
  */
 final class OpenPosSaleAction extends BaseAction
 {
+    public function __construct(
+        private readonly CurrencyResolver $currencyResolver,
+    ) {}
+
     public function execute(OpenPosSaleInput $input, string $serverUserId): PosSale
     {
         return $this->transaction(function () use ($input, $serverUserId): PosSale {
@@ -85,7 +90,11 @@ final class OpenPosSaleAction extends BaseAction
                 'channel' => $input->channel,
                 'status' => PosSale::STATUS_OPEN,
                 'server_user_id' => $serverUserId,
-                'currency' => Establishment::find($input->establishment_id)?->currency ?? 'EUR',
+                // M6-C1 / D-080 — Currency::resolveFor() resolves the
+                // establishment's ISO code via the M6 catalogue,
+                // applying the ISO 4217 fallback (XAF/XOF/JPY/KRW)
+                // when no row exists. No hardcoded `'EUR'`.
+                'currency' => $this->currencyResolver->resolve($input->establishment_id),
                 'opened_at' => now(),
                 'notes' => $input->notes,
             ]);

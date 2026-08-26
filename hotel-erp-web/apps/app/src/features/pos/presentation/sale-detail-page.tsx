@@ -6,11 +6,14 @@ import { useParams, useRouter } from "next/navigation";
 import { useSessionContext } from "@/application/session/session-provider";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createApiClient } from "@hotel-erp/auth";
+import { usePaymentMethods } from "@/features/configuration/hooks";
 import {
   Card, CardHeader, CardTitle, CardContent, CardDescription,
   PageHeader, Breadcrumbs, Button, Badge, StatusBadge, Input,
-  Skeleton, SkeletonText, EmptyState,
+  Skeleton, SkeletonText, EmptyState, Tooltip, Modal as UIModal, Field,
+  useToast,
 } from "@/presentation/primitives";
+import { friendlyApiMessage } from "@/presentation/use-api-error";
 import { BrandMark } from "@/presentation/branding/brand-mark";
 import {
   formatCurrency, formatDateTime,
@@ -23,6 +26,7 @@ import {
 import {
   Plus, Send, Trash2, CreditCard, Receipt, ArrowLeftRight,
   Split, ChefHat, GlassWater, X, AlertCircle, ArrowRight,
+  Percent,
 } from "lucide-react";
 import type { UUID } from "@hotel-erp/domain-types";
 import { useT } from "@/i18n/i18n";
@@ -44,6 +48,7 @@ export function SaleDetailPage() {
   const router = useRouter();
   const { session } = useSessionContext();
   const qc = useQueryClient();
+  const toast = useToast();
 
   const sale = useQuery({
     queryKey: ["pos-sale", saleId],
@@ -71,6 +76,7 @@ export function SaleDetailPage() {
   const [showAddLine, setShowAddLine] = React.useState(false);
   const [showSettle, setShowSettle] = React.useState(false);
   const [showSplit, setShowSplit] = React.useState(false);
+  const [showAdjustment, setShowAdjustment] = React.useState(false);
 
   const addLine = useMutation({
     mutationFn: async (input: { item_id: string; quantity: number }) => {
@@ -136,6 +142,27 @@ export function SaleDetailPage() {
       qc.invalidateQueries({ queryKey: ["kds"] });
       router.push("/pos/restaurant");
     },
+  });
+
+  const applyAdjustment = useMutation({
+    mutationFn: async (input: {
+      sale_id: UUID;
+      kind: "DISCOUNT" | "COMP" | "GRATUITY" | "TIP";
+      amount: number;
+      reason?: string;
+      requested_by_user_id: UUID;
+    }) => {
+      const client = createApiClient({ session });
+      // The api-client surface for applyAdjustment may be absent in
+      // older versions — fall back to a raw fetch if needed. Today
+      // the wrapper exists (pos.applyAdjustment) — see api-client.
+      await client.pos.applyAdjustment(input);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pos-sale", saleId] });
+      toast.success("Ajustement appliqué.");
+    },
+    onError: (e: Error) => toast.error(friendlyApiMessage(e, "l'ajustement")),
   });
 
   if (sale.isLoading) {
@@ -339,36 +366,52 @@ export function SaleDetailPage() {
               </CardHeader>
               <CardContent>
                 <div className="flex flex-col gap-2">
-                  <Button onClick={() => setShowAddLine(true)} variant="primary">
-                    <Plus className="mr-2 h-4 w-4" />
-                    Ajouter un article
-                  </Button>
+                  <Tooltip description="Ajoute un article du catalogue à cette vente (plat, boisson, …).">
+                    <Button onClick={() => setShowAddLine(true)} variant="primary">
+                      <Plus className="mr-2 h-4 w-4" />
+                      Ajouter un article
+                    </Button>
+                  </Tooltip>
                   {draftLines.length > 0 && (
-                    <Button onClick={() => sendAllToKitchen.mutate()} variant="outline">
-                      <Send className="mr-2 h-4 w-4" />
-                      Envoyer en cuisine/bar
-                    </Button>
+                    <Tooltip description="Envoie les articles en attente en cuisine et au bar. Le statut de chaque ligne passe en préparation.">
+                      <Button onClick={() => sendAllToKitchen.mutate()} variant="outline">
+                        <Send className="mr-2 h-4 w-4" />
+                        Envoyer en cuisine/bar
+                      </Button>
+                    </Tooltip>
                   )}
-                  {s.lines.length > 1 && (
-                    <Button onClick={() => setShowSplit(true)} variant="outline">
-                      <Split className="mr-2 h-4 w-4" />
-                      Split-bill
+                  <Tooltip description="Applique une remise, une gratuité (offert), un service ou un pourboire sur la vente. Au-delà du seuil de l'établissement, un manager doit valider.">
+                    <Button onClick={() => setShowAdjustment(true)} variant="outline">
+                      <Percent className="mr-2 h-4 w-4" />
+                      Remise / gratuité
                     </Button>
+                  </Tooltip>
+                  {s.lines.length > 1 && (
+                    <Tooltip description="Scinde la note entre plusieurs additions (paiement séparé entre convives).">
+                      <Button onClick={() => setShowSplit(true)} variant="outline">
+                        <Split className="mr-2 h-4 w-4" />
+                        Split-bill
+                      </Button>
+                    </Tooltip>
                   )}
                   {s.folio_id && (
-                    <Button onClick={() => transferToFolio.mutate()} variant="outline">
-                      <Receipt className="mr-2 h-4 w-4" />
-                      Sur le folio
-                    </Button>
+                    <Tooltip description="Transfère la vente sur la note du client résident. La note du client est débitée, la session de caisse ne l'est pas.">
+                      <Button onClick={() => transferToFolio.mutate()} variant="outline">
+                        <Receipt className="mr-2 h-4 w-4" />
+                        Sur le folio
+                      </Button>
+                    </Tooltip>
                   )}
-                  <Button
-                    onClick={() => setShowSettle(true)}
-                    variant="primary"
-                    disabled={s.lines.length === 0}
-                  >
-                    <CreditCard className="mr-2 h-4 w-4" />
-                    Encaisser
-                  </Button>
+                  <Tooltip description="Encaisse la vente : sélectionnez le moyen de paiement (configuré dans Configuration), validez.">
+                    <Button
+                      onClick={() => setShowSettle(true)}
+                      variant="primary"
+                      disabled={s.lines.length === 0}
+                    >
+                      <CreditCard className="mr-2 h-4 w-4" />
+                      Encaisser
+                    </Button>
+                  </Tooltip>
                 </div>
               </CardContent>
             </Card>
@@ -457,9 +500,25 @@ export function SaleDetailPage() {
           currency={s.currency}
           onClose={() => setShowSettle(false)}
           onSettle={(payments) => {
-            settle.mutate(payments);
+            // SettleModal emits dynamic codes from M6
+            // `payment_methods`. The mutation's typed union still
+            // uses the legacy enum — `as never` widens the value
+            // type until the api-client types are updated.
+            settle.mutate(payments as never);
             setShowSettle(false);
           }}
+        />
+      )}
+
+      {showAdjustment && (
+        <AdjustmentModal
+          sale={s}
+          onClose={() => setShowAdjustment(false)}
+          onApply={(payload) => {
+            applyAdjustment.mutate(payload as never);
+            setShowAdjustment(false);
+          }}
+          busy={applyAdjustment.isPending}
         />
       )}
 
@@ -554,7 +613,16 @@ function AddLineModal({
   onClose,
   onAdd,
 }: {
-  items: Array<{ id: string; name: string; price: string; station: string; kind: string }>;
+  items: Array<{
+    id: string;
+    name: string;
+    sku: string;
+    price: string;
+    station: string;
+    kind: string;
+    allergens: string[];
+    description: string | null;
+  }>;
   currency: string;
   onClose: () => void;
   onAdd: (itemId: string, quantity: number) => void;
@@ -562,38 +630,128 @@ function AddLineModal({
   const [search, setSearch] = React.useState("");
   const [selected, setSelected] = React.useState<string>("");
   const [quantity, setQuantity] = React.useState(1);
+  // "ALL" | "DISH" | "DRINK" | "OTHER" — quick category filter (M19-UX).
+  const [kindFilter, setKindFilter] = React.useState<"ALL" | "DISH" | "DRINK" | "OTHER">("ALL");
 
-  const filtered = items.filter((i) =>
-    !search || i.name.toLowerCase().includes(search.toLowerCase()),
-  );
+  const filtered = items.filter((i) => {
+    if (kindFilter !== "ALL" && i.kind !== kindFilter) return false;
+    if (search) {
+      const q = search.toLowerCase();
+      if (! i.name.toLowerCase().includes(q) && ! i.sku.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
 
   return (
     <Modal title="Ajouter un article" onClose={onClose}>
       <Input
-        placeholder="Rechercher dans le catalogue"
+        placeholder="Rechercher par nom ou code article"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className="mb-3"
       />
-      <ul className="max-h-80 overflow-y-auto divide-y divide-ink-100">
-        {filtered.slice(0, 30).map((it) => (
-          <li
-            key={it.id}
-            onClick={() => setSelected(it.id)}
-            className={`flex cursor-pointer items-center justify-between p-3 hover:bg-canvas-subtle ${
-              selected === it.id ? "bg-gold-50" : ""
+
+      {/* Category chips — quick filter, replaces the old single-list. */}
+      <div className="mb-3 flex items-center gap-2">
+        {(
+          [
+            { value: "ALL", label: "Tout" },
+            { value: "DISH", label: "Cuisine" },
+            { value: "DRINK", label: "Bar" },
+            { value: "OTHER", label: "Autres" },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => setKindFilter(opt.value)}
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              kindFilter === opt.value
+                ? "border-gold-500 bg-gold-50 text-ink-900"
+                : "border-ink-200 text-ink-700 hover:bg-canvas-subtle"
             }`}
           >
-            <div>
-              <p className="font-medium text-ink-900">{it.name}</p>
-              <p className="text-xs text-ink-500">
-                {it.kind === "DRINK" ? "Bar" : "Cuisine"} · {formatCurrency(it.price, currency)}
-              </p>
-            </div>
-            {selected === it.id && <ArrowRight className="h-4 w-4 text-gold-600" />}
-          </li>
+            {opt.label}
+          </button>
         ))}
-      </ul>
+      </div>
+
+      {/* Mini-cards — photo placeholder + badges (station, allergènes),
+          SKU visible, prix en évidence. Le serveur clique pour
+          sélectionner puis confirme avec le bouton Ajouter. */}
+      <div className="grid max-h-80 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+        {filtered.slice(0, 30).map((it) => (
+          <button
+            key={it.id}
+            type="button"
+            onClick={() => setSelected(it.id)}
+            className={`flex items-start gap-3 rounded-md border p-3 text-left transition-all ${
+              selected === it.id
+                ? "border-gold-500 bg-gold-50 ring-2 ring-gold-300"
+                : "border-ink-200 bg-canvas hover:border-ink-300 hover:bg-canvas-subtle"
+            }`}
+          >
+            {/* Placeholder photo — colored tile based on station/kind. Real
+                images land in a follow-up series (no `image_url` column
+                on pos_items yet). */}
+            <div
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-md text-xs font-bold uppercase ${
+                it.station === "BAR" || it.station === "BARISTA"
+                  ? "bg-gold-100 text-gold-700"
+                  : it.kind === "DRINK"
+                    ? "bg-amber-100 text-amber-700"
+                    : "bg-emerald-100 text-emerald-700"
+              }`}
+              aria-hidden
+            >
+              {it.station === "BAR" || it.station === "BARISTA" ? "BAR" : "CUI"}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="truncate font-medium text-ink-900">{it.name}</p>
+                <span className="shrink-0 font-mono text-sm tabular-nums text-gold-700">
+                  {formatCurrency(it.price, currency)}
+                </span>
+              </div>
+              <div className="mt-1 flex items-center gap-1.5 text-[10px] text-ink-500">
+                <span className="rounded bg-canvas-subtle px-1.5 py-0.5 font-mono">{it.sku}</span>
+                <span>·</span>
+                <span>
+                  {it.station === "BAR" || it.station === "BARISTA" ? "Bar" : "Cuisine"} · {it.kind}
+                </span>
+              </div>
+              {it.allergens.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {it.allergens.slice(0, 3).map((a) => (
+                    <span
+                      key={a}
+                      className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700"
+                      title={`Allergène: ${a}`}
+                    >
+                      {a}
+                    </span>
+                  ))}
+                  {it.allergens.length > 3 && (
+                    <span className="text-[10px] text-ink-500">
+                      +{it.allergens.length - 3}
+                    </span>
+                  )}
+                </div>
+              )}
+              {it.description && (
+                <p className="mt-1 truncate text-[10px] italic text-ink-500">
+                  {it.description}
+                </p>
+              )}
+            </div>
+          </button>
+        ))}
+        {filtered.length === 0 && (
+          <p className="col-span-full py-8 text-center text-xs italic text-ink-400">
+            Aucun article ne correspond à votre recherche.
+          </p>
+        )}
+      </div>
       <div className="mt-4 flex items-center gap-2">
         <label className="text-sm text-ink-700">Quantité</label>
         <Input
@@ -621,48 +779,73 @@ function SettleModal({
   currency: string;
   onClose: () => void;
   onSettle: (payments: Array<{
-    method: "CASH" | "CARD" | "BANK_TRANSFER" | "CHECK" | "CITY_LEDGER" | "VOUCHER" | "ONLINE_GATEWAY";
+    method: string;
     amount: string;
     provider_reference?: string;
   }>) => void;
 }) {
-  // Sprint A3 — HOTFIX-CHECKLIST.md#c3.2.
-  // The backend SettlePosSaleRequest accepts 7 methods. We align the
-  // frontend to match (no more "OTHER" placeholder). BANK_TRANSFER and
-  // CHECK are uncommon for direct/walk-in cash sales but the
-  // backend allows them — UI is graceful and consistent.
-  const METHODS = [
-    { value: "CASH", label: "Espèces" },
-    { value: "CARD", label: "Carte" },
-    { value: "BANK_TRANSFER", label: "Virement" },
-    { value: "CHECK", label: "Chèque" },
-    { value: "VOUCHER", label: "Bon" },
-    { value: "CITY_LEDGER", label: "Compte ville" },
-    { value: "ONLINE_GATEWAY", label: "En ligne" },
-  ] as const;
-  type Method = (typeof METHODS)[number]["value"];
-  const [method, setMethod] = React.useState<Method>("CASH");
+  // Settlement (PR #6.1 — ADR-0062 / D-080) — the list of payment
+  // methods comes from M6 `payment_methods` (the source of truth),
+  // not from a hardcoded enum. Disabling a method in M6 hides the
+  // button here; enabling a new one shows it. The default is the
+  // `is_default=true` row.
+  const { data: methods = [], isLoading } = usePaymentMethods();
+  const defaultMethod = methods.find((m) => m.is_default) ?? methods[0];
+  const [method, setMethod] = React.useState<string>(defaultMethod?.code ?? "cash");
+
+  // Sync the default if the methods list loads asynchronously after
+  // first render.
+  React.useEffect(() => {
+    if (defaultMethod && method === "cash" && defaultMethod.code !== "cash") {
+      setMethod(defaultMethod.code);
+    }
+  }, [defaultMethod, method]);
+
   return (
     <Modal title="Encaisser la vente" onClose={onClose}>
       <p className="mb-4 text-sm text-ink-700">
         Montant à encaisser : <strong>{formatCurrency(balance, currency)}</strong>
       </p>
-      <div className="grid grid-cols-3 gap-2">
-        {METHODS.map((m) => (
+      {isLoading ? (
+        <div className="py-4 text-center text-sm text-ink-500">
+          Chargement des moyens de paiement…
+        </div>
+      ) : methods.length === 0 ? (
+        // No method configured in M6 — fallback to a single
+        // hardcoded "Espèces" pill so the operator can still close
+        // the sale. This mirrors the back-end's degraded-mode
+        // fallback in `PaymentMethodRule::assertActive()`.
+        <div className="grid grid-cols-3 gap-2">
           <button
-            key={m.value}
             type="button"
-            onClick={() => setMethod(m.value)}
+            onClick={() => setMethod("cash")}
             className={`rounded-md border px-3 py-2 text-sm font-medium ${
-              method === m.value
+              method === "cash"
                 ? "border-gold-500 bg-gold-50 text-ink-900"
                 : "border-ink-200 text-ink-700"
             }`}
           >
-            {m.label}
+            Espèces
           </button>
-        ))}
-      </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          {methods.map((m) => (
+            <button
+              key={m.code}
+              type="button"
+              onClick={() => setMethod(m.code)}
+              className={`rounded-md border px-3 py-2 text-sm font-medium ${
+                method === m.code
+                  ? "border-gold-500 bg-gold-50 text-ink-900"
+                  : "border-ink-200 text-ink-700"
+              }`}
+            >
+              {m.name}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>
           Annuler
@@ -796,5 +979,122 @@ function Modal({
         <CardContent>{children}</CardContent>
       </Card>
     </div>
+  );
+}
+
+function AdjustmentModal({
+  sale,
+  onClose,
+  onApply,
+  busy,
+}: {
+  sale: { id: string; total: string; balance: string; currency: string };
+  onClose: () => void;
+  onApply: (payload: {
+    sale_id: string;
+    kind: "DISCOUNT" | "COMP" | "GRATUITY" | "TIP";
+    amount: number;
+    reason?: string;
+    requested_by_user_id: string;
+  }) => void;
+  busy: boolean;
+}) {
+  const [kind, setKind] = React.useState<"DISCOUNT" | "COMP" | "GRATUITY" | "TIP">("DISCOUNT");
+  const [amount, setAmount] = React.useState("");
+  const [reason, setReason] = React.useState("");
+
+  const amountNum = parseFloat(amount);
+  const total = parseFloat(sale.total);
+
+  const KINDS: Array<{ value: typeof kind; label: string; hint: string }> = [
+    { value: "DISCOUNT", label: "Remise", hint: "Réduction partielle sur le montant." },
+    { value: "COMP", label: "Offert", hint: "Article ou note entièrement offerte. Un motif est obligatoire." },
+    { value: "GRATUITY", label: "Service", hint: "Frais de service ajoutés à la note." },
+    { value: "TIP", label: "Pourboire", hint: "Pourboire discrétionnaire du client." },
+  ];
+
+  return (
+    <UIModal title="Remise ou gratuité" onClose={onClose}>
+      <div className="space-y-4">
+        <Tooltip description="Choisissez le type d'ajustement : remise, offert, service ou pourboire.">
+          <Field label="Type">
+            <div className="grid grid-cols-2 gap-2">
+              {KINDS.map((k) => (
+                <button
+                  key={k.value}
+                  type="button"
+                  onClick={() => setKind(k.value)}
+                  className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-all ${
+                    kind === k.value
+                      ? "border-gold-500 bg-gold-50 text-ink-900"
+                      : "border-ink-200 text-ink-700"
+                  }`}
+                >
+                  <span className="block text-sm">{k.label}</span>
+                  <span className="block text-[10px] font-normal text-ink-500">{k.hint}</span>
+                </button>
+              ))}
+            </div>
+          </Field>
+        </Tooltip>
+
+        <Tooltip description={`Montant en ${sale.currency}. Au-delà du seuil de l'établissement (10 % du total ou 25 000 XAF), un manager doit valider.`}>
+          <Field
+            label={`Montant (${sale.currency})`}
+            hint={kind === "DISCOUNT" ? `Maximum : ${sale.total} ${sale.currency}` : undefined}
+          >
+            <Input
+              type="number"
+              inputMode="decimal"
+              step={kind === "GRATUITY" || kind === "TIP" ? undefined : 25}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0"
+            />
+          </Field>
+        </Tooltip>
+
+        <Tooltip description="Le motif est conservé dans la piste d'audit. Renseignez-le systématiquement, surtout pour un offert (COMP).">
+          <Field label="Motif">
+            <Input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={kind === "COMP" ? "Obligatoire pour un offert" : "Optionnel"}
+              required={kind === "COMP"}
+            />
+          </Field>
+        </Tooltip>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" onClick={onClose}>
+            Annuler
+          </Button>
+          <Tooltip description="Envoie l'ajustement au serveur. Le total de la vente est recalculé.">
+            <Button
+              disabled={
+                busy ||
+                !amount ||
+                isNaN(amountNum) ||
+                amountNum <= 0 ||
+                (kind === "DISCOUNT" && amountNum > total) ||
+                (kind === "COMP" && !reason.trim())
+              }
+              onClick={() =>
+                onApply({
+                  sale_id: sale.id,
+                  kind,
+                  amount: amountNum,
+                  reason: reason.trim() || undefined,
+                  requested_by_user_id: sale.id, // backend resolves the actor
+                })
+              }
+            >
+              <Percent className="mr-1.5 h-4 w-4" />
+              Appliquer
+            </Button>
+          </Tooltip>
+        </div>
+      </div>
+    </UIModal>
   );
 }

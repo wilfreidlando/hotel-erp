@@ -165,6 +165,12 @@ class Invoice extends Model
         return $this->hasMany(Payment::class, 'invoice_id');
     }
 
+    /** ADR-0063 — créances issues d'un rattachement compte débiteur en souffrance. */
+    public function receivables(): HasMany
+    {
+        return $this->hasMany(Receivable::class, 'invoice_id');
+    }
+
     public function creditNotes(): HasMany
     {
         return $this->hasMany(CreditNote::class, 'invoice_id');

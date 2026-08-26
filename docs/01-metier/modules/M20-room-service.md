@@ -100,13 +100,20 @@ Toutes reprennent la structure d'une vente de point de vente, avec la chambre co
 | # | Écart | Gravité | Statut |
 |---|---|---|---|
 | **M20-É1** | Le **suivi de préparation et de livraison** n'existe pas : une commande est créée, rien ne trace son acheminement | **Élevée** | Tranché — M20-6 |
-| **M20-É2** | La **facturation à la livraison** n'est pas établie. Le moment de l'imputation n'est pas défini | **Élevée** | Tranché — M20-7, M20-8 |
+| **M20-É2** | La **facturation à la livraison** n'est pas établie. Le moment de l'imputation n'est pas défini | **Élevée** | ✅ Partiellement fermé (25 août 2026) — `PostServiceOrderToFolioListener` (PR #2.1 du chantier Settlement, [ADR-0062](../../decisions/0062-settlement-service-unique.md)) crée désormais une `FolioCharge` par ligne de commande dès `RoomServiceOrderCreated`. L'imputation se fait donc **à la création de la commande**, pas à la livraison — nuance : la fiche M20-7/M20-8 dit « à la livraison », pas à la prise de commande. À arbitrer : faut-il décaler l'imputation à la livraison (PR future) ? |
 | **M20-É3** | Les **horaires de service** ne sont pas contrôlés | **Moyenne** | Tranché — M20-4 |
-| **M20-É4** | La commande n'est **pas transmise en production** : M20 et M19 sont deux circuits séparés au lieu d'un seul | **Élevée** | Tranché — M20-5 |
+| **M20-É4** | La commande n'est **pas transmise en production** : M20 et M19 sont deux circuits séparés au lieu d'un seul | **Élevée** | ✅ **Partiellement fermé (Chantier Settlement, 25 août 2026)** — `DecrementStockFromRoomServiceListener` (PR #3.2) consomme `RoomServiceOrderCreated` et déclenche `RecordStockMovementAction` par ligne, routing par station via `StockConsumptionService` (BAR / KITCHEN / PASTRY / etc.). M20 et M19 partagent désormais le même mécanisme de décrément — la ségrégation BAR ↔ KITCHEN reste garantie. **Reste hors-périmètre** : le mirror `pos_sale_lines` pour visibilité KDS — câblé quand l'écran Terminal POS existera. |
 | **M20-É5** | La condition de résidence et de garantie n'est pas vérifiée | **Moyenne** | Tranché — M20-10 |
 | **M20-É6** | Le hors-ligne n'est pas opérationnel | **Moyenne** | Tranché — §Hors-ligne |
 
 **Ce qui est conforme** : catalogue d'articles de service en chambre · création de commande avec lignes · événement de création émis · consultation des commandes.
+
+> **Audit UX du 25 août 2026** : voir [`audit-ux-fb-service-2026-08-25.md` §5](../audit-ux-fb-service-2026-08-25.md#5-room-service--constats-ui) pour le diagnostic complet. Décision du porteur produit :
+> - **Liaison folio** : `folio_id` sur l'order au moment de la création **si le client a un folio en cours** ; `Payment::KIND_STANDALONE_CASH` pour les services walk-in (facturation directe sans folio). Le code actuel — `PostServiceOrderToFolioListener` impute sur folio si présent, sinon l'order reste `folio_id = null` — satisfait déjà ce contrat.
+> - **Horaires** : pas de filtrage. Aucun code touché.
+> - **Permission** : `establishment.room_service.create` désormais portée par défaut par `SERVER` et `POS_LEAD` (cf. `RoleAndPermissionCatalogSeeder.php` lignes 632-637 et 619-631).
+>
+> **Dette UI** : le bouton « Rafraîchir » du workspace invalide le mauvais queryKey — cliquer ne déclenche rien (cf. diagnostic §5.7). Le `refetchInterval` à 30 s compense partiellement mais l'utilisateur peut voir des commandes déjà livrées pendant plusieurs secondes après `deliver`. Hors-scope audit.
 
 ---
 

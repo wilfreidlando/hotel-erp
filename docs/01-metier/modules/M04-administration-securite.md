@@ -56,6 +56,7 @@
 | **M4-16** | Le dépassement d'un seuil **ne bloque pas** : il déclenche un circuit de validation. L'action reste en attente, ni perdue ni exécutée | Tranché — permissions A9 |
 | **M4-17** | Le validateur n'est **jamais** le demandeur. Aucune auto-validation | Tranché — permissions A10 |
 | **M4-18** | Un seuil ne peut être supprimé que par le rôle d'administration le plus élevé du périmètre | Specs V1 M6, confirmé |
+| **M4-19** | **Le super-administrateur plateforme (admin) a un passe-droit global** : il n'est pas un rôle d'exploitation, et **n'a pas de permissions spécifiques** dans le catalogue des permissions. Il agit par **bypass** via `PermissionChecker::bypassAdmin()`, jamais par attribution de permissions catalogue | Décision 25 août 2026 (audit UX) |
 
 ### Traçabilité
 

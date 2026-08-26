@@ -13,7 +13,7 @@
 |---|---|---|
 | Vente POS (M19) | `PosSaleSettled` | `RecordStockMovementAction` pour chaque ligne marquée `stock_item_id IS NOT NULL`, type `SALE_CONSUMPTION`, cible = entrepôt résolu par station |
 | Minibar (M17) | `MinibarConsumptionDeclared` | `RecordStockMovementAction` pour chaque ligne, type `MINIBAR_CONSUMPTION`, cible = `MINIBAR_STOCK` warehouse |
-| Room Service (M20) | `RoomServiceOrderCompleted` | Mémes règles que POS |
+| Room Service (M20) | `RoomServiceOrderSettled` (émis par le SettlementService — ADR-0062, chantier du 25 août 2026) | `DecrementStockFromRoomServiceListener` (PR #3.2 de la série Settlement) : pour chaque ligne dont l'item a un `stock_item_id` non null, type `ROOM_SERVICE_CONSUMPTION`, cible = entrepôt résolu par station (BAR/KITCHEN/etc.). Même règle d'idempotence que POS (`stock_operation_id` = `room_service:{orderId}:line:{lineId}`). |
 | Maintenance (M16) | `MaintenanceTicketResolved` | `RecordStockMovementAction` pour chaque `consumed_part`, type `MAINTENANCE_CONSUMPTION`, cible = `TECHNIQUE` warehouse |
 
 ### 2. Pourquoi `settle` et pas `send-to-kitchen`

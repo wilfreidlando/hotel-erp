@@ -7,7 +7,7 @@ import { createApiClient } from "@hotel-erp/auth";
 import {
   Card, Badge,
 } from "@/presentation/primitives";
-import { ChefHat, Clock, CheckCircle2, Flame } from "lucide-react";
+import { ChefHat, Clock, CheckCircle2, Flame, BedDouble } from "lucide-react";
 import { useReverbChannel } from "@/application/realtime/reverb-provider";
 import type { KitchenTicket, PaginatedResult } from "@hotel-erp/domain-types";
 
@@ -143,6 +143,7 @@ export function KitchenDisplayPage() {
           const isUrgent = t.age_seconds > 600; // 10 min
           const isReady = t.status === "ready";
           const ageMin = Math.floor(t.age_seconds / 60);
+          const isRoomService = t.sale_channel === "ROOM_SERVICE";
 
           return (
             <Card
@@ -161,6 +162,12 @@ export function KitchenDisplayPage() {
                     <p className="font-mono text-sm text-ink-300">{t.sale_number}</p>
                     {t.table_number && (
                       <p className="text-xs text-ink-400">Table {t.table_number}</p>
+                    )}
+                    {t.room_number && (
+                      <p className="flex items-center gap-1 text-xs text-sky-400">
+                        <BedDouble className="h-3 w-3" />
+                        Chambre {t.room_number}
+                      </p>
                     )}
                   </div>
                   <div className={`flex items-center gap-1 text-xs ${isUrgent ? "text-ruby-400" : "text-ink-300"}`}>
@@ -194,9 +201,16 @@ export function KitchenDisplayPage() {
                 )}
 
                 <div className="flex items-center justify-between">
-                  <Badge variant={isReady ? "success" : isUrgent ? "danger" : "info"}>
-                    {stationLabel(t.station)} · {STATUS_LABELS[t.status] ?? t.status}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={isReady ? "success" : isUrgent ? "danger" : "info"}>
+                      {stationLabel(t.station)} · {STATUS_LABELS[t.status] ?? t.status}
+                    </Badge>
+                    {isRoomService && (
+                      <Badge variant="muted" className="text-[10px]">
+                        Room Service
+                      </Badge>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => bump.mutate(t.id)}

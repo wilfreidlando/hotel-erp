@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $name
  * @property string|null $description
  * @property int    $min_rooms_for_group_rate
+ * @property string|null $group_rate_discount_percent
  * @property string $deposit_required_percent
  * @property int    $payment_terms_days
  * @property bool   $is_active
@@ -45,6 +46,7 @@ class GroupBookingPolicy extends Model
         'name',
         'description',
         'min_rooms_for_group_rate',
+        'group_rate_discount_percent',
         'deposit_required_percent',
         'payment_terms_days',
         'is_active',
@@ -52,6 +54,7 @@ class GroupBookingPolicy extends Model
 
     protected $casts = [
         'min_rooms_for_group_rate' => 'integer',
+        'group_rate_discount_percent' => 'decimal:2',
         'deposit_required_percent' => 'decimal:2',
         'payment_terms_days' => 'integer',
         'is_active' => 'boolean',

@@ -216,7 +216,9 @@ final class TransferRoomAction extends BaseAction
                 guest_id: $reservation->guest_id,
                 currency: $reservation->currency,
                 opened_by_user_id: $actorId,
-                idempotency_key: sprintf('modification:%s:%s', $reservation->id, now()->toIso8601String()),
+                // varchar(64) sur folios.idempotency_key — voir
+                // ShortenStayAction/ExtendStayAction, même correctif.
+                idempotency_key: sprintf('modification:%s:%d', $reservation->id, now()->timestamp),
             ));
         }
 

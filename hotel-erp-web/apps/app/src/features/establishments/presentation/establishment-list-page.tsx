@@ -27,6 +27,7 @@ import {
   PageError,
   ConfirmDialog,
   DataTable,
+  Tooltip,
 } from "@/presentation/primitives";
 import { friendlyApiMessage, useApiError } from "@/presentation/use-api-error";
 import { ESTABLISHMENT_STATUS_LABELS } from "@/presentation/status/status-labels";
@@ -39,11 +40,13 @@ import {
   useBrandList,
 } from "../hooks";
 import { useCurrentSubscription } from "@/features/subscription/hooks";
+import { useCurrencyList } from "@/features/configuration/hooks";
 import { AddHotelSheet } from "./add-hotel-sheet";
 import {
   DEFAULT_COUNTRY_CODE,
   DEFAULT_CURRENCY_CODE,
 } from "@/presentation/constants/countries";
+import { TIMEZONES } from "@/presentation/constants/timezones";
 import {
   ESTABLISHMENT_STATUS_VARIANTS as STATUS_VARIANTS,
 } from "../status-variants";
@@ -389,6 +392,13 @@ function EstablishmentSheet({
   const update = useUpdateEstablishment();
   const mutation = mode === "create" ? create : update;
 
+  // M6 source of truth for currencies — the dropdown is driven by
+  // what the operator has configured in Configuration → Currencies.
+  // The fallback (DEFAULT_CURRENCY_CODE) is preserved when no list
+  // has loaded yet, so the form stays usable on slow connections.
+  const { data: currenciesPage } = useCurrencyList();
+  const currencies = currenciesPage?.data ?? [];
+
   const [name, setName] = React.useState(initial?.name ?? "");
   const [legalName, setLegalName] = React.useState(initial?.legal_name ?? "");
   const [country, setCountry] = React.useState(initial?.country_code ?? DEFAULT_COUNTRY_CODE);
@@ -490,12 +500,32 @@ function EstablishmentSheet({
             />
           </Field>
           <Field label="Devise" required error={errors.currency}>
-            <Input
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-              maxLength={3}
-              invalid={!!errors.currency}
-            />
+            <Tooltip description="Choisissez la devise de l'établissement. La liste vient de Configuration → Devises — l'opérateur y ajoute les devises qu'il accepte (par exemple XAF et EUR pour un hôtel frontalier).">
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="h-10 w-full rounded-control border border-ink-200 bg-canvas px-3 text-sm text-ink-900"
+                disabled={currencies.length === 0}
+              >
+                {currencies.length === 0 ? (
+                  <option value={DEFAULT_CURRENCY_CODE}>
+                    {DEFAULT_CURRENCY_CODE} (par défaut)
+                  </option>
+                ) : (
+                  <>
+                    {!currencies.some((c) => c.code === currency) && (
+                      <option value={currency}>{currency} (actuel)</option>
+                    )}
+                    {currencies.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} — {c.name}
+                        {c.is_base ? " (de référence)" : ""}
+                      </option>
+                    ))}
+                  </>
+                )}
+              </select>
+            </Tooltip>
           </Field>
           <Field label="Étoiles" optional>
             <Input
@@ -508,13 +538,28 @@ function EstablishmentSheet({
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Fuseau" required error={errors.timezone}>
-            <Input
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              invalid={!!errors.timezone}
-            />
-          </Field>
+          <Tooltip description="Fuseau horaire IANA officiel. La liste est Africa-first (Cameroun premier marché) puis couvre l'Europe, les Amériques, l'Asie et l'Océanie. Le fuseau détermine l'affichage de toutes les heures dans l'interface.">
+            <Field label="Fuseau" required error={errors.timezone}>
+              <select
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+                className={`h-10 w-full rounded-control border bg-canvas px-3 text-sm text-ink-900 ${
+                  errors.timezone
+                    ? "border-ruby-500 focus:ring-ruby-500"
+                    : "border-ink-200 hover:border-ink-300"
+                }`}
+              >
+                {!TIMEZONES.some((tz) => tz.value === timezone) && (
+                  <option value={timezone}>{timezone} (personnalisé)</option>
+                )}
+                {TIMEZONES.map((tz) => (
+                  <option key={tz.value} value={tz.value}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </Tooltip>
           <Field label="Catégorie" optional>
             <Select
               value={category}

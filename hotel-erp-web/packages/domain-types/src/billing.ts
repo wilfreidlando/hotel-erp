@@ -268,6 +268,44 @@ export interface CloseCashSessionInput {
   notes?: string | null;
 }
 
+/**
+ * Denomination count row — M31-4 (comptage par coupure).
+ * One row per (cash_session, denomination).
+ */
+export interface CashSessionDenominationRow {
+  id: UUID;
+  denomination_value: number;
+  count: number;
+  subtotal: number;
+}
+
+/**
+ * Movement row — M31-5 (mouvements hors encaissement).
+ * In/out cash movements that change the session's running balance
+ * outside of direct POS sales (appoint, prélèvement, dépôt coffre…).
+ */
+export interface CashSessionMovementRow {
+  id: UUID;
+  direction: "IN" | "OUT";
+  kind: "TOPUP" | "WITHDRAWAL" | "SAFE_DROP" | "SAFE_PICKUP" | "ADJUSTMENT";
+  amount: number;
+  reason: string | null;
+  declared_at: ISODateString;
+  declared_by_user_id: UUID;
+}
+
+/**
+ * Cash session detail (Lot 4 — workspace view). Extends CashSession
+ * with the denomination counts, in/out movements, and the rounding
+ * adjustment cents accumulated on the session by the SettlementService.
+ */
+export interface CashSessionDetail extends CashSession {
+  currency: string;
+  rounding_adjustment_cents: number;
+  denominations: CashSessionDenominationRow[];
+  movements: CashSessionMovementRow[];
+}
+
 // ---- Outstanding balance tracking (Module 30 — créances) ----------
 
 export interface Receivable {

@@ -297,10 +297,17 @@ final class CheckInOutController extends Controller
 
             $fresh = $reservation->fresh('lines');
 
-            // 4. Sprint M2-T4 — Auto-generate the consolidated stay invoice
-            // (draft state). The operator can review then explicitly
-            // issue it via POST /billing/invoices/{id}/issue.
-            $this->consolidateInvoice->execute($fresh);
+            // 4. Sprint M2-T4 — Auto-generate the consolidated stay
+            // invoice(s) (draft state) — one per closed folio (ADR-0063).
+            // The operator can review then explicitly issue each via
+            // POST /billing/invoices/{id}/issue.
+            $this->consolidateInvoice->execute(
+                $fresh,
+                $actorId,
+                $request->input('credit_limit_override_reason') !== null
+                    ? (string) $request->input('credit_limit_override_reason')
+                    : null,
+            );
 
             // Domain event — listeners may trigger satisfaction
             // survey, guest profile history update, etc. (Sprint M2).

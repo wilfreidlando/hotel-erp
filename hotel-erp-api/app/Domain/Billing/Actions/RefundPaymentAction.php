@@ -10,6 +10,8 @@ use App\Domain\Billing\Exceptions\PaymentNotRefundableException;
 use App\Domain\Billing\Exceptions\RefundMethodNotAllowedException;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Configuration\Models\RefundPolicy;
+use App\Domain\Folio\Actions\Inputs\PostPaymentInput;
+use App\Domain\Folio\Actions\PostPaymentAction;
 use App\Domain\Support\BaseAction;
 
 /**
@@ -40,6 +42,7 @@ final class RefundPaymentAction extends BaseAction
 {
     public function __construct(
         private readonly RecordPaymentAction $recordPayment,
+        private readonly PostPaymentAction $postPayment,
     ) {}
 
     public function execute(
@@ -89,6 +92,25 @@ final class RefundPaymentAction extends BaseAction
                 received_by_user_id: $actorId,
                 notes: $reason,
             ));
+
+            // M30-É16 — trouvé en construisant le dépôt de groupe
+            // (M9-É30) : RecordPaymentAction seule ne met jamais à
+            // jour le solde du folio, uniquement Invoice. Un
+            // remboursement ciblant un folio doit enchaîner
+            // PostPaymentAction, même patron que
+            // FolioController::recordPayment() — le montant négatif
+            // du remboursement, appliqué via Folio::applyPayment()
+            // (`balance -= montant`), relève correctement le solde
+            // dû d'autant, sans logique de signe dédiée ici.
+            if ($original->folio_id !== null) {
+                $this->postPayment->execute(new PostPaymentInput(
+                    folio_id: $original->folio_id,
+                    payment_id: $refund->id,
+                    amount_cents: (int) round(((float) $refund->amount) * 100),
+                    currency: $refund->currency,
+                    posted_by_user_id: $actorId,
+                ));
+            }
 
             $this->emit(new PaymentRefunded(
                 refundedPayment: $refund,

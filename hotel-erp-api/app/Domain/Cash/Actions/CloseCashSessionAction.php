@@ -9,6 +9,8 @@ use App\Domain\Cash\Actions\Inputs\CloseCashSessionInput;
 use App\Domain\Cash\Events\CashSessionClosed;
 use App\Domain\Cash\Exceptions\CashSessionAlreadyClosedException;
 use App\Domain\Cash\Models\CashSession;
+use App\Domain\Identity\Models\User;
+use App\Domain\Settlement\Services\CashThresholdGuard;
 use App\Domain\Support\BaseAction;
 
 /**
@@ -26,12 +28,16 @@ use App\Domain\Support\BaseAction;
  * inchangée plutôt que d'échouer une seconde fois (M31-7 — une
  * session close est immuable, la ré-idempotence ne la modifie jamais).
  *
- * M31-É3 à É8 (seuil de validation, comptage par coupure, mouvements
- * hors encaissement, encaissements en attente, arrondi au multiple de
- * 25) restent hors périmètre de ce lot — non traités ici.
+ * M31-3 (PR #4.1) — seuil de validation de l'écart : au-delà de la
+ * `RoleThreshold` configurée, l'écart exige un validateur portant le
+ * rôle `approval_required_above` (par défaut `director`).
  */
 final class CloseCashSessionAction extends BaseAction
 {
+    public function __construct(
+        private readonly CashThresholdGuard $thresholdGuard,
+    ) {}
+
     public function execute(CloseCashSessionInput $input, string $actorUserId): CashSession
     {
         return $this->transaction(function () use ($input, $actorUserId): CashSession {
@@ -54,6 +60,22 @@ final class CloseCashSessionAction extends BaseAction
             $theoretical = (float) $session->opening_float + $cashPaid;
             $actual = (float) $input->closing_actual;
             $discrepancy = round($actual - $theoretical, 2);
+
+            // M31-3 / M6-C4 / D-081 — escalate when the discrepancy
+            // exceeds the tenant's configured threshold and the actor
+            // does not carry the approval role.
+            $actorUser = User::find($actorUserId);
+            if ($actorUser !== null) {
+                $this->thresholdGuard->assertAuthorised(
+                    establishmentId: $session->establishment_id,
+                    discrepancy: $discrepancy,
+                    actorUserId: $actorUserId,
+                    actorHasRole: fn (string $roleSlug): bool => $actorUser->hasRoleOnEstablishment(
+                        $roleSlug,
+                        $session->establishment_id,
+                    ),
+                );
+            }
 
             $session->update([
                 'closing_actual' => $actual,

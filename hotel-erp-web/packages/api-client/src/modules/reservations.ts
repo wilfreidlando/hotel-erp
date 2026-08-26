@@ -25,6 +25,7 @@ import type {
   AvailabilityResponse,
   CancelReservationInput,
   CheckInReservationInput,
+  CreateGroupReservationInput,
   CreateReservationInput,
   Guest,
   GuestMatch,
@@ -114,6 +115,19 @@ export class ReservationsClient {
 
   public async create(input: CreateReservationInput): Promise<ApiResponse<Reservation>> {
     return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  /**
+   * ADR-0063 — réservation de groupe : une mère + une fille par
+   * chambre demandée. Retourne la mère, avec ses filles chargées.
+   */
+  public async createGroup(
+    input: CreateGroupReservationInput,
+  ): Promise<ApiResponse<Reservation>> {
+    return this.http.fetchJson<ApiResponse<Reservation>>(`/establishment/reservations/group`, {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -246,7 +260,12 @@ export class ReservationsClient {
    */
   public async checkOut(
     id: string,
-    input: { idempotency_key?: string; late_checkout_hours?: number } = {},
+    input: {
+      idempotency_key?: string;
+      late_checkout_hours?: number;
+      /** ADR-0063 / M12-12 — dérogation à la limite de crédit d'un compte débiteur. */
+      credit_limit_override_reason?: string;
+    } = {},
   ): Promise<ApiResponse<Reservation>> {
     return this.http.fetchJson<ApiResponse<Reservation>>(
       `/establishment/reservations/${id}/check-out`,
@@ -331,6 +350,7 @@ export type {
   AvailabilityResponse,
   CancelReservationInput,
   CheckInReservationInput,
+  CreateGroupReservationInput,
   CreateReservationInput,
   Guest,
   GuestMatch,

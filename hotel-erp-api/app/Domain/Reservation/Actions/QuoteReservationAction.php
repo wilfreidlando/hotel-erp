@@ -76,6 +76,7 @@ final class QuoteReservationAction extends BaseAction
      *     rate_plan: array{id:string,code:string,name:string,type:string},
      *     nights_breakdown: array<int, array<string,mixed>>,
      *     subtotal: string,
+     *     group_discount_total: string,
      *     promo_code: ?array{id:string,code:string},
      *     discount_total: string,
      *     taxes: array<int, array<string,mixed>>,
@@ -143,6 +144,29 @@ final class QuoteReservationAction extends BaseAction
                     }
                 }
             }
+        }
+
+        // ADR-0063 — remise de tarif de groupe : un pourcentage simple
+        // sur le sous-total des nuitées, jamais sous le plancher de
+        // la période (même garde-fou que le code promo, sans passer
+        // par `ApplyPromoCodeAction` — ni quota ni code à consommer,
+        // c'est un avantage automatique de politique, pas un code
+        // saisi par le client). Appliquée avant le code promo pour
+        // que les deux, si un jour cumulés, restent additifs plutôt
+        // que composés.
+        $groupDiscountTotal = '0.0000';
+        if ($input->group_discount_percent !== null) {
+            $groupDiscountTotal = bcdiv(
+                bcmul($nightsSubtotal, $input->group_discount_percent, self::CALC_SCALE),
+                '100',
+                self::CALC_SCALE,
+            );
+            $afterGroupDiscount = bcsub($nightsSubtotal, $groupDiscountTotal, self::CALC_SCALE);
+            if (bccomp($afterGroupDiscount, $floorSum, self::CALC_SCALE) < 0) {
+                $groupDiscountTotal = bcsub($nightsSubtotal, $floorSum, self::CALC_SCALE);
+                $afterGroupDiscount = $floorSum;
+            }
+            $nightsSubtotal = $afterGroupDiscount;
         }
 
         // Chantier 28 — M8-14/15 : un code promo réduit le sous-total
@@ -240,6 +264,7 @@ final class QuoteReservationAction extends BaseAction
             ],
             'nights_breakdown' => $rateRows,
             'subtotal' => $subtotal,
+            'group_discount_total' => $groupDiscountTotal,
             'promo_code' => $promoCodeInfo,
             'discount_total' => $discountTotal,
             'taxes' => $taxLines,

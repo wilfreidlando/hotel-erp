@@ -80,11 +80,11 @@ class PosSale extends Model
     protected $table = 'pos_sales';
 
     protected $fillable = [
-        'id', 'establishment_id', 'number', 'table_id', 'folio_id', 'reservation_id',
+        'id', 'establishment_id', 'number', 'reference', 'table_id', 'folio_id', 'reservation_id',
         'guest_id', 'guest_name', 'covers', 'channel', 'status',
         'server_user_id', 'subtotal', 'tax_total', 'total',
         'paid_amount', 'discount_amount', 'gratuity_amount', 'tip_amount',
-        'balance', 'currency', 'opened_at', 'closed_at', 'notes',
+        'balance', 'rounding_adjustment_cents', 'currency', 'opened_at', 'closed_at', 'notes',
         'idempotency_key', 'settle_idempotency_key',
     ];
 
@@ -98,6 +98,7 @@ class PosSale extends Model
         'gratuity_amount' => 'decimal:2',
         'tip_amount' => 'decimal:2',
         'balance' => 'decimal:2',
+        'rounding_adjustment_cents' => 'integer',
         'opened_at' => 'datetime',
         'closed_at' => 'datetime',
     ];

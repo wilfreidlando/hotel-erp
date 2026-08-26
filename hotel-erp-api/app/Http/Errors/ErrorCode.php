@@ -105,6 +105,10 @@ enum ErrorCode: string
     case INVALID_PROMO_CODE = 'INVALID_PROMO_CODE';
     case PROMO_CODE_BELOW_FLOOR = 'PROMO_CODE_BELOW_FLOOR';
 
+    // --- ADR-0063 — Compte débiteur et réservation de groupe (M12/M9) ---
+    case CREDIT_LIMIT_EXCEEDED = 'CREDIT_LIMIT_EXCEEDED';
+    case GROUP_DEPOSIT_REQUIRED = 'GROUP_DEPOSIT_REQUIRED';
+
     public function httpStatus(): int
     {
         return match ($this) {
@@ -158,6 +162,8 @@ enum ErrorCode: string
             self::INVOICE_IMMUTABLE => 409,
             self::INVALID_PROMO_CODE => 422,
             self::PROMO_CODE_BELOW_FLOOR => 422,
+            self::CREDIT_LIMIT_EXCEEDED => 422,
+            self::GROUP_DEPOSIT_REQUIRED => 422,
         };
     }
 }

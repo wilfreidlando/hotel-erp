@@ -43,6 +43,14 @@ final readonly class QuoteRequestInput
          * réduction demandée.
          */
         public ?string $promo_code = null,
+        /**
+         * ADR-0063 — remise de tarif de groupe (`GroupBookingPolicy
+         * .group_rate_discount_percent`), transmise par
+         * `CreateGroupReservationAction` uniquement quand le groupe
+         * atteint son seuil ET qu'aucun tarif négocié partenaire n'a
+         * déjà imposé son propre prix. `null` = aucune remise.
+         */
+        public ?string $group_discount_percent = null,
     ) {}
 
     /**
@@ -66,6 +74,9 @@ final readonly class QuoteRequestInput
                 : null,
             promo_code: isset($row['promo_code']) && trim((string) $row['promo_code']) !== ''
                 ? trim((string) $row['promo_code'])
+                : null,
+            group_discount_percent: isset($row['group_discount_percent'])
+                ? (string) $row['group_discount_percent']
                 : null,
         );
     }

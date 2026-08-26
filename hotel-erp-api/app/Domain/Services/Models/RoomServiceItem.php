@@ -31,7 +31,7 @@ class RoomServiceItem extends Model
     protected $table = 'room_service_items';
 
     protected $fillable = [
-        'establishment_id', 'section', 'name', 'description', 'image_url',
+        'establishment_id', 'section', 'station', 'name', 'description', 'image_url',
         'price', 'tax_rate', 'tax_id', 'allergens', 'available_from', 'available_until',
         'prep_minutes', 'is_active',
     ];
@@ -40,6 +40,8 @@ class RoomServiceItem extends Model
         'price' => 'decimal:2',
         'tax_rate' => 'decimal:4',
         'allergens' => 'array',
+        'available_from' => 'datetime:H:i',
+        'available_until' => 'datetime:H:i',
         'prep_minutes' => 'integer',
         'is_active' => 'boolean',
     ];

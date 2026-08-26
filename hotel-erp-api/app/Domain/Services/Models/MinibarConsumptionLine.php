@@ -22,12 +22,15 @@ class MinibarConsumptionLine extends Model
     protected $fillable = [
         'consumption_id', 'inventory_item_id', 'product_name',
         'quantity', 'unit_price', 'amount',
+        'tax_id', 'tax_rate', 'tax_amount', 'currency',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
         'unit_price' => 'decimal:2',
         'amount' => 'decimal:2',
+        'tax_rate' => 'decimal:4',
+        'tax_amount' => 'decimal:2',
     ];
 
     public function uniqueIds(): array

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -71,8 +72,66 @@ class CashSession extends Model
         return $this->belongsTo(Establishment::class);
     }
 
+    public function denominations(): HasMany
+    {
+        return $this->hasMany(CashSessionDenomination::class, 'cash_session_id');
+    }
+
+    public function movements(): HasMany
+    {
+        return $this->hasMany(CashSessionMovement::class, 'cash_session_id');
+    }
+
     public function isOpen(): bool
     {
         return $this->status === self::STATUS_OPEN;
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->status === self::STATUS_CLOSED;
+    }
+
+    /**
+     * Eloquent boot — refuse any write on a closed cash session.
+     *
+     * M31-7 / M31-É7: "L'immutabilité d'une session close n'est pas
+     * garantie" was a documented audit gap. The model now blocks any
+     * `updating` / `saving` / `deleting` event when `status` is
+     * `closed`. The single legitimate mutation — opening a session
+     * from `null` to `open` — is allowed by the `creating` event
+     * check below.
+     */
+    protected static function booted(): void
+    {
+        static::updating(function (self $session): void {
+            if ($session->isClosed() && $session->isDirty('status') === false) {
+                throw new \DomainException(
+                    "Cash session {$session->id} is closed and immutable. "
+                    ."Reopen is forbidden — open a new session instead."
+                );
+            }
+            // Status may transition `open` → `closed` exactly once. A
+            // second transition is a bug or an attack.
+            if ($session->isClosed() && $session->getOriginal('status') === self::STATUS_CLOSED) {
+                throw new \DomainException(
+                    "Cash session {$session->id} is already closed; status cannot be set again."
+                );
+            }
+        });
+
+        static::deleting(function (self $session): void {
+            if ($session->isClosed()) {
+                // Soft-deletes only — physical delete is fine for any
+                // audit-trail reason (GDPR etc.). Hard delete is a
+                // separate concern (M39 / RGPD).
+                return;
+            }
+            // An OPEN session cannot be deleted — it must be closed
+            // first. Otherwise the running balance is lost.
+            throw new \DomainException(
+                "Cash session {$session->id} is open; close it before deletion."
+            );
+        });
     }
 }

@@ -11,6 +11,7 @@ import type {
   AvailabilityQuery,
   AvailabilityResponse,
   CancelReservationInput,
+  CreateGroupReservationInput,
   CreateReservationInput,
   ListReservationsArgs,
   PaginatedResult,
@@ -88,6 +89,25 @@ export function useCreateReservation() {
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
       toast.success(`Réservation ${data.reference} créée.`);
+    },
+    onError: (err) => toast.error(friendlyApiMessage(err)),
+  });
+}
+
+/** ADR-0063 — réservation de groupe : une mère + une fille par chambre demandée. */
+export function useCreateGroupReservation() {
+  const { session } = useSessionContext();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation<Reservation, ApiError, CreateGroupReservationInput>({
+    mutationFn: async (input) => {
+      const client = createApiClient({ session });
+      const res = await client.reservations.createGroup(input);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: queryKeys.reservations.all });
+      toast.success(`Réservation de groupe ${data.reference} créée.`);
     },
     onError: (err) => toast.error(friendlyApiMessage(err)),
   });

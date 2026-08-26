@@ -74,7 +74,7 @@ M41 arrive tôt et en version minimale parce que M6 et M7 déclenchent déjà le
 | **M9** — Réservations | [M09](M09-reservations.md) | Le module le plus dense du produit |
 | **M10** — Distribution multicanale | [M10](M10-distribution.md) | N'existe pas dans le code |
 | **M11** — Booking Engine | [M11](M11-booking-engine.md) | ⏸ Documenté, implémentation différée |
-| **M12** — Gestion commerciale | [M12](M12-gestion-commerciale.md) | N'existe pas dans le code |
+| **M12** — Gestion commerciale | [M12](M12-gestion-commerciale.md) — voir aussi [M12-B2B-workflow](M12-B2B-workflow.md) (cycle B2B complet) | Partiellement (chantier 14 — partenaires, contrats, compte débiteur) |
 | **M13** — Sales CRM | [M13](M13-sales-crm.md) | N'existe pas dans le code |
 
 ## Opérations hôtelières — lot 11
@@ -85,7 +85,7 @@ M41 arrive tôt et en version minimale parce que M6 et M7 déclenchent déjà le
 | **M15** — Housekeeping | [M15](M15-housekeeping.md) | Un des modules les mieux construits |
 | **M16** — Maintenance | [M16](M16-maintenance.md) | — |
 | **M17** — Minibar | [M17](M17-minibar.md) | — |
-| **M18** — Blanchisserie | [M18](M18-blanchisserie.md) | N'existe pas dans le code |
+| **M18** — Blanchisserie (linge hôtel uniquement) | [M18](M18-blanchisserie.md) | N'existe pas dans le code — le linge client (pressing) est dans [M-services-config](M-services-config.md) |
 
 ## Restauration & services annexes — lot 12
 
@@ -93,9 +93,8 @@ M41 arrive tôt et en version minimale parce que M6 et M7 déclenchent déjà le
 |---|---|---|
 | **M19** — Restaurant / bar | [M19](M19-point-de-vente.md) | Le module d'exploitation le plus abouti |
 | **M20** — Room service | [M20](M20-room-service.md) | — |
-| **M21** — Spa, piscine, salle de sport | [M21](M21-spa-bien-etre.md) | — |
-| **M22** — Salles de conférence | [M22](M22-salles-conference.md) | Structure sans comportement |
-| **M23** — Événements | [M23](M23-evenements.md) | Structure sans comportement |
+| ~~**M21** — Spa, piscine, salle de sport~~ | [~~M21~~ (M21-spa-bien-etre.md)](M21-spa-bien-etre.md) | **Supprimé le 25 août 2026** — absorbé par [M-services-config](M-services-config.md) |
+| **M22** — Salles de conférence (et événements) | [M22](M22-salles-conference.md) | Structure sans comportement (M23 absorbé) |
 
 ## Relation client & fidélisation — lot 13
 

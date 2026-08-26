@@ -267,7 +267,15 @@ final class PosController extends Controller
                 'id' => $l->id,
                 'sale_id' => $l->sale_id,
                 'sale_number' => $l->sale?->number,
+                'sale_channel' => $l->sale?->channel,
                 'table_number' => $l->sale?->table?->number,
+                // PR #3.2 — Room Service mirror lines carry the room
+                // number prefixed on the note (`Chambre 204 — ...`).
+                // The KDS surfaces it as a fallback when `table_number`
+                // is null.
+                'room_number' => is_string($l->notes) && str_starts_with($l->notes, 'Chambre ')
+                    ? preg_replace('/^Chambre\s+([^\s—\-]+).*$/', '$1', $l->notes)
+                    : null,
                 'station' => $l->station,
                 'item_name' => $l->item_name,
                 'quantity' => (string) $l->quantity,

@@ -88,7 +88,7 @@ final class PosSyncTest extends TestCase
             'updated_at' => now(),
         ]);
         $role = Role::query()
-            ->where('slug', EstablishmentRole::CASHIER->value)
+            ->where('slug', EstablishmentRole::POS_LEAD->value)
             ->where('scope', RoleScope::ESTABLISHMENT->value)
             ->firstOrFail();
         UserRole::create([
@@ -322,6 +322,10 @@ final class PosSyncTest extends TestCase
         // théorique doit l'inclure (ce que la copie `BillingController`
         // ne faisait jamais : `closing_theoretical` y restait figé à
         // `opening_float`).
+        //
+        // Settlement (PR #1.2 — ADR-0062 + D-032) applique l'arrondi
+        // au multiple de 25 XAF : 30 → 25, écart -5 cents accumulé
+        // sur `pos_sales.rounding_adjustment_cents`.
         $sale = $this->openSaleViaHttp();
         $this->addLine($sale, 30.0, 1.0);
         $this->actingAs($this->user)->postJson("/api/v1/establishment/pos/sales/{$sale->id}/settle", [
@@ -329,10 +333,12 @@ final class PosSyncTest extends TestCase
         ])->assertOk();
 
         $close = $this->actingAs($this->user)->postJson("/api/v1/establishment/pos/cash-session/{$sessionId}/close", [
-            'closing_actual' => '130.00',
+            'closing_actual' => '125.00',
         ]);
         $close->assertOk();
-        $this->assertSame('130.00', (string) $close->json('data.closing_theoretical'));
+        // D-032 : le payment.amount est arrondi à 25 (multiple de 25),
+        // closing_theoretical = 100 + 25 = 125.
+        $this->assertSame('125.00', (string) $close->json('data.closing_theoretical'));
         $this->assertSame('0.00', (string) $close->json('data.discrepancy'));
     }
 

@@ -28,6 +28,8 @@ import {
   CardHeader,
   CardBody,
   Badge,
+  Field,
+  Textarea,
 } from "@/presentation/primitives";
 import { Modal } from "@/presentation/primitives/sheet";
 import { useCheckOut } from "./use-check-in-out";
@@ -85,16 +87,40 @@ export function CheckOutSheet({
   // le backend ne calcule aucune charge.
   const [lateCheckoutHours, setLateCheckoutHours] = React.useState(0);
 
+  // ADR-0063 / M12-12 — la limite de crédit d'un compte débiteur n'est
+  // connue qu'au moment où le serveur tente de facturer, pas avant :
+  // le champ de dérogation n'apparaît qu'après un premier refus
+  // explicite (CREDIT_LIMIT_EXCEEDED), jamais affiché par défaut.
+  const [creditLimitExceeded, setCreditLimitExceeded] = React.useState(false);
+  const [creditLimitOverrideReason, setCreditLimitOverrideReason] = React.useState("");
+
   const submit = React.useCallback(async () => {
     setError(null);
     try {
-      await checkOut.mutateAsync({ late_checkout_hours: lateCheckoutHours });
+      await checkOut.mutateAsync({
+        late_checkout_hours: lateCheckoutHours,
+        ...(creditLimitExceeded
+          ? { credit_limit_override_reason: creditLimitOverrideReason.trim() || undefined }
+          : {}),
+      });
       onSuccess?.(reservationId);
       onClose();
     } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code === "CREDIT_LIMIT_EXCEEDED") {
+        setCreditLimitExceeded(true);
+      }
       setError(friendlyApiMessage(err, "le check-out"));
     }
-  }, [checkOut, reservationId, onSuccess, onClose, lateCheckoutHours]);
+  }, [
+    checkOut,
+    reservationId,
+    onSuccess,
+    onClose,
+    lateCheckoutHours,
+    creditLimitExceeded,
+    creditLimitOverrideReason,
+  ]);
 
   return (
     <>
@@ -164,6 +190,29 @@ export function CheckOutSheet({
             )}
           </Card>
 
+          {creditLimitExceeded && (
+            <div className="rounded-md border border-ruby-200 bg-ruby-50 px-3 py-2">
+              <p className="text-xs uppercase tracking-wider text-ruby-700">
+                Limite de crédit dépassée
+              </p>
+              <p className="mt-1 text-xs text-ruby-700">
+                Cette facturation dépasse la limite de crédit du compte
+                débiteur de l&apos;entreprise. Un directeur financier ou
+                un directeur peut confirmer malgré tout, en indiquant le
+                motif ci-dessous.
+              </p>
+              <Field label="Motif de la dérogation" htmlFor="credit_limit_override_reason" className="mt-2">
+                <Textarea
+                  id="credit_limit_override_reason"
+                  rows={2}
+                  maxLength={500}
+                  value={creditLimitOverrideReason}
+                  onChange={(e) => setCreditLimitOverrideReason(e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
+
           {error && (
             <p className="text-sm text-ruby-700 bg-ruby-50 border border-ruby-200 rounded-md px-3 py-2">
               {error}
@@ -176,11 +225,17 @@ export function CheckOutSheet({
             </Button>
             <Button
               onClick={submit}
-              disabled={checkOut.isPending || hasOutstanding}
+              disabled={
+                checkOut.isPending ||
+                hasOutstanding ||
+                (creditLimitExceeded && creditLimitOverrideReason.trim() === "")
+              }
               title={
                 hasOutstanding
                   ? "Réglez le montant restant avant de confirmer le départ."
-                  : "Confirmer le check-out"
+                  : creditLimitExceeded && creditLimitOverrideReason.trim() === ""
+                    ? "Indiquez le motif de la dérogation avant de confirmer."
+                    : "Confirmer le check-out"
               }
             >
               {checkOut.isPending ? "Check-out..." : "Confirmer le check-out"}

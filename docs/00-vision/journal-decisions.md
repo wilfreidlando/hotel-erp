@@ -1385,6 +1385,106 @@ Trois options ont été soumises : tout adopter (finir le raccordement des sept 
 
 ---
 
+### D-079 — Paiement Mobile Money enregistré synchrone, sans état asynchrone — supersède M30-20 partiellement
+
+**Statut** : Acté — arbitrage direct du porteur produit, 25 août 2026, dans le cadre de l'audit POS + Room Service + Minibar + Caisse.
+
+**Contexte** — M30-20 prévoyait que « un encaissement en attente de confirmation — Mobile Money — n'est jamais compté comme encaissé. Le folio distingue explicitement les deux états ». Cette règle impliquait une machine d'état asynchrone sur `Payment` (statut `PENDING` puis `CAPTURED`), un endpoint webhook de confirmation, et au moins une colonne `provider_message` pour stocker la réponse du prestataire. La fiche M5-É1 confirmait l'absence de connecteur Mobile Money par alignement avec D-026 (« pose l'abstraction, n'engage aucun connecteur »), mais le port de l'asynchronisme avait été laissé ouvert.
+
+À l'audit du 25 août, le porteur produit arbitre explicitement : pour le marché Cameroun, le paiement Mobile Money est **enregistré comme encaissé immédiatement** au choix du moyen par le caissier (Orange Money, MTN MoMo, Wave). La machine d'état asynchrone n'est pas construite. La méthode est indicative et sert au rapprochement interne (Z-report). Aucune colonne `provider_message`, aucun endpoint de confirmation, aucun statut `PENDING` — `Payment::status` reste à `captured` à l'insertion.
+
+**Décision** —
+- `Payment` ne reçoit pas de statut `PENDING`. La règle M30-20 est supersédée pour la portion asynchronisme.
+- La table `payment_methods` (M6) reste l'unique source pour la liste des moyens disponibles — le caissier choisit dans la liste configurée par l'établissement, le paiement est inséré en `captured` à `now()`.
+- Le `Z-report` distingue **encaissements cash confirmés** vs **encaissements électroniques** (par `method`), pas « en attente » vs « confirmé ». Le rapprochement comptable M32 distingue de même par méthode.
+- Si un opérateur Orange/MTN/Wave est un jour engagé (D-026 lève l'interdiction), une seconde machine d'état pourra être ajoutée — ce n'est pas le cas aujourd'hui et ne sera pas construit en anticipation.
+
+**Conséquences** —
+- Le `SettlementService` (ADR-0062) n'embarque pas de notion `confirmPending()`. La signature est synchrone uniquement.
+- Aucune migration n'ajoute `provider_message` ou `pending_since` à `payments`.
+- Dette assumée : si demain un client veut un paiement Mobile Money **réellement** asynchrone (réception d'une notification push, acceptation différée), il faudra construire la machine d'état à ce moment-là — pas avant, et pas en anticipation.
+- M30-20 reste valide pour sa portion « Mobile Money est le moyen dominant du marché cible » — la règle d'asynchronisme seule est supersédée.
+
+---
+
+### D-080 — Le câblage des éléments M6 (devise, taxes, paiements, seuils, arrondi) est obligatoire dans tout module exploitation F&B
+
+**Statut** : Acté — arbitrage direct du porteur produit, 25 août 2026, dans le cadre de l'audit POS + Room Service + Minibar + Caisse + M6 + M8.
+
+**Contexte** — L'audit du 25 août a relevé que les modules exploitation (M17 Minibar, M19 POS, M20 Room Service, M31 Caisse) **ignoraient largement** le catalogue M6 pourtant riche :
+- Fallback `EUR` codé en dur dans `OpenPosSaleAction.php:88` et `CreateRoomServiceOrderAction.php:61` alors que le Cameroun est XAF (D-027 violé).
+- Aucune consultation de `RoleThreshold` côté F&B (M19-12 remise/gratuité sans seuil, M31-3 écart de caisse sans seuil).
+- Enum API MAJ (`CASH, CARD, BANK_TRANSFER, CHECK, CITY_LEDGER, VOUCHER, ONLINE_GATEWAY`) ≠ enum M6 snake_case (`cash, card, mobile_money, bank_transfer, check, voucher, corporate`) — `CITY_LEDGER`/`ONLINE_GATEWAY`/`mobile_money`/`corporate` désalignés.
+- Aucune validation `payment_methods.is_active=true`.
+- Snapshot de devise absent sur `pos_sale_lines`, `service_order_lines`, `minibar_consumption_lines`, `cash_sessions`, `folio_charges` — seul l'agrégat porte la devise.
+- Snapshot de taxe non persisté sur `service_order_lines` ni `minibar_consumption_lines` — calcul fait puis perdu.
+- Arrondi D-032 (multiple de 25 XAF) jamais appliqué sur les 5 modules exploitation — seul `Invoice::recomputeTotals()` (M30) le fait.
+
+Le principe qui produit ces écarts est identifiable : « un module exploitation est autonome, il gère son propre argent ». C'est partiellement vrai sur **la logique métier** (POS n'est pas M8 Tarification), mais **totalement faux** sur **la donnée de référence** : la devise d'un établissement, ses taxes, ses moyens de paiement, ses seuils de validation, ses arrondis, **sont des paramètres M6 et y restent**. Un module exploitation qui les code en dur duplique de la donnée qui appartient à M6 — c'est exactement l'interdit n° 2 d'AGENTS.md (« Coder en dur une règle qui varie d'un hôtel à l'autre »).
+
+**Décision** — Tout module exploitation F&B (M17, M19, M20, M31, et tout autre à venir) **doit consommer** les éléments M6 suivants, sans dupliquer la donnée :
+- **Devise** : passage par `Currency::resolveFor($establishmentId, $code)`. Aucun fallback ISO codé en dur (`'XAF'`, `'EUR'`, etc.). Si l'établissement n'a pas de devise en base, on **remonte une erreur** plutôt que de retomber silencieusement sur une valeur par défaut.
+- **Taxes** : passage par `TaxResolver::resolveFor()` au moment de la création de ligne, avec snapshot `tax_id` + `tax_rate` + `tax_amount` persistés sur la ligne (pas uniquement sur l'agrégat).
+- **Méthodes de paiement** : passage par `PaymentMethodRule` qui lit `payment_methods.is_active=true` pour l'établissement. Aucune enum hardcodée dans les FormRequests.
+- **Seuils** (`RoleThreshold`) : passage par `RequiresEstablishmentRole::authorizeWithRolesOrThreshold()` partout où une validation managériale est requise (remise POS, écart caisse, etc.). Seuil inexistant = pas de validation, jamais « pas de seuil = autorisé par défaut ».
+- **Arrondi** (`Currency::roundTotal()`) : application systématique à la création de toute ligne, à la modification de total, au rendu de monnaie. La ligne d'arrondi explicite (D-032) est émise dans l'agrégat du Sale/Order/Consumption/CashSession.
+- **Snapshot ligne** : la devise, le taux de taxe, le compte comptable (M32 — voir prochaine décision) sont **persistés sur la ligne au moment de la création**, pas déduits à chaque calcul.
+
+**Conséquences** —
+- ADR-0062 (Settlement Service unique) consomme déjà tous ces éléments via `SettlementService`.
+- Migrations à venir :
+  - Colonne `currency` sur `pos_sale_lines`, `service_order_lines`, `minibar_consumption_lines`, `cash_sessions`, `folio_charges` (backfill idempotent).
+  - Colonnes `tax_id`, `tax_rate`, `tax_amount` sur `service_order_lines` et `minibar_consumption_lines`.
+- Les `DefaultConfigurationSeeder` crée les seuils par défaut (3 lignes : remise > 10 % → `pos_lead`, COMP > 25 000 XAF → `pos_lead`, écart caisse > 5 000 XAF → `director`) — sans cette amorce, le module reste cohérent mais inopérant tant que l'opérateur ne pose pas ses propres seuils.
+- Cette décision ne s'applique **pas** à M8 Tarification (les modules exploitation ne sont pas la tarification chambre — l'audit confirme l'indépendance correcte entre M19 et M8).
+
+---
+
+### D-081 — Les seuils de validation M6 (`RoleThreshold`) sont appliqués dès l'activation de l'établissement, par défaut
+
+**Statut** : Acté — arbitrage direct du porteur produit, 25 août 2026, dans le cadre de D-080.
+
+**Contexte** — D-080 a fixé que les seuils `RoleThreshold` (M19-12, M31-3) sont obligatoires dans les modules exploitation. L'audit a relevé que `DefaultConfigurationSeeder` ne crée **aucune ligne** `role_thresholds` à l'activation — la table est vide. Conséquence : tout passage par `RequiresEstablishmentRole::authorizeWithRolesOrThreshold()` retourne silencieusement « autorisé par défaut » (le code de fallback ligne 93 renvoie `$defaultRoleCodes` quand le seuil n'existe pas). Les seuils sont donc **inopérants** tant que l'opérateur ne les a pas saisis manuellement — ce qui, en pratique, n'arrive jamais (l'écran de configuration est riche mais aucun lien direct n'existe depuis les écrans POS/Caisse).
+
+Deux options ont été soumises : seed par défaut activé (3 seuils standards) ou aucun seed (l'opérateur configure). Le porteur produit arbitre la première : un établissement frais doit avoir un comportement attendu dès l'activation, pas une passoire où toute remise et tout écart de caisse passent sans validation.
+
+**Décision** — `DefaultConfigurationSeeder` crée systématiquement, à l'activation de chaque établissement :
+
+| `role_code` | `permission` | `threshold_type` | `threshold_value` | `approval_required_above` |
+|---|---|---|---|---|
+| `SERVER` | `establishment.pos.apply_adjustment` | `percentage` | `10.00` | `pos_lead` |
+| `SERVER` | `establishment.pos.apply_adjustment` (kind=COMP) | `amount` | `25000.00` XAF | `pos_lead` |
+| `CASHIER` | `establishment.cashier.close_session` | `amount` | `5000.00` XAF | `director` |
+
+Ces valeurs sont **paramétrables** par l'opérateur via l'écran `/configuration → Seuils`, mais présentes par défaut. Les seuils sont **modifiables** (la table est éditable), jamais **désactivables** — le code ne contient pas de branche « pas de seuil = autorisé ».
+
+**Conséquences** —
+- Toute remise/gratuité POS supérieure à 10 % du montant de la vente (ou supérieure à 25 000 XAF pour un COMP) **exige** un validateur portant le rôle `pos_lead`.
+- Tout écart de clôture de caisse supérieur à 5 000 XAF **exige** un validateur portant le rôle `director`.
+- Si l'établissement veut un seuil plus permissif ou plus strict, il édite la valeur via l'écran — sans désactiver la règle.
+
+---
+
+### D-082 — « Transfert » et « suspension » de séjour ne sont pas des politiques distinctes : ce sont des actions déjà gouvernées par `ModificationPolicy`
+
+**Statut** : Acté — clarification directe du porteur produit, 25 août 2026, en continuation de M6-É1 (Chantier 30).
+
+**Contexte** — La fiche M06 attendait depuis l'origine une politique « Transfert et suspension » (« conditions de transfert vers un autre établissement du groupe, durée maximale de suspension d'un séjour »). Construite le jour même (`TransferSuspensionPolicy`) sur le même patron que les trois autres politiques manquantes, elle restait ensuite délibérément non raccordée : aucune action de transfert *inter-établissement* n'existe dans le dépôt, et « suspension » n'avait aucun point d'accroche identifiable.
+
+Le porteur produit a corrigé la lecture métier : le **transfert** ne traverse jamais deux établissements — c'est un changement de **chambre au sein du même établissement**, exactement ce que fait déjà `TransferRoomAction`, gouverné par `ModificationPolicy` depuis M9-É25 (Chantier 30, plus tôt le même jour). La **suspension** n'est pas un état de pause distinct — c'est un **départ anticipé décidé avant le check-out**, symétrique de la prolongation de séjour (`ExtendStayAction`) ou de la libération tardive (Early/Late policy), pas un concept séparé.
+
+**Décision** — Aucune politique dédiée. Les deux notions restent des **actions**, gouvernées par la `ModificationPolicy` déjà en place :
+- Le transfert de chambre : `TransferRoomAction` (inchangé, déjà fermé M9-É25).
+- Le départ anticipé : nouvelle `ShortenStayAction` — même patron exact que `ExtendStayAction` (re-devis, `allow_date_change`/`min_hours_before_checkin`/`fee_on_modification`), en sens inverse, avec un plancher refusant de tomber à zéro nuitée ou dans le passé.
+
+`TransferSuspensionPolicy` est retirée (modèle supprimé, migration de suppression de table `2026_08_25_140000_drop_transfer_suspension_policies`, entrée retirée de `PolicyController::POLICY_TYPES` et des registres front) — jamais seedée par défaut, aucune donnée réelle perdue. Conserver un type de politique sans consommateur possible aurait reproduit exactement le défaut déjà corrigé sur le moteur de workflow (M6-É13) : un réglage visible à l'écran sans effet réel.
+
+**Conséquences** — Le catalogue de 13 politiques attendues par la fiche M06 (Specs V1 M6) compte désormais 12 politiques réellement construites une fois « Transfert et suspension » retirée du registre technique ; la fiche documente ce point comme une clarification de lecture, pas une régression du périmètre métier d'origine (le besoin — encadrer un changement de chambre et un départ anticipé — reste couvert, par `ModificationPolicy`).
+- Migration éventuelle : aucune (les seuils sont insérés par le seeder, idempotent — `withoutTenancy()` + `updateOrCreate` sur la clé `(establishment_id, role_code, permission)`).
+- Dette assumée : les seuils sont en `XAF` codé en dur dans le seeder. Un établissement en `EUR` verra ses seuils en XAF — à corriger dans une série ultérieure où la devise du seuil sera déduite de `establishments.currency` à l'insertion.
+
+---
+
 ## Documents liés
 
 - [Vision produit](vision-produit.md)

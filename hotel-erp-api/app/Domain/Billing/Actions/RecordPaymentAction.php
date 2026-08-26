@@ -50,19 +50,24 @@ final class RecordPaymentAction extends BaseAction
 
             // Target check: at least one of (folio_id, invoice_id) is
             // required UNLESS `kind === STANDALONE_CASH` (direct sale
-            // settled in cash without a folio — HOTFIX-CHECKLIST.md#c3.1).
+            // settled in cash without a folio — HOTFIX-CHECKLIST.md#c3.1)
+            // — ou `REFUND` d'un paiement qui était lui-même sans cible
+            // (Chantier 30 : `RefundPaymentAction` refusait de rembourser
+            // une vente comptoir autonome, trouvé en le testant réellement
+            // — un remboursement hérite légitimement l'absence de cible
+            // de l'original qu'il compense).
             $hasFolio = $input->folio_id !== null;
             $hasInvoice = $input->invoice_id !== null;
             if ($hasFolio === $hasInvoice) {
                 // Both null or both set — the former is allowed only
-                // for STANDALONE_CASH (POS direct / walk-in).
-                if ($input->kind !== 'STANDALONE_CASH') {
+                // for STANDALONE_CASH (POS direct / walk-in) and REFUND.
+                if (! in_array($input->kind, ['STANDALONE_CASH', Payment::KIND_REFUND], true)) {
                     throw new \InvalidArgumentException(
                         'A payment must target exactly one of folio_id or invoice_id '
                         .'(set kind=STANDALONE_CASH to skip both).',
                     );
                 }
-                // STANDALONE_CASH — both null is expected.
+                // STANDALONE_CASH ou REFUND sans cible — both null attendu.
             }
 
             $payment = Payment::create([

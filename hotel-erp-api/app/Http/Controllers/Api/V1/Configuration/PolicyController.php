@@ -19,7 +19,6 @@ use App\Domain\Configuration\Models\PetsPolicy;
 use App\Domain\Configuration\Models\PublicHoliday;
 use App\Domain\Configuration\Models\RefundPolicy;
 use App\Domain\Configuration\Models\SupportedLanguage;
-use App\Domain\Configuration\Models\TransferSuspensionPolicy;
 use App\Http\Controllers\Controller;
 use App\Support\Tenancy\Contracts\TenancyContext;
 use Illuminate\Http\JsonResponse;
@@ -184,19 +183,17 @@ final class PolicyController extends Controller
         // construites. Ajoutées ici même patron que les neuf autres,
         // jamais créées par défaut (M6-1 : objet nommé que
         // l'opérateur crée quand il en a besoin).
-        'transfer-suspension' => [
-            TransferSuspensionPolicy::class,
-            [
-                'code' => ['required', 'string', 'min:2', 'max:64'],
-                'name' => ['required', 'string', 'min:2', 'max:128'],
-                'description' => ['nullable', 'string', 'max:1024'],
-                'allow_cross_establishment_transfer' => ['nullable', 'boolean'],
-                'max_suspension_days' => ['nullable', 'integer', 'min:0', 'max:365'],
-                'suspension_requires_reason' => ['nullable', 'boolean'],
-                'is_active' => ['nullable', 'boolean'],
-            ],
-            'transfer_suspension_policies',
-        ],
+        //
+        // D-082 (25 août 2026) — clarification du porteur produit :
+        // « transfert » et « suspension » ne sont pas des concepts de
+        // politique distincts. Le transfert est un changement de
+        // chambre au sein du même établissement, déjà gouverné par
+        // `ModificationPolicy` via `TransferRoomAction` (M9-É25). La
+        // suspension est un départ anticipé décidé avant le check-out,
+        // symétrique de la prolongation, également gouverné par
+        // `ModificationPolicy` via la nouvelle `ShortenStayAction`
+        // (M9-É29bis). `TransferSuspensionPolicy` retirée — voir
+        // migration `2026_08_25_140000_drop_transfer_suspension_policies`.
         'overbooking' => [
             OverbookingPolicy::class,
             [
@@ -217,6 +214,8 @@ final class PolicyController extends Controller
                 'name' => ['required', 'string', 'min:2', 'max:128'],
                 'description' => ['nullable', 'string', 'max:1024'],
                 'min_rooms_for_group_rate' => ['nullable', 'integer', 'min:1', 'max:1000'],
+                // ADR-0063 — remise automatique dès le seuil atteint, absente = permissif.
+                'group_rate_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
                 'deposit_required_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
                 'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
                 'is_active' => ['nullable', 'boolean'],

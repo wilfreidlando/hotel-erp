@@ -109,9 +109,10 @@ export type PolicyType =
   | "age"
   | "early-late"
   | "damage-deposit"
-  // Chantier 30 (25 août 2026) — M6-É1 : quatre politiques attendues
-  // depuis l'origine de la fiche M06, jamais construites jusqu'ici.
-  | "transfer-suspension"
+  // Chantier 30 (25 août 2026) — M6-É1 : politiques attendues depuis
+  // l'origine de la fiche M06, jamais construites jusqu'ici.
+  // (D-082 : « transfert » et « suspension » retirés — pas des
+  // concepts de politique distincts, voir ModificationPolicy/M9-É25.)
   | "overbooking"
   | "group-booking"
   | "refund"

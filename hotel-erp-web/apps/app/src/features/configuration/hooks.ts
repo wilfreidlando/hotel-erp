@@ -717,9 +717,10 @@ export const POLICY_TYPES: PolicyType[] = [
   "age",
   "early-late",
   "damage-deposit",
-  // Chantier 30 (25 août 2026) — M6-É1 : quatre politiques attendues
-  // depuis l'origine de la fiche M06, jamais construites jusqu'ici.
-  "transfer-suspension",
+  // Chantier 30 (25 août 2026) — M6-É1 : politiques attendues depuis
+  // l'origine de la fiche M06, jamais construites jusqu'ici.
+  // (D-082 : « transfert » et « suspension » retirés du registre —
+  // pas des concepts de politique distincts, voir ModificationPolicy.)
   "overbooking",
   "group-booking",
   "refund",
@@ -737,7 +738,6 @@ export const POLICY_LABEL: Record<PolicyType, string> = {
   age: "Âge minimum",
   "early-late": "Early check-in / late check-out",
   "damage-deposit": "Caution et dommages",
-  "transfer-suspension": "Transfert et suspension de séjour",
   overbooking: "Overbooking",
   "group-booking": "Réservations de groupe",
   refund: "Remboursement",
@@ -762,7 +762,6 @@ export const POLICY_EXTRAS_HINT: Record<PolicyType, string> = {
   age: "min_checkin_age, min_sole_occupancy_age, require_guardian_for_minors",
   "early-late": "standard_checkin_time, standard_checkout_time, early_checkin_grace_hours, early_checkin_fee, late_checkout_grace_hours, late_checkout_fee_per_hour, late_checkout_fee_percent",
   "damage-deposit": "standard_deposit, withholding_procedure_days, require_damage_report, photo_evidence_required",
-  "transfer-suspension": "allow_cross_establishment_transfer, max_suspension_days, suspension_requires_reason",
   overbooking: "max_overbooking_percent, effective_from, effective_until",
   "group-booking": "min_rooms_for_group_rate, deposit_required_percent, payment_terms_days",
   refund: "processing_delay_days, allowed_refund_methods (liste, ex. [\"original_payment_method\",\"bank_transfer\"])",

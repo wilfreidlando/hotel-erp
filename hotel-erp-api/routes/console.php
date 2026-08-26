@@ -31,6 +31,15 @@ Schedule::command('reservations:requalify-overdue-no-shows')
     ->withoutOverlapping()
     ->runInBackground();
 
+// ADR-0063 — une facture rattachée à un compte débiteur au-delà de
+// son échéance devient une créance à relancer. Cadence quotidienne
+// (une échéance se mesure en jours, pas en heures) — après la
+// réouverture des établissements (02:15), avant l'audit BI (04:00).
+Schedule::command('billing:flag-overdue-receivables')
+    ->dailyAt('03:30')
+    ->withoutOverlapping()
+    ->runInBackground();
+
 // M34.4 — péremption & rappels (M34 audit, lot "péremption et rappels").
 // Scan quotidien : lots arrivant à péremption (J-30, J-15, J-7) et lots
 // déjà périmés. Émet `StockLotExpiringSoon` / `StockLotExpired` qu'un

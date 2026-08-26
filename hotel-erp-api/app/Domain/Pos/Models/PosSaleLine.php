@@ -61,9 +61,9 @@ class PosSaleLine extends Model
     protected $fillable = [
         'sale_id', 'item_id', 'item_name', 'item_sku', 'station',
         'quantity', 'unit_price', 'amount', 'tax_rate', 'tax_id',
-        'tax_amount', 'discount_amount', 'modifiers', 'notes', 'status',
-        'voided_reason', 'sent_at', 'prepared_at', 'served_at', 'voided_at',
-        'voided_by_user_id', 'comped_by_user_id', 'comped_reason',
+        'tax_amount', 'currency', 'discount_amount', 'modifiers', 'notes',
+        'status', 'voided_reason', 'sent_at', 'prepared_at', 'served_at',
+        'voided_at', 'voided_by_user_id', 'comped_by_user_id', 'comped_reason',
         'sort_order', 'cost_of_goods_sold',
     ];
 
@@ -73,6 +73,7 @@ class PosSaleLine extends Model
         'amount' => 'decimal:2',
         'tax_rate' => 'decimal:4',
         'tax_amount' => 'decimal:2',
+        'currency' => 'string',
         'discount_amount' => 'decimal:2',
         'modifiers' => 'array',
         'sent_at' => 'datetime',

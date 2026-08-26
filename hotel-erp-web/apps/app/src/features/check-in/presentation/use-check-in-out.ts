@@ -35,6 +35,13 @@ export interface CheckOutInput {
   force?: boolean;
   satisfaction_score?: number;
   satisfaction_comment?: string;
+  /**
+   * ADR-0063 / M12-12 — motif de dérogation, requis uniquement si une
+   * facture de ce départ dépasserait la limite de crédit d'un compte
+   * débiteur. Le rôle habilité à le fournir (directeur financier ou
+   * directeur) est vérifié côté serveur (`CheckOutRequest::authorize()`).
+   */
+  credit_limit_override_reason?: string;
 }
 
 export function useCheckIn(reservationId: string) {

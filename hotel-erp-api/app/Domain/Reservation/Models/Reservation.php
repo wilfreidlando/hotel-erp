@@ -190,9 +190,19 @@ class Reservation extends Model
     /**
      * Relationship: child reservations attached to this master.
      *
+     * ADR-0063 — named `childReservations()`, never bare `children()` :
+     * `Reservation.children` is already a real column (le nombre
+     * d'enfants occupants). `$reservation->children` (accès magique,
+     * sans parenthèses) lirait silencieusement cette colonne — un
+     * entier — au lieu de la relation, faisant échouer tout `foreach`
+     * avec une erreur PHP peu explicite. Cette collision existait
+     * déjà dans le schéma avant ce chantier (le nom `children()`
+     * avait été anticipé mais jamais exercé, donc jamais découvert) ;
+     * corrigée en la renommant, aucun autre appelant dans le dépôt.
+     *
      * @return HasMany<Reservation>
      */
-    public function children(): HasMany
+    public function childReservations(): HasMany
     {
         return $this->hasMany(self::class, 'parent_reservation_id');
     }

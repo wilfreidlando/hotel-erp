@@ -22,10 +22,24 @@ export interface ServicesRepository {
     query?: Query<ServiceOrder>,
   ): Promise<Paginated<ServiceOrder>>;
 
+  // M20-É6 / D-066 — write enqueue. The PowerSync repository buffers
+  // the create into `pending_mutations` and drains it on reconnect.
+  createRoomServiceOrder(
+    input: unknown,
+    actorUserId: string,
+  ): Promise<{ id: string }>;
+
   // ---- Minibar (Module 17) ----------------------------------------------
   listMinibarConsumptions(
     query?: Query<MinibarConsumption>,
   ): Promise<Paginated<MinibarConsumption>>;
+
+  // M17-É6 — write enqueue for housekeeping declarations. Same
+  // PowerSync pattern as room service.
+  declareMinibarConsumption(
+    input: unknown,
+    actorUserId: string,
+  ): Promise<{ id: string }>;
 
   // ---- Laundry (Module 18) ---------------------------------------------
   listLaundryOrders(

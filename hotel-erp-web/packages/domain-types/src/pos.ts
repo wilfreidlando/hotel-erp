@@ -210,7 +210,13 @@ export interface KitchenTicket {
   id: UUID;
   sale_id: UUID;
   sale_number: string;
+  /** Source channel — POS direct / walk-in or ROOM_SERVICE mirror (PR #3.2). */
+  sale_channel: string;
+  /** Restaurant table number, or null for non-table tickets (room service, walk-in). */
   table_number: string | null;
+  /** Room number for Room Service mirror lines — populated when the source
+   *  line carried a `Chambre 204` prefix on its note. Null for POS tickets. */
+  room_number: string | null;
   station: string;
   item_name: string;
   quantity: string;
@@ -272,3 +278,21 @@ export interface ListPosItemsArgs {
 
 /** Re-export so consumers don't need a second import. */
 export type { FolioLineSource };
+
+/**
+ * POS adjustment input — M19-12 / M6-C4 (Lot 5 PR #5.2).
+ *
+ * The backend applies `AdjustmentThresholdGuard` inside the same
+ * transaction: a DISCOUNT > threshold or a COMP > amount_threshold
+ * requires the actor to carry `approval_required_above` (typically
+ * `pos_lead`). When the actor does not, the backend returns 422 with
+ * `UnauthorizedManagerAdjustmentException`.
+ */
+export interface ApplyPosAdjustmentInput {
+  sale_id: UUID;
+  kind: "DISCOUNT" | "COMP" | "GRATUITY" | "TIP";
+  amount: number;
+  reason?: string;
+  /** Server-side fallback when the request lacks `authorizing_user_id`. */
+  requested_by_user_id: UUID;
+}

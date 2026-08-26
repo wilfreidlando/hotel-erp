@@ -19,6 +19,7 @@ enum StockMovementType: string
     case MAINTENANCE_CONSUMPTION = 'MAINTENANCE_CONSUMPTION'; // OUT (-) from maintenance
     case HOUSEKEEPING_CONSUMPTION = 'HOUSEKEEPING_CONSUMPTION'; // OUT (-) from housekeeping supplies
     case ROOM_SERVICE_CONSUMPTION = 'ROOM_SERVICE_CONSUMPTION'; // OUT (-) from room service
+    case MINIBAR_REPLENISHMENT = 'MINIBAR_REPLENISHMENT'; // IN  (+) housekeeping restock
     case TRANSFER_OUT = 'TRANSFER_OUT';                   // OUT (-) from source warehouse
     case TRANSFER_IN = 'TRANSFER_IN';                     // IN  (+) to target warehouse
     case INVENTORY_ADJUSTMENT = 'INVENTORY_ADJUSTMENT';   // signed (can be + or -)
@@ -31,6 +32,7 @@ enum StockMovementType: string
         return match ($this) {
             self::PURCHASE_RECEIPT,
             self::TRANSFER_IN,
+            self::MINIBAR_REPLENISHMENT,
             self::OPENING_BALANCE => true,
             self::INVENTORY_ADJUSTMENT => false, // depends on sign
             default => false,

@@ -270,6 +270,7 @@ export function useTransferPosSaleToFolio() {
 
 export function useKitchenTickets(station?: string) {
   const { session } = useSessionContext();
+  const establishmentId = session?.establishmentId ?? null;
   const qc = useQueryClient();
   // F4-T5 — primary updates via Reverb (kitchen.line.* events), polling
   // is the fallback. 5s is wasteful — drop to 30s and trust the events.
@@ -288,7 +289,7 @@ export function useKitchenTickets(station?: string) {
     queryKey: ["pos", "kitchen", station ?? "all"],
     queryFn: async () => {
       const client = createApiClient({ session });
-      return client.pos.listKitchenTickets(station);
+      return client.pos.listKitchenTickets(station, establishmentId as UUID);
     },
     enabled: !!session,
     refetchInterval: 30_000, // F4-T5 — fallback only; primary updates via Reverb

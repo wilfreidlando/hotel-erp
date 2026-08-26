@@ -28,13 +28,16 @@ class ServiceOrderLine extends Model
 
     protected $fillable = [
         'order_id', 'item_id', 'item_name', 'unit_price', 'quantity',
-        'amount', 'modifiers', 'notes', 'sort_order',
+        'amount', 'tax_id', 'tax_rate', 'tax_amount', 'currency', 'stock_item_id',
+        'modifiers', 'notes', 'sort_order',
     ];
 
     protected $casts = [
         'unit_price' => 'decimal:2',
         'quantity' => 'decimal:2',
         'amount' => 'decimal:2',
+        'tax_rate' => 'decimal:4',
+        'tax_amount' => 'decimal:2',
         'modifiers' => 'array',
         'sort_order' => 'integer',
     ];

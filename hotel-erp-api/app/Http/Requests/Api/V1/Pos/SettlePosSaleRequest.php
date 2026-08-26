@@ -30,7 +30,14 @@ final class SettlePosSaleRequest extends FormRequest
     {
         return [
             'payments' => ['required', 'array', 'min:1', 'max:8'],
-            'payments.*.method' => ['required', 'in:CASH,CARD,BANK_TRANSFER,CHECK,CITY_LEDGER,VOUCHER,ONLINE_GATEWAY'],
+            // Payment method validation moved to PaymentMethodRule
+            // (ADR-0062 §3, M6-É9 / D-080). The FormRequest only checks
+            // the shape — a non-empty snake_case-ish string. The
+            // business availability (is_active for the establishment)
+            // is asserted by SettlementService::settle() inside the
+            // DB transaction, so the caller gets a 422 with a precise
+            // reason rather than a 422 from a stale enum.
+            'payments.*.method' => ['required', 'string', 'min:2', 'max:32'],
             'payments.*.amount' => ['required', 'numeric', 'min:0.01'],
             'payments.*.provider_reference' => ['nullable', 'string', 'max:128'],
             'payments.*.idempotency_key' => ['nullable', 'string', 'max:64'],

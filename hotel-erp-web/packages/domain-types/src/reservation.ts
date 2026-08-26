@@ -258,6 +258,56 @@ export interface CreateReservationInput {
 
 export interface UpdateReservationInput extends Partial<CreateReservationInput> {}
 
+/**
+ * ADR-0063 — une chambre demandée au sein d'une réservation de
+ * groupe. Miroir de `GroupRoomRequest` (PHP).
+ */
+export interface GroupRoomRequest {
+  room_category_id?: UUID | null;
+  rate_plan_id?: UUID | null;
+  check_in_date: ISODateString;
+  check_out_date: ISODateString;
+  adults: number;
+  children?: number;
+  child_ages?: number[] | null;
+  /** Occupant de cette chambre — replie sur l'organisateur du groupe si non fourni. */
+  guest_full_name?: string | null;
+  guest_id?: UUID | null;
+  guest_email?: string | null;
+  guest_phone?: string | null;
+}
+
+/**
+ * ADR-0063 — réservation de groupe : une mère + une fille par chambre
+ * demandée. Miroir de `CreateGroupReservationInput` (PHP).
+ */
+export interface CreateGroupReservationInput {
+  reference: string;
+  organizer_name: string;
+  /** Fiche client déjà connue de l'organisateur, si applicable. */
+  organizer_guest_id?: UUID | null;
+  organizer_email?: string | null;
+  organizer_phone?: string | null;
+  organizer_locale?: string;
+  organizer_country_code?: string | null;
+  source?: ReservationSource;
+  channel?: string | null;
+  currency?: string;
+  partner_id?: UUID | null;
+  rooms: GroupRoomRequest[];
+  /**
+   * Requis uniquement si la `GroupBookingPolicy` active exige un
+   * dépôt (`deposit_required_percent`) et que le groupe atteint son
+   * seuil (`min_rooms_for_group_rate`) — sinon ignoré. Sans ces deux
+   * champs alors qu'un dépôt est requis, le serveur refuse la
+   * création entière (422 `GROUP_DEPOSIT_REQUIRED`), avec le montant
+   * attendu dans le message.
+   */
+  deposit_amount?: string | null;
+  /** Même énumération que `RecordFolioPaymentRequest` (M30). */
+  deposit_method?: "CASH" | "CARD" | "BANK_TRANSFER" | "CHECK" | "VOUCHER" | "ONLINE_GATEWAY" | null;
+}
+
 export interface CancelReservationInput {
   reason: string;
   /** True if the no-show/cancellation fee must still be charged. */

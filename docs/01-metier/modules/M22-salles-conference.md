@@ -1,7 +1,14 @@
-# M22 — Salles de conférence
+# M22 — Salles de conférence (et événements privés)
 
 > **Statut** : lot 12 — soumis à validation
-> **Prérequis** : [M23](M23-evenements.md), [M13](M13-sales-crm.md), [M30](M30-facturation.md) *(lot 14)*
+> **Prérequis** : [M13](M13-sales-crm.md), [M30](M30-facturation.md) *(lot 14)*
+>
+> **Note 25 août 2026** : M22 absorbe désormais les usages **événementiels**
+> (mariage, banquet, réception privée, séminaire, lancement produit).
+> Le module M23 a été supprimé — voir [M23](M23-evenements.md) pour
+> la justification. Une salle de conférence + ses pauses café + la
+> restauration associée constituent un événement privé qui se facture
+> comme un tout.
 
 ---
 
@@ -36,6 +43,47 @@
 | **M22-8** | Un **devis** est émis, puis la salle est bloquée après validation | Specs V1 M22, confirmé |
 | **M22-9** | La prestation réalisée est facturée **avec le détail des services associés** | Specs V1 M22, confirmé |
 | **M22-10** | La facturation se fait au client organisateur, résident ou non, ou sur un **compte débiteur** d'entreprise | Déduit de [M12-11](M12-gestion-commerciale.md#compte-débiteur), à valider |
+
+### Usages événementiels (M22 absorbe M23 — 25 août 2026)
+
+Une salle de conférence est souvent louée pour un **événement privé**
+(mariage, banquet, réception, lancement produit, séminaire d'entreprise).
+La fiche M23 est supprimée : un événement est un cas d'usage de M22,
+pas un module séparé. Le cycle de vie d'un événement privé se
+décompose ainsi :
+
+```
+[sondage] [devis] → [réservation provisoire] → [signature acompte]
+   → [réservation confirmée] → [occupation de la salle]
+   → [prestations annexes consignées en cours d'événement]
+   → [facturation consolidée] → [règlement ou créance]
+```
+
+> **Note contexte Cameroun / Afrique** : la négociation est
+> systématique. Un mariage sur deux fait l'objet d'arrangements
+> tarifaires spécifiques (forfait global plutôt que détail par
+> ligne, ristournes, services inclus). M22 doit supporter une saisie
+> libre des montants — `price_override`, `discount_percent`,
+> `flat_rate` au niveau du `ConferenceBooking`. Le prix catalogue
+> (`ConferenceRoom.hourly_rate` / `daily_rate`) est un **défaut**,
+> pas un plafond. Voir aussi [M30 — Facturation](M30-facturation.md)
+> pour le workflow de facture proforma (mission entreprise).
+
+Les types d'usage sont portés par le champ `ConferenceBooking.layout`
+(étendu pour porter un **usage** : `meeting`, `seminar`, `wedding`,
+`banquet`, `cocktail`, `product_launch`, `private_event`). Le choix
+d'usage pilote :
+- le **catalogue de prestations** affichable (M22-7)
+- le **délai de grâce avant acompte** (M22-8)
+- le **modèle de facturation** (à la prestation / forfait / au temps
+  consommé)
+- les **pauses café par défaut** (planning-type)
+
+Un événement **multi-jours** est une `ConferenceBooking` avec
+`starts_at` et `ends_at` qui s'étendent sur plusieurs jours. La
+facturation couvre l'intégralité du créneau, pas une journée unitaire.
+La durée d'occupation (`ends_at - starts_at`) peut être différente
+de la durée facturée (M22-5 / Q1) — voir les zones ouvertes M22.
 
 ---
 
@@ -105,6 +153,10 @@
 | **M22-É6** | Aucun temps de montage et de démontage | **Moyenne** | Tranché — M22-5 |
 
 **Ce qui existe** : les entités **salle de conférence** et **réservation de salle** sont déclarées. C'est un point de départ de modélisation, rien de plus.
+
+> **Audit UX du 25 août 2026** : voir [`audit-ux-fb-service-2026-08-25.md` §7](../audit-ux-fb-service-2026-08-25.md#7-conference--constats-ui--mtier) pour le diagnostic complet de l'existant (modèles seuls, pas d'Action, pas de Controller, pas de route, pas de RBAC, écran en lecture seule, bouton « Nouvelle réservation » mort). Décision du porteur produit : **module distinct** avec gestion salles / réservations / entreprises / factures globales / créances. Aucun code dans cette session — chantier futur.
+>
+> **Dette identifiée** : `ConferenceBooking.company_id` n'a pas de FK vers `partners.id`, contrairement à `reservations.partner_id` qui a reçu une FK au Chantier 14. C'est le même « compte débiteur orphelin » qui attend la même chirurgie. Le cas M22-10 (compte débiteur entreprise pour une conférence) dépend de cette FK.
 
 ---
 

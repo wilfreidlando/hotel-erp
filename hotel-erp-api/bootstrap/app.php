@@ -260,6 +260,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 \App\Domain\Reservation\Exceptions\ModificationNotAllowedException::class => ErrorCode::MODIFICATION_NOT_ALLOWED,
                 \App\Domain\Billing\Exceptions\PaymentNotRefundableException::class => ErrorCode::PAYMENT_NOT_REFUNDABLE,
                 \App\Domain\Billing\Exceptions\RefundMethodNotAllowedException::class => ErrorCode::REFUND_METHOD_NOT_ALLOWED,
+                // ADR-0063 — M12-12 : compte débiteur au-delà de sa limite de crédit, sans dérogation tracée.
+                \App\Domain\Billing\Exceptions\CreditLimitExceededException::class => ErrorCode::CREDIT_LIMIT_EXCEEDED,
+                // ADR-0063 — GroupBookingPolicy.deposit_required_percent non satisfait à la création du groupe.
+                \App\Domain\Reservation\Exceptions\GroupDepositRequiredException::class => ErrorCode::GROUP_DEPOSIT_REQUIRED,
                 \App\Domain\Purchasing\Exceptions\WorkflowStepApprovalNotAuthorizedException::class => ErrorCode::WORKFLOW_STEP_APPROVAL_NOT_AUTHORIZED,
                 \App\Domain\Reservation\Exceptions\InvalidReservationTransitionException::class => ErrorCode::INVALID_TRANSITION,
                 // M9-27 — client en liste noire, sans dérogation managériale tracée.

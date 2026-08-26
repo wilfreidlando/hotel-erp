@@ -6,6 +6,7 @@ namespace App\Domain\Pos\Actions;
 
 use App\Domain\Pos\Events\PosSaleTransferredToFolio;
 use App\Domain\Pos\Models\PosSale;
+use App\Domain\Pos\Models\PosSaleLine;
 use App\Domain\Support\BaseAction;
 use App\Support\Tenancy\BelongsToTenant;
 
@@ -39,6 +40,25 @@ final class TransferPosSaleToFolioAction extends BaseAction
                 'folio_id' => $folioId,
                 'channel' => PosSale::CHANNEL_ROOM_CHARGE,
             ]);
+
+            // M19-É11 — also flip each line's status to a terminal
+            // "transferred" state. The KDS stops emitting these lines
+            // (they are no longer in production — they've moved to
+            // the folio for settlement). The settlement service will
+            // create FolioCharge rows via PostServiceOrderToFolioListener.
+            PosSaleLine::query()
+                ->where('sale_id', $sale->id)
+                ->whereIn('status', [
+                    PosSaleLine::STATUS_DRAFT,
+                    PosSaleLine::STATUS_SENT,
+                    PosSaleLine::STATUS_IN_PREP,
+                    PosSaleLine::STATUS_READY,
+                ])
+                ->update([
+                    'status' => PosSaleLine::STATUS_VOIDED,
+                    'voided_reason' => 'transferred_to_folio',
+                    'voided_at' => now(),
+                ]);
 
             $this->emit(new PosSaleTransferredToFolio($sale, $folioId, $actorUserId));
 

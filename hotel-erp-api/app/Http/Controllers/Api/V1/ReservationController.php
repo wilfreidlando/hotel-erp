@@ -6,12 +6,15 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Reservation\Actions\CancelReservationAction;
 use App\Domain\Reservation\Actions\ConfirmReservationAction;
+use App\Domain\Reservation\Actions\CreateGroupReservationAction;
 use App\Domain\Reservation\Actions\CreateReservationAction;
 use App\Domain\Reservation\Actions\ExtendStayAction;
+use App\Domain\Reservation\Actions\Inputs\CreateGroupReservationInput;
 use App\Domain\Reservation\Actions\Inputs\CreateReservationInput;
 use App\Domain\Reservation\Actions\MarkNoShowAction;
 use App\Domain\Reservation\Actions\QuoteReservationAction;
 use App\Domain\Reservation\Actions\Inputs\QuoteRequestInput;
+use App\Domain\Reservation\Actions\ShortenStayAction;
 use App\Domain\Reservation\Actions\TakeGuaranteeAction;
 use App\Domain\Reservation\Actions\TransferRoomAction;
 use App\Domain\Reservation\Models\Reservation;
@@ -20,6 +23,7 @@ use App\Domain\Room\Models\Room;
 use App\Domain\Room\Models\RoomStatus;
 use App\Domain\RoomCategory\Models\RoomCategory;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Reservation\CreateGroupReservationRequest;
 use App\Http\Requests\Api\V1\Reservation\CreateReservationRequest;
 use App\Http\Requests\Api\V1\Reservation\QuoteReservationRequest;
 use App\Http\Requests\Api\V1\Reservation\UpdateReservationRequest;
@@ -82,6 +86,26 @@ final class ReservationController extends Controller
         $reservation = $this->createAction->execute($input);
 
         return (new ReservationResource($reservation->load('lines')))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    /**
+     * POST /establishment/reservations/group — ADR-0063.
+     * Crée une réservation mère + une réservation fille par chambre
+     * demandée. Retourne la mère avec ses filles chargées.
+     */
+    public function storeGroup(
+        CreateGroupReservationRequest $request,
+        CreateGroupReservationAction $action,
+    ): JsonResponse {
+        $data = $request->validated();
+        $data['created_by_user_id'] = (string) $request->user()?->getAuthIdentifier();
+
+        $input = CreateGroupReservationInput::fromArray($data);
+        $master = $action->execute($input);
+
+        return (new ReservationResource($master->load('childReservations.lines')))
             ->response()
             ->setStatusCode(201);
     }
@@ -178,6 +202,20 @@ final class ReservationController extends Controller
         }
         $nights = max(1, (int) ($additionalNights ?? 1));
         $updated = $action->execute($reservation, $nights, (string) $request->user()?->getAuthIdentifier());
+
+        return (new ReservationResource($updated))->response();
+    }
+
+    /**
+     * POST /establishment/reservations/{id}/shorten — départ anticipé
+     * décidé avant le check-out (« suspension », M6-É1/D-082).
+     * Body: { fewer_nights }
+     */
+    public function shorten(Request $request, string $id, ShortenStayAction $action): JsonResponse
+    {
+        $reservation = Reservation::findOrFail($id);
+        $fewerNights = max(1, (int) ($request->input('fewer_nights') ?? 1));
+        $updated = $action->execute($reservation, $fewerNights, (string) $request->user()?->getAuthIdentifier());
 
         return (new ReservationResource($updated))->response();
     }

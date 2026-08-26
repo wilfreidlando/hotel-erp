@@ -383,6 +383,9 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
     ->group(function (): void {
         Route::get('/', [ReservationController::class, 'index']);
         Route::post('/', [ReservationController::class, 'store']);
+        // ADR-0063 — réservation de groupe (mère + N chambres filles).
+        // Avant `{id}` : même précaution que `availability`/`quote`.
+        Route::post('group', [ReservationController::class, 'storeGroup']);
         Route::get('availability', [ReservationController::class, 'availability']);
         Route::post('quote', [ReservationController::class, 'quote']);
         Route::get('by-reference/{reference}', [ReservationController::class, 'showByReference']);
@@ -392,6 +395,7 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
         Route::post('{id}/cancel', [ReservationController::class, 'cancel']);
         Route::post('{id}/no-show', [ReservationController::class, 'markNoShow']);
         Route::post('{id}/extend', [ReservationController::class, 'extend']);
+        Route::post('{id}/shorten', [ReservationController::class, 'shorten']);
         Route::post('{id}/transfer', [ReservationController::class, 'transfer']);
         Route::post('{id}/guarantee', [ReservationController::class, 'takeGuarantee']);
         Route::get('{id}/audit', [ReservationController::class, 'audit']);
@@ -497,32 +501,79 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 
 // =====================================================================
 // POS (M19) — restauration, bar, room service
+//
+// M6-C5 / D-080 — the actions that mutate money, void lines, cancel
+// sales, or change room/folio state now require the granular
+// permissions from the catalogue. The read-only listings (tables,
+// items, sales, kitchen tickets, cash session current) stay open to
+// any authenticated user inside the establishment scope, since they
+// are needed by the KDS / floor plan / front-of-house roles.
 // =====================================================================
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/pos')
     ->group(function (): void {
-        Route::apiResource('tables', PosController::class);
-        Route::apiResource('items', PosController::class);
-        Route::post('sales', [PosController::class, 'openSale']);
+        Route::get('tables', [PosController::class, 'listTables']);
+        Route::post('tables', [PosController::class, 'createTable'])
+            ->middleware('require.permission:establishment.pos.write');
+        Route::patch('tables/{id}', [PosController::class, 'updateTable'])
+            ->middleware('require.permission:establishment.pos.write');
+        Route::get('items', [PosController::class, 'listItems']);
+        Route::post('items', [PosController::class, 'createItem'])
+            ->middleware('require.permission:establishment.pos.write');
+        Route::patch('items/{id}', [PosController::class, 'updateItem'])
+            ->middleware('require.permission:establishment.pos.write');
+        Route::post('sales', [PosController::class, 'openSale'])
+            ->middleware('require.permission:establishment.pos.open_sale');
         Route::get('sales', [PosController::class, 'listSales']);
         Route::get('sales/{id}', [PosController::class, 'getSale']);
-        Route::post('sales/{id}/lines', [PosController::class, 'addLine']);
-        Route::post('sales/{id}/lines/{lineId}/send-to-kitchen', [PosController::class, 'sendLineToKitchen']);
-        Route::post('sales/{id}/lines/{lineId}/void', [PosController::class, 'voidLine']);
-        Route::post('sales/{id}/lines/{lineId}/serve', [PosController::class, 'markLineServed']);
-        Route::post('sales/{id}/adjustments', [PosController::class, 'applyAdjustment']);
-        Route::post('sales/{id}/settle', [PosController::class, 'settle']);
-        Route::post('sales/{id}/transfer-to-folio', [PosController::class, 'transferToFolio']);
-        Route::post('sales/{id}/cancel', [PosController::class, 'cancel']);
-        Route::post('sales/{id}/split', [PosController::class, 'splitSale']);
-        Route::post('sales/{id}/transfer-table', [PosController::class, 'transferTable']);
-        Route::post('sales/{targetSaleId}/merge/{pivotSaleId}', [PosController::class, 'mergeSales']);
+        Route::post('sales/{id}/lines', [PosController::class, 'addLine'])
+            ->middleware('require.permission:establishment.pos.add_line');
+        Route::post('sales/{id}/lines/{lineId}/send-to-kitchen', [PosController::class, 'sendLineToKitchen'])
+            ->middleware('require.permission:establishment.pos.add_line');
+        Route::post('sales/{id}/lines/{lineId}/void', [PosController::class, 'voidLine'])
+            ->middleware('require.permission:establishment.pos.void_line');
+        Route::post('sales/{id}/lines/{lineId}/serve', [PosController::class, 'markLineServed'])
+            ->middleware('require.permission:establishment.pos.add_line');
+        Route::post('sales/{id}/adjustments', [PosController::class, 'applyAdjustment'])
+            ->middleware('require.permission:establishment.pos.apply_adjustment');
+        Route::post('sales/{id}/settle', [PosController::class, 'settle'])
+            ->middleware('require.permission:establishment.pos.settle');
+        Route::post('sales/{id}/transfer-to-folio', [PosController::class, 'transferToFolio'])
+            ->middleware('require.permission:establishment.pos.transfer_to_folio');
+        Route::post('sales/{id}/cancel', [PosController::class, 'cancel'])
+            ->middleware('require.permission:establishment.pos.cancel_sale');
+        Route::post('sales/{id}/split', [PosController::class, 'splitSale'])
+            ->middleware('require.permission:establishment.pos.transfer_to_folio');
+        Route::post('sales/{id}/transfer-table', [PosController::class, 'transferTable'])
+            ->middleware('require.permission:establishment.pos.transfer_to_folio');
+        Route::post('sales/{targetSaleId}/merge/{pivotSaleId}', [PosController::class, 'mergeSales'])
+            ->middleware('require.permission:establishment.pos.transfer_to_folio');
         Route::get('kitchen/tickets', [PosController::class, 'listKitchenTickets']);
         Route::post('kitchen/tickets/{lineId}/bump', [PosController::class, 'bumpKitchenLine']);
         Route::get('cash-session/current', [PosController::class, 'currentCashSession']);
-        Route::post('cash-session/open', [PosController::class, 'openCashSession']);
-        Route::post('cash-session/{id}/close', [PosController::class, 'closeCashSession']);
-        Route::get('cash-session/{id}/z-report', [PosController::class, 'zReport']);
+        Route::post('cash-session/open', [PosController::class, 'openCashSession'])
+            ->middleware('require.permission:establishment.cashier.open_session');
+        Route::post('cash-session/{id}/close', [PosController::class, 'closeCashSession'])
+            ->middleware('require.permission:establishment.cashier.close_session');
+        Route::get('cash-session/{id}/z-report', [PosController::class, 'zReport'])
+            ->middleware('require.permission:establishment.cashier.z_report');
+    });
+
+// =====================================================================
+// Cash session workspace (M31-4 / M31-5 / M31-8) — comptage par
+// coupure, mouvements hors encaissement, arrondi du rendu monnaie.
+// Voisin de la surface POS mais sous son propre préfixe d'URL pour
+// ne pas casser les routes existantes.
+// =====================================================================
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
+    ->prefix('establishment/cash-session')
+    ->group(function (): void {
+        Route::get('{id}', [\App\Http\Controllers\Api\V1\Cash\CashSessionController::class, 'show']);
+        Route::post('{id}/counts', [\App\Http\Controllers\Api\V1\Cash\CashSessionController::class, 'declareCounts'])
+            ->middleware('require.permission:establishment.cashier.open_session');
+        Route::post('{id}/movements', [\App\Http\Controllers\Api\V1\Cash\CashSessionController::class, 'declareMovement'])
+            ->middleware('require.permission:establishment.cashier.open_session');
+        Route::post('{id}/round-change', [\App\Http\Controllers\Api\V1\Cash\CashSessionController::class, 'roundChange']);
     });
 
 // =====================================================================
@@ -586,17 +637,21 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 
 // =====================================================================
 // Services (M17 + M18 + M20 + M21)
+// M6-C5 — write actions gated by `establishment.minibar.declare` and
+// `establishment.room_service.create`. Read actions stay open.
 // =====================================================================
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/services')
     ->group(function (): void {
         Route::get('room-service/items', [RoomServiceController::class, 'listItems']);
         Route::get('room-service/orders', [RoomServiceController::class, 'listOrders']);
-        Route::post('room-service/orders', [RoomServiceController::class, 'createOrder']);
+        Route::post('room-service/orders', [RoomServiceController::class, 'createOrder'])
+            ->middleware('require.permission:establishment.room_service.create');
 
         Route::get('minibar/inventory', [MinibarController::class, 'listInventory']);
         Route::get('minibar/consumptions', [MinibarController::class, 'listConsumptions']);
-        Route::post('minibar/consumptions', [MinibarController::class, 'declareConsumption']);
+        Route::post('minibar/consumptions', [MinibarController::class, 'declareConsumption'])
+            ->middleware('require.permission:establishment.minibar.declare');
 
         Route::get('spa/resources', [SpaController::class, 'listResources']);
         Route::get('spa/practitioners', [SpaController::class, 'listPractitioners']);
