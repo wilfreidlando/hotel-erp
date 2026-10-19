@@ -14,6 +14,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
+import { setActiveEstablishment } from "@hotel-erp/state";
 import {
   Card,
   CardContent,
@@ -72,6 +73,15 @@ export function EstablishmentDetailPage({ id }: { id: string }) {
       />
     );
   }
+
+  // D-093 — Le bouton "Voir exploitation" n'apparaît que si l'user
+  // est aussi directeur/administrateur d'un établissement — sinon le
+  // lien mènerait à une page où il n'a aucun droit. On regarde
+  // dans `session.user.establishments` (la source de vérité côté
+  // front, dénormalisée par /auth/me).
+  const canViewOperations = (session.user.establishments ?? []).some(
+    (e) => e.id === id,
+  );
 
   if (!network.online) {
     return (
@@ -161,6 +171,15 @@ export function EstablishmentDetailPage({ id }: { id: string }) {
         onBack={() => router.push("/group/establishments")}
         onEdit={() => setEditOpen(true)}
         onDelete={() => setDeleteOpen(true)}
+        canViewOperations={canViewOperations}
+        onViewOperations={() => {
+          // Bascule le contexte exploitation sur cet établissement, puis
+          // navigue vers `/dashboard`. Le middleware
+          // `ScopeToCurrentEstablishment` côté API lira le
+          // `X-Establishment-Id` actif pour filtrer les données.
+          setActiveEstablishment(id);
+          router.push("/dashboard");
+        }}
       />
 
       <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -298,6 +317,8 @@ function Hero({
   onBack,
   onEdit,
   onDelete,
+  onViewOperations,
+  canViewOperations,
 }: {
   name: string;
   legalName: string | null;
@@ -307,6 +328,10 @@ function Hero({
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  /** D-093 — Ouvre le portail exploitation pour cet établissement. */
+  onViewOperations: () => void;
+  /** Vrai si l'user a un rôle exploitation sur cet établissement. */
+  canViewOperations: boolean;
 }) {
   const t = useT();
   return (
@@ -337,6 +362,25 @@ function Hero({
         </div>
 
         <div className="flex items-center gap-2">
+          {/*
+            D-093 — Bouton "Voir exploitation" affiché **uniquement**
+            si l'user a un rôle exploitation sur cet établissement
+            (director, head_receptionist, …). Sans cette condition, le
+            bouton mènerait à `/dashboard` où l'user n'a aucun droit
+            (et où le middleware renverrait 403 ou un écran vide).
+            Cliquer bascule le `X-Establishment-Id` actif sur cet
+            établissement (cf. `useSetActiveEstablishment`).
+          */}
+          {canViewOperations && (
+            <Button
+              variant="primary"
+              size="md"
+              onClick={onViewOperations}
+              leftIcon={<LogIn className="h-4 w-4" />}
+            >
+              {t("group.establishments.viewOperations")}
+            </Button>
+          )}
           <button
             type="button"
             onClick={onRefresh}

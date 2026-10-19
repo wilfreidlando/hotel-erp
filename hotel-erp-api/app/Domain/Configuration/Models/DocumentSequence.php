@@ -55,6 +55,12 @@ class DocumentSequence extends Model
         'reset_strategy',
         'last_value',
         'last_year',
+        // D-102b — colonnes ajoutées par la migration d'extension
+        // daily-reset (`2026_08_01_000010_*`) mais pas exposées
+        // en fillable. Le seeder doit pouvoir les initialiser à 0
+        // et null sans `MassAssignmentException`.
+        'date_key',
+        'current_value',
     ];
 
     protected $casts = [

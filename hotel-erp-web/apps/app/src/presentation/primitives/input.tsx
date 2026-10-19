@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@hotel-erp/utils";
+import { Tooltip } from "./tooltip";
 
 type InputSize = "sm" | "md" | "lg";
 
@@ -97,6 +98,14 @@ export interface FieldProps {
   required?: boolean;
   optional?: boolean;
   className?: string;
+  /**
+   * D-096 — Bulle d'aide sur le label. Visible au survol/focus,
+   * permet d'expliquer un terme technique (`penalty_type`,
+   * `guarantee_type`, `free_age_threshold`, etc.) sans alourdir
+   * la page. Voir aussi `Tooltip` primitive pour les cas où
+   * l'explication doit être attachée à l'input directement.
+   */
+  tooltip?: string;
   children: React.ReactNode;
 }
 
@@ -107,6 +116,7 @@ export function Field({
   hint,
   required,
   optional,
+  tooltip,
   className,
   children,
 }: FieldProps) {
@@ -117,9 +127,19 @@ export function Field({
           htmlFor={htmlFor}
           className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-ink-600"
         >
-          <span>
+          <span className="flex items-center gap-1.5">
             {label}
             {required && <span className="text-ruby-500 ml-0.5">*</span>}
+            {tooltip && (
+              <Tooltip description={tooltip}>
+                <span
+                  className="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-ink-100 text-[10px] font-normal normal-case text-ink-600"
+                  aria-label={`Aide sur ${label}`}
+                >
+                  ?
+                </span>
+              </Tooltip>
+            )}
           </span>
           {optional && (
             <span className="text-ink-400 normal-case tracking-normal">Optionnel</span>

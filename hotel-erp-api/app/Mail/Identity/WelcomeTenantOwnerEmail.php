@@ -36,15 +36,15 @@ final class WelcomeTenantOwnerEmail extends TemplatedEmail
         public readonly string $onboardingUrl,
         public readonly string $recipientEmail,
     ) {
-        parent::__construct(
-            subject: "Bienvenue chez Maison, {$name} ! Votre essai est activé.",
-            category: 'welcome_tenant_owner',
-        );
+        parent::__construct(category: 'welcome_tenant_owner');
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(to: [$this->recipientEmail]);
+        return new Envelope(
+            subject: "Bienvenue chez Maison, {$this->name} ! Votre essai est activé.",
+            to: [$this->recipientEmail],
+        );
     }
 
     public function content(): Content

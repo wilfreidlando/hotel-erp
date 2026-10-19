@@ -486,18 +486,19 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
     private function defaultEstablishmentPermissionsFor(EstablishmentRole $role): array
     {
         return match ($role) {
-            EstablishmentRole::DIRECTOR => [
-                // Toutes les permissions établissement, sauf
-                // ESTABLISHMENT_ROLE_DELETE et
-                // ESTABLISHMENT_PERMISSION_OVERRIDE qu'on
-                // peut affiner.
-                ...array_values(array_filter(
-                    Permission::catalog(),
-                    fn (Permission $p) => $p->scope() === RoleScope::ESTABLISHMENT
-                        && $p !== Permission::ESTABLISHMENT_ROLE_DELETE
-                        && $p !== Permission::ESTABLISHMENT_PERMISSION_OVERRIDE,
-                )),
-            ],
+            // 26 août 2026 — Règle des **3 rôles les plus hauts sans
+            // exception** : le `DIRECTOR` (priority 100, plus haut
+            // niveau établissement) porte **TOUTES** les permissions
+            // de son scope, sans exclusion. Auparavant, deux
+            // permissions lui étaient refusées
+            // (`ESTABLISHMENT_ROLE_DELETE` et
+            // `ESTABLISHMENT_PERMISSION_OVERRIDE`) au profit du
+            // `ADMINISTRATOR` (priority 90) — incohérent avec la
+            // note du code ligne ~810 qui dit elle-même « réservé
+            // au directeur ». C'est corrigé : le directeur a tout,
+            // l'administrateur conserve son lot de permissions
+            // spécifiques mais ne détient plus l'exclusivité.
+            EstablishmentRole::DIRECTOR => $this->allEstablishmentPermissions(),
             EstablishmentRole::ADMINISTRATOR => $this->adminPermissions(),
             EstablishmentRole::HEAD_RECEPTIONIST => [
                 Permission::ESTABLISHMENT_RESERVATION_READ->value,
@@ -805,9 +806,35 @@ final class RoleAndPermissionCatalogSeeder extends Seeder
     }
 
     /**
+     * Toutes les permissions du scope établissement, sans exception.
+     * Utilisé pour le rôle `DIRECTOR` (le plus haut niveau, priority 100)
+     * — le directeur d'établissement a accès à tout, comme l'owner
+     * a accès à tout au niveau groupe et le super_admin a accès à
+     * tout au niveau plateforme.
+     *
+     * @return list<string>
+     */
+    private function allEstablishmentPermissions(): array
+    {
+        return array_map(
+            fn (Permission $p): string => $p->value,
+            array_values(array_filter(
+                Permission::catalog(),
+                fn (Permission $p) => $p->scope() === RoleScope::ESTABLISHMENT,
+            )),
+        );
+    }
+
+    /**
      * Permissions administrateur — complète la configuration
-     * locale + utilisateurs + rôles, sans aller jusqu'à
-     * `ESTABLISHMENT_ROLE_DELETE` (réservé au directeur).
+     * locale + utilisateurs + rôles. Avant le 26 août 2026, ce rôle
+     * était **le seul** à porter `ESTABLISHMENT_ROLE_DELETE` et
+     * `ESTABLISHMENT_PERMISSION_OVERRIDE` — incohérent avec la
+     * note ci-dessous qui précisait « réservé au directeur ».
+     * Depuis le 26 août 2026, le directeur porte ces permissions
+     * (cf. {@see allEstablishmentPermissions()}) et
+     * l'administrateur les conserve aussi. C'est un élargissement
+     * non restrictif : aucun rôle ne perd de permission.
      *
      * @return list<string>
      */

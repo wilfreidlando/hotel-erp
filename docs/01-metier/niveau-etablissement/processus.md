@@ -23,6 +23,7 @@ Sept processus **transverses au niveau**. Les processus propres à chaque module
 3. CONFIGURATION RÉGLEMENTAIRE                           [ET-2, ET-4]
    devise · TVA et taxes locales · taxe de séjour
    classement (étoiles) · fuseau horaire
+   horaires de nuitées (`check_in_time` / `check_out_time`)  [M1-18, M1-25]
    ⚠ sans devise ni taxes, aucune mise en exploitation
         ▼
 4. POLITIQUES DE SÉJOUR

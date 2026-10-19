@@ -329,6 +329,24 @@ class DomainServiceProvider extends ServiceProvider
         EventFacade::listen(UserInvitationAccepted::class, SendInvitationAcceptedWelcomeEmail::class);
         EventFacade::listen(VendorStaffInvited::class, NotifyVendorStaffOfInvite::class);
 
+        // D-086 — Session audit + new-device notification. Avant ce
+        // branchement, `UserLoggedIn` et `UserLoggedOut` étaient émis
+        // (LoginAction.php:180, LogoutAction.php:65) mais jamais
+        // écoutés. L'audit de session était donc aveugle (cf. audit
+        // session 26/08/2026, B2.3).
+        EventFacade::listen(
+            \App\Domain\Identity\Events\UserLoggedIn::class,
+            [\App\Listeners\Identity\AuditUserSessionListener::class, 'handleLogin'],
+        );
+        EventFacade::listen(
+            \App\Domain\Identity\Events\UserLoggedIn::class,
+            \App\Listeners\Identity\NotifyNewDeviceLoginListener::class,
+        );
+        EventFacade::listen(
+            \App\Domain\Identity\Events\UserLoggedOut::class,
+            [\App\Listeners\Identity\AuditUserSessionListener::class, 'handleLogout'],
+        );
+
         // Support — ticket opened / vendor reply (single listener
         // dispatches by event type in handle()).
         EventFacade::listen(SupportTicketOpened::class, SendSupportEmail::class);

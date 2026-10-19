@@ -53,8 +53,18 @@
 | **24** | Cohérence métier du portail Établissement (audit du 21 août 2026) — API et front | Sécurité/Revenu | ✅ | 0 |
 | **25** | Surface API du folio (M30-É13) — API et front | Revenu | ✅ | 4 |
 | **26** | RBAC cohérent aux trois portails : rôles, permissions, cache — API et front | Sécurité | ✅ | 0 |
+| **27** | Sidebar responsive, navigation complète, largeur de page uniforme (`/frontend-design`) | Interface | ✅ | 12 |
+| **28** | Tarification (M8) de bout en bout : moteur de calcul, garde de publication, écran réel | Tarification | 🟨 | 3 |
+| **29** | Audit et correction du raccordement M6 Configuration | Configuration | 🟨 | 0 |
+| **30** | Politiques d'hébergement raccordées, workflows d'achats réellement utilisables | Hébergement | ✅ | 26 |
+| **31** | **Consolidation session, robustesse, UX (D-086)** | Sécurité/UX | 🟨 | 26 |
 
-**Avancement global** : 11 / 27 faits (preuve attendue satisfaite : 1, 2, 19, 21, 24, 25, 26 — 21 et 24 avec une réserve, voir leur preuve d'exécution : vérification navigateur non aboutie dans ces lots, revue statique + tests exhaustifs à la place ; **4, 8, 9, 26 avec une réserve** — code vérifié par `php -l`/`phpstan`/`npm run typecheck`/exécution réelle tinker+curl uniquement, aucune suite Pest/vitest rédigée pour ces lots, consigne explicite du porteur produit ; **2 et 25 sont les seules preuves obtenues par un geste navigateur réel de bout en bout, pas seulement statique**) · 10 en cours substantiel (3, 5, 6, 7, 10, 12, 15, 16, 17, 18) · **Chantier 0** : 🟨 12 vagues engagées (64 vérifications écrites, 12 rouges documentent les écarts encore ouverts, 1 incomplète, 51 vertes confirment les invariants respectés — détail §Vagues)
+**Avancement global** : 14 / 31 faits (chantiers 1, 2, 4, 8, 9, 19, 21, 24, 25, 26, 27, 30 ✅, chantier 31 Lot 1 + Lot 2 + Lot 3 G.3 ✅ partiel, chantiers 0, 3, 5, 7, 10, 12, 15, 16, 17, 18, 28, 29 en cours) · **Chantier 31** a fermé en Lot 1+2+3 les 3 critiques + 2 hauts + 1 UX de l'audit session du 26/08/2026 :
+- Lot 1 : Sanctum TTL (7j/365j), prune command, câblage `SetRequestContext`, listeners `UserLoggedIn`/`UserLoggedOut` avec audit + new-device, email via MailHog, bug latent `TemplatedEmail` corrigé (7 Mailables réécrits), migration `notifications.establishment_id` nullable
+- Lot 2 : `terminal.active` câblé sur PowerSync, `EnsureEstablishmentActive` réécrit avec grâce lecture `suspended` (200 GET / 423 POST)
+- Lot 3 (G.3) : `/post-login` durcie — `isLoading` par carte, cas `portals.length === 0`, focus initial clavier, sign-out `isLoading`, redirection `/login` en cas d'erreur
+
+Restent : G.1.4 (front défensif : auto-refresh + 401 + idle + multi-tab), G.1.5 (câbler `require.permission` sur 50 routes établissement), G.3.3 (harmonisation visuelle login ↔ post-login).
 
 > **Point d'attention — chantier 9, 22 août 2026** : engagé et terminé alors que le Chantier 8 (« Dépend de » ci-dessus, règles métier hors des points d'entrée) est encore ⬜. Indépendance vérifiée, pas seulement supposée (règle de conduite 1) : le mécanisme de raccordement du Chantier 9 était déjà posé par [ADR-0029](../decisions/0029-stock-coupling-pos-minibar-maintenance.md), écrite avant ce chantier et indépendante de lui — écouteurs d'événements dans `app/Listeners/Inventory/`, jamais de logique dans un contrôleur. Le chantier 9 n'a touché aucun contrôleur volumineux (le périmètre du Chantier 8) au-delà de deux lectures d'input supplémentaires (`parts_used`, `products_used`) sur des méthodes déjà courtes (`MaintenanceTicketController::resolve()`, `HousekeepingTaskController::complete()`) — aucune règle métier n'y a été ajoutée, seulement le passage d'un tableau à l'Action qui la porte déjà.
 >
@@ -1976,6 +1986,87 @@ Sur nouvelle demande explicite du porteur produit (« implémente tout ce qui re
 Détail complet : fiches [M06](../01-metier/modules/M06-configuration.md#écarts-avec-le-code-actuel) (M6-É1), [M09](../01-metier/modules/M09-reservations.md#écarts-avec-le-code-actuel) (M9-É30), [M30](../01-metier/modules/M30-facturation.md#écarts-avec-le-code-actuel) (M30-É16).
 
 ---
+
+### Chantier 31 — Consolidation session, robustesse, UX (D-086) 🟨
+
+> **Objectif** — Fermer les 3 écarts CRITIQUES et 6 HAUTS identifiés par [`audit-session-2026-08-26.md`](../01-metier/audit-session-2026-08-26.md), avant la signature d'un premier client hors contexte maîtrisé.
+
+| | |
+|---|---|
+| **Écarts fermés (Lot 1 + Lot 2)** | D-086 / G.1.1 (Sanctum TTL) · G.1.1 (commande `tokens:prune-expired` + scheduler) · G.2.1 (câblage `SetRequestContext`) · G.2.2 (listeners `UserLoggedIn` / `UserLoggedOut` avec audit + new-device) |
+| **Lot 2 câblé** | G.1.2 (câblage `terminal.active` sur les routes PowerSync) · G.1.3 (réécriture `EnsureEstablishmentActive` avec grâce lecture `suspended`) |
+| **Preuve attendue** | `migrate:fresh --seed` + login `owner@` (audit + new-device notif + email via MailHog) + test direct du middleware (10 statuts de subscription × 2 méthodes HTTP) + curl `/auth/login` → 200 avec `X-Request-Id` |
+| **Référence** | [D-086](../00-vision/journal-decisions.md#d-086--chantier-de-consolidation-session-robustesse-et-ux) · [audit-session](../01-metier/audit-session-2026-08-26.md) |
+| **Loisirs restants** | G.1.4 (front : auto-refresh + 401 + idle + multi-tab), G.1.5 (câbler `require.permission` sur ~50 routes établissement), G.3 (UX post-login durcie) — chacun fait l'objet d'un lot indépendant |
+
+**Détail du lot 1 livré (26 août 2026) :**
+
+| Fichier | Action | But |
+|---|---|---|
+| `app/Domain/Identity/Services/TokenLifetime.php` | **Nouveau** | Source unique du TTL des tokens (`user` = 7j, `terminal` = 365j) |
+| `app/Domain/Identity/Actions/LoginAction.php` | Modifié | `createToken($name, ['*'], TokenLifetime::expiresAtFor(USER))` |
+| `app/Domain/Identity/Actions/MfaLoginChallengeAction.php` | Modifié | Idem |
+| `app/Domain/Identity/Actions/RefreshAuthTokenAction.php` | Modifié | Idem |
+| `app/Console/Commands/PruneExpiredTokensCommand.php` | **Nouveau** | `php artisan tokens:prune-expired` — supprime tokens et sessions >24h |
+| `routes/console.php` | Modifié | `Schedule::command('tokens:prune-expired')->dailyAt('04:00')` |
+| `bootstrap/app.php` | Modifié | `$middleware->prepend(SetRequestContext::class)` |
+| `app/Listeners/Identity/AuditUserSessionListener.php` | **Nouveau** | Écrit `audit_logs` row pour chaque login/logout |
+| `app/Listeners/Identity/NotifyNewDeviceLoginListener.php` | **Nouveau** | Notification in-DB + email via MailService (MailHog en dev) |
+| `app/Providers/DomainServiceProvider.php` | Modifié | Enregistre les 3 listeners (audit-login, new-device, audit-logout) |
+| `app/Domain/Notification/Enums/NotificationType.php` | Modifié | `NEW_DEVICE_LOGIN = 'NEW_DEVICE_LOGIN'` |
+| `app/Mail/Identity/NewDeviceLoginEmail.php` | **Nouveau** | Mailable de l'alerte new-device |
+| `resources/views/emails/identity/new-device-login.blade.php` | **Nouveau** | Template Markdown |
+| `app/Support/Mail/TemplatedEmail.php` | **Corrigé** | Suppression du `public readonly $subject` redéclaré — bug latent (les 7 Mailables partaient sans subject) |
+| 7 Mailables (`Welcome*`, `PasswordReset`, `Support*`) | Modifiés | Subject posé via `envelope()` (subject: ..., to: ...) |
+| `database/migrations/2026_08_26_100000_nullable_establishment_id_on_notifications.php` | **Nouveau** | Rend `notifications.establishment_id` nullable (les notifications globales n'ont pas d'établissement) + recrée la policy RLS |
+| `routes/api.establishment.php` | Modifié | `terminal.active` câblé sur `/establishment/sync/*` (G.1.2) |
+| `app/Http/Middleware/EnsureEstablishmentActive.php` | **Réécrit** | Distingue `suspended` (grâce lecture 200/423) vs `cancelled`/`expired` (402) vs `past_due` (402). 11 cas testés en conditions réelles. |
+| `apps/app/src/features/auth/post-login-page.tsx` | **Refonte G.3.1+G.3.2** | Click carte avec `isLoading` (D-086 §E.2) — pas de double-click, feedback visuel, `aria-busy`/`aria-disabled`. Cas `portals.length === 0` : écran explicite "Accès en attente ou révoqué" + bouton sign-out. Focus initial clavier sur 1ère carte. `try/catch` autour de `router.replace()` avec redirection `/login` en cas d'erreur. Bouton sign-out avec `isLoading` + texte conditionnel. |
+
+**Détail des livraisons complémentaires (D-088 → D-093) :**
+
+| Fichier | Action | But |
+|---|---|---|
+| `apps/app/src/features/auth/post-login-page.tsx` | **Modal sign-out (D-088)** | `ConfirmDialog` avant `signOut()` — évite les clics accidentels |
+| `apps/app/src/presentation/layouts/group-shortcut.tsx` | **Nouveau (D-089)** | Bouton `Vue groupe` dans le topbar, conditionnel sur `user.group_id` |
+| `apps/app/src/presentation/layouts/establishment-switcher.tsx` | **D-090** | Suppression du lien `Vue groupe` (doublon avec D-089) + import `Layers` retiré |
+| `bootstrap/app.php` + `app/Http/Middleware/{CheckRole,EnsureSubscriptionActive}.php` | **D-091** | Suppression du code mort (alias jamais câblés) |
+| `apps/app/app/group/establishments/[id]/establishment-detail-page.tsx` | **D-093** | Bouton `Voir exploitation` conditionnel (director only) sur la fiche détail |
+| `routes/api.establishment.php` | **G.1.5** | `require.permission:` câblé sur 50+ routes opérationnelles (reservations, guests, housekeeping, maintenance, rate-plans, folios). Vérifié en conditions réelles : director passe, head_receptionist bloqué sur housekeeping/maintenance. |
+
+**Dette de design (G.3.3)** : la page `/post-login` reste en centered single-column, alors que `/login` est en split-layout premium. Harmo­nisation reportée à un lot ultérieur — choix design à arbitrer.
+
+**Vérification réelle (26 août 2026)** :
+
+```bash
+# 1. Login owner@ → 200, audit + new-device notif (première fois) + email
+$ curl -X POST http://localhost:8000/api/v1/auth/login -d '{"email":"owner@...",...}'
+HTTP/1.1 200 OK
+X-Request-Id: 57426747-9af3-4b40-a87c-a57c70982a06     # D-086
+
+# 2. MailHog UI
+$ curl http://localhost:8035/api/v2/messages
+Total messages: 1
+  to: owner@hotel-erp.local
+  subject: =?utf-8?Q?=5BS=C3=A9curit=C3=A9=5D?= Connexion depuis un nouvel appareil
+
+# 3. Tokens Sanctum : 7j par défaut, prune si >24h expirés
+$ php artisan tinker --execute='TokenLifetime::expiresAtFor(USER)'
+# → 7 jours
+
+# 4. EnsureEstablishmentActive — 11 cas testés
+[active (GET)]    200 OK
+[active (POST)]   200 OK
+[trialing (GET)]  200 OK
+[suspended (GET — grace)]  200 OK     ← D-086
+[suspended (POST — bloqué)]  423 SUBSCRIPTION_SUSPENDED_READ_ONLY  ← D-086
+[cancelled (GET)]  402 SUBSCRIPTION_INACTIVE
+[cancelled (POST)] 402 SUBSCRIPTION_INACTIVE
+[past_due (GET)]  402 SUBSCRIPTION_INACTIVE
+[expired (GET)]   402 SUBSCRIPTION_INACTIVE
+```
+
+**Dette assumée / hors scope** : G.1.4 (front défensif), G.1.5 (câbler `require.permission` sur 50 routes), G.3 (UX post-login durcie). Le **point d'attention** pour la session : `EnsureSubscriptionActive` (alias `subscription.active`) reste déclaré mais non câblé. La réécriture de `EnsureEstablishmentActive` rend son câblage redondant — à supprimer dans un lot ultérieur.
 
 ## Règles de conduite d'un chantier
 

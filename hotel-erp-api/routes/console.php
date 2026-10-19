@@ -50,3 +50,13 @@ Schedule::command('inventory:scan-expiry')
     ->withoutOverlapping()
     ->runInBackground();
 
+// D-086 — purge des tokens Sanctum expirés. Sanctum vérifie déjà
+// l'expiration à chaque requête (vendor/laravel/sanctum/src/Guard.php:129),
+// mais sans purge les tokens morts s'accumulent. Lancée à 04:00,
+// après tous les autres scans quotidiens, pour ne pas perturber
+// l'audit BI s'il a été déplacé à 03:30.
+Schedule::command('tokens:prune-expired')
+    ->dailyAt('04:00')
+    ->withoutOverlapping()
+    ->runInBackground();
+

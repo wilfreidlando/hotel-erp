@@ -34,7 +34,13 @@ final class RefreshAuthTokenAction extends BaseAction
                 ? 'web:' . $deviceName
                 : 'web';
 
-            $accessToken = $user->createToken($tokenName);
+            $accessToken = $user->createToken(
+                $tokenName,
+                ['*'],
+                \App\Domain\Identity\Services\TokenLifetime::expiresAtFor(
+                    \App\Domain\Identity\Services\TokenLifetime::PROFILE_USER,
+                ),
+            );
             $plain = $accessToken->plainTextToken;
 
             $user->update([

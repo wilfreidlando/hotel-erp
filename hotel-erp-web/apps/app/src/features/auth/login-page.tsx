@@ -13,20 +13,35 @@ import { friendlyApiMessage } from "@/presentation/use-api-error";
 import type { Session } from "@hotel-erp/auth";
 
 /**
- * Écart trouvé le 9 août 2026 (session parcours-portails, front) :
- * cette page redirigeait TOUJOURS vers `/dashboard` (établissement)
- * après connexion, quel que soit le compte. Un `is_platform_admin`
- * n'a aucun établissement — il atterrissait sur un back-office vide,
- * et `/platform/dashboard` le renvoyait lui-même vers `/dashboard`
- * (cf. correctif de `app/platform/layout.tsx`). Même défaut pour un
- * rôle groupe pur (aucun établissement). Établissement reste le
- * choix par défaut pour un compte qui en a un (la vue groupe se
- * rejoint depuis le sélecteur d'établissement — voir
- * `establishment-switcher.tsx`, A18).
+ * Résout l'URL post-login en fonction des portails disponibles.
+ *
+ * 26 août 2026 — le porteur produit a tranché : un user qui a accès
+ * à plusieurs portails (typiquement un owner avec `group_admin` +
+ * `director`, ou un user plateforme + un rôle sur un groupe) doit
+ * **voir une page de choix** plutôt qu'être redirigé silencieusement.
+ * La page `/post-login` (cf. `post-login-page.tsx`) présente les
+ * portails disponibles sous forme de cartes cliquables.
+ *
+ * Redirections directes (un seul portail) :
+ *   - `is_platform_admin` + 0 groupe + 0 établissement → `/platform/dashboard`
+ *   - `group_id` + 0 établissement → `/group/dashboard`
+ *   - pas de groupe + ≥ 1 établissement → `/dashboard`
+ *
+ * Page de choix (plusieurs portails) → `/post-login`
  */
 function resolvePostLoginPath(user: Session["user"]): string {
-  if (user.is_platform_admin) return "/platform/dashboard";
-  if (user.group_id && (user.establishments?.length ?? 0) === 0) return "/group/dashboard";
+  const isPlatform = user.is_platform_admin === true;
+  const hasGroup = user.group_id != null;
+  const activeEstablishments = (user.establishments ?? []).filter(
+    (e) => e.active !== false,
+  );
+  const hasEstablishment = activeEstablishments.length > 0;
+
+  const portalCount = (isPlatform ? 1 : 0) + (hasGroup ? 1 : 0) + (hasEstablishment ? 1 : 0);
+
+  if (portalCount > 1) return "/post-login";
+  if (isPlatform) return "/platform/dashboard";
+  if (hasGroup) return "/group/dashboard";
   return "/dashboard";
 }
 

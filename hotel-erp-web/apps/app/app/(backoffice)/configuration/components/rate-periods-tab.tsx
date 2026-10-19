@@ -16,6 +16,7 @@ import {
   PageError,
   ConfirmDialog,
 } from "@/presentation/primitives";
+import { Tooltip } from "@/presentation/primitives/tooltip";
 import {
   useRatePeriodList,
   useUpsertRatePeriod,
@@ -63,16 +64,19 @@ export function RatePeriodsTab() {
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
             <h3 className="font-display text-xl text-ink-900">
               Saisons tarifaires
             </h3>
-            <p className="mt-1 text-sm text-ink-500">
-              Périodes de l'année utilisées comme base du Revenue
-              Management (Module 8). Chaque plage applique un
-              pourcentage sur la grille tarifaire.
-            </p>
+            <Tooltip description="Périodes de l'année utilisées comme base du Revenue Management (Module 8). Chaque plage applique un pourcentage sur la grille tarifaire. Le seeder pose une saison Haute par défaut — l'opérateur ajoute les siennes.">
+              <span
+                className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+                aria-label="À propos de « Saisons tarifaires »"
+              >
+                ?
+              </span>
+            </Tooltip>
           </div>
           <Button
             variant="outline"
@@ -295,7 +299,7 @@ function RatePeriodSheet({
           <Field
             label="Ajustement (%)"
             required
-            hint="Signé. +20 = +20 % sur la grille, -10 = -10 %."
+            tooltip="Signé. +20 = +20 % sur la grille, -10 = -10 %."
           >
             <Input
               type="number"
@@ -307,7 +311,7 @@ function RatePeriodSheet({
         </div>
         <Field
           label="Priorité"
-          hint="En cas de chevauchement, la valeur la plus haute gagne."
+          tooltip="En cas de chevauchement, la valeur la plus haute gagne."
         >
           <Input
             type="number"

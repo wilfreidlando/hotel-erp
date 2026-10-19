@@ -27,15 +27,15 @@ final class WelcomeVendorStaffEmail extends TemplatedEmail
         public readonly string $recipientEmail,
         public readonly string $loginUrl,
     ) {
-        parent::__construct(
-            subject: "Bienvenue dans l'équipe Maison, {$name}",
-            category: 'welcome_vendor_staff',
-        );
+        parent::__construct(category: 'welcome_vendor_staff');
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(to: [$this->recipientEmail]);
+        return new Envelope(
+            subject: "Bienvenue dans l'équipe Maison, {$this->name}",
+            to: [$this->recipientEmail],
+        );
     }
 
     public function content(): Content

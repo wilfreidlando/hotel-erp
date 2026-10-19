@@ -33,15 +33,15 @@ final class SupportTicketOpenedEmail extends TemplatedEmail
         public readonly string $recipientEmail,
         public readonly string $ticketUrl,
     ) {
-        parent::__construct(
-            subject: "[Nouveau ticket · {$ticketPriority}] {$ticketSubject}",
-            category: 'support_ticket_opened',
-        );
+        parent::__construct(category: 'support_ticket_opened');
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(to: [$this->recipientEmail]);
+        return new Envelope(
+            subject: "[Nouveau ticket · {$this->ticketPriority}] {$this->ticketSubject}",
+            to: [$this->recipientEmail],
+        );
     }
 
     public function content(): Content

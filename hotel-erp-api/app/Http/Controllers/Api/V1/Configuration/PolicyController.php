@@ -16,7 +16,6 @@ use App\Domain\Configuration\Models\NoShowPolicy;
 use App\Domain\Configuration\Models\OverbookingPolicy;
 use App\Domain\Configuration\Models\PaymentMethod;
 use App\Domain\Configuration\Models\PetsPolicy;
-use App\Domain\Configuration\Models\PublicHoliday;
 use App\Domain\Configuration\Models\RefundPolicy;
 use App\Domain\Configuration\Models\SupportedLanguage;
 use App\Http\Controllers\Controller;
@@ -259,17 +258,6 @@ final class PolicyController extends Controller
             ],
             'supported_languages',
         ],
-        'public-holiday' => [
-            PublicHoliday::class,
-            [
-                'date' => ['required', 'date'],
-                'name' => ['required', 'string', 'min:2', 'max:128'],
-                'country_code' => ['nullable', 'string', 'size:2'],
-                'is_recurring' => ['nullable', 'boolean'],
-                'surcharge_percent' => ['nullable', 'numeric', 'min:0', 'max:200'],
-            ],
-            'public_holidays',
-        ],
     ];
 
     /**
@@ -284,14 +272,9 @@ final class PolicyController extends Controller
         }
         $this->authorizePolicy('policies.read', $establishmentId);
         [$modelClass] = $this->resolveType($type);
-        // `public_holidays` n'a pas de colonne `code` (contrairement
-        // aux 11 autres types) — trouvé en 500 par un test utilisateur
-        // réel : `orderBy('code')` était appliqué sans distinction à
-        // tous les types.
-        $orderColumn = $type === 'public-holiday' ? 'date' : 'code';
         $rows = $modelClass::query()
             ->where('establishment_id', $establishmentId)
-            ->orderBy($orderColumn)
+            ->orderBy('code')
             ->get();
 
         return response()->json(['data' => $rows]);

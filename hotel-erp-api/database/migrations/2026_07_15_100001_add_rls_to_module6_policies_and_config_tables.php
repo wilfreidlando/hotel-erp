@@ -31,7 +31,6 @@ use Illuminate\Support\Facades\DB;
  *   - document_sequences
  *   - payment_methods
  *   - supported_languages
- *   - public_holidays
  *
  * Idempotent: ENABLE/FORCE on a table that already has it is a
  * no-op, GRANT is idempotent, and the policy is recreated via
@@ -55,7 +54,6 @@ return new class extends Migration
         'document_sequences',
         'payment_methods',
         'supported_languages',
-        'public_holidays',
     ];
 
     public function up(): void

@@ -46,6 +46,12 @@ enum NotificationType: string
     case ROOM_ASSIGNED = 'ROOM_ASSIGNED';                     // gouvernante : chambre devenue occupée
     case HOUSEKEEPING_COMPLETED = 'HOUSEKEEPING_COMPLETED';   // réception : chambre prête (≠ HOUSEKEEPING_TASK_COMPLETED qui concerne la tâche)
 
+    // D-086 — Audit session : nouvelle connexion depuis un
+    // user_agent + IP jamais vus pour cet utilisateur. Affichée
+    // dans le panneau notifications du front (M41) et consultable
+    // par l'utilisateur via son profil de sécurité.
+    case NEW_DEVICE_LOGIN = 'NEW_DEVICE_LOGIN';
+
     public function label(): string
     {
         return match ($this) {
@@ -81,6 +87,7 @@ enum NotificationType: string
             self::ROOM_STATUS_CHANGED => 'Statut chambre modifié',
             self::ROOM_ASSIGNED => 'Chambre attribuée',
             self::HOUSEKEEPING_COMPLETED => 'Chambre nettoyée',
+            self::NEW_DEVICE_LOGIN => 'Connexion depuis un nouvel appareil',
         };
     }
 }

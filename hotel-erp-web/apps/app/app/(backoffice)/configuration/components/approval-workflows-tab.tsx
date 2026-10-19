@@ -25,8 +25,8 @@ import {
   Input,
   Field,
   Switch,
-  Tooltip,
 } from "@/presentation/primitives";
+import { Tooltip } from "@/presentation/primitives/tooltip";
 import {
   useApprovalWorkflows,
   useUpdateWorkflowConditions,
@@ -44,6 +44,17 @@ export function ApprovalWorkflowsTab() {
 
   return (
     <div className="space-y-6">
+      <div className="mb-4 flex items-center gap-2">
+        <h3 className="font-display text-xl text-ink-900">Circuits d'approbation</h3>
+        <Tooltip description="Ces circuits d'approbation sont fournis avec votre établissement et couvrent les achats. Vous pouvez régler le seuil de montant, qui doit approuver chaque étape, et les activer ou les désactiver — mais pas en créer de nouveaux : chacun est directement branché sur le comportement réel des Actions (cf. M6 / M33).">
+          <span
+            className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+            aria-label="À propos de « Circuits d'approbation »"
+          >
+            ?
+          </span>
+        </Tooltip>
+      </div>
       <Card>
         <CardContent className="flex items-start gap-3 p-4 text-sm text-ink-600">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-600" />

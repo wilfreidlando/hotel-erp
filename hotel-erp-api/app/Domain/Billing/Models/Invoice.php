@@ -103,7 +103,7 @@ class Invoice extends Model
      *
      * @var list<string>
      */
-    private const array IMMUTABLE_AFTER_ISSUANCE = [
+    private const IMMUTABLE_AFTER_ISSUANCE = [
         'number', 'establishment_id', 'customer_id', 'customer_kind',
         'customer_name', 'customer_address', 'customer_tax_id',
         'folio_id', 'reservation_id', 'scope', 'currency',

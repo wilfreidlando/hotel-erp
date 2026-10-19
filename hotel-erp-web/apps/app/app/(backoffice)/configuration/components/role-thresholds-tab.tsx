@@ -16,6 +16,7 @@ import {
   PageError,
   ConfirmDialog,
 } from "@/presentation/primitives";
+import { Tooltip } from "@/presentation/primitives/tooltip";
 import {
   useRoleThresholdList,
   useUpsertRoleThreshold,
@@ -48,13 +49,17 @@ export function RoleThresholdsTab() {
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
             <h3 className="font-display text-xl text-ink-900">Seuils de rôle</h3>
-            <p className="mt-1 text-sm text-ink-500">
-              Seuils de validation (ex. « toute demande d'achat supérieure
-              à 5 000 € doit être validée par le directeur »).
-            </p>
+            <Tooltip description="Seuils de validation (ex. « toute demande d'achat supérieure à 5 000 € doit être validée par le directeur »). Au-dessus du seuil configuré, l'action requiert l'approbation du rôle désigné. Le seeder pose 3 seuils de base (ajustement 10%, acompte 25 000, écart de caisse 5 000).">
+              <span
+                className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+                aria-label="À propos de « Seuils de rôle »"
+              >
+                ?
+              </span>
+            </Tooltip>
           </div>
           <Button
             variant="outline"

@@ -23,6 +23,7 @@ import {
   PageError,
   ConfirmDialog,
 } from "@/presentation/primitives";
+import { Tooltip } from "@/presentation/primitives/tooltip";
 import {
   useCurrencyList,
   useUpsertCurrency,
@@ -44,26 +45,19 @@ export function CurrenciesTab() {
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="font-display text-xl text-ink-900">Devises</h3>
-            <p className="mt-1 text-sm text-ink-500">
-              Catalogue des devises acceptées. La devise de base (is_base) sert
-              au reporting consolidé.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => {
-              setEditing(null);
-              setOpen(true);
-            }}
-          >
-            Nouvelle devise
-          </Button>
+        <div className="mb-4 flex items-center gap-2">
+          <h3 className="font-display text-xl text-ink-900">Devises</h3>
+          <Tooltip description="Catalogue des devises acceptées. La devise de base (is_base) sert au reporting consolidé. Chaque devise a son propre nombre de décimales et son incrément d'arrondi (D-027, D-032).">
+            <span
+              className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+              aria-label="À propos de « Devises »"
+            >
+              ?
+            </span>
+          </Tooltip>
         </div>
+        {isLoading && <PageSpinner />}
+        {error && <PageError kind="load" description={friendlyApiMessage(error)} />}
 
         {isLoading && <PageSpinner />}
         {error && (
@@ -228,7 +222,11 @@ function CurrencySheet({
     >
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
         <div className="grid grid-cols-3 gap-4">
-          <Field label="Code ISO" required>
+          <Field
+            label="Code ISO"
+            required
+            tooltip="Code ISO 4217 à 3 lettres (EUR, USD, XAF, …). Verrouillé en modification (clé de référence)."
+          >
             <Input
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -237,14 +235,22 @@ function CurrencySheet({
               disabled={!!editing}
             />
           </Field>
-          <Field label="Symbole" required>
+          <Field
+            label="Symbole"
+            required
+            tooltip="Symbole affiché à côté des montants. Exemples : €, $, FCFA, £."
+          >
             <Input
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
               maxLength={4}
             />
           </Field>
-          <Field label="Décimales" required>
+          <Field
+            label="Décimales"
+            required
+            tooltip="Nombre de décimales affichées pour cette devise. Le franc CFA (XAF) utilise 0 décimales — c'est une devise sans sous-unité (D-027)."
+          >
             <Input
               type="number"
               min={0}
@@ -254,7 +260,11 @@ function CurrencySheet({
             />
           </Field>
         </div>
-        <Field label="Nom" required>
+        <Field
+          label="Nom"
+          required
+          tooltip="Nom complet de la devise affiché dans les menus et exports."
+        >
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -265,6 +275,7 @@ function CurrencySheet({
           label="Taux de change vers la devise de base"
           required
           hint="Décimal(8,4) — ex. 1.0000 (parité) ou 5.4321 (si 1 EUR = 5.43... MAD)"
+          tooltip="Combien d'unités de la devise de base valent 1 unité de cette devise. Pour la devise de base, mettre 1.0000."
         >
           <Input
             type="number"

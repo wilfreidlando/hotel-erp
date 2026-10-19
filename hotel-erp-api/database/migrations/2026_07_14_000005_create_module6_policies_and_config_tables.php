@@ -260,25 +260,16 @@ return new class extends Migration
             $table->unique(['establishment_id', 'code']);
         });
 
-        // ─── public_holidays (Vol.1) — surcharge price / occupancy
-        Schema::create('public_holidays', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->uuid('establishment_id');
-            $table->date('date');
-            $table->string('name', 128);
-            $table->string('country_code', 2)->nullable();
-            $table->boolean('is_recurring')->default(false);   // same MM-DD every year
-            $table->decimal('surcharge_percent', 5, 2)->default(0);
-            $table->timestamps();
-
-            $table->foreign('establishment_id')->references('id')->on('establishments')->cascadeOnDelete();
-            $table->unique(['establishment_id', 'date', 'name']);
-        });
+        // D-101 (27 août 2026) — `public_holidays` retirée du catalogue
+        // de politiques. Le produit ne gère pas les jours fériés
+        // (cf. journal-decisions.md §D-101). Le bloc de création
+        // supprimé de cette migration ; la migration
+        // `2026_08_27_000001_drop_public_holidays.php` assure la
+        // suppression sur les bases où cette table existe encore.
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('public_holidays');
         Schema::dropIfExists('supported_languages');
         Schema::dropIfExists('payment_methods');
         Schema::dropIfExists('document_sequences');

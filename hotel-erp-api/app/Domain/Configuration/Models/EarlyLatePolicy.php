@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int    $late_checkout_grace_hours
  * @property string $late_checkout_fee_per_hour
  * @property string $late_checkout_fee_percent
+ * @property string|null $early_checkin_fee_percent     D-102a — fallback % (null = mode horaire)
  * @property bool   $is_active
  */
 class EarlyLatePolicy extends Model
@@ -48,6 +49,7 @@ class EarlyLatePolicy extends Model
         'standard_checkout_time',
         'early_checkin_grace_hours',
         'early_checkin_fee',
+        'early_checkin_fee_percent',
         'late_checkout_grace_hours',
         'late_checkout_fee_per_hour',
         'late_checkout_fee_percent',
@@ -57,6 +59,7 @@ class EarlyLatePolicy extends Model
     protected $casts = [
         'early_checkin_grace_hours' => 'integer',
         'early_checkin_fee' => 'decimal:2',
+        'early_checkin_fee_percent' => 'decimal:2',
         'late_checkout_grace_hours' => 'integer',
         'late_checkout_fee_per_hour' => 'decimal:2',
         'late_checkout_fee_percent' => 'decimal:2',
@@ -88,9 +91,14 @@ class EarlyLatePolicy extends Model
         if ((float) $this->early_checkin_fee > 0) {
             return (int) round(((float) $this->early_checkin_fee) * 100);
         }
-        // Fallback: percent of nightly rate
-        $cents = (int) round($nightlyRateCents * ((float) $this->late_checkout_fee_percent / 100));
-        return $cents;
+        // D-102a — Bug B4 : le fallback lisait `late_checkout_fee_percent`
+        // (copier-coller non corrigé). Le bon champ est
+        // `early_checkin_fee_percent`. Null = mode horaire uniquement,
+        // retourne 0 (pas de fee % sur arrivée anticipée).
+        if ((float) ($this->early_checkin_fee_percent ?? 0) > 0) {
+            return (int) round($nightlyRateCents * ((float) $this->early_checkin_fee_percent / 100));
+        }
+        return 0;
     }
 
     /**

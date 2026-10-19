@@ -15,7 +15,6 @@ use App\Domain\Support\Exceptions\ClosedTicketException;
 use App\Domain\Support\Exceptions\InvalidStatusTransitionException;
 use App\Http\Errors\ErrorCode;
 use App\Http\Middleware\AddSecurityHeaders;
-use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureEstablishmentActive;
 use App\Http\Middleware\EnsureGroupContext;
 use App\Http\Middleware\EnsurePlatformAdmin;
@@ -131,6 +130,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // the headers are present in the audit report.
         $middleware->append(AddSecurityHeaders::class);
 
+        // D-086 — Établit le contexte de requête (request ID pour
+        // corrélation de logs, reset de TenancyContext entre
+        // requêtes sous Octane). Doit tourner AVANT tous les
+        // middlewares applicatifs pour que `request_id` soit
+        // disponible dans les logs de chaque étape.
+        $middleware->prepend(SetRequestContext::class);
+
         // ADR-0031 — Le ScopeToCurrentEstablishment n'est PLUS
         // appliqué globalement au groupe `api`. Chaque surface
         // (platform, group, establishment) déclare son propre
@@ -141,8 +147,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => ScopeToCurrentEstablishment::class,
             'establishment.active' => EnsureEstablishmentActive::class,
             'terminal.active' => EnsureTerminalActive::class,
-            'role' => CheckRole::class,
-            'subscription.active' => \App\Http\Middleware\EnsureSubscriptionActive::class,
+            // D-091 — alias `role` (CheckRole) et `subscription.active`
+            // (EnsureSubscriptionActive) supprimés : ils étaient
+            // déclarés mais jamais câblés (cf. audit 26/08 §C.2 — code
+            // mort qui ment). `CheckRole` est de plus buggé (lit
+            // `userRoles` sans filtre périmètre, cf. audit §C.2
+            // finding #5). Si un besoin émerge plus tard, recréer
+            // proprement (tester + câbler + documenter).
             'platform.admin' => EnsurePlatformAdmin::class,
             'group.context' => EnsureGroupContext::class,
             // SA-É13 : alias `vendor` (EnsureVendorRole) retiré — mort,

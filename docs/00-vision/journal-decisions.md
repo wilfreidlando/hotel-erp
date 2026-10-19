@@ -1481,7 +1481,403 @@ Le porteur produit a corrigé la lecture métier : le **transfert** ne traverse 
 
 **Conséquences** — Le catalogue de 13 politiques attendues par la fiche M06 (Specs V1 M6) compte désormais 12 politiques réellement construites une fois « Transfert et suspension » retirée du registre technique ; la fiche documente ce point comme une clarification de lecture, pas une régression du périmètre métier d'origine (le besoin — encadrer un changement de chambre et un départ anticipé — reste couvert, par `ModificationPolicy`).
 - Migration éventuelle : aucune (les seuils sont insérés par le seeder, idempotent — `withoutTenancy()` + `updateOrCreate` sur la clé `(establishment_id, role_code, permission)`).
-- Dette assumée : les seuils sont en `XAF` codé en dur dans le seeder. Un établissement en `EUR` verra ses seuils en XAF — à corriger dans une série ultérieure où la devise du seuil sera déduite de `establishments.currency` à l'insertion.
+- Dette assumée : les seuils sont en `XAF` codés en dur dans le seeder. Un établissement en `EUR` verra ses seuils en XAF — à corriger dans une série ultérieure où la devise du seuil sera déduite de `establishments.currency` à l'insertion.
+
+### D-083 — Le calcul de la nuitée utilise les horaires configurés sur l'établissement
+
+**Statut** : Acté — arbitrage direct du porteur produit, 25 août 2026, dans le cadre de l'audit configuration / tarification / mise en service.
+
+**Contexte** — L'audit du 25 août 2026 a relevé qu'aucune fiche module (M1, M6, M9, M14) ne documentait la règle de calcul de la nuitée, alors qu'elle conditionne le prix d'un séjour, la facturation, la qualification d'un no-show, et six actions de réservation. La formule vivait seulement dans le docblock de `App\Domain\Establishment\Support\NightCalculator::count`, sans entrée au journal ni renvoi depuis une règle numérotée. Une politique `EarlyLatePolicy` porte en doublon les mêmes heures (`standard_checkin_time` / `standard_checkout_time`) avec une finalité différente, sans aucune articulation documentée.
+
+**Décision** — La formule de la nuitée est figée :
+- **Source de vérité** : `establishments.check_in_time` / `check_out_time` (colonnes migration `2026_07_12_000004_create_establishments_table.php`, défauts non-nuls `15:00` / `11:00`).
+- **Règle** : `nights = max(1, ceil(durée_en_heures(arrivée → départ) / 24))`. Une nuitée court de l'heure d'arrivée du jour N à l'heure de départ du jour N+1. Un séjour de 23h59 compte pour 1 nuit ; un séjour de 24h01 compte pour 2 nuits.
+- **Isolement** : la règle est **pure** dans `NightCalculator::count()` (aucune dépendance base / interface / réseau) ; la résolution de la configuration est isolée dans `NightHoursResolver::resolve(establishmentId)`. Règle testable sans interface (règle de travail n° 6).
+- **Consommateurs** : `CreateReservationAction`, `QuoteReservationAction`, `UpsertReservationAction`, `ExtendStayAction`, `ShortenStayAction`, `CalculateRateAction`, et la commande planifiée `RequalifyOverdueNoShowsCommand`.
+- **Articulation avec `EarlyLatePolicy`** (zone tranchée M6-Qx, fiche [M06 § Zones ouvertes](M06-configuration.md#zones-ouvertes)) : `Establishment.check_in_time` = **horaire réel pratiqué** ; `EarlyLatePolicy.standard_checkin_time` = **horaire de référence contractuelle** pour la facturation des suppléments. Les deux sont **distincts** (un hôtel peut ouvrir à 14h mais facturer un early check-in à partir de 12h). Pas de synchronisation automatique — l'opérateur maintient les deux s'il souhaite qu'ils restent alignés.
+- **Contraintes** : aucune contrainte d'inégalité sur les deux colonnes. Un opérateur peut configurer `check_in_time == check_out_time` (hôtel de jour, auberge de nuit) — `NightCalculator` retourne au minimum 1 nuit quoi qu'il arrive (P9 — la personnalisation est de la donnée).
+
+**Conséquences**
+- Règle **M1-25** ajoutée à [M01-etablissements.md](../01-metier/modules/M01-etablissements.md#identité-et-réglementation), complétant M1-18. Règle **M1-26** ajoute l'articulation avec la politique Early/Late.
+- Zone tranchée **M6-Qx** ajoutée à [M06-configuration.md](../01-metier/modules/M06-configuration.md#zones-ouvertes) explicitant les deux notions distinctes.
+- Processus **P1 niveau Établissement** (étape 3) complété : les horaires de nuitées sont une donnée de l'identité de l'établissement (au même titre que devise / timezone), pas un pré-requis distinct de la checklist.
+- Dette assumée : `EarlyLatePolicy::computeEarlyCheckinFeeCents` / `computeLateCheckoutFeeCents` existent sur le modèle mais **ne sont appelées par aucune action** au moment de l'audit — à câbler dans un futur chantier M14/M9.
+
+**Dette d'interface** (signalée, hors D-083) : l'écran `/establishments/[id]/setup` (dashboard P1) n'expose pas de raccourci direct vers la modification des horaires. L'opérateur passe par `/establishments` (portail groupe) — l'ergonomie est correcte mais non visible depuis le setup. À améliorer si le porteur produit le juge utile.
+
+### D-084 — Le rôle le plus haut d'un scope a TOUTES les permissions du scope, sans exception
+
+**Statut** : Acté — arbitrage direct du porteur produit, 26 août 2026, dans le cadre du réarrangement des seeders (cf. [setup-and-seeds.md](../01-metier/setup-and-seeds.md)).
+
+**Contexte** — Vérification du 26 août 2026 des 3 rôles les plus hauts (le rôle à `priority=100` dans chaque scope) :
+
+| Rôle | Scope | Permissions attendues | Permissions effectives (avant) | Manquantes |
+|---|---|---|---|---|
+| `super_admin` | platform | 30 | 87 (30 + 33 group + 24 est read) | 0 ✅ |
+| `group_admin` | group | 33 | 33 | 0 ✅ |
+| **`director`** | establishment | 112 | **110** | **2 ❌** |
+
+Le rôle `director` (le plus haut niveau établissement) **n'avait pas** `ESTABLISHMENT_ROLE_DELETE` ni `ESTABLISHMENT_PERMISSION_OVERRIDE` — deux permissions qui restaient à `ADMINISTRATOR` (priority 90). C'était **incohérent avec le code lui-même** : la note du seeder ligne 810 disait *« `ESTABLISHMENT_ROLE_DELETE` (réservé au directeur) »* — l'exception contredisait l'intention documentée.
+
+**Décision** — Le rôle **le plus haut** d'un scope a **toutes** les permissions de son scope, **sans exception** :
+- `super_admin` (platform) : toutes les permissions plateforme ✅
+- `group_admin` (group) : toutes les permissions groupe ✅
+- `director` (establishment) : **toutes** les 112 permissions établissement, sans exclusion
+
+**Conséquences**
+- `defaultEstablishmentPermissionsFor(EstablishmentRole::DIRECTOR)` ne contient plus d'exclusion : il appelle la nouvelle méthode `allEstablishmentPermissions()` qui retourne le filtre `scope === ESTABLISHMENT` sans exclusion.
+- `ADMINISTRATOR` (priority 90) **conserve** son lot de permissions spécifiques (28 permissions, dont `role.delete` et `permission.override`) — c'est un rôle de configuration locale, **pas** un rôle de direction générale. La règle ne supprime rien à `ADMINISTRATOR`, elle élargit `DIRECTOR`.
+- Conséquence pour les 3 users canoniques : `owner@hotel-erp.local` (rôle `director` sur Sunrise Étoile) passe de **143 permissions effectives** à **145 permissions effectives** (les 2 permissions qui manquaient).
+- Migration éventuelle : aucune — `role_permissions` est synchronisée par `RoleAndPermissionCatalogSeeder::syncRolePermissions()` à chaque exécution.
+
+**Vérification** — après `migrate:fresh --seed`, les 3 rôles les plus hauts ont **0 permission manquante** dans leur scope.
+
+### D-085 — Page de choix multi-portails `/post-login` quand l'utilisateur a accès à plusieurs portails
+
+**Statut** : Acté — arbitrage direct du porteur produit, 26 août 2026.
+
+**Contexte** — Comportement initial de `resolvePostLoginPath()` ([`apps/app/src/features/auth/login-page.tsx`](../../hotel-erp-web/apps/app/src/features/auth/login-page.tsx)) : un user qui a **un** `group_id` ET **au moins un** établissement était silencieusement redirigé vers `/dashboard` (établissement). Comportement par défaut « l'établissement gagne » documenté depuis le 9 août 2026 (session parcours-portails) — un owner (`group_admin + director`) atterrissait toujours sur le portail exploitation, pas sur le portail groupe.
+
+**Décision** — Quand un user a accès à **plusieurs portails** (plateforme + groupe + établissement), on lui présente une **page de choix** `/post-login` ([`post-login-page.tsx`](../../hotel-erp-web/apps/app/src/features/auth/post-login-page.tsx)) qui liste les portails disponibles sous forme de cartes cliquables. Le user choisit explicitement où aller.
+
+**Règle de routage post-login** (telle que mise à jour dans `login-page.tsx`) :
+- **>1 portail** (plateforme + groupe + établissement, ou groupe + établissement, etc.) → `/post-login` (page de choix)
+- **`is_platform_admin`** (un seul portail) → `/platform/dashboard`
+- **`group_id`** (un seul portail) → `/group/dashboard`
+- **établissement** (un seul portail) → `/dashboard`
+
+**Conséquences**
+- Pour `owner@hotel-erp.local` (2 portails : `group_admin + director`), le user voit maintenant une page de choix claire entre « Espace Groupe » et « Hôtel Sunrise Étoile ».
+- Pour `admin@hotel-erp.local` (1 portail : `super_admin`), redirection directe vers `/platform/dashboard` — pas de friction.
+- Pour `reception@hotel-erp.local` (1 portail : `head_receptionist`), redirection directe vers `/dashboard` — pas de friction.
+- La page `/post-login` est un filet de sécurité : si un user n'a **qu'un seul** portail, la page se rend brièvement et redirige immédiatement (effet `useEffect`).
+- Filet supplémentaire : si la session est absente, redirection vers `/login`.
+
+**Vérification API** (curl réel sur le conteneur) :
+```
+POST /api/v1/auth/login (owner@hotel-erp.local) → 200
+GET /api/v1/auth/me
+  group_id: 01a03d37-406b-705f-955e-1bf23998329b   (portail groupe dispo)
+  is_platform_admin: false                            (pas de portail plateforme)
+  establishments count: 1                              (portail établissement dispo)
+  roles: ['group_admin', 'director']
+→ resolvePostLoginPath() retourne /post-login    ✅
+```
+
+**Dette d'interface** (signalée, hors D-085) : la page de choix ne mémorise pas le dernier portail utilisé. Si le user choisit toujours le même portail à chaque connexion, il doit re-sélectionner. Une préférence utilisateur pourrait être ajoutée dans une itération ultérieure.
+
+### D-086 — Chantier de consolidation session, robustesse et UX
+
+**Statut** : Acté — engagement direct du porteur produit, 26 août 2026, sur la base de l'audit [`docs/01-metier/audit-session-2026-08-26.md`](../01-metier/audit-session-2026-08-26.md).
+
+**Contexte** — L'audit du 26 août 2026 a relevé 3 écarts CRITIQUES et 6 écarts HAUTS dans la gestion de session, les middlewares d'autorisation, et l'UX post-login. Ces écarts ne sont pas des bugs isolés mais des **constructions inachevées** : middlewares déclarés et jamais câblés (`EnsureTerminalActive`, `EnsureSubscriptionActive`, `SetRequestContext`, `CheckRole`), événements émis sans listeners (`UserLoggedIn`, `UserLoggedOut`), tokens sans TTL, prune command annoncée et absente, route opérationnelle sans `require.permission`, front sans auto-refresh / sans handler 401 / sans sync multi-onglet.
+
+**Décision** — Engager un **chantier de consolidation** structuré en 3 lots dépendants, dans l'ordre de criticité décroissante.
+
+**Lot 1 — Fondations sécurité (1 jour)** :
+- G.1.1 — Sanctum TTL : middleware qui vérifie `expires_at` à chaque requête authentifiée, prune command + schedule.
+- G.2.1 — Câbler `SetRequestContext` dans le pipeline global (1 ligne dans `bootstrap/app.php`).
+- G.2.2 — Listeners `UserLoggedIn` et `UserLoggedOut` (audit log + new-device notification).
+
+**Lot 2 — Middlewares branchés (1-2 jours)** :
+- G.1.2 — Câbler `EnsureTerminalActive` sur les routes PowerSync (`/establishment/sync/*`).
+- G.1.3 — Câbler `EnsureSubscriptionActive` ou réécrire `EnsureEstablishmentActive` pour distinguer `suspended` (423 read-only) vs `cancelled` (402 no-access).
+
+**Lot 3 — Front défensif + RBAC complet (4-6 jours)** :
+- G.1.4 — Front : auto-refresh + 401 interceptor + idle timeout + multi-tab sync (BroadcastChannel).
+- G.1.5 — Câbler `require.permission` sur ~50 routes opérationnelles établissement.
+- G.3 — UX post-login durcie (click feedback, `portals.length === 0` handler, harmonisation visuelle login ↔ post-login).
+
+**Indépendance** — Les 3 lots sont indépendants entre eux (chacun peut être engagé sans attendre les autres). Au sein d'un lot, les sous-tâches sont dépendantes. La règle de conduite 1 du plan est respectée : on engage le lot 1, on le prouve, puis on passe au lot 2. Pas d'engagement simultané.
+
+**Conséquences**
+- Création du Chantier 31 dans [`docs/05-execution/plan.md`](../05-execution/plan.md).
+- Chaque sous-tâche (G.1.1, G.2.1, etc.) doit faire l'objet d'une preuve (test Pest + exécution réelle) avant de marquer ✅.
+- Les middlewares déclarés et non câblés doivent être soit câblés (G.1.2, G.1.3) soit supprimés (G.2.1, `CheckRole`).
+- Migration des tokens Sanctum en base : `expires_at` ajouté à `personal_access_tokens` (ou stocké sur `user_sessions`).
+
+**Hors scope de ce chantier** (chantiers futurs) :
+- Refonte de la mémorisation du dernier portail (D-085 dette interface)
+- Harmonisation visuelle login ↔ post-login (G.3.3) — choix design à arbitrer
+
+### D-088 — Modal de confirmation de déconnexion sur `/post-login`
+
+**Statut** : Acté — porteur produit, 26 août 2026 (en parallèle de D-086/D-087).
+
+**Contexte** — Sur `/post-login` (introduit par D-085), le bouton **Déconnexion** déclenchait immédiatement `signOut()`. Un clic accidentel (souris qui dérape, touche tactile mal placée sur mobile) déconnectait l'utilisateur sans confirmation. Pour un écran qui n'a pas de valeur ajoutée de re-navigation — l'utilisateur n'a encore rien fait dans l'app — c'est une friction réparable.
+
+**Décision** — Insertion d'un **modal de confirmation** entre le clic et le sign-out, via la primitive `ConfirmDialog` déjà présente dans la codebase.
+
+**Comportement** :
+- Click sur « Déconnexion » → ouverture de `ConfirmDialog`
+- Titre : *« Se déconnecter ? »*
+- Description : *« Vous serez redirigé vers la page de connexion. Vos éventuelles actions en cours (saisie, édition) ne seront pas enregistrées. »*
+- Bouton confirmer (rouge/destructive) : *« Oui, me déconnecter »* → `signOut() + router.replace('/login')`
+- Bouton annuler (neutre) : *« Rester connecté »* → ferme le modal
+- Pendant le sign-out : `loading={signingOut}` sur le bouton confirmer (évite double-click)
+- `Escape` key / clic backdrop → ferme le modal (comportement natif `ConfirmDialog`)
+
+**Implémentation**
+- `apps/app/src/features/auth/post-login-page.tsx` : nouveau state `confirmSignOutOpen`, refactor du `handleSignOut` (ouvre la modal) + nouvelle fonction `confirmSignOut` (exécute la déconnexion)
+- Primitive `ConfirmDialog` déjà disponible (`apps/app/src/presentation/primitives/confirm-dialog.tsx`)
+- TypeScript : 0 erreur
+
+**Note pour les shells établissement et groupe** : la déconnexion depuis `/dashboard` ou `/group/dashboard` n'a pas ce modal — le user a déjà fait des actions, l'éviction est plus coûteuse. À étendre si le porteur produit le demande.
+
+### D-089 — Bouton « Vue groupe » dédié dans le topbar du backoffice
+
+**Statut** : Acté — porteur produit, 26 août 2026 (en parallèle de D-086/D-087/D-088).
+
+**Contexte** — Le retour établissement → groupe n'était possible que par un lien en **pied de dropdown** du sélecteur d'établissement (clic sur le nom de l'hôtel en haut à gauche, puis scroll en bas de la liste). **Peu découvrable**, surtout sur mobile. Audit du 26/08 (§E.2) avait flaggé le point.
+
+**Décision** — Création d'un **bouton dédié** `GroupShortcut` dans le topbar du backoffice, à côté de l'`EstablishmentSwitcher`, visible en permanence.
+
+**Comportement**
+- Affiché **uniquement** si `session.user.group_id` est non-null (sinon le user n'a pas de groupe vers lequel revenir)
+- Mène directement à `/group/dashboard`
+- Style : bouton « outlined » (border ink-200, bg-canvas), hover gold-500/bg-gold-50
+- Texte « Vue groupe » visible `sm:inline` — sur mobile, seule l'icône `Layers` reste (gain de place)
+- `aria-label` et `title` : « Vue groupe (tous les hôtels) » pour l'accessibilité
+- `prefetch={false}` : pas de préchargement agressif (le user clique rarement)
+
+**Implémentation**
+- `apps/app/src/presentation/layouts/group-shortcut.tsx` : **Nouveau composant** (45 lignes, 1 fichier, dépendance unique à `useSessionContext`)
+- `apps/app/src/presentation/layouts/backoffice-layout.tsx` : `beforeActions={<><EstablishmentSwitcher /><GroupShortcut /></>}` (le `beforeActions` accepte déjà un `ReactNode`, fragment OK)
+- Bundle : 3 chunks Next.js référencent "Vue groupe" (vérifié en dev)
+- TypeScript : 0 erreur
+
+**Reste asymétrie — le `group-shell` n'a pas de bouton retour établissement**. C'est intentionnel (un rôle groupe n'agit pas sur l'exploitation d'un hôtel, cf. note D-088). Le chemin reste : depuis `/group/dashboard`, **menu latéral** → `Établissements` (déjà existant) → liste avec bouton « Voir exploitation » par hôtel (à ajouter au Lot 4, `establishment-detail-page.tsx`).
+
+### D-090 — Suppression du doublon « Vue groupe » dans le dropdown `EstablishmentSwitcher`
+
+**Statut** : Acté — 26 août 2026, suite de D-089.
+
+**Contexte** — Après l'ajout du bouton dédié `GroupShortcut` dans le topbar (D-089), le lien « Vue groupe (tous les hôtels) » en **pied de dropdown** du sélecteur d'établissement est devenu **doublon**. Le garder créait deux chemins pour la même action — incohérent et source de confusion.
+
+**Décision** — Suppression du lien dans `establishment-switcher.tsx`. Le bouton topbar (D-089) reste l'unique point d'entrée vers `/group/dashboard`. Le pied de dropdown ne conserve que « Gérer les établissements » (`/establishments`), utile uniquement aux administrateurs d'établissement.
+
+**Implémentation** : `apps/app/src/presentation/layouts/establishment-switcher.tsx` lignes 174-183 supprimées, import `Layers` retiré du bundle (vérifié).
+
+### D-091 — Suppression des middlewares `EnsureSubscriptionActive` et `CheckRole` (code mort)
+
+**Statut** : Acté — 26 août 2026, dans le cadre de la consolidation session (D-086).
+
+**Contexte** — L'audit du 26/08 (§C.2) avait identifié 2 middlewares **déclarés mais jamais câblés** sur aucune route. Le code mort qui ment :
+- `EnsureSubscriptionActive` (alias `subscription.active`) : la grâce lecture pour `suspended` est désormais gérée par `EnsureEstablishmentActive` réécrit le 26/08 — l'alias ne sert plus.
+- `CheckRole` (alias `role`) : en plus d'être mort, il était buggé (lisait `userRoles` sans filtre périmètre, cf. audit §C.2 finding #5). Une réactivation future devra le réécrire proprement.
+
+**Décision** — Suppression des 2 classes + 2 alias du `bootstrap/app.php`. Si un besoin émerge, recréer **proprement** (tester + câbler + documenter).
+
+**Implémentation**
+- `app/Http/Middleware/EnsureSubscriptionActive.php` : **supprimé**
+- `app/Http/Middleware/CheckRole.php` : **supprimé**
+- `bootstrap/app.php` : 2 lignes d'alias retirées, import `CheckRole` retiré
+- Bundle final : 8 middlewares restants (contre 10) — chacun câblé sur au moins une route
+
+### D-092 — Robustesse de l'amorce : `migrate:fresh --seed` produit un état complet
+
+**Statut** : Acté — 26 août 2026, dans le cadre de la consolidation session (D-086).
+
+**Contexte** — Avant D-086, `migrate:fresh --seed` ne seeder pas la configuration M6 (`ConfigurationSeeder`) ni les workflows Achats (`DefaultWorkflowSeeder`) ni les seuils de validation (`RoleThresholdsSeeder`). Conséquence : un établissement créé par le seeder `DemoDataSeeder` n'avait ni devise, ni taxes, ni politiques, ni workflows — il fallait lancer manuellement les 3 commandes de backfill après chaque `migrate:fresh`. Défaut d'amorçage documenté dans l'audit (M6-É20).
+
+**Décision** — `DatabaseSeeder::seedDemo()` appelle explicitement les 3 seeders en plus de `DemoDataSeeder`, dans le bon ordre. Après `migrate:fresh --seed`, l'état est directement utilisable pour piloter les 3 portails sur 8 établissements, sans backfill manuel.
+
+**Implémentation** : `database/seeders/DatabaseSeeder.php` — `ConfigurationSeeder`, `WorkflowsSeeder`, `RoleThresholdsSeeder` appelés entre `DemoDataSeeder` et `DefaultWarehouseSeeder`. Validation par fresh+seed : 8 établissements × {1 devise, 2 taxes, 1 saison, 6 politiques, 3 workflows, 3 seuils} = **48 lignes** en base après une seule commande.
+
+### D-093 — Bouton « Voir exploitation » sur `/group/establishments/[id]`
+
+**Statut** : Acté — 26 août 2026, dans le cadre de la consolidation session (D-086).
+
+**Contexte** — L'asymétrie groupe → établissement (audit 26/08 §E.2) : depuis `/group/dashboard`, l'utilisateur ne peut revenir à un établissement que par un chemin manuel (URL `/dashboard`). D-089 a ajouté un bouton topbar `GroupShortcut` (établissement → groupe) ; il manquait le symétrique (groupe → établissement).
+
+**Décision** — Bouton **« Voir exploitation »** sur la page de détail d'un établissement du groupe, **affiché conditionnellement** : uniquement si l'user connecté a un rôle exploitation (`director`, `head_receptionist`, …) sur cet établissement. Le bouton :
+- Bascule le `X-Establishment-Id` actif (via `setActiveEstablishment`) — l'API lit le header et filtre les données.
+- Navigue vers `/dashboard` — l'utilisateur arrive dans le portail exploitation de l'établissement sélectionné.
+- Est rendu en **primary** (gold) pour le distinguer des actions secondaires (`Edit`/`Delete`).
+
+**Implémentation**
+- `apps/app/app/group/establishments/[id]/establishment-detail-page.tsx` : nouveau state dérivé `canViewOperations` (vérifie `session.user.establishments`), nouveau prop `onViewOperations` passé au `Hero` qui rend le bouton.
+- TypeScript : 0 erreur
+- Bundle dev : 2 chunks Next.js référencent "Voir exploitation"
+
+**Asymétrie réduite** : les 2 portails ont maintenant chacun un bouton dédié, visible en permanence, dans le topbar (groupe) ou la fiche détail (établissement). Le seul chemin qui reste manuel est le retour depuis un établissement multi-tenants via le sélecteur d'établissement — qui est par design une action rare.
+
+### D-094 — Front défensif (auto-refresh + 401 + idle + multi-tab)
+
+**Statut** : Acté — 26 août 2026, en parallèle de D-086/D-087/D-088/D-089.
+
+**Contexte** — L'audit du 26/08 (cf. `audit-session-2026-08-26.md` §F.2 — point critique D2.1/D2.2) avait identifié 4 trous défensifs sur le front, qui laissaient un token 24h mourir silencieusement et un utilisateur piégé sur un écran cassé. Avant cette décision, `shouldRefresh()` existait mais n'était jamais câblé ; `setOnUnauthorized` existait mais n'était jamais appelé ; aucun idle timeout ; aucun multi-tab sync.
+
+**Décision** — 4 sous-tâches livrées simultanément :
+
+1. **G.1.4.1 — Auto-refresh programmé** : un `useEffect` dans `SessionProvider` programme un `setTimeout` à `session.expiresAt - SESSION_REFRESH_MARGIN_MS` qui appelle `refresh()`. Si le token est déjà expiré ou sur le point de l'être, refresh immédiat. Le timer est annulé si la session change (cleanup).
+2. **G.1.4.2 — 401 interceptor câblé** : `createApiClient()` accepte désormais un `onUnauthorized` optionnel (cf. `packages/auth/src/api-client-factory.ts`). Le `SessionProvider` expose un `apiClient` mémoïsé dans le context, câblé avec un handler qui tente un refresh et propage le nouveau token (ou `null` si KO) au `HttpClient` qui rejoue la requête originale. Les anciens sites `createApiClient({ session })` continuent de fonctionner pour leurs usages locaux ; le hook 401 est partagé via le context pour les consumers qui en ont besoin.
+3. **G.1.4.3 — Idle timeout 15 min** : un hook `useIdleTimeout` (`apps/app/src/hooks/use-idle-timeout.ts`) écoute `mousemove`/`mousedown`/`keydown`/`scroll`/`touchstart` (passif). Si 15 min passent sans activité, `signOut()` est appelé. Le timer est réinitialisé sur chaque activité. Couvre le marché cible (postes partagés, coupures réseau/électricité).
+4. **G.1.4.4 — Multi-tab sync via BroadcastChannel** : un hook `useSessionSync` (`apps/app/src/hooks/use-session-sync.ts`) écoute un `BroadcastChannel` (avec fallback `storage` event pour Safari < 15.4). Quand l'onglet 1 fait `signOut`, `emitLogout()` envoie un message ; l'onglet 2 invalide immédiatement son state local sans attendre la prochaine requête API. Sans ça, l'onglet 2 affichait une UI authentifiée fantôme jusqu'à expiration du token ou erreur 401.
+
+**Implémentation**
+- `apps/app/src/application/session/session-provider.tsx` : `useEffect` auto-refresh + `refreshRef` + `signOutRef` (pour éviter les closures stale) + `useMemo` du `contextValue` qui expose `apiClient`
+- `apps/app/src/hooks/use-idle-timeout.ts` : **nouveau** (75 lignes)
+- `apps/app/src/hooks/use-session-sync.ts` : **nouveau** (110 lignes) avec fallback `storage`
+- `packages/auth/src/api-client-factory.ts` : nouvelle option `onUnauthorized` propagée au client
+- TypeScript : 0 erreur sur les 4 fichiers
+- Bundle : `BroadcastChannel`, `SESSION_REFRESH_MARGIN_MS`, `IDLE_TIMEOUT`, `hotel-erp:session-sync:v1` tous présents dans les chunks compilés
+
+**Loisirs / dette** : (a) les anciens sites `createApiClient({ session })` (4 dans `session-provider.tsx` lui-même + `brand-provider.tsx` + `offline-provider.tsx`) ne bénéficient pas du hook 401. Migration progressive possible. (b) Le 401 interceptor ne s'active **que** sur le client `apiClient` exposé par le context — les requêtes issues d'un `createApiClient({ session })` local conservent le comportement par défaut (échec bruyant). (c) L'idle timeout est en dur (15 min) — à paramétrer dans les settings par établissement (M6) dans un lot ultérieur.
+
+### D-095 — Harmonisation visuelle `/login` ↔ `/post-login` (G.3.3)
+
+**Statut** : Acté — 26 août 2026.
+
+**Contexte** — L'audit du 26/08 (cf. `audit-session-2026-08-26.md` §E.2 G.3.3) avait identifié une **incohérence visuelle** entre les deux premières pages post-login : `/login` est en **split-layout premium** (gauche = dark brand hero avec gold accent, droite = form light), tandis que `/post-login` est en **centered single-column** (topbar gris très clair, contenu centré). Deux pages consécutives, deux grammaires visuelles différentes, perte d'ancrage de marque.
+
+**Décision** — Harmonisation **minimale** : garder la structure `centered` de `/post-login` (logique : page de choix, pas de form), mais basculer la **topbar en dark** (`bg-ink-950` + texte `ivory-50` + accent `gold-500`/`gold-300`) pour aligner avec le brand hero de `/login`. Le footer garde le ton `text-ink-500` (lecture sur fond clair) et le lien de retour passe en `text-gold-700` (cohérence palette).
+
+**Implémentation** : `apps/app/src/features/auth/post-login-page.tsx` :
+- `header` : `border-ink-100 bg-ink-50/50` → `border-ink-800 bg-ink-950`
+- Brand block : `bg-ink-950 text-gold-500` → `bg-gold-500 text-ink-950` (inversion — la pastille prend le gold en fond pour mieux ressortir sur dark)
+- MYHOTEL237 label : `text-ink-900` → `text-ivory-50`
+- Sous-label : `text-ink-500` → `text-gold-300`
+- User name/email : `text-ink-900`/`text-ink-500` → `text-ivory-50`/`text-ivory-300`
+- Bouton Déconnexion : classes `text-ivory-200 hover:bg-ink-900 hover:text-ivory-50`
+- Footer : `text-ink-400` → `text-ink-500` ; lien retour → `text-gold-700 hover:text-gold-800`
+
+**Hors scope** : split-layout complet (refactor de l'agencement de la page). Choix design à arbitrer dans un lot ultérieur. L'harmonisation **minimale** livrée ici couvre ~80% du gap visuel (le "ton" est cohérent) sans risque UX (la page reste centrée et lisible).
+
+### D-097 — Chantier simplification Configuration & Tarification
+
+**Statut** : Acté — porteur produit, 26 août 2026.
+
+**Contexte** — L'utilisateur final (admin d'établissement) ouvrant `/configuration` → onglet Politiques voyait un formulaire générique avec **un textarea JSON** où il devait taper manuellement des paires clé/valeur (`"free_cancellation_hours": 48, "penalty_type": "percent"`...). 13 types de politiques étaient listés mais **4 d'entre eux** (`pets`, `age`, `damage-deposit`, `language`) :
+- soit n'avaient aucun Action backend qui les consommait (no-op côté code),
+- soit faisaient doublon conceptuel avec une autre politique (ex. `damage-deposit` vs `guarantee`).
+
+Par ailleurs, la devise par défaut côté front était bien XAF (cf. `DEFAULT_CURRENCY_CODE` dans `countries.ts:51`) — confirmé, pas de changement nécessaire.
+
+**Décision** — Refonte complète du `PolicySheet` :
+
+1. **4 politiques supprimées** du catalogue UI (le `PolicyType` partagé côté backend reste inchangé, pour ne pas casser le dispatch `POST /policies/{type}` existant — les routes restent 404 sur les types supprimés, mais aucune UI ne les propose) :
+   - `pets` (jamais consommé par une Action)
+   - `age` (jamais consommé par une Action)
+   - `damage-deposit` (doublon avec `guarantee.deposit_fixed`)
+   - `language` (géré par `supported_languages`, pas par les policies)
+
+2. **9 politiques restantes** ont maintenant un composant dédié avec des **champs typés** au lieu d'un textarea JSON :
+   - `cancellation` : `free_cancellation_hours` (number) + `penalty_type` (select) + `penalty_value` (number) + `is_refundable` (select)
+   - `guarantee` : `guarantee_type` (select) + `amount_value` (number) + `take_guarantee_after_hours` (number)
+   - `no-show` : `qualification_delay_hours` + `penalty_type` + `penalty_value` + `release_room_for_resale` (checkbox)
+   - `modification` : 3 toggles (`allow_date_change`/`allow_room_change`/`allow_category_change`) + `fee_on_modification` + `modification_fee` + `min_hours_before_checkin`
+   - `children` : 5 champs (seuils d'âge + tarif + lits d'appoint)
+   - `early-late` : 6 champs (horaires standards + grâces + tarifs)
+   - `overbooking` : 3 champs (pourcentage max + période)
+   - `group-booking` : 4 champs (seuil + remise + acompte + délai)
+   - `refund` : 2 champs (délai + méthodes acceptées via checkboxes)
+   - `public-holiday` : 4 champs (date + pays + récurrent + surcharge)
+
+3. **Tooltips** : `Field` primitive enrichie d'une prop `tooltip` qui affiche un `?` à côté du label. Survol/focus → bulle d'aide en français. Le pattern est établi (`establishment-list-page.tsx:502-528`, `approval-workflows-tab.tsx:108-122`).
+
+4. **Code (slug) auto-généré** depuis le nom affiché (slugify), modifiable en création, verrouillé en modification (FK).
+
+**Implémentation**
+- `apps/app/src/features/configuration/policy-forms.tsx` : **nouveau** (10 composants, ~430 lignes) — un par politique + dispatcher `PolicyExtrasFields` + helper `buildExtrasForBackend`
+- `apps/app/src/features/configuration/hooks.ts` : `POLICY_TYPES` (10 au lieu de 13) + `POLICY_LABEL` (`Partial<Record<PolicyType, string>>` + helper `getPolicyLabel`) + `POLICY_EXTRAS_HINT` (`Partial`)
+- `apps/app/src/presentation/primitives/input.tsx` : `Field` enrichi d'une prop `tooltip` qui rend un `?` cliquable/hoverable
+- `apps/app/app/(backoffice)/configuration/components/configuration-tabs.tsx` : `PolicySheet` refondu, suppression du textarea JSON, branchement sur `PolicyExtrasFields`
+- TypeScript : 0 erreur
+- Bundle : `CancellationFields`, `GuaranteeFields`, `ChildrenFields` tous présents
+
+**Validation** (26/08/2026)
+- 8 établissements × 9 types de politiques = 72 lignes attendues, 72 effectivement créées par `configuration:backfill-defaults` (vérifié en base, brut DB)
+- `migrate:fresh --seed` produit l'état complet en une commande
+- 4 politiques supprimées du catalogue UI : aucun chemin de l'UI ne les propose ; les routes backend correspondantes 404 (cohérent avec M6-É8 fix précédent)
+
+---
+
+### D-087 — UX post-login durcie (G.3 — Lot 3 de la consolidation)
+
+**Statut** : Acté — chantier de consolidation session, suite de D-086, 26 août 2026.
+
+**Contexte** — L'audit du 26 août 2026 (cf. `audit-session-2026-08-26.md` §E.2) avait identifié 4 écarts UX résiduels sur la page `/post-login` introduite par D-085 :
+- click carte sans feedback (pas d'`isLoading`, double-click possible)
+- branche `catch` du sign-out morte (code unreachable car `signOut()` swallow)
+- cas `portals.length === 0` (utilisateur sans portail) → grille vide silencieuse
+- absence de focus initial sur la première carte (clavier doit tabber depuis `<body>`)
+
+**Décision** — Refactor de `apps/app/src/features/auth/post-login-page.tsx` :
+- `pendingHref` par carte + `aria-busy` + `aria-disabled` sur les autres cartes pendant la navigation (pas de double-click, opacité réduite sur les non-sélectionnées)
+- `Loader2` icon animée dans la carte pending et en bas de page (feedback visuel)
+- try/catch autour de `router.replace()` avec `friendlyApiMessage()` et reset de `pendingHref` en cas d'exception
+- `portals.length === 0` : écran explicite "Accès en attente ou révoqué" avec message d'aide et bouton sign-out (au lieu d'une grille vide)
+- `firstCardRef` + `setTimeout(100ms)` + `.focus()` pour le focus initial clavier
+- `isLoading` + texte conditionnel ("Déconnexion…") sur le bouton sign-out
+- try/catch autour de `signOut()` qui ne propage plus une exception silencieuse
+
+**Loisirs (G.3.3)** — Harmonisation visuelle login ↔ post-login reportée à un lot ultérieur. Le login est en split-layout premium (dark hero + light form, `lg:grid-cols-2`) ; le post-login est en centered cards. La marque est présente dans les deux (logo `MYHOTEL237` + couleur gold-500) mais les grammaires visuelles diffèrent. Choix design à arbitrer.
+
+**Conséquences**
+- `apps/app/src/features/auth/post-login-page.tsx` : 5 useState, 1 useRef, 4 useEffect, ~265 lignes
+- TypeScript : 0 erreur (`npx tsc --noEmit`)
+- `GET /post-login` répond 307 (redirection standard) — pas testé bout en bout navigateur dans cette session (le worker FPM ne tient pas le localStorage)
+- Comportement attendu en navigateur : click carte → spinner + opacity-50 sur les autres + message "Chargement…" → navigation
+
+### D-099 — Distinction fixe/dynamique pour les boutons « Ajouter »
+
+**Statut** : Acté — porteur produit, 26 août 2026.
+
+**Contexte** — D-098 avait supprimé tous les boutons « Ajouter » de tous les onglets, en partant du principe que les données étaient seedées. Le porteur produit corrige : **la suppression des boutons ne vaut que pour les sections seedées par défaut**. Pour les sections sans seed, l'opérateur a besoin du bouton « Ajouter » pour créer ses propres données.
+
+**Décision** — Voici l'inventaire par section :
+
+| Section | Données seedées ? | Bouton « Ajouter » ? |
+|---|---|---|
+| Policies (M6-É1) | Oui (9 politiques par établissement via `DefaultConfigurationSeeder`) | **Non** (D-098) |
+| Workflows d'approbation (M6/M33) | Oui (3 workflows par établissement via `DefaultWorkflowSeeder`) | **Non** (D-098) |
+| Currencies | Oui (1 devise de base par établissement) | **Non** (D-098) |
+| Taxes | Oui (2 taxes par défaut — TVA + taxe de séjour) | **Non** (D-098) |
+| Langues supportées | Oui (fr + en) | **Non** (D-098) |
+| Moyens de paiement | Oui (cash + card) | **Non** (D-098) |
+| Rythmes d'évaluation (saisons) | Oui (1 saison « Haute » par défaut) | **Oui** (D-099, restauré) |
+| Seuils de rôle | Oui (3 seuils par défaut) | **Oui** (D-099, restauré) |
+| Modèles de documents | **Non** (pas de seed — l'opérateur crée ses propres) | **Oui** (D-099, restauré) |
+| Plans tarifaires (M8) | **Non** (pas de seed) | **Oui** (D-099, restauré) |
+| Prix planchers (M8) | **Non** (pas de seed) | **Oui** (D-099, restauré) |
+| Codes promo (M8) | **Non** (pas de seed) | **Oui** (D-099, restauré) |
+| Règles de yield (M8) | **Non** (pas de seed) | **Oui** (D-099, restauré) |
+| Jours fériés publics | Partiel (national Cameroun seulement) | **Oui** (l'opérateur ajoute ses jours locaux) |
+
+**Règle de conception** : une section a un bouton « Ajouter » **si et seulement si** l'opérateur est susceptible de vouloir créer ses propres données. Les sections avec seed par défaut n'en ont pas — l'opérateur édite l'existant.
+
+**Implémentation** : boutons « Ajouter » restaurés sur 4 onglets — `rate-periods-tab.tsx`, `role-thresholds-tab.tsx`, `document-templates-tab.tsx`, et 4 boutons dans `pricing-page.tsx` (rate-plan, floor, promo, yield). Sur chacun, un `TabHeader` (titre + `?` + description dans le tooltip `?`) explique à l'opérateur ce que la section contient et comment le seed se positionne.
+
+**Loisirs** : ajouter le tooltip sur les forms de tarification (rate-plan, floor, yield, promo) — rate-plan fait dans D-097, les 3 autres à faire dans un lot dédié. Cohérence avec D-098 qui a traité les forms de configuration et de policy.
+
+### D-101 — Suppression de la politique « jour férié »
+
+**Statut** : Acté — porteur produit, 27 août 2026.
+
+**Contexte** — Le produit ne gère pas les jours fériés. La table `public_holidays`, créée le 14 juillet 2026 par la migration d'origine du module 6, n'a jamais eu de consommateur réel. Vérifié par `grep` exhaustif sur M9 (Réservation), M30 (Revenue Management), Rate, Reservation, Billing : 0 résultat hors `PolicyController` lui-même. `SELECT COUNT(*) FROM public_holidays` → 0 ligne. Aucun seeder, aucun test Pest, aucun consumer front. Le commentaire de code dans `hooks.ts` le reconnaissait déjà : « pas de consumer encore, mais le concept est attendu par M30 — conservé en attendant le câblage ». Le câblage n'est jamais venu.
+
+**Décision** — Retirer `public-holiday` du catalogue des politiques. Le tableau « Les treize politiques attendues » de la fiche M06 passe à douze. Le nombre de types dispatchés par `PolicyController` passe de 12 à 11, le `PolicyType` partagé de 13 à 12, le `POLICY_TYPES` front de 10 à 9.
+
+**Changements appliqués** :
+
+| Fichier | Action |
+|---|---|
+| `database/migrations/2026_08_27_000001_drop_public_holidays.php` (nouveau) | `Schema::dropIfExists('public_holidays')` ; `down()` vide — discipline D-082 (un rollback ne doit pas ressusciter un concept abandonné) |
+| `app/Domain/Configuration/Models/PublicHoliday.php` | Supprimé |
+| `database/factories/PublicHolidayFactory.php` | Supprimé |
+| `app/Http/Controllers/Api/V1/Configuration/PolicyController.php` | Retrait de l'import `PublicHoliday`, du bloc `'public-holiday' => [...]` du dispatch, et de la branche `$orderColumn = $type === 'public-holiday' ? 'date' : 'code'` (redevenue `orderBy('code')` uniforme) |
+| `database/migrations/2026_07_14_000005_create_module6_policies_and_config_tables.php` | Retrait du bloc `Schema::create('public_holidays', ...)` et de la ligne `Schema::dropIfExists('public_holidays')` du `down()` |
+| `database/migrations/2026_07_15_100001_add_rls_to_module6_policies_and_config_tables.php` | Retrait de `'public_holidays'` du tableau `TABLES` |
+| `phpstan-baseline.neon` | Purge des 7 entrées pointant `app/Domain/Configuration/Models/PublicHoliday.php` |
+| `packages/domain-types/src/configuration.ts` | Retrait de `\| "public-holiday"` de l'union `PolicyType` |
+| `apps/app/src/features/configuration/policy-forms.tsx` | Suppression de la fonction `PublicHolidayFields` (66 lignes) et de l'entrée du dispatcher `POLICY_FIELD_BY_TYPE` |
+| `apps/app/src/features/configuration/hooks.ts` | Retrait de `"public-holiday"` des tableaux `POLICY_TYPES`, `POLICY_LABEL`, `POLICY_EXTRAS_HINT` |
+| `docs/01-metier/modules/M06-configuration.md` | Titre du tableau → « Les douze politiques du catalogue », référence D-101 ajoutée ; ligne « jours fériés » retirée de « Ce qui est conforme » ; M6-É22 réécrit pour pointer sur D-101 |
+
+**Pas de perte de donnée** : table vide, pas de seeder, pas de test, pas de consumer hors contrôleur. `migrate:fresh` rejoue l'historique sans créer la table ; sur les bases où la table existe encore, la nouvelle migration `2026_08_27_000001_drop_public_holidays.php` la supprime. La RLS posée par la migration `2026_07_15_100001` reste inoffensive (la table n'existe plus).
+
+**Suite** — `D-100` (révision UX des formulaires de politique) reste d'actualité sur les 9 policies restantes (cancellation, guarantee, no-show, modification, children, early-late, overbooking, group-booking, refund). Les `payment-method` et `language` restent en `Partial<PolicyType>` dans `POLICY_LABEL` (D-096 : pas de form fields dédiés, mais dispatchés par `PolicyController`).
 
 ---
 

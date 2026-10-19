@@ -65,27 +65,64 @@ final class EnsureEstablishmentActive
             return $next($request);
         }
 
+        // D-086 — distinction suspended vs cancelled, et grâce en
+        // lecture pour suspended. Avant : tout statut hors
+        // `active|trialing` était collapsé en 402 SUBSCRIPTION_INACTIVE
+        // qui bloquait aussi les lectures — incompatible avec la spec
+        // Vol.1 §Module7 (« suspended = grace period en lecture »).
+        // Maintenant :
+        //   - `active` / `trialing` : 200, normal
+        //   - `suspended` : 200 sur GET/HEAD, 423 sur POST/PUT/PATCH/DELETE
+        //   - `past_due` : 402 (impayé réel)
+        //   - `cancelled` / `expired` / null : 402 (no access)
         $subscription = Subscription::withoutGroupScope()
-            // @audit-grant-id: ADR-0033 §2.5 (cas "support / état global") —
-            // Subscription est un agrégat plateforme qui porte un
-            // `group_id` mais n'est PAS scopé par le contexte groupe courant
-            // à cet instant (ce middleware s'exécute sur des routes
-            // établissement, jamais groupe). Le `where('group_id', …)`
-            // explicite porte l'isolation par filtre SQL, pas par scope.
+            // @audit-grant-id: ADR-0033 §2.5 — voir commentaire legacy.
             ->where('group_id', $groupId)
-            ->whereIn('status', ['active', 'trialing'])
-            ->exists();
+            ->first(['status']);
 
-        if (! $subscription) {
-            return response()->json([
-                'data' => null,
-                'errors' => [[
-                    'code' => 'SUBSCRIPTION_INACTIVE',
-                    'message' => 'This establishment does not have an active subscription.',
-                ]],
-            ], 402);
+        if ($subscription === null) {
+            return $this->deny(
+                402,
+                'SUBSCRIPTION_INACTIVE',
+                'This establishment does not have an active subscription.',
+            );
         }
 
-        return $next($request);
+        $status = $subscription->status;
+
+        if (in_array($status, ['active', 'trialing'], true)) {
+            return $next($request);
+        }
+
+        if ($status === 'suspended') {
+            $method = strtoupper($request->getMethod());
+            if (in_array($method, ['GET', 'HEAD'], true)) {
+                // Grâce lecture : on laisse passer, l'UI sait gérer.
+                return $next($request);
+            }
+            return $this->deny(
+                423,
+                'SUBSCRIPTION_SUSPENDED_READ_ONLY',
+                'Subscription is suspended. Read-only grace period; writes are blocked.',
+            );
+        }
+
+        // past_due / cancelled / expired / null-any-other
+        return $this->deny(
+            402,
+            'SUBSCRIPTION_INACTIVE',
+            sprintf('Subscription status "%s" blocks access to this establishment.', $status),
+        );
+    }
+
+    private function deny(int $httpStatus, string $code, string $message): Response
+    {
+        return response()->json([
+            'data' => null,
+            'errors' => [[
+                'code' => $code,
+                'message' => $message,
+            ]],
+        ], $httpStatus);
     }
 }

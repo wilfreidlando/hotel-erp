@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  Plus,
   Trash2,
   Pencil,
   X,
@@ -26,7 +25,6 @@ import {
 import {
   POLICY_TYPES,
   POLICY_LABEL,
-  POLICY_EXTRAS_HINT,
   usePolicies,
   useUpsertPolicy,
   useDeletePolicy,
@@ -43,6 +41,7 @@ import {
   DOCUMENT_TYPE_LABEL,
   RESET_STRATEGY_LABEL,
 } from "@/features/configuration/hooks";
+import { PolicyExtrasFields } from "@/features/configuration/policy-forms";
 import type {
   DocumentSequence,
   DocumentType,
@@ -51,6 +50,37 @@ import type {
   PolicyType,
   Tax,
 } from "@hotel-erp/domain-types";
+import { Tooltip } from "@/presentation/primitives/tooltip";
+
+/* ────────────────────────────────────────────────────────────────────────
+ *  Tab header — tooltip d'aide sur l'onglet.
+ *  Chaque onglet affiche un titre + une description accessible
+ *  via un `?` qui survole / focus pour donner le contexte du tab.
+ *  (D-098 — chaque tab de configuration doit avoir le tooltip
+ *  de description, cf. demande du porteur produit 26/08/2026.)
+ * ──────────────────────────────────────────────────────────────────────── */
+
+function TabHeader({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="mb-4 flex items-center gap-2">
+      <h3 className="font-display text-xl text-ink-900">{title}</h3>
+      <Tooltip description={description}>
+        <span
+          className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+          aria-label={`À propos de « ${title} »`}
+        >
+          ?
+        </span>
+      </Tooltip>
+    </div>
+  );
+}
 
 /* ────────────────────────────────────────────────────────────────────────
  *  Policies — one sub-section per PolicyType
@@ -62,6 +92,10 @@ export function PoliciesTab() {
 
   return (
     <div className="divide-y divide-ink-100">
+      <TabHeader
+        title="Politiques de séjour"
+        description="Règles métier appliquées aux réservations : annulation, garantie, no-show, modification, enfants, surbooking, etc. Chaque politique est seedée par défaut — vous n'avez qu'à ajuster les valeurs."
+      />
       {POLICY_TYPES.map((t) => (
         <PolicySection
           key={t}
@@ -98,6 +132,13 @@ function PolicySection({
 
   return (
     <div className="p-6">
+      {/*
+        D-098 — Titre + description d'onglet. Pas de bouton « Ajouter »
+        : les politiques sont seedées par `DefaultConfigurationSeeder`
+        (cf. `configuration:backfill-defaults`). L'opérateur édite
+        les existantes ; il ne crée pas de doublons. Pareil pour les
+        autres onglets.
+      */}
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-display text-xl text-ink-900">
@@ -107,14 +148,6 @@ function PolicySection({
             {type}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          leftIcon={<Plus className="h-3.5 w-3.5" />}
-          onClick={onCreate}
-        >
-          Ajouter
-        </Button>
       </div>
       {isLoading && <PageSpinner />}
       {!isLoading && items.length === 0 && (
@@ -197,39 +230,61 @@ function PolicySheet({
   onClose: () => void;
 }) {
   const upsert = useUpsertPolicy();
-  const [code, setCode] = React.useState(initial?.code ?? "");
   const [name, setName] = React.useState(initial?.name ?? "");
   const [description, setDescription] = React.useState(
     initial?.description ?? "",
   );
-  const [extrasJson, setExtrasJson] = React.useState(
-    initial?.extras ? JSON.stringify(initial.extras, null, 2) : "{}",
+  const [extras, setExtras] = React.useState<Record<string, unknown>>(
+    initial?.extras ?? {},
   );
   const [isActive, setIsActive] = React.useState(initial?.is_active ?? true);
 
+  // D-096 — code auto-généré depuis le nom (slug). Les utilisateurs
+  // finaux n'ont pas à inventer un identifiant technique ; le code
+  // reste éditable en création mais verrouillé en modification
+  // (cohérence de clé étrangère).
+  const [code, setCode] = React.useState(initial?.code ?? "");
+  const autoCode = React.useMemo(() => {
+    return name
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60);
+  }, [name]);
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    let parsedExtras: Record<string, unknown>;
-    try {
-      parsedExtras = JSON.parse(extrasJson) as Record<string, unknown>;
-    } catch {
-      parsedExtras = {};
-    }
     upsert.mutate(
       {
         type,
         id: initial?.id,
         input: {
-          code: code.trim() || `${type}-${Date.now()}`,
+          code: (code || autoCode || `${type}-${Date.now()}`).slice(0, 60),
           name: name.trim(),
           description: description.trim() || null,
           is_active: isActive,
-          extras: parsedExtras,
+          extras,
         },
       },
       { onSuccess: () => onClose() },
     );
   };
+
+  // D-096 / D-102a — Récupération de l'élément React via le
+  // dispatcher. Ne pas appeler `PolicyExtrasFields` comme une
+  // fonction (`{FieldsComponent({...})}`) — c'est un composant
+  // React, pas une fonction utilitaire ; il faut l'instancier via
+  // JSX pour bénéficier du fiber React, du contexte, et permettre
+  // l'ajout futur de hooks dans les sous-forms.
+  //
+  // Fallback legacy : si le type n'a pas de form fields dédié
+  // (politique supprimée en D-096, ou nouveau type non encore
+  // câblé), on tombe sur un textarea JSON pour ne pas perdre
+  // l'accès à l'édition.
+  const FieldsElement = PolicyExtrasFields({ type, extras, onChange: setExtras });
+  const hasDedicatedFields = FieldsElement !== null;
 
   return (
     <Modal size="lg"
@@ -238,12 +293,19 @@ function PolicySheet({
       title={initial ? `Modifier la politique` : `Nouvelle politique ${POLICY_LABEL[type]}`}
     >
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
-        <Field label="Code (slug)" hint="Identifiant unique de la règle">
+        <Field
+          label="Code (identifiant)"
+          hint={
+            initial
+              ? "Verrouillé après création (clé de référence)."
+              : `Auto-généré depuis le nom : ${autoCode || "—"}. Modifiable si besoin.`
+          }
+        >
           <Input
-            value={code}
+            value={code || autoCode}
             onChange={(e) => setCode(e.target.value)}
-            placeholder={`${type}-free-until-48h`}
             disabled={!!initial}
+            placeholder={autoCode || "ex : ma-politique"}
           />
         </Field>
         <Field label="Nom affiché" required>
@@ -261,29 +323,43 @@ function PolicySheet({
             rows={2}
           />
         </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Active">
-            <Select
-              value={isActive ? "1" : "0"}
-              onChange={(e) => setIsActive(e.target.value === "1")}
-            >
-              <option value="1">Oui</option>
-              <option value="0">Non</option>
-            </Select>
-          </Field>
-        </div>
-        <Field
-          label="Champs spécifiques (JSON)"
-          optional
-          hint={`Champs propres à « ${POLICY_LABEL[type]} » — envoyés tels quels au serveur : ${POLICY_EXTRAS_HINT[type]}.`}
-        >
-          <Textarea
-            value={extrasJson}
-            onChange={(e) => setExtrasJson(e.target.value)}
-            rows={6}
-            className="font-mono text-xs"
-          />
+        <Field label="Active">
+          <Select
+            value={isActive ? "1" : "0"}
+            onChange={(e) => setIsActive(e.target.value === "1")}
+          >
+            <option value="1">Oui</option>
+            <option value="0">Non</option>
+          </Select>
         </Field>
+
+        <div className="mt-2 border-t border-ink-100 pt-4">
+          <h3 className="mb-3 text-sm font-medium text-ink-900">
+            Champs spécifiques
+          </h3>
+          {hasDedicatedFields ? (
+            FieldsElement
+          ) : (
+            <Field
+              label="Champs spécifiques (JSON)"
+              tooltip="Cette politique n'a pas encore de form fields dédiés. Saisir en JSON."
+            >
+              <Textarea
+                value={JSON.stringify(extras, null, 2)}
+                onChange={(e) => {
+                  try {
+                    setExtras(JSON.parse(e.target.value));
+                  } catch {
+                    // silent
+                  }
+                }}
+                rows={6}
+                className="font-mono text-xs"
+              />
+            </Field>
+          )}
+        </div>
+
         <div className="mt-2 flex items-center justify-end gap-3">
           <Button type="button" variant="outline" onClick={onClose}>
             Annuler
@@ -310,25 +386,10 @@ export function DocumentSequencesTab() {
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="font-display text-xl text-ink-900">
-              Numérotation des documents
-            </h3>
-            <p className="mt-1 text-sm text-ink-500">
-              Compteurs atomiques des numéros de facture, reçu, devis, etc.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => setOpen(true)}
-          >
-            Nouvelle séquence
-          </Button>
-        </div>
-
+        <TabHeader
+          title="Numérotation des documents"
+          description="Compteurs atomiques des numéros de facture, reçu, devis, etc. Le backend incrémente automatiquement et garantit l'absence de trou (M6-10)."
+        />
         {isLoading && <PageSpinner />}
         {!isLoading && items.length === 0 && (
           <EmptyState
@@ -481,7 +542,11 @@ function DocumentSequenceSheet({
   return (
     <Modal size="lg" open onClose={onClose} title={initial ? "Modifier la séquence" : "Nouvelle séquence"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
-        <Field label="Type de document" required>
+        <Field
+          label="Type de document"
+          required
+          tooltip="Catégorie de document numéroté : facture, avoir, reçu, devis, fiche de police, etc. Une seule séquence par type. Verrouillé en modification."
+        >
           <Select
             value={documentType}
             onChange={(e) => setDocumentType(e.target.value as DocumentType)}
@@ -495,14 +560,23 @@ function DocumentSequenceSheet({
           </Select>
         </Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Préfixe" required hint="Préfixe du numéro (ex. INV-)">
+          <Field
+            label="Préfixe"
+            required
+            hint="Préfixe du numéro (ex. INV-)"
+            tooltip="Préfixe qui précède le numéro. Exemples : INV- pour les factures, QT- pour les devis, AV- pour les avoirs. Maximum 8 caractères."
+          >
             <Input
               value={prefix}
               onChange={(e) => setPrefix(e.target.value)}
               maxLength={8}
             />
           </Field>
-          <Field label="Nombre de chiffres" hint="Nombre de chiffres de la séquence (ex. 000123)">
+          <Field
+            label="Nombre de chiffres"
+            hint="Nombre de chiffres de la séquence (ex. 000123)"
+            tooltip="Padding à gauche avec des zéros. 6 chiffres → INV-000001. 8 → INV-00000001. Recommandé : 6 au démarrage, 8 quand on approche 1M de documents."
+          >
             <Input
               type="number"
               min={3}
@@ -516,6 +590,7 @@ function DocumentSequenceSheet({
           label="Remise à zéro"
           required
           hint="Annuelle : la numérotation repart à 1 chaque année. Continue : elle ne s'arrête jamais."
+          tooltip="Annuelle = la numérotation repart à 1 chaque 1er janvier (le plus courant pour les factures). Continue = numérotation monotone sans reset (recommandé pour les identifiants internes)."
         >
           <Select
             value={resetStrategy}
@@ -551,18 +626,10 @@ export function TaxesTab() {
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="font-display text-xl text-ink-900">Taxes</h3>
-            <p className="mt-1 text-sm text-ink-500">
-              Catalogue de taxes (TVA, taxe de séjour, services).
-            </p>
-          </div>
-          <Button variant="outline" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
-            Nouvelle taxe
-          </Button>
-        </div>
-
+        <TabHeader
+          title="Taxes et TVA"
+          description="Catalogue de taxes (TVA, taxe de séjour, services). Chaque taxe est rattachée à des catégories de prestation ; le calcul est appliqué sur les lignes de facture à l'émission."
+        />
         {isLoading && <PageSpinner />}
         {!isLoading && items.length === 0 && (
           <EmptyState
@@ -702,7 +769,11 @@ function TaxSheet({
   return (
     <Modal size="lg" open onClose={onClose} title={initial ? "Modifier la taxe" : "Nouvelle taxe"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
-        <Field label="Code" required>
+        <Field
+          label="Code"
+          required
+          tooltip="Identifiant technique (slug). Exemples : TVA_FR_20, TOURIST_TAX, SERVICE_CHARGE_15. Verrouillé en modification (clé de référence)."
+        >
           <Input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -710,7 +781,11 @@ function TaxSheet({
             disabled={!!initial}
           />
         </Field>
-        <Field label="Nom affiché" required>
+        <Field
+          label="Nom affiché"
+          required
+          tooltip="Nom complet affiché dans les menus et exports. Ex : « TVA France 10 % », « Taxe de séjour », « Service 5 % »."
+        >
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -719,7 +794,11 @@ function TaxSheet({
           />
         </Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Type" required>
+          <Field
+            label="Type"
+            required
+            tooltip="Famille de la taxe. TVA (taxe sur la valeur ajoutée), taxe de séjour (perçue par nuitée), service charge (supplément restauration), local (taxe municipale). Verrouillé en modification."
+          >
             <Select
               value={type}
               onChange={(e) => setType(e.target.value as Tax["type"])}
@@ -731,7 +810,11 @@ function TaxSheet({
               <option value="local">Local</option>
             </Select>
           </Field>
-          <Field label="S'applique à" required>
+          <Field
+            label="S'applique à"
+            required
+            tooltip="Périmètre d'application de la taxe. ALL = toutes les charges (par défaut). ROOM = hébergement uniquement. FNB = restauration & bar. SPA = spa & bien-être. EXTRA = suppléments divers."
+          >
             <Select
               value={appliesTo}
               onChange={(e) => setAppliesTo(e.target.value as Tax["applies_to"])}
@@ -744,7 +827,12 @@ function TaxSheet({
             </Select>
           </Field>
         </div>
-        <Field label="Taux" required hint="Saisir le taux avec au plus 4 décimales (ex. 0,2000 pour 20 % de TVA)">
+        <Field
+          label="Taux"
+          required
+          hint="Saisir le taux avec au plus 4 décimales (ex. 0,2000 pour 20 % de TVA)"
+          tooltip="Taux en décimal : 0,1925 = 19,25 % (TVA Cameroun 2025). Le backend multiplie ce taux par le sous-total éligible (cf. champ « S'applique à »)."
+        >
           <Input
             type="number"
             step="0.0001"
@@ -753,7 +841,11 @@ function TaxSheet({
             required
           />
         </Field>
-        <Field label="Taxe incluse dans le prix de base ?" required>
+        <Field
+          label="Taxe incluse dans le prix de base ?"
+          required
+          tooltip="Si Oui, la taxe est déjà comprise dans le prix affiché (rare,主要用于 les prix TTC affichés). Si Non, la taxe s'ajoute au sous-total — c'est le cas standard."
+        >
           <Select
             value={inclusive ? "1" : "0"}
             onChange={(e) => setInclusive(e.target.value === "1")}
@@ -788,19 +880,10 @@ export function PaymentMethodsTab() {
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="font-display text-xl text-ink-900">
-              Moyens de paiement
-            </h3>
-            <p className="mt-1 text-sm text-ink-500">
-              Espèces, carte, virement, etc. — utilisés à l'encaissement.
-            </p>
-          </div>
-          <Button variant="outline" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
-            Nouveau moyen
-          </Button>
-        </div>
+        <TabHeader
+          title="Moyens de paiement"
+          description="Espèces, carte, virement, mobile money, etc. — utilisés à l'encaissement et au remboursement. Chaque moyen est associé à un comportement comptable."
+        />
         {isLoading && <PageSpinner />}
         {!isLoading && items.length === 0 && (
           <EmptyState
@@ -933,14 +1016,23 @@ function PaymentMethodSheet({
   return (
     <Modal size="lg" open onClose={onClose} title={initial ? "Modifier le moyen" : "Nouveau moyen"}>
       <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-8 pt-6">
-        <Field label="Code" required hint="Identifiant court, ex. CASH_FRONT, MOBILE_MONEY_MTN">
+        <Field
+          label="Code"
+          required
+          hint="Identifiant court, ex. CASH_FRONT, MOBILE_MONEY_MTN"
+          tooltip="Identifiant technique du moyen de paiement. Verrouillé en modification (clé de référence backend). Préférer le format MAJUSCULES_AVEC_UNDERSCORES."
+        >
           <Input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             disabled={!!initial}
           />
         </Field>
-        <Field label="Nom affiché" required>
+        <Field
+          label="Nom affiché"
+          required
+          tooltip="Nom complet affiché à l'encaissement, dans les rapports et exports. Exemples : « Espèces », « Carte Visa », « Mobile Money MTN », « Virement SEPA »."
+        >
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -948,7 +1040,11 @@ function PaymentMethodSheet({
             required
           />
         </Field>
-        <Field label="Description" optional>
+        <Field
+          label="Description"
+          optional
+          tooltip="Note interne libre, affichée dans l'interface admin mais pas dans les exports clients."
+        >
           <Input
             value={description}
             onChange={(e) => setDescription(e.target.value)}

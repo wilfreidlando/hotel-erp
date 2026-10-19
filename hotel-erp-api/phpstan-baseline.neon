@@ -2563,42 +2563,6 @@ parameters:
 			path: app/Domain/Configuration/Models/PetsPolicy.php
 
 		-
-			message: '#^Class App\\Domain\\Configuration\\Models\\PublicHoliday uses generic trait App\\Support\\Tenancy\\BelongsToTenant but does not specify its types\: TModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Domain/Configuration/Models/PublicHoliday.php
-
-		-
-			message: '#^Class App\\Domain\\Configuration\\Models\\PublicHoliday uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Domain/Configuration/Models/PublicHoliday.php
-
-		-
-			message: '#^Method App\\Domain\\Configuration\\Models\\PublicHoliday\:\:establishment\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: app/Domain/Configuration/Models/PublicHoliday.php
-
-		-
-			message: '#^Method App\\Domain\\Configuration\\Models\\PublicHoliday\:\:tenancyContext\(\) should return App\\Support\\Tenancy\\Contracts\\TenancyContext but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Domain/Configuration/Models/PublicHoliday.php
-
-		-
-			message: '#^Only booleans are allowed in a negated boolean, mixed given\.$#'
-			identifier: booleanNot.exprNotBoolean
-			count: 1
-			path: app/Domain/Configuration/Models/PublicHoliday.php
-
-		-
-			message: '#^Property App\\Domain\\Configuration\\Models\\PublicHoliday\:\:\$casts type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Domain/Configuration/Models/PublicHoliday.php
-
-		-
 			message: '#^Class App\\Domain\\Configuration\\Models\\RatePeriod uses generic trait App\\Support\\Tenancy\\BelongsToTenant but does not specify its types\: TModel$#'
 			identifier: missingType.generics
 			count: 1

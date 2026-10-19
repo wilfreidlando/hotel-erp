@@ -113,6 +113,7 @@ Le dossier `.claude/` porte le cadre pour les sessions assistées : instructions
 
 - **[Les 42 fiches modules](01-metier/modules/)** — objectif, règles numérotées, données, liaisons, hors-ligne, rôles, écarts avec le code
 - **[Cartographie des liaisons](01-metier/liaisons-modules.md)** — les six chaînes, les carrefours, l'ordre de construction, **les 15 liaisons manquantes**
+- **[Mise en service de la base de données et seeders](01-metier/setup-and-seeds.md)** — `migrate:fresh --seed` en une commande, 3 users canoniques, permissions effectives vérifiées
 
 ---
 
@@ -133,6 +134,13 @@ Chaque fiche module comporte une section **« Écarts avec le code actuel »**, 
 | Les lignes de facture ne viennent **pas du folio** | L'égalité entre le folio et ses factures ne peut pas être garantie |
 | La résolution de conflit est **uniforme**, y compris sur l'argent | Risque de doublon ou d'écrasement financier |
 | Une chambre **occupée** est jugée attribuable | Risque de double attribution |
+
+**Audits ciblés disponibles** :
+- [Audit global — 25 août 2026](01-metier/audit-global-2026-08-25.md) — **document de prise en main** : 42 modules, 30 chantiers, 5 priorités pour la prochaine session
+- [Audit session / robustesse / UX — 26 août 2026](01-metier/audit-session-2026-08-26.md) — backend session + middlewares + front + UX post-login, **3 critiques + 6 hauts à fermer avant signature client**
+- [Audit F&B / Service — 25 août 2026](01-metier/audit-ux-fb-service-2026-08-25.md) — POS, Room Service, Minibar, Conference, M-services-config, modules supprimés/divisés
+- [Audit configuration / tarification / mise en service — 25 août 2026](01-metier/audit-configuration-tarification-mise-service-2026-08-25.md) — P1 niveau Établissement, M1, M6, M8, M12 (B2B)
+- [Pré-audit heures de nuitées — 25 août 2026](01-metier/pre-audit-heures-nuitees-2026-08-25.md) — archivé, supplanté par D-083
 
 ---
 

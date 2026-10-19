@@ -22,6 +22,7 @@ import {
   useToast,
   ConfirmDialog,
 } from "@/presentation/primitives";
+import { Tooltip } from "@/presentation/primitives/tooltip";
 import {
   useRatePlanList,
   usePromoCodeList,
@@ -129,6 +130,18 @@ function RatePlansTab() {
 
   return (
     <>
+    <div className="mb-4 flex items-center gap-2">
+      <h3 className="font-display text-xl text-ink-900">Plans tarifaires</h3>
+      <Tooltip description="Catalogue des plans tarifaires (BAR, FLEX_30, NRH_PROMO...). Chaque plan publié devient sélectionnable au moment de la création d'une réservation. Le tarif de base est modulé par les saisons (Configuration) et les règles de yield (sous-onglet suivant).">
+        <span
+          className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+          aria-label="À propos de « Plans tarifaires »"
+        >
+          ?
+        </span>
+      </Tooltip>
+    </div>
+
     <Card className="border-dashed bg-canvas-subtle">
       <CardContent className="flex items-start gap-3 py-4 text-sm text-ink-600">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-600" />
@@ -334,19 +347,23 @@ function FloorPricesTab() {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <h3 className="font-display text-xl text-ink-900">Prix planchers</h3>
+        <Tooltip description="Seuil de rentabilité (M8-5) — un tarif de base, ajusté par une saison ou une règle de rendement, réduit par une promotion, ne descend jamais sous ce seuil.">
+          <span
+            className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+            aria-label="À propos de « Prix planchers »"
+          >
+            ?
+          </span>
+        </Tooltip>
+      </div>
+      <div className="flex justify-end">
+        <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
+          Nouveau plancher
+        </Button>
+      </div>
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Prix planchers</CardTitle>
-            <CardDescription>
-              Seuil de rentabilité (M8-5) — un tarif de base, ajusté par une saison ou une règle de rendement,
-              réduit par une promotion, ne descend jamais sous ce seuil.
-            </CardDescription>
-          </div>
-          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
-            Nouveau plancher
-          </Button>
-        </CardHeader>
         <CardContent>
           {items.length === 0 ? (
             <EmptyState
@@ -442,26 +459,29 @@ function PromoCodesTab() {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <h3 className="font-display text-xl text-ink-900">Codes promo</h3>
+        <Tooltip description="Réduisent un devis réel (M9) — saisis à la création d'une réservation. Le quota se décompte à la confirmation, jamais à un devis abandonné.">
+          <span
+            className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+            aria-label="À propos de « Codes promo »"
+          >
+            ?
+          </span>
+        </Tooltip>
+      </div>
+      <div className="flex justify-end">
+        <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
+          Nouveau code promo
+        </Button>
+      </div>
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Codes promo</CardTitle>
-            <CardDescription>
-              Réduisent un devis réel (M9) — saisis à la création d&apos;une réservation. Le quota se décompte à la
-              confirmation, jamais à un devis abandonné.
-            </CardDescription>
-          </div>
-          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
-            Nouveau code promo
-          </Button>
-        </CardHeader>
         <CardContent>
           {items.length === 0 ? (
             <EmptyState
               icon={<Tag className="h-6 w-6" />}
               title="Aucun code promo"
               description="Créez des campagnes saisonnières (-15 % séjour 3 nuits, etc.)."
-              action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>Nouveau code promo</Button>}
             />
           ) : (
             <DataTable<PromoCode>
@@ -549,26 +569,29 @@ function YieldRulesTab() {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <h3 className="font-display text-xl text-ink-900">Règles de yield</h3>
+        <Tooltip description="Ajustements tarifaires automatiques selon occupation ou délai avant arrivée — appliqués en direct à chaque devis (M9), pas de délai à attendre.">
+          <span
+            className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+            aria-label="À propos de « Règles de yield »"
+          >
+            ?
+          </span>
+        </Tooltip>
+      </div>
+      <div className="flex justify-end">
+        <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
+          Nouvelle règle
+        </Button>
+      </div>
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Règles de yield</CardTitle>
-            <CardDescription>
-              Ajustements tarifaires automatiques selon occupation ou délai avant arrivée — appliqués en direct à
-              chaque devis (M9), pas de délai à attendre.
-            </CardDescription>
-          </div>
-          <Button variant="gold" size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
-            Nouvelle règle
-          </Button>
-        </CardHeader>
         <CardContent>
           {items.length === 0 ? (
             <EmptyState
               icon={<TrendingUp className="h-6 w-6" />}
               title="Aucune règle de yield"
               description="Automatisez les hausses tarifaires sur les périodes de forte demande."
-              action={<Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>Nouvelle règle</Button>}
             />
           ) : (
             <div className="space-y-2">

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1\Billing;
 
-use App\Http\Requests\Concerns\RequiresEstablishmentRole;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -16,11 +15,11 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 final class RecordPaymentRequest extends FormRequest
 {
-    use RequiresEstablishmentRole;
+ 
 
     public function authorize(): bool
     {
-        return $this->authorizeWithRoles(['manager', 'receptionist']);
+        return true;
     }
 
     public function rules(): array

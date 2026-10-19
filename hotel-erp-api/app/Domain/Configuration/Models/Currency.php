@@ -84,7 +84,7 @@ class Currency extends Model
      *
      * @var array<string, int>
      */
-    private const array DEFAULT_DECIMAL_PLACES = [
+    private const DEFAULT_DECIMAL_PLACES = [
         'XAF' => 0, // Franc CFA (Afrique centrale) — D-027
         'XOF' => 0, // Franc CFA (Afrique de l'Ouest), même famille
         'JPY' => 0,
@@ -98,7 +98,7 @@ class Currency extends Model
      *
      * @var array<string, float>
      */
-    private const array DEFAULT_ROUNDING_INCREMENT = [
+    private const DEFAULT_ROUNDING_INCREMENT = [
         'XAF' => 25.0,
         'XOF' => 25.0,
     ];

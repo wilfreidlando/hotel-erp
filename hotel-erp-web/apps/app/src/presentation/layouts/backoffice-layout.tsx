@@ -6,6 +6,7 @@ import { cn } from "@hotel-erp/utils";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { EstablishmentSwitcher } from "./establishment-switcher";
+import { GroupShortcut } from "./group-shortcut";
 import { PageSpinner } from "@/presentation/primitives";
 import { BrandProvider } from "@/application/branding/brand-provider";
 import { useSessionContext } from "@/application/session/session-provider";
@@ -118,7 +119,12 @@ function BackofficeShell({ children }: { children: React.ReactNode }) {
             role: "Direction",
           }}
           onSignOut={handleSignOut}
-          beforeActions={<EstablishmentSwitcher />}
+          beforeActions={
+            <>
+              <EstablishmentSwitcher />
+              <GroupShortcut />
+            </>
+          }
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
         <main className="flex-1 px-6 py-8 lg:px-8">

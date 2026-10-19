@@ -14,6 +14,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Field, Input, Select, Modal, ModalBody, ModalFooter } from "@/presentation/primitives";
+import { Tooltip } from "@/presentation/primitives/tooltip";
 import { useSessionContext } from "@/application/session/session-provider";
 import { createApiClient } from "@hotel-erp/auth";
 import { usePolicies } from "@/features/configuration/hooks";
@@ -142,10 +143,21 @@ export function RatePlanCreateDialog({ open, onClose, onSubmit, submitting, defa
       <form onSubmit={submit}>
         <ModalBody className="space-y-4 px-6 py-4">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Code" required htmlFor="rp-code" error={errors.code?.message}>
+            <Field
+              label="Code"
+              required
+              htmlFor="rp-code"
+              error={errors.code?.message}
+              tooltip="Identifiant unique du tarif. Exemples : BAR, FLEX_30, NRH_PROMO. Verrouillé après création."
+            >
               <Input id="rp-code" {...register("code")} className="uppercase" placeholder="BAR" />
             </Field>
-            <Field label="Type" required htmlFor="rp-type">
+            <Field
+              label="Type"
+              required
+              htmlFor="rp-type"
+              tooltip="PUBLIC = tarif grand public affiché. BAR = meilleur tarif disponible (back-office, opérateurs). AGENCY = tarif négocié agence. CORPO = tarif entreprise. PROMO = tarif promotionnel temporaire."
+            >
               <Select id="rp-type" {...register("type")}>
                 {RATE_PLAN_TYPES.map((t) => (
                   <option key={t.value} value={t.value}>{t.label}</option>
@@ -154,37 +166,81 @@ export function RatePlanCreateDialog({ open, onClose, onSubmit, submitting, defa
             </Field>
           </div>
 
-          <Field label="Nom" required htmlFor="rp-name" error={errors.name?.message}>
+          <Field
+            label="Nom"
+            required
+            htmlFor="rp-name"
+            error={errors.name?.message}
+            tooltip="Nom complet affiché au client et aux opérateurs (ex. « Tarif meilleure offre disponible »)."
+          >
             <Input id="rp-name" {...register("name")} placeholder="Tarif meilleure offre" />
           </Field>
 
-          <Field label="Description" optional htmlFor="rp-description" hint="Visible par le client sur le moteur de réservation, une fois publié.">
+          <Field
+            label="Description"
+            optional
+            htmlFor="rp-description"
+            hint="Visible par le client sur le moteur de réservation, une fois publié."
+            tooltip="Description interne ou publique. Affichée dans l'interface opérateur et, si le tarif est publié, dans la page de l'offre côté client."
+          >
             <Input id="rp-description" {...register("description")} />
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Tarif de base / nuit" required htmlFor="rp-base-rate" error={errors.base_rate?.message} hint="Multiple de l'incrément d'arrondi de la devise (25 en XAF).">
+            <Field
+              label="Tarif de base / nuit"
+              required
+              htmlFor="rp-base-rate"
+              error={errors.base_rate?.message}
+              hint="Multiple de l'incrément d'arrondi de la devise (25 en XAF)."
+              tooltip="Prix de base par nuit, dans la devise de l'établissement. Soumis à l'arrondi D-032 (multiple de 25 en XAF, multiple de 0.01 en EUR). Modifié par les saisons (M8) et les règles de yield (ADR-0060)."
+            >
               <Input id="rp-base-rate" inputMode="decimal" {...register("base_rate")} placeholder="65000" />
             </Field>
-            <Field label="Devise" required htmlFor="rp-currency">
+            <Field
+              label="Devise"
+              required
+              htmlFor="rp-currency"
+              tooltip="Code ISO 4217 à 3 lettres (XAF, EUR, USD, …). Doit exister dans l'onglet Devises de la configuration. Pour un tarif Cameroun, XAF par défaut."
+            >
               <Input id="rp-currency" {...register("currency")} className="uppercase" maxLength={3} />
             </Field>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Valable à partir du" required htmlFor="rp-valid-from" error={errors.valid_from?.message}>
+            <Field
+              label="Valable à partir du"
+              required
+              htmlFor="rp-valid-from"
+              error={errors.valid_from?.message}
+              tooltip="Date d'entrée en vigueur du tarif. Aucune réservation n'est créée avec ce tarif avant cette date."
+            >
               <Input id="rp-valid-from" type="date" {...register("valid_from")} />
             </Field>
-            <Field label="Jusqu'au" optional htmlFor="rp-valid-to" error={errors.valid_to?.message}>
+            <Field
+              label="Jusqu'au"
+              optional
+              htmlFor="rp-valid-to"
+              error={errors.valid_to?.message}
+              tooltip="Date de fin de validité. Laisser vide pour un tarif sans date d'expiration."
+            >
               <Input id="rp-valid-to" type="date" {...register("valid_to")} />
             </Field>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Durée min. de séjour (nuits)" htmlFor="rp-min-stay">
+            <Field
+              label="Durée min. de séjour (nuits)"
+              htmlFor="rp-min-stay"
+              tooltip="Séjour minimum pour appliquer ce tarif. Une réservation de 1 nuit ne peut pas utiliser un tarif qui exige min_stay=3."
+            >
               <Input id="rp-min-stay" type="number" min={1} {...register("min_stay")} />
             </Field>
-            <Field label="Durée max. de séjour (nuits)" htmlFor="rp-max-stay">
+            <Field
+              label="Durée max. de séjour (nuits)"
+              htmlFor="rp-max-stay"
+              tooltip="Séjour maximum pour appliquer ce tarif. Au-delà, un autre tarif (généralement plus favorable) sera utilisé."
+            >
               <Input id="rp-max-stay" type="number" min={1} {...register("max_stay")} />
             </Field>
           </div>

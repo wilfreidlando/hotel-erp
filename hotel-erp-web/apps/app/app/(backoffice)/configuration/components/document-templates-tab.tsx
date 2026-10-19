@@ -24,6 +24,7 @@ import {
   PageError,
   ConfirmDialog,
 } from "@/presentation/primitives";
+import { Tooltip } from "@/presentation/primitives/tooltip";
 import {
   useDocumentTemplateList,
   useUpsertDocumentTemplate,
@@ -54,15 +55,19 @@ export function DocumentTemplatesTab() {
   return (
     <Card>
       <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
             <h3 className="font-display text-xl text-ink-900">
               Modèles de documents
             </h3>
-            <p className="mt-1 text-sm text-ink-500">
-              Factures, contrats, fiches de police… Chaque modèle peut
-              être décliné par langue.
-            </p>
+            <Tooltip description="Factures, contrats, fiches de police… Chaque modèle peut être décliné par langue. Le rendu Markdown/Blade est inséré dans le PDF généré par le back-end (cf. M6-11).">
+              <span
+                className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full bg-ink-100 text-[11px] font-normal text-ink-600"
+                aria-label="À propos de « Modèles de documents »"
+              >
+                ?
+              </span>
+            </Tooltip>
           </div>
           <Button
             variant="outline"

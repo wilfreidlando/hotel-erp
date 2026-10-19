@@ -30,10 +30,18 @@ abstract class TemplatedEmail extends BaseMailable
 
     public string $emailCategory;
 
-    public function __construct(
-        public readonly string $subject,
-        string $category,
-    ) {
+    /**
+     * D-086 — on ne déclare PAS `$subject` ici. Le parent
+     * {@see \Illuminate\Mail\Mailable} l'a déjà déclaré
+     * (`$subject`), et PHP 8.3 refuse la redéclaration. À la place,
+     * les sous-classes construisent l'objet SANS appeler
+     * `parent::__construct()` (le parent n'a pas de constructeur
+     * non-default) et définissent le subject via
+     * {@see envelope()} — c'est ce que font déjà
+     * {@see \App\Mail\Identity\WelcomeGenericEmail} et les autres.
+     */
+    public function __construct(string $category)
+    {
         $this->emailCategory = $category;
     }
 }

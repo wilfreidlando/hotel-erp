@@ -78,6 +78,10 @@ Thumbs.db
 /build-output*.log
 /dev-server*.log
 
+# --- Core dumps (created by crashed processes, often root-owned) -------
+core.*
+core.[0-9]*
+
 # Keep in repo (do NOT ignore — these are the actual launchers):
 #   /up.bat, /up.sh, /Makefile, /docker-compose.yml, /README.md
 

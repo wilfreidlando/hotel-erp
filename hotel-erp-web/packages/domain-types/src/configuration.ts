@@ -90,7 +90,7 @@ export interface ListTaxesArgs {
 // dédiée : cancellation_policies, guarantee_policies, no_show_policies,
 // modification_policies, children_policies, pets_policies,
 // age_policies, early_late_policies, damage_deposit_policies,
-// payment_methods, supported_languages, public_holidays).
+// payment_methods, supported_languages).
 //
 // Le formulaire générique (`code`, `name`, `description`, `is_active`
 // + bucket `extras`) reste un pis-aller : chaque type a ses propres
@@ -117,8 +117,7 @@ export type PolicyType =
   | "group-booking"
   | "refund"
   | "payment-method"
-  | "language"
-  | "public-holiday";
+  | "language";
 
 /**
  * Champs communs à tous les types de politique, plus un bucket

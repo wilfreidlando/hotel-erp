@@ -26,15 +26,15 @@ final class PasswordResetEmail extends TemplatedEmail
         public readonly int $expiresInMinutes,
         public readonly string $recipientEmail,
     ) {
-        parent::__construct(
-            subject: 'Réinitialisation de votre mot de passe Maison',
-            category: 'password_reset',
-        );
+        parent::__construct(category: 'password_reset');
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(to: [$this->recipientEmail]);
+        return new Envelope(
+            subject: 'Réinitialisation de votre mot de passe Maison',
+            to: [$this->recipientEmail],
+        );
     }
 
     public function content(): Content

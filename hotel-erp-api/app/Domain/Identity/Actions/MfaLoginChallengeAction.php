@@ -86,7 +86,13 @@ final class MfaLoginChallengeAction extends BaseAction
                 ? 'web:' . $input->device_name
                 : 'web';
 
-            $accessToken = $user->createToken($tokenName);
+            $accessToken = $user->createToken(
+                $tokenName,
+                ['*'],
+                \App\Domain\Identity\Services\TokenLifetime::expiresAtFor(
+                    \App\Domain\Identity\Services\TokenLifetime::PROFILE_USER,
+                ),
+            );
             $tokenPlain = $accessToken->plainTextToken;
 
             $session = UserSession::create([

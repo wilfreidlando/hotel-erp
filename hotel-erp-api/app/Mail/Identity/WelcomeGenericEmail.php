@@ -26,15 +26,15 @@ final class WelcomeGenericEmail extends TemplatedEmail
         public readonly string $recipientEmail,
         public readonly string $loginUrl,
     ) {
-        parent::__construct(
-            subject: "Bienvenue chez Maison, {$name}",
-            category: 'welcome_generic',
-        );
+        parent::__construct(category: 'welcome_generic');
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(to: [$this->recipientEmail]);
+        return new Envelope(
+            subject: "Bienvenue chez Maison, {$this->name}",
+            to: [$this->recipientEmail],
+        );
     }
 
     public function content(): Content

@@ -35,9 +35,28 @@ final class BackfillDefaultConfigurationCommand extends Command
 
         $this->info(sprintf('%d établissement(s) à traiter.', $establishments->count()));
 
-        foreach ($establishments as $establishment) {
-            $seeder->seed($establishment);
-            $this->line('  ✓ '.$establishment->name);
+        // D-097 — Bypass RLS : les nouvelles tables policies
+        // (overbooking, group_booking, refund) ont une RLS stricte
+        // qui lit `app.current_establishment_id`. Comme on est en CLI
+        // (pas de session HTTP), ce setting est NULL, et les INSERT
+        // via query builder sont rejetés. Le modèle Eloquent
+        // `withoutTenancy()` court-circuite la policy côté modèle, mais
+        // pas les INSERT directs. On active donc le bypass au niveau
+        // session Postgres pour la durée de la commande.
+        $driver = \DB::getDriverName();
+        if ($driver === 'pgsql') {
+            \DB::statement("SET app.bypass_rls = 'true'");
+        }
+
+        try {
+            foreach ($establishments as $establishment) {
+                $seeder->seed($establishment);
+                $this->line('  ✓ '.$establishment->name);
+            }
+        } finally {
+            if ($driver === 'pgsql') {
+                \DB::statement('RESET app.bypass_rls');
+            }
         }
 
         $this->info('Terminé.');

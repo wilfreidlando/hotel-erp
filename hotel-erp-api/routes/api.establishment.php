@@ -381,26 +381,47 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/reservations')
     ->group(function (): void {
-        Route::get('/', [ReservationController::class, 'index']);
-        Route::post('/', [ReservationController::class, 'store']);
+        // D-090 — câblage `require.permission` sur les routes critiques
+        // (cf. audit-session 26/08 §C.3 — RBAC granulaire non enforced
+        // sur les routes opérationnelles). LECTURE = `.list`/`.read`,
+        // ÉCRITURE = `.create`/`.update`/`.cancel`/etc.
+        Route::get('/', [ReservationController::class, 'index'])
+            ->middleware('require.permission:establishment.reservation.list');
+        Route::post('/', [ReservationController::class, 'store'])
+            ->middleware('require.permission:establishment.reservation.create');
         // ADR-0063 — réservation de groupe (mère + N chambres filles).
-        // Avant `{id}` : même précaution que `availability`/`quote`.
-        Route::post('group', [ReservationController::class, 'storeGroup']);
-        Route::get('availability', [ReservationController::class, 'availability']);
-        Route::post('quote', [ReservationController::class, 'quote']);
-        Route::get('by-reference/{reference}', [ReservationController::class, 'showByReference']);
-        Route::get('{id}', [ReservationController::class, 'show']);
-        Route::patch('{id}', [ReservationController::class, 'update']);
-        Route::post('{id}/confirm', [ReservationController::class, 'confirm']);
-        Route::post('{id}/cancel', [ReservationController::class, 'cancel']);
-        Route::post('{id}/no-show', [ReservationController::class, 'markNoShow']);
-        Route::post('{id}/extend', [ReservationController::class, 'extend']);
-        Route::post('{id}/shorten', [ReservationController::class, 'shorten']);
-        Route::post('{id}/transfer', [ReservationController::class, 'transfer']);
-        Route::post('{id}/guarantee', [ReservationController::class, 'takeGuarantee']);
-        Route::get('{id}/audit', [ReservationController::class, 'audit']);
-        Route::post('{id}/check-in', [CheckInOutController::class, 'checkIn']);
-        Route::post('{id}/check-out', [CheckInOutController::class, 'checkOut']);
+        Route::post('group', [ReservationController::class, 'storeGroup'])
+            ->middleware('require.permission:establishment.reservation.create');
+        Route::get('availability', [ReservationController::class, 'availability'])
+            ->middleware('require.permission:establishment.reservation.read');
+        Route::post('quote', [ReservationController::class, 'quote'])
+            ->middleware('require.permission:establishment.reservation.create');
+        Route::get('by-reference/{reference}', [ReservationController::class, 'showByReference'])
+            ->middleware('require.permission:establishment.reservation.read');
+        Route::get('{id}', [ReservationController::class, 'show'])
+            ->middleware('require.permission:establishment.reservation.read');
+        Route::patch('{id}', [ReservationController::class, 'update'])
+            ->middleware('require.permission:establishment.reservation.update');
+        Route::post('{id}/confirm', [ReservationController::class, 'confirm'])
+            ->middleware('require.permission:establishment.reservation.confirm');
+        Route::post('{id}/cancel', [ReservationController::class, 'cancel'])
+            ->middleware('require.permission:establishment.reservation.cancel');
+        Route::post('{id}/no-show', [ReservationController::class, 'markNoShow'])
+            ->middleware('require.permission:establishment.reservation.no_show');
+        Route::post('{id}/extend', [ReservationController::class, 'extend'])
+            ->middleware('require.permission:establishment.reservation.extend');
+        Route::post('{id}/shorten', [ReservationController::class, 'shorten'])
+            ->middleware('require.permission:establishment.reservation.update');
+        Route::post('{id}/transfer', [ReservationController::class, 'transfer'])
+            ->middleware('require.permission:establishment.reservation.transfer');
+        Route::post('{id}/guarantee', [ReservationController::class, 'takeGuarantee'])
+            ->middleware('require.permission:establishment.reservation.take_guarantee');
+        Route::get('{id}/audit', [ReservationController::class, 'audit'])
+            ->middleware('require.permission:establishment.audit_log.read');
+        Route::post('{id}/check-in', [CheckInOutController::class, 'checkIn'])
+            ->middleware('require.permission:establishment.reservation.check_in');
+        Route::post('{id}/check-out', [CheckInOutController::class, 'checkOut'])
+            ->middleware('require.permission:establishment.reservation.check_out');
     });
 
 // =====================================================================
@@ -409,20 +430,32 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/guests')
     ->group(function (): void {
-        Route::get('/', [GuestController::class, 'index']);
-        Route::get('search', [GuestController::class, 'search']);
-        Route::get('{id}', [GuestController::class, 'show']);
-        Route::post('/', [GuestController::class, 'create']);
-        Route::post('{id}/blacklist', [GuestController::class, 'blacklist']);
-        Route::post('{id}/lift-blacklist', [GuestController::class, 'liftBlacklist']);
+        Route::get('/', [GuestController::class, 'index'])
+            ->middleware('require.permission:establishment.guest.list');
+        Route::get('search', [GuestController::class, 'search'])
+            ->middleware('require.permission:establishment.guest.list');
+        Route::get('{id}', [GuestController::class, 'show'])
+            ->middleware('require.permission:establishment.guest.read');
+        Route::post('/', [GuestController::class, 'create'])
+            ->middleware('require.permission:establishment.guest.create');
+        Route::post('{id}/blacklist', [GuestController::class, 'blacklist'])
+            ->middleware('require.permission:establishment.guest.blacklist');
+        Route::post('{id}/lift-blacklist', [GuestController::class, 'liftBlacklist'])
+            ->middleware('require.permission:establishment.guest.lift_blacklist');
 
         // Préférences + fidélité (M25 + M26)
-        Route::get('{id}/preferences', [GuestPreferenceAndLoyaltyController::class, 'listPreferences']);
-        Route::post('{id}/preferences', [GuestPreferenceAndLoyaltyController::class, 'upsertPreference']);
-        Route::delete('{id}/preferences/{key}', [GuestPreferenceAndLoyaltyController::class, 'deletePreference']);
-        Route::get('{id}/loyalty', [GuestPreferenceAndLoyaltyController::class, 'loyaltyProfile']);
-        Route::post('loyalty/redeem', [GuestPreferenceAndLoyaltyController::class, 'redeem']);
-        Route::get('loyalty/tiers', [GuestPreferenceAndLoyaltyController::class, 'tiers']);
+        Route::get('{id}/preferences', [GuestPreferenceAndLoyaltyController::class, 'listPreferences'])
+            ->middleware('require.permission:establishment.guest.read');
+        Route::post('{id}/preferences', [GuestPreferenceAndLoyaltyController::class, 'upsertPreference'])
+            ->middleware('require.permission:establishment.guest.update');
+        Route::delete('{id}/preferences/{key}', [GuestPreferenceAndLoyaltyController::class, 'deletePreference'])
+            ->middleware('require.permission:establishment.guest.update');
+        Route::get('{id}/loyalty', [GuestPreferenceAndLoyaltyController::class, 'loyaltyProfile'])
+            ->middleware('require.permission:establishment.guest.read');
+        Route::post('loyalty/redeem', [GuestPreferenceAndLoyaltyController::class, 'redeem'])
+            ->middleware('require.permission:establishment.guest.update');
+        Route::get('loyalty/tiers', [GuestPreferenceAndLoyaltyController::class, 'tiers'])
+            ->middleware('require.permission:establishment.guest.read');
     });
 
 // =====================================================================
@@ -431,29 +464,47 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/housekeeping-tasks')
     ->group(function (): void {
-        Route::get('/', [HousekeepingTaskController::class, 'index']);
-        Route::post('/', [HousekeepingTaskController::class, 'store']);
-        Route::post('generate-daily', [HousekeepingTaskController::class, 'generateDaily']);
-        Route::get('{id}', [HousekeepingTaskController::class, 'show']);
-        Route::post('{id}/start', [HousekeepingTaskController::class, 'start']);
-        Route::post('{id}/complete', [HousekeepingTaskController::class, 'complete']);
-        Route::post('{id}/inspect', [HousekeepingTaskController::class, 'inspect']);
-        Route::post('{id}/reject', [HousekeepingTaskController::class, 'reject']);
-        Route::post('{id}/reassign', [HousekeepingTaskController::class, 'reassign']);
-        Route::post('{id}/signal-anomaly', [HousekeepingTaskController::class, 'signalAnomaly']);
-        Route::post('{id}/cancel', [HousekeepingTaskController::class, 'cancel']);
+        Route::get('/', [HousekeepingTaskController::class, 'index'])
+            ->middleware('require.permission:establishment.housekeeping.read');
+        Route::post('/', [HousekeepingTaskController::class, 'store'])
+            ->middleware('require.permission:establishment.housekeeping.plan');
+        Route::post('generate-daily', [HousekeepingTaskController::class, 'generateDaily'])
+            ->middleware('require.permission:establishment.housekeeping.plan');
+        Route::get('{id}', [HousekeepingTaskController::class, 'show'])
+            ->middleware('require.permission:establishment.housekeeping.read');
+        Route::post('{id}/start', [HousekeepingTaskController::class, 'start'])
+            ->middleware('require.permission:establishment.housekeeping.assign');
+        Route::post('{id}/complete', [HousekeepingTaskController::class, 'complete'])
+            ->middleware('require.permission:establishment.housekeeping.assign');
+        Route::post('{id}/inspect', [HousekeepingTaskController::class, 'inspect'])
+            ->middleware('require.permission:establishment.housekeeping.inspect');
+        Route::post('{id}/reject', [HousekeepingTaskController::class, 'reject'])
+            ->middleware('require.permission:establishment.housekeeping.reject');
+        Route::post('{id}/reassign', [HousekeepingTaskController::class, 'reassign'])
+            ->middleware('require.permission:establishment.housekeeping.assign');
+        Route::post('{id}/signal-anomaly', [HousekeepingTaskController::class, 'signalAnomaly'])
+            ->middleware('require.permission:establishment.maintenance.create');
+        Route::post('{id}/cancel', [HousekeepingTaskController::class, 'cancel'])
+            ->middleware('require.permission:establishment.housekeeping.assign');
     });
 
 Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
     ->prefix('establishment/maintenance-tickets')
     ->group(function (): void {
-        Route::get('/', [MaintenanceTicketController::class, 'index']);
-        Route::post('/', [MaintenanceTicketController::class, 'store']);
-        Route::get('{id}', [MaintenanceTicketController::class, 'show']);
-        Route::post('{id}/start', [MaintenanceTicketController::class, 'start']);
-        Route::post('{id}/resolve', [MaintenanceTicketController::class, 'resolve']);
-        Route::post('{id}/cancel', [MaintenanceTicketController::class, 'cancel']);
-        Route::post('{id}/close', [MaintenanceTicketController::class, 'close']);
+        Route::get('/', [MaintenanceTicketController::class, 'index'])
+            ->middleware('require.permission:establishment.maintenance.read');
+        Route::post('/', [MaintenanceTicketController::class, 'store'])
+            ->middleware('require.permission:establishment.maintenance.create');
+        Route::get('{id}', [MaintenanceTicketController::class, 'show'])
+            ->middleware('require.permission:establishment.maintenance.read');
+        Route::post('{id}/start', [MaintenanceTicketController::class, 'start'])
+            ->middleware('require.permission:establishment.maintenance.resolve');
+        Route::post('{id}/resolve', [MaintenanceTicketController::class, 'resolve'])
+            ->middleware('require.permission:establishment.maintenance.resolve');
+        Route::post('{id}/cancel', [MaintenanceTicketController::class, 'cancel'])
+            ->middleware('require.permission:establishment.maintenance.resolve');
+        Route::post('{id}/close', [MaintenanceTicketController::class, 'close'])
+            ->middleware('require.permission:establishment.maintenance.close');
     });
 
 // =====================================================================
@@ -865,7 +916,11 @@ Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establis
 // =====================================================================
 // Hors-ligne — PowerSync JWT, sync rooms, sync reservations
 // =====================================================================
-Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active'])
+// D-086 — `terminal.active` ajouté : un terminal révoqué ne peut
+// plus demander de JWT PowerSync ni pousser de mutations. Sans
+// ce middleware, un terminal volé continuait à fonctionner jusqu'à
+// expiration du token Sanctum.
+Route::middleware(['auth:sanctum', ScopeToCurrentEstablishment::class, 'establishment.active', 'terminal.active'])
     ->prefix('establishment/sync')
     ->group(function (): void {
         Route::post('token', [IssuePowerSyncTokenController::class, 'issue']);

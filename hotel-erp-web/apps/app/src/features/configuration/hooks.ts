@@ -707,67 +707,64 @@ export const RESET_STRATEGY_LABEL: Record<"yearly" | "continuous", string> = {
 // il a son propre écran dédié (`PaymentMethodsTab`, onglet
 // « Paiements ») pour éviter de l'afficher deux fois.
 
+// D-096 (26/08/2026) — Chantier simplification des politiques M6.
+// Le catalogue a été nettoyé : 4 politiques supprimées car
+//   - jamais consommées par une Action backend (audit 26/08 §5)
+//   - OU conceptuellement redondantes avec une autre politique
+// Conservées : 9 politiques effectivement câblées.
 export const POLICY_TYPES: PolicyType[] = [
   "cancellation",
   "guarantee",
   "no-show",
   "modification",
   "children",
-  "pets",
-  "age",
   "early-late",
-  "damage-deposit",
-  // Chantier 30 (25 août 2026) — M6-É1 : politiques attendues depuis
-  // l'origine de la fiche M06, jamais construites jusqu'ici.
-  // (D-082 : « transfert » et « suspension » retirés du registre —
-  // pas des concepts de politique distincts, voir ModificationPolicy.)
   "overbooking",
   "group-booking",
   "refund",
-  "language",
-  "public-holiday",
 ];
 
-export const POLICY_LABEL: Record<PolicyType, string> = {
+/**
+ * D-096 — `Record<Partial<PolicyType>, string>` plutôt que
+ * `Record<PolicyType, string>`. Les types supprimés du catalogue
+ * (`pets`, `age`, `damage-deposit`, `language`, `payment-method`)
+ * existent toujours côté backend (le `PolicyType` partagé reste
+ * l'union des 13) mais n'ont plus de label UI : tout accès
+ * accidentel retournera `undefined`, qui est explicitement géré
+ * par les sites d'appel (cf. `getPolicyLabel`).
+ */
+export const POLICY_LABEL: Partial<Record<PolicyType, string>> = {
   cancellation: "Politique d'annulation",
   guarantee: "Garantie",
   "no-show": "No-show",
   modification: "Modification de réservation",
   children: "Enfants et lits supplémentaires",
-  pets: "Animaux",
-  age: "Âge minimum",
   "early-late": "Early check-in / late check-out",
-  "damage-deposit": "Caution et dommages",
   overbooking: "Overbooking",
   "group-booking": "Réservations de groupe",
-  refund: "Remboursement",
-  "payment-method": "Moyens de paiement",
-  language: "Langue prise en charge",
-  "public-holiday": "Jour férié",
+  "refund": "Remboursement",
 };
 
+export function getPolicyLabel(type: PolicyType): string {
+  return POLICY_LABEL[type] ?? type;
+}
+
 /**
- * Indice du champ JSON générique de `PolicySheet` — auparavant câblé
- * en dur sur les seuls champs de « Politique d'annulation » quel que
- * soit le type réellement ouvert (M6-É8, partiellement corrigé).
- * Corrigé le 25 août 2026 en l'étendant aux 13 types.
+ * D-096 — Indice du champ JSON générique de `PolicySheet`. Désormais
+ * limité aux 9 politiques effectivement actives. Voir
+ * `policyExtrasFields` pour les champs structurés par type (le
+ * formulaire rend ces champs en form fields, pas en JSON).
  */
-export const POLICY_EXTRAS_HINT: Record<PolicyType, string> = {
+export const POLICY_EXTRAS_HINT: Partial<Record<PolicyType, string>> = {
   cancellation: "free_cancellation_hours, penalty_type, penalty_value, is_refundable",
   guarantee: "guarantee_type, amount_value, take_guarantee_after_hours",
   "no-show": "qualification_delay_hours, penalty_type, penalty_value, release_room_for_resale",
   modification: "allow_date_change, allow_room_change, allow_category_change, fee_on_modification, modification_fee, min_hours_before_checkin",
   children: "free_age_threshold, child_age_max, child_rate_percent, max_extra_beds_per_room, extra_bed_cost",
-  pets: "pets_allowed, pet_supplement, pet_deposit, max_pets_per_room, max_pet_weight_kg, eligible_categories",
-  age: "min_checkin_age, min_sole_occupancy_age, require_guardian_for_minors",
   "early-late": "standard_checkin_time, standard_checkout_time, early_checkin_grace_hours, early_checkin_fee, late_checkout_grace_hours, late_checkout_fee_per_hour, late_checkout_fee_percent",
-  "damage-deposit": "standard_deposit, withholding_procedure_days, require_damage_report, photo_evidence_required",
   overbooking: "max_overbooking_percent, effective_from, effective_until",
-  "group-booking": "min_rooms_for_group_rate, deposit_required_percent, payment_terms_days",
-  refund: "processing_delay_days, allowed_refund_methods (liste, ex. [\"original_payment_method\",\"bank_transfer\"])",
-  "payment-method": "is_default, display_order, settings",
-  language: "is_default, display_order",
-  "public-holiday": "date, country_code, is_recurring, surcharge_percent",
+  "group-booking": "min_rooms_for_group_rate, group_rate_discount_percent, deposit_required_percent, payment_terms_days",
+  refund: "processing_delay_days, allowed_refund_methods (liste)",
 };
 
 // ---- Workflows d'approbation (M6/M33) ---------------------------------

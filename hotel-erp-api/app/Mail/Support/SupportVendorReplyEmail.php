@@ -29,15 +29,15 @@ final class SupportVendorReplyEmail extends TemplatedEmail
         public readonly string $recipientEmail,
         public readonly string $ticketUrl,
     ) {
-        parent::__construct(
-            subject: "[Maison · Support] Réponse à votre ticket : {$ticketSubject}",
-            category: 'support_vendor_reply',
-        );
+        parent::__construct(category: 'support_vendor_reply');
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(to: [$this->recipientEmail]);
+        return new Envelope(
+            subject: "[Maison · Support] Réponse à votre ticket : {$this->ticketSubject}",
+            to: [$this->recipientEmail],
+        );
     }
 
     public function content(): Content

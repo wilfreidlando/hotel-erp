@@ -4,6 +4,14 @@ import type { Session } from "./session";
 export interface ApiClientFactoryOptions {
   session: Session | null;
   baseUrl?: string;
+  /**
+   * D-094 (G.1.4.2) — hook appelé sur 401 (token expiré). Doit
+   * renvoyer un nouveau token (ex. via `POST /auth/refresh`) ou
+   * `null` si le refresh échoue. Le HttpClient rejoue alors la
+   * requête originale avec le nouveau token, ou la propage en 401
+   * au caller si le refresh a échoué.
+   */
+  onUnauthorized?: () => Promise<string | null>;
 }
 
 /**
@@ -26,10 +34,14 @@ export function createApiClient(opts: ApiClientFactoryOptions): HotelErpClient {
   if (opts.session?.groupId) {
     headers["X-Group-Id"] = opts.session.groupId;
   }
-  return new HotelErpClient({
+  const client = new HotelErpClient({
     baseUrl: opts.baseUrl,
     token: opts.session?.token ?? null,
     locale: opts.session?.locale ?? "fr",
     extraHeaders: headers,
   });
+  if (opts.onUnauthorized) {
+    client.setOnUnauthorized(opts.onUnauthorized);
+  }
+  return client;
 }

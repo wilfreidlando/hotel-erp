@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, Check, ChevronsUpDown, Layers, Plus } from "lucide-react";
+import { Building2, Check, ChevronsUpDown, Plus } from "lucide-react";
 import { cn } from "@hotel-erp/utils";
 import { useSessionContext } from "@/application/session/session-provider";
 import { setActiveEstablishment, useEstablishmentId } from "@hotel-erp/state";
@@ -171,16 +171,14 @@ export function EstablishmentSwitcher() {
               );
             })}
           </ul>
-          {list.length >= 2 && session.user.group_id && (
-            <Link
-              href="/group/dashboard"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 border-t border-ink-100 bg-canvas-subtle/40 px-4 py-2.5 text-xs font-medium text-gold-700 hover:bg-canvas-subtle"
-            >
-              <Layers className="h-3.5 w-3.5" aria-hidden />
-              Vue groupe (tous les hôtels)
-            </Link>
-          )}
+          {/*
+            D-090 — Le lien "Vue groupe" en pied de dropdown a été
+            supprimé : le bouton dédié `GroupShortcut` (D-089) dans le
+            topbar offre déjà le même chemin, de manière permanente et
+            découvrable. Le garder dans le dropdown faisait doublon
+            et obligeait à ouvrir le sélecteur pour le voir — c'était
+            un chemin peu découvrable (cf. audit 26/08 §E.2).
+          */}
           <Link
             href="/establishments"
             onClick={() => setOpen(false)}
